@@ -74,7 +74,15 @@ end
 %
 % GEO.GRATICULE was calling DRAWNOW itself before its collision pass,
 % which is the second definition of one fact (R1). It no longer does.
-drawnow limitrate
+%
+% PLAIN DRAWNOW, NOT `limitrate`. The first attempt used `limitrate`,
+% which exists precisely to DROP updates when they come too fast - so it
+% is free to do nothing, and here it did: the CI overlap came back at
+% 20.389651828325569 points, identical to fifteen digits across the run
+% before the change and the run after it. An unchanged measurement is
+% the cheapest evidence available that a repair did not take effect, and
+% it should be read that way rather than as bad luck.
+drawnow
 
 rects = nan(numel(handles), 4);
 for k = 1:numel(handles)

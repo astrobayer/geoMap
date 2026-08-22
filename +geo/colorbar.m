@@ -328,8 +328,22 @@ switch options.Location
         pos = [box(1) + box(3) + gap + over(2), ...
                box(2) + (box(4) - geom.Height) / 2, geom.Width, geom.Height];
 end
-% Keep it on the figure. v1 clamped twice with two different constants
-% doing the same job, the first pass entirely superseded by the second.
+% KEEP IT ON THE FIGURE - AND THIS CLAMP IS A KNOWN DEFECT, PV-153.
+% When the bar does not fit below the map, this silently overrides the
+% clearance computed above and pushes the bar back INTO the graticule's
+% label row. Measured on a 700x400 figure: the bar wanted y = -39.8 at
+% FontSize 9, -52.9 at 14 and -69.8 at 20, and was clamped to 2.0 every
+% time. On CI that is 20.4 points of overlap between the bar's "0" and
+% the graticule's "0deg"; on Windows geo.map's default figure happens to
+% leave enough room, which is why it passed there for a whole round.
+%
+% R4 forbids exactly this - refuse, report, or proceed having assumed
+% nothing, and never degrade in silence. The repair is for the colorbar
+% to MAKE room by shrinking the map axes rather than to be squeezed into
+% it, and that changes map geometry in the ordinary case, so it is a
+% scoped change with its own round rather than a line added here under
+% time pressure. Until then the clamp stays, named, with its measurement,
+% instead of looking like ordinary defensive code.
 pos(1) = max(pos(1), 2);
 pos(2) = max(pos(2), 2);
 end

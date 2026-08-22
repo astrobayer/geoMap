@@ -9,6 +9,31 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.535 — 2026-08-22
+
+**PV-153 — the colorbar clamp silently overrode its own clearance.** `anchorBox` ends with `pos(2) = max(pos(2), 2)` to keep the bar on the figure; when the bar does not fit below the map, that clamp undid the clearance `labelOverhang` had just computed and pushed the bar back through the graticule's label row. Measured on a 700×400 figure: the bar wanted y = −39.8 / −52.9 / −69.8 at FontSize 9 / 14 / 20 and was clamped to 2.0 every time. R4's forbidden fourth outcome.
+
+- `makeRoom` grows the **figure** and moves the map up with it, so the map keeps its size and its position within its own box. Shrinking the map was rejected: it would move plotted heights, title clearance and panel geometry in the ordinary case.
+- It declines to act when the axes' immediate parent is not a figure — a `TiledChartLayout` owns its children's geometry, and setting `Position` there raises `MATLAB:handle_graphics:Layout:NoPositionSetInTiledChartLayout`.
+- Overlap after repair: **0.00 pt at FontSize 9, 14 and 20**.
+
+**PV-154 — a warning about the machine failed a gate about the toolbox.** `MATLAB:graphics:HardwareUnavailable` is raised by MATLAB on a runner with no GPU, non-deterministically. The runner now reports the renderer in its header (D-029) instead of letting the fact arrive as a stray warning — and `WarningInventoryPlugin` asks `warning('query', id)` before recording, because **`lastwarn` is set even for a disabled warning**: turning an identifier off suppresses its display, not its record.
+
+**`geo.imageGrid` and the image backdrop (G.1a/G.1b).** A true-colour raster is a separate *kind* (D-024) but not a separate *renderer* (D-027): `geo.basemap` branches once and carries the bands through an **index map**, so the seam roll reaches the picture by the same code that rolls a field. `CLim`, `Colormap` and `Mask` are refused for an image; `Hillshade` and `Divergent` cannot be, and that asymmetry is written down.
+
+**`tools/oracle_sync.py` (G.0a).** The oracle register had no instrument and four of its rows were wrong. O7 was **split** — it bundled two claims with different evidence, and `gdalwarp -r average` cannot certify mass closure at all.
+
+**Also:** `opengl('data')` was removed in R2026a; `geo.internal.textRects` and `labelOverhang` measure text in points rather than deriving it; the graticule drops a colliding label and reports it in `H.LabelsOmitted`.
+
+## 2.0.532 — 2026-08-22
+
+**PV-152 — six pairs of overlapping labels in the flagship output**, and 518 green points saw none of them, because every graphics assertion measured one element against its own claim and none compared two elements to each other. `GeoMapTestCase.verifyNoTextOverlap` is that comparison.
+
+- `geo.colorbar` anchored to the **map** while the graticule's labels sit outside it → `geo.internal.labelOverhang`.
+- `placeLabels` compared each label to nothing → a collision pass, meridians winning by placement order.
+
+The first repair *derived* the overhang and was wrong in the way that looks like success: it said 6.9 pt where the truth was 44.8, so six pairs became five with the vertical overlaps getting worse.
+
 ## 2.0.521 — 2026-08-22
 
 **PV-152 — six pairs of overlapping labels in the flagship output, and 518 green points saw none of them.**

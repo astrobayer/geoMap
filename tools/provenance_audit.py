@@ -110,15 +110,71 @@ def selftest() -> bool:
     return ok
 
 
+def _selftest_changelog(root):
+    """Fault injection for CHECK_CHANGELOG_COVERS_VERSION, on an inline
+    fixture - never on the real tree, which is the hole V15 closed in
+    oracle_sync. It must FIRE on a changelog missing the version and be
+    SILENT on one that has it."""
+    import tempfile
+    ok = True
+    with tempfile.TemporaryDirectory() as d:
+        d = pathlib.Path(d)
+        (d / "Contents.m").write_text("% geoMap\n% Version 2.0.999 01-Jan-2026\n")
+        (d / "CHANGELOG.md").write_text("# Changelog\n\n## 2.0.998 - 2026-01-01\n")
+        if not check_changelog_covers_version(d):
+            print("  SELFTEST FAIL: silent on a changelog missing the version")
+            ok = False
+        (d / "CHANGELOG.md").write_text(
+            "# Changelog\n\n## 2.0.999 - 2026-01-01\n\n## 2.0.998 - 2026-01-01\n")
+        if check_changelog_covers_version(d):
+            print("  SELFTEST FAIL: fires on a changelog that has the version")
+            ok = False
+    return ok
+
+
+def check_changelog_covers_version(root):
+    """The changelog must carry an entry for the version that ships.
+
+    DOCUMENTATION_GUIDE Part 7 lists "version literal equals the record's
+    revision number" as a check worth building, and this project had the
+    half of it that compares Contents.m, CITATION.cff and README.md to
+    each other - three surfaces agreeing on a number - while nothing
+    asked whether the CHANGELOG had anything to say about it. Found
+    22-Aug-2026 at the end of Stage G.1: the version had moved 521 to 532
+    to 535 across nine commits, every gate green, and the changelog's
+    newest entry was 2.0.521.
+
+    Three agreeing copies of a number are not a record of what changed.
+    """
+    problems = []
+    contents = root / "Contents.m"
+    changelog = root / "CHANGELOG.md"
+    if not contents.is_file() or not changelog.is_file():
+        return problems
+    m = re.search(r"^% Version (\d+\.\d+\.\d+)", contents.read_text(
+        encoding="utf-8", errors="replace"), re.M)
+    if not m:
+        return problems
+    version = m.group(1)
+    text = changelog.read_text(encoding="utf-8", errors="replace")
+    if not re.search(r"^## +" + re.escape(version) + r"\b", text, re.M):
+        problems.append(
+            f"CHANGELOG.md has no entry for {version}, which Contents.m "
+            f"declares as the shipping version. Three surfaces agreeing on "
+            f"a number is not a record of what changed.")
+    return problems
+
+
 def main():
     root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".")
     print("provenance_audit — provenance and honesty")
     print("=" * 60)
-    if not selftest():
+    if not (selftest() and _selftest_changelog(root)):
         print("\nSELF-TEST FAILED. No claim from this run may be believed.")
         return 2
 
     problems, provisional = scan(root)
+    problems += check_changelog_covers_version(root)
 
     if provisional:
         print(f"\n  PROVISIONAL deliverables ({len(provisional)}) - shipped "

@@ -291,6 +291,48 @@ else
     geom.BarY = [0 barLen];
 end
 geom.Position = anchorBox(box, over, geom, options);
+geom = makeRoom(axH, geom, options);
+end
+
+function geom = makeRoom(axH, geom, options)
+%MAKEROOM  Grow the figure rather than squeeze the bar into the labels.
+%   PV-153. ANCHORBOX clamps the bar onto the figure, and when the bar
+%   does not fit below the map that clamp silently undoes the clearance
+%   GEO.INTERNAL.LABELOVERHANG computed - putting the bar's numbers back
+%   through the graticule's label row. Measured: the bar wanted y = -39.8
+%   at FontSize 9 on a 700x400 figure and was clamped to 2.0.
+%
+%   THE FIGURE GROWS AND THE MAP DOES NOT MOVE RELATIVE TO ITS OWN BOX.
+%   Shrinking the map was the other candidate and was rejected: it would
+%   change plotted heights, title clearance and panel tile geometry in
+%   the ORDINARY case, to fix a case that only arises when the figure is
+%   too short. Growing the figure changes nothing anyone measures about
+%   the map, and it is what a person does by hand when a caption will not
+%   fit.
+%
+%   It does nothing when the caller supplied the axes inside a layout
+%   they control - a panel tile - because resizing someone else's figure
+%   underneath them is worse than the overlap.
+margin = 2;
+if geom.Position(2) >= margin || options.Location ~= "southoutside"
+    return
+end
+figH = ancestor(axH, 'figure');
+if isempty(figH) || ~strcmp(get(figH, 'Tag'), '')
+    return                              % a tagged figure belongs to a front
+end
+deficit = margin - geom.Position(2);
+
+priorF = get(figH, 'Units');
+priorA = get(axH, 'Units');
+restore = onCleanup(@() set([figH axH], {'Units'}, {priorF; priorA}));
+set(figH, 'Units', 'points');
+set(axH, 'Units', 'points');
+fp = get(figH, 'Position');
+ap = get(axH, 'Position');
+set(figH, 'Position', [fp(1), fp(2), fp(3), fp(4) + deficit]);
+set(axH, 'Position', [ap(1), ap(2) + deficit, ap(3), ap(4)]);
+geom.Position(2) = geom.Position(2) + deficit;
 end
 
 function h = measuredLineHeight(axH, fontName, fontSize)

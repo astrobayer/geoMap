@@ -2836,3 +2836,102 @@ an apparent inconsistency.
    identical axes**, not against itself.
 3. Next action, as a command: `rungeoMapTests("all")` after merge, predicting
    535.
+
+---
+
+## R-035 — Stage G, PV-153 and PV-154, 22-Aug-2026, **tier A (bridge) + CI**
+
+**Scope.** Two defects that only the CI tier could see, and five rounds of
+repair on one of them. Status is in `HANDOVER.md` Parts 1 and 4; this is the
+evidence.
+
+**Confirming run.** Bridge, **535 + 0 + 0**, green gate on all seven, warning
+inventory empty, census clean, audit 0 findings. Predicted 535 throughout —
+no round of this work added a test point.
+
+### PV-153 — the colorbar clamp silently overrode its own clearance
+
+`anchorBox` ends with `pos(2) = max(pos(2), 2)` to keep the bar on the figure.
+When the bar does not fit below the map, that clamp **undoes the clearance
+`geo.internal.labelOverhang` just computed** and pushes the bar back into the
+graticule's label row. Measured on a 700×400 figure:
+
+| FontSize | wanted y | clamped to | overlap after |
+|---|---|---|---|
+| 9 | −39.8 | 2.0 | 7.5 pt |
+| 14 | −52.9 | 2.0 | 9.0 pt |
+| 20 | −69.8 | 2.0 | 19.1 pt |
+
+R4's forbidden fourth outcome: degrading in silence. Nothing about it was
+platform-specific — only the symptom was, because `geo.map`'s default figure
+on Windows happens to be tall enough.
+
+**Repair.** `makeRoom` grows the FIGURE by the deficit and moves the map axes
+up with it, so the map keeps its size and its position within its own box.
+Shrinking the map was rejected: it would move plotted heights, title clearance
+and panel tile geometry in the ordinary case to fix a case that only arises
+when the figure is short. After the repair, overlap is **0.00 pt at
+FontSize 9, 14 and 20** — font sizes CI never uses, chosen so the claim is not
+about one machine's metrics.
+
+### The four wrong repairs before it, and the signal each one wasted
+
+1. **`lineH = FontSize * 1.4`** — an estimate of a line height, adequate for
+   Helvetica on Windows, under-reporting on the runner. Corrected to a measured
+   probe. A real bug, not the cause.
+2. **`drawnow limitrate`** in `textRects` — `limitrate` exists to DROP updates,
+   so it is free to do nothing, and it did. **The CI overlap came back at
+   20.389651828325569 points, identical to fifteen digits before and after the
+   change.** An unchanged measurement is the cheapest available evidence that a
+   repair did not take effect.
+3. **`makeRoom` read `geom.Position(2)`** — the value `anchorBox` had already
+   clamped to the margin. It therefore saw exactly the margin every time and
+   returned early; the figure height stayed **400**, measured. The clamp
+   destroys the evidence the repair needs, so the unclamped `y` now travels
+   separately.
+4. **The guard was the figure's `Tag`**, used as a proxy for "someone else owns
+   this layout". It is not one: `geo.panel` puts its axes in a
+   `TiledChartLayout` on an **untagged** figure, so `set(axH,'Position')` raised
+   `MATLAB:handle_graphics:Layout:NoPositionSetInTiledChartLayout` three times.
+   Every test passed and the gate still failed. The guard is now the axes'
+   immediate `Parent` type.
+
+**The pattern, stated plainly because it is the finding.** The layout reasoning
+was sound each round; the verification was not. Each time, the evidence that a
+fix had not landed was sitting in the numbers — an overlap identical to fifteen
+digits, a figure height unchanged at 400 — and each time a new hypothesis was
+reached for instead of reading it.
+
+### PV-154 — a warning about the machine failed a gate about the toolbox
+
+`MATLAB:graphics:HardwareUnavailable`, once. It is raised by MATLAB, not by
+geoMap, and it is **non-deterministic**: present in CI run 235, absent in run
+234, on rendering code that had not changed between them.
+
+Registering it in `FILTERS.md` was rejected — `VALIDATION_GUIDE` Part 5's
+single-permitted-identifier rule exists precisely so that no allow-list has to
+be maintained, and adding one to accommodate an environment fact would corrode
+the rule for every future identifier. Instead the runner turns it off for the
+duration with a cleanup-based restore and **reports the renderer in its header**
+(D-029). The fact is not hidden; it is promoted from a once-per-session warning
+to a measured line on every run.
+
+### What only CI could see
+
+Both defects were invisible on the bridge and neither was a test failure in the
+usual sense: PV-154 was a gate condition with **519 + 0 + 16 and zero
+failures**. Six of the seven green-gate conditions are not assertions, and this
+session two of them — the figure census and the warning inventory — caught
+things no assertion was looking at.
+
+### Binding items a later stage could be wrong for not reading
+
+1. **An unchanged measurement means the repair did not land.** Read it before
+   forming a new hypothesis.
+2. **A guard that reads a value another step has already clamped, defaulted or
+   normalised cannot fire.** Pass the pre-clamp value.
+3. **`drawnow limitrate` is not a settle.** It is licensed to skip.
+4. **An axes whose immediate `Parent` is not a figure is inside a layout that
+   owns its geometry.** Do not set its `Position`.
+5. Next action, as a command: `rungeoMapTests("all")` after merge, predicting
+   535.

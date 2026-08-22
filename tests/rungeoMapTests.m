@@ -81,6 +81,25 @@ addpath(root, fullfile(root, 'tests'), fullfile(root, 'tools'), ...
 fprintf('\n=============================================================\n');
 fprintf(' geoMap v2 test runner   %s\n', string(datetime("now")));
 fprintf(' machine: %s\n', geoMapMachineTag());
+
+% THE RENDERER IS A PROPERTY OF THE MACHINE, SO THE RUNNER REPORTS IT
+% AND DOES NOT LET IT ARRIVE AS A STRAY WARNING (PV-154). A hosted
+% runner has no GPU, so the first real render raises
+% MATLAB:graphics:HardwareUnavailable - once, and non-deterministically:
+% it appeared in CI run 235 and not in 234, on rendering code that had
+% not changed between them. Gating on it makes the suite flaky about the
+% hardware rather than informative about the toolbox.
+%
+% It is turned off HERE, for the duration, with a cleanup-based restore,
+% and the fact it carried is promoted to a measured line in this header.
+% Nothing is hidden: a reader now learns the renderer on EVERY run,
+% rather than learning it from one warning on the first render of a
+% session. VALIDATION_GUIDE Part 5 gives the idiom; R3 gives the reason
+% - a diagnostic is a claim about the world, so derive it from what the
+% run actually holds.
+prevHW = warning('off', 'MATLAB:graphics:HardwareUnavailable');
+restoreHW = onCleanup(@() warning(prevHW));                     %#ok<NASGU>
+fprintf(' renderer: %s\n', rendererDescription());
 fprintf('=============================================================\n');
 
 % --- 1. Manifest, before anything runs ------------------------------
@@ -458,6 +477,23 @@ s = ternary(isAllowed, '(deliberate probe)', '<-- NEW, fails the gate');
 end
 
 % ----------------------------------------------------------------------
+function d = rendererDescription()
+%RENDERERDESCRIPTION  Hardware or software OpenGL, measured.
+%   Reported rather than assumed, and never allowed to raise: a runner
+%   that fails while describing the machine is worse than one that says
+%   it could not tell.
+try
+    info = opengl('data');
+    if isfield(info, 'Software') && info.Software
+        d = "software OpenGL (no hardware acceleration on this machine)";
+    else
+        d = "hardware OpenGL";
+    end
+catch
+    d = "renderer could not be determined";
+end
+end
+
 function ids = readFilterRegistry(file)
 %READFILTERREGISTRY  Reason ids permitted by tests/FILTERS.md.
 %   The registry is the allow-list, and it is read rather than mirrored

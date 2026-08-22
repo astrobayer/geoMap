@@ -42,6 +42,8 @@
 | V11 | Every speed ratio in the 518-point run still carries the **PREDICTED** stamp. V5 discharged the machine *baseline*; the budgets were never rebaselined against it, so each is ~3× wider than the measurement now supports. | Predictions transferred from the mirror were never replaced once the measurements existed. | One round reading the recorded per-repeat bands and rewriting each budget from them. | Low — the budgets are not wrong, they merely detect less than they could. |
 | ~~V12~~ | ~~The oracle register has no instrument~~ **DISCHARGED 22-Aug-2026 by G.0a.** `tools/oracle_sync.py` runs in CI and in `gates.sh`; it found four wrong rows on its first clean run (O2, O7, O8, O12) and its own self-test was rebuilt on an inline fixture after V15. | — | R-033. | — |
 
+| V16 | **The MATLAB MCP bridge is gone. Every verdict from 22-Aug 22:30 onward is CI-only.** Tier B: no interpreter is reachable from the authoring session, so nothing here is validated on Windows, on hardware OpenGL, with a parallel pool, or against the oracle data, the v1 tree and the full ETOPO product that only the target machine holds. | The bridge was withdrawn; not unavailability by accident, so O37's "which bridge and why" is: the MATLAB MCP server, removed deliberately, and the reason is not a fault to be repaired. | One `rungeoMapTests("all")` on the target machine when the bridge returns, naming the revisions it clears. **The board carries ◐ for every row landed in this state, never ☑** (O2, amended by O37). | **Medium**, and rising with every unrun revision — the ceiling is 15 consecutive, and it WARNS rather than blocks. |
+
 **Standing rule.** A debt is discharged only when a number exists end to end (BEST_PRACTICE §F5). "The mirror now computes it" is not discharge; "the mirror computes it, MATLAB reproduces it, and both are in `RECORDS.md`" is.
 
 ---
@@ -116,7 +118,7 @@ Stages B and D are delivered in checkpoints — consecutive turns within one cha
 | G | G.1b | `geo.basemap` draws an image via one kind branch and an index-map carrier | ☑ **535 + 0 + 0**, bridge 22-Aug; R-034 |
 | G | G.1c | `geo.dataFolder`; `readGrid` image branch (O15); Blue Marble as a local file (O14) | ☐ **next.** D-028 settled where the imagery lives: the user provides it. Oracles fillable from `E:\DATAPOOL\Borders` — `world.topo.bathy.200401/200407` is Blue Marble itself, and the `_geo.tif` carries `ModelPixelScale`, `ModelTiepoint` and `GeoAsciiParams`, all readable by base MATLAB's `Tiff` |
 | G | PV-153 | `geo.colorbar`'s clamp silently overrode its own clearance | ☑ **535 + 0 + 0** bridge; five rounds, see R-035 |
-| G | PV-154 | `MATLAB:graphics:HardwareUnavailable` failed the warning gate | ☑ D-029; renderer now reported, not warned |
+| G | PV-154 | `MATLAB:graphics:HardwareUnavailable` failed the warning gate | ◐ **CI-only from here (V16).** D-029 reports the renderer; the identifier survived because `lastwarn` records a DISABLED warning, so the plugin now asks the warning state. Green on CI is the verdict; the MATLAB tier is owed |
 
 **The planned checkpoint names did not survive contact, and the delivered ones are what is recorded above.** Stage D was planned as three checkpoints and ran as seven; Stage E as one and ran as seven. That is not drift to be tidied away — a checkpoint was cut whenever a confirming run was owed, which is the rule working.
 

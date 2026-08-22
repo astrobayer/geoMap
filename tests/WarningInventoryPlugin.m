@@ -19,6 +19,15 @@ classdef WarningInventoryPlugin < matlab.unittest.plugins.TestRunnerPlugin
 %     regardless of ordering. It is NOT adequate for counting warnings, and
 %     no count from it should be quoted.
 %
+%     LASTWARN IS SET EVEN FOR A DISABLED WARNING, so an identifier that
+%     was deliberately turned off would otherwise be reported as a leak.
+%     This plugin therefore asks the warning STATE before recording, and
+%     skips anything already off. Consequence worth knowing: an identifier
+%     disabled globally by a careless earlier session becomes invisible
+%     here. That is the same exposure every warning-state-dependent check
+%     has, and VALIDATION_GUIDE Part 5's rule about state-changing REPL
+%     experiments is what guards it.
+%
 %   EXAMPLE
 %     runner.addPlugin(WarningInventoryPlugin());
 %
@@ -36,6 +45,31 @@ classdef WarningInventoryPlugin < matlab.unittest.plugins.TestRunnerPlugin
             lastwarn('');
             runTest@matlab.unittest.plugins.TestRunnerPlugin(plugin, pluginData);
             [~, id] = lastwarn();
+
+            % AN IDENTIFIER SOMEBODY DELIBERATELY TURNED OFF IS NOT A LEAK.
+            % LASTWARN is set even for a DISABLED warning: turning an
+            % identifier off suppresses its DISPLAY, not its record. That
+            % is not a guess - CI run 237 captured
+            % MATLAB:graphics:HardwareUnavailable in this inventory while
+            % the same log contains no printed warning anywhere, because
+            % RUNGEOMAPTESTS had disabled it (D-029). Suppression and a
+            % lastwarn-based capture do not compose, and the capture won.
+            %
+            % Asking the warning STATE keeps the no-allow-list property
+            % that makes this gate worth having. The decision to excuse an
+            % identifier still lives in exactly one place - the code that
+            % disabled it, next to its reason - rather than in a list here
+            % that would drift from the reasons behind it. It also makes
+            % GEOMAPTESTCASE.SUPPRESSWARNING mean what its name says: a
+            % test that documents and disables a warning it provokes is no
+            % longer reported as having leaked one.
+            if ~isempty(id)
+                state = warning('query', id);
+                if strcmp(state.state, 'off')
+                    id = '';
+                end
+            end
+
             if ~isempty(id)
                 key = matlab.lang.makeValidName(id);
                 if isfield(plugin.Inventory, key)

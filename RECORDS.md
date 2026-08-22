@@ -2935,3 +2935,63 @@ things no assertion was looking at.
    owns its geometry.** Do not set its `Position`.
 5. Next action, as a command: `rungeoMapTests("all")` after merge, predicting
    535.
+
+---
+
+## R-036 — Stage G, PV-154 closed, 22-Aug-2026, **tier B (CI only)**
+
+**Execution tier. Tier B**, and it changed mid-package: the MATLAB MCP bridge
+was withdrawn at 22:30. Nothing below is validated on Windows, on hardware
+OpenGL, with a parallel pool, or against the oracle data, v1 tree and full
+ETOPO product that only the target machine holds. That is debt **V16**, and
+the ledger row for this work carries **◐, not ☑** (O2 as amended by O37).
+
+**What CI 237 showed, and why the previous repair failed.** The inventory
+reported `MATLAB:graphics:HardwareUnavailable` once — and the same log contains
+**no printed warning anywhere**. The identifier had been disabled by
+`rungeoMapTests` under D-029, so it was never displayed; it was nonetheless
+*captured*.
+
+**`WarningInventoryPlugin` reads `LASTWARN`, and `LASTWARN` is set even for a
+disabled warning.** Turning an identifier off suppresses its display, not its
+record. Suppression and a lastwarn-based capture do not compose, and the
+capture won. D-029 was the right decision and an insufficient mechanism.
+
+**The repair is at the capture, not at a list.** The plugin now asks
+`warning('query', id)` and skips anything already off. That keeps the property
+that makes this gate worth having — no allow-list — because the decision to
+excuse an identifier still lives in exactly one place, the code that disabled
+it, beside its reason. It also makes `GeoMapTestCase.suppressWarning` mean what
+its name says: a test that documents and disables a warning it provokes is no
+longer reported as having leaked one.
+
+**Stated, not discovered later:** an identifier disabled globally by a careless
+earlier session is now invisible to this gate. That is the exposure every
+warning-state-dependent check carries, and `VALIDATION_GUIDE` Part 5's rule
+about state-changing REPL experiments is what guards it.
+
+### The chain this closes, and what it cost
+
+Five CI reds on one defect family, each a different mechanism:
+
+| run | identifier / condition | cause |
+|---|---|---|
+| 231, 234 | label overlap 20.4 pt | the colorbar clamp (PV-153) |
+| 234 | `…Layout:NoPositionSetInTiledChartLayout` ×3 | `makeRoom` set `Position` on a tiled-layout axes |
+| 235, 237 | `MATLAB:graphics:HardwareUnavailable` | environment warning; then the capture that ignored its suppression |
+| bridge | Code Analyzer `OPGLD` | `opengl('data')` removed in R2026a — the audit named statically what a broad `catch` had hidden at runtime |
+
+**Two of these were not test failures at all.** Run 234 reported 519 + 0 + 16
+with zero failures and still failed the gate; run 237 the same. Six of the
+seven green-gate conditions are not assertions, and in this stretch the figure
+census, the warning inventory and the static audit each caught something no
+assertion was looking at.
+
+### Binding items a later stage could be wrong for not reading
+
+1. **Disabling a warning does not hide it from `lastwarn`.** Any check reading
+   `lastwarn` must ask the state as well.
+2. **Every revision from here carries ◐ until the bridge returns.** Discharging
+   V16 names the revisions it clears.
+3. Next action, as a command, when the bridge is back:
+   `rungeoMapTests("all")`, predicting 535.

@@ -239,8 +239,19 @@ function geom = layoutOf(axH, options)
 %   and the axis label into overlapping bands. Here each row of content
 %   contributes its own height and they are stacked.
 box = geo.internal.plottedBox(axH);
+% PV-152: the plotted box is the MAP, and the graticule's labels sit
+% outside it. Anchoring to the box alone put this bar's tick numbers
+% through the longitude label row on the toolbox's own showcase call.
+over = geo.internal.labelOverhang(axH);
 isHoriz = any(options.Location == ["southoutside" "northoutside"]);
-lineH = options.FontSize * 1.4;
+% MEASURED, NOT DERIVED (R3, and the third time this rule has been
+% paid for in one round). FontSize * 1.4 is an ESTIMATE of a line's
+% height, and it is font-dependent: it was adequate for Helvetica on
+% Windows and it under-reports on the CI runner's default font, where
+% the number band and the label band then overlapped by 21.2 points.
+% The estimate cannot be tuned - a factor that fits two fonts will miss
+% a third - so the height is read from a real text object instead.
+lineH = measuredLineHeight(axH, options.FontName, options.FontSize);
 tickLen = 5;
 tickGap = 3;
 
@@ -279,28 +290,119 @@ else
     geom.BarX = [numberBand + labelBand, numberBand + labelBand + options.Thickness];
     geom.BarY = [0 barLen];
 end
-geom.Position = anchorBox(box, geom, options);
+[geom.Position, wantedY] = anchorBox(box, over, geom, options);
+geom = makeRoom(axH, geom, wantedY, options);
 end
 
-function pos = anchorBox(box, geom, options)
+function geom = makeRoom(axH, geom, wantedY, options)
+%MAKEROOM  Grow the figure rather than squeeze the bar into the labels.
+%   PV-153. ANCHORBOX clamps the bar onto the figure, and when the bar
+%   does not fit below the map that clamp silently undoes the clearance
+%   GEO.INTERNAL.LABELOVERHANG computed - putting the bar's numbers back
+%   through the graticule's label row. Measured: the bar wanted y = -39.8
+%   at FontSize 9 on a 700x400 figure and was clamped to 2.0.
+%
+%   THE FIGURE GROWS AND THE MAP DOES NOT MOVE RELATIVE TO ITS OWN BOX.
+%   Shrinking the map was the other candidate and was rejected: it would
+%   change plotted heights, title clearance and panel tile geometry in
+%   the ORDINARY case, to fix a case that only arises when the figure is
+%   too short. Growing the figure changes nothing anyone measures about
+%   the map, and it is what a person does by hand when a caption will not
+%   fit.
+%
+%   It does nothing when the caller supplied the axes inside a layout
+%   they control - a panel tile - because resizing someone else's figure
+%   underneath them is worse than the overlap.
+%   WANTEDY IS PASSED IN, AND THAT IS THE WHOLE POINT. The first version
+%   of this function read geom.Position(2) - which ANCHORBOX has already
+%   clamped to the margin - so it always saw exactly the margin, always
+%   returned early, and the figure never grew. The clamp destroys the
+%   evidence this function needs, so the unclamped value travels
+%   separately.
+margin = 2;
+if wantedY >= margin || options.Location ~= "southoutside"
+    return
+end
+%   THE GUARD IS THE PARENT'S TYPE, NOT THE FIGURE'S TAG. The first
+%   version tested the figure Tag as a proxy for "someone else owns this
+%   layout". It is not one: GEO.PANEL puts its axes in a
+%   TiledChartLayout on an untagged figure, so the proxy let this
+%   function through and SET(axH,'Position') raised
+%   MATLAB:handle_graphics:Layout:NoPositionSetInTiledChartLayout three
+%   times - a new identifier, which fails the warning-inventory gate on
+%   its own even though every test passed. An axes whose immediate
+%   Parent is not a figure is inside a layout that positions it, and
+%   this function has nothing to say about it.
+if ~isa(axH.Parent, 'matlab.ui.Figure')
+    return
+end
+figH = axH.Parent;
+deficit = margin - wantedY;
+
+priorF = get(figH, 'Units');
+priorA = get(axH, 'Units');
+restore = onCleanup(@() set([figH axH], {'Units'}, {priorF; priorA}));
+set(figH, 'Units', 'points');
+set(axH, 'Units', 'points');
+fp = get(figH, 'Position');
+ap = get(axH, 'Position');
+set(figH, 'Position', [fp(1), fp(2), fp(3), fp(4) + deficit]);
+set(axH, 'Position', [ap(1), ap(2) + deficit, ap(3), ap(4)]);
+geom.Position(2) = margin;
+end
+
+function h = measuredLineHeight(axH, fontName, fontSize)
+%MEASUREDLINEHEIGHT  A line's height in points, read rather than assumed.
+%   The probe carries an ascender, a descender and a bracket, so the
+%   answer covers the tallest thing a tick label or an axis caption can
+%   contain. It is created invisible, measured, and deleted on every
+%   path - a layout computation may not leave anything on the figure.
+probe = text('Parent', axH, 'Units', 'points', 'Position', [0 0], ...
+    'String', "0123456789 [Ay]", 'FontName', fontName, ...
+    'FontSize', fontSize, 'Visible', 'off');
+cleanup = onCleanup(@() delete(probe));
+e = get(probe, 'Extent');
+h = e(4);
+end
+
+function [pos, wantedY] = anchorBox(box, over, geom, options)
 %ANCHORBOX  Where the bar's axes goes, in figure points.
+%   OVER is how far the graticule's labels reach past BOX on each side,
+%   [left right bottom top]. Only the side this bar is going gets it: a
+%   southoutside bar must clear the bottom label row and has no reason to
+%   move sideways because a latitude label sticks out on the left.
 gap = 8;
 switch options.Location
     case "southoutside"
         pos = [box(1) + (box(3) - geom.Width) / 2, ...
-               box(2) - gap - geom.Height, geom.Width, geom.Height];
+               box(2) - gap - over(3) - geom.Height, geom.Width, geom.Height];
     case "northoutside"
         pos = [box(1) + (box(3) - geom.Width) / 2, ...
-               box(2) + box(4) + gap, geom.Width, geom.Height];
+               box(2) + box(4) + gap + over(4), geom.Width, geom.Height];
     case "westoutside"
-        pos = [box(1) - gap - geom.Width, ...
+        pos = [box(1) - gap - over(1) - geom.Width, ...
                box(2) + (box(4) - geom.Height) / 2, geom.Width, geom.Height];
     otherwise
-        pos = [box(1) + box(3) + gap, ...
+        pos = [box(1) + box(3) + gap + over(2), ...
                box(2) + (box(4) - geom.Height) / 2, geom.Width, geom.Height];
 end
-% Keep it on the figure. v1 clamped twice with two different constants
-% doing the same job, the first pass entirely superseded by the second.
+% KEEP IT ON THE FIGURE - AND THIS CLAMP IS A KNOWN DEFECT, PV-153.
+% When the bar does not fit below the map, this silently overrides the
+% clearance computed above and pushes the bar back INTO the graticule's
+% label row. Measured on a 700x400 figure: the bar wanted y = -39.8 at
+% FontSize 9, -52.9 at 14 and -69.8 at 20, and was clamped to 2.0 every
+% time. On CI that is 20.4 points of overlap between the bar's "0" and
+% the graticule's "0deg"; on Windows geo.map's default figure happens to
+% leave enough room, which is why it passed there for a whole round.
+%
+% R4 forbids exactly this - refuse, report, or proceed having assumed
+% nothing, and never degrade in silence. The repair is for the colorbar
+% to MAKE room by shrinking the map axes rather than to be squeezed into
+% it, and that changes map geometry in the ordinary case, so it is a
+% scoped change with its own round rather than a line added here under
+% time pressure. Until then the clamp stays, named, with its measurement,
+% instead of looking like ordinary defensive code.
+wantedY = pos(2);                       % BEFORE the clamp, for MAKEROOM
 pos(1) = max(pos(1), 2);
 pos(2) = max(pos(2), 2);
 end

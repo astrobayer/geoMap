@@ -323,10 +323,20 @@ margin = 2;
 if wantedY >= margin || options.Location ~= "southoutside"
     return
 end
-figH = ancestor(axH, 'figure');
-if isempty(figH) || ~strcmp(get(figH, 'Tag'), '')
-    return                              % a tagged figure belongs to a front
+%   THE GUARD IS THE PARENT'S TYPE, NOT THE FIGURE'S TAG. The first
+%   version tested the figure Tag as a proxy for "someone else owns this
+%   layout". It is not one: GEO.PANEL puts its axes in a
+%   TiledChartLayout on an untagged figure, so the proxy let this
+%   function through and SET(axH,'Position') raised
+%   MATLAB:handle_graphics:Layout:NoPositionSetInTiledChartLayout three
+%   times - a new identifier, which fails the warning-inventory gate on
+%   its own even though every test passed. An axes whose immediate
+%   Parent is not a figure is inside a layout that positions it, and
+%   this function has nothing to say about it.
+if ~isa(axH.Parent, 'matlab.ui.Figure')
+    return
 end
+figH = axH.Parent;
 deficit = margin - wantedY;
 
 priorF = get(figH, 'Units');

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>geo.dataFolder - geoMap</title>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<nav><a href="index.html">geoMap</a></nav>
+<h1>geo.dataFolder</h1>
+<p class="h1line">The one place this toolbox looks for data.</p>
+<h2>Syntax</h2>
+<pre class="syntax">     FOLDER = GEO.DATAFOLDER()
+     FOLDER = GEO.DATAFOLDER(Set = PATH)
+     FOLDER = GEO.DATAFOLDER(Reset = true)
+</pre>
+<h2>Description</h2>
+<p>Reports, sets or clears the folder holding the data files geoMap reads: topography, coastlines, borders, imagery. **The repository carries none of it and geoMap fetches none of it** (D-028); the user provides the files and tells the toolbox where they are, once.</p>
+<p>WHY THIS IS ONE FUNCTION AND WHY THAT MATTERS MORE THAN IT LOOKS. `CODING_GUIDE` Part 9 is a worked example of this exact function going wrong in a sibling project. The location lived in two private helpers, each composing `&lt;root&gt;/data` from its own file path. Neither could be moved, setting one surprised the other, and a user who put their data on an external drive got seven tests reporting as unexpected filters. The first repair deleted the two helpers that WROTE the location and missed seven that READ it - including an installer branch that would have fetched 700 MB back into the toolbox tree for a user who had just moved their data away.</p>
+<p>Two conclusions are taken from that here rather than rediscovered: a sweep enumerates consumers by DATA FLOW and not by literal text, and **nothing composes a data path from its own MFILENAME**.</p>
+<p>THERE IS NO DEFAULT, AND THAT IS DELIBERATE. A default pointing inside the toolbox tree is what turned that sibling's defect from a surprise into a 700 MB one. An unconfigured toolbox therefore REFUSES with a named identifier that says how to configure it, rather than guessing a location and reading the wrong files or writing into its own installation (R4: refuse, report, or proceed having assumed nothing).</p>
+<p>WHY THE QUERY RAISES INSTEAD OF RETURNING A FLAG. `CODING_GUIDE` R4 forbids a returned status: it is useful only if the caller checks it, and in practice nobody does. A caller that genuinely wants to know without failing writes the try/catch, which is visible at the call site.</p>
+
+
+<h2>Options</h2>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>Set</code></td><td>(1,1) string</td><td>Configure the folder. It must exist: a path accepted now and missing later is the failure this validation exists to prevent.</td></tr>
+<tr><td><code>Reset</code></td><td>(1,1) logical</td><td>Clear the setting. Returns &quot;&quot;.</td></tr></table>
+<h2>Outputs</h2>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>folder</code></td><td>(1,1) string</td><td>The configured folder. After Reset, &quot;&quot;.</td></tr></table>
+<h2>Accuracy</h2>
+<div class="accuracy"><p>Not applicable: no numerical claim. The behavioural claim - that what is set is what comes back, on a later call and a later session - is asserted in TestC1_io under `metamorphic`.</p>
+</div>
+<h2>Errors</h2>
+<dl class="errors"><dt><code>geo:dataFolder:NotConfigured</code></dt><dd>queried before a folder was set. The message names the call that fixes it.</dd>
+<dt><code>geo:dataFolder:NotAFolder</code></dt><dd>Set was given a path that is not an existing folder.</dd>
+<dt><code>geo:dataFolder:BothGiven</code></dt><dd>Set and Reset in one call, which is two intentions and no way to order them.</dd></dl>
+<h2>Example</h2>
+<pre class="example">geo.dataFolder(Set = <span class="str">&quot;E:\DATAPOOL&quot;</span>);
+geo.dataFolder()</pre>
+<h2>Limitations</h2>
+<p>The setting is per user and per MATLAB installation, stored with SETPREF. It does not travel with a script, so a figure that depends on it is reproducible only on a machine where it has been set - the price of not carrying data in the repository.</p>
+<p>It checks that the folder EXISTS, never what is in it. A folder that is right today and empty tomorrow is a reader's problem to report, with the name of the file it wanted.</p>
+
+<h2>See also</h2>
+<p><a href="geo_readGrid.html"><code>geo.readGrid</code></a>, <a href="geo_readCoastline.html"><code>geo.readCoastline</code></a>, <a href="geo_cache.html"><code>geo.cache</code></a></p>
+<footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
+</body></html>
+<!-- helpsha256: 50b0f78dc66e635e5f918bfcc9e00c70398d9821ca7efeb184668d02c59a545d -->

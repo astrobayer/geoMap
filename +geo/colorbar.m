@@ -290,11 +290,11 @@ else
     geom.BarX = [numberBand + labelBand, numberBand + labelBand + options.Thickness];
     geom.BarY = [0 barLen];
 end
-geom.Position = anchorBox(box, over, geom, options);
-geom = makeRoom(axH, geom, options);
+[geom.Position, wantedY] = anchorBox(box, over, geom, options);
+geom = makeRoom(axH, geom, wantedY, options);
 end
 
-function geom = makeRoom(axH, geom, options)
+function geom = makeRoom(axH, geom, wantedY, options)
 %MAKEROOM  Grow the figure rather than squeeze the bar into the labels.
 %   PV-153. ANCHORBOX clamps the bar onto the figure, and when the bar
 %   does not fit below the map that clamp silently undoes the clearance
@@ -313,15 +313,21 @@ function geom = makeRoom(axH, geom, options)
 %   It does nothing when the caller supplied the axes inside a layout
 %   they control - a panel tile - because resizing someone else's figure
 %   underneath them is worse than the overlap.
+%   WANTEDY IS PASSED IN, AND THAT IS THE WHOLE POINT. The first version
+%   of this function read geom.Position(2) - which ANCHORBOX has already
+%   clamped to the margin - so it always saw exactly the margin, always
+%   returned early, and the figure never grew. The clamp destroys the
+%   evidence this function needs, so the unclamped value travels
+%   separately.
 margin = 2;
-if geom.Position(2) >= margin || options.Location ~= "southoutside"
+if wantedY >= margin || options.Location ~= "southoutside"
     return
 end
 figH = ancestor(axH, 'figure');
 if isempty(figH) || ~strcmp(get(figH, 'Tag'), '')
     return                              % a tagged figure belongs to a front
 end
-deficit = margin - geom.Position(2);
+deficit = margin - wantedY;
 
 priorF = get(figH, 'Units');
 priorA = get(axH, 'Units');
@@ -332,7 +338,7 @@ fp = get(figH, 'Position');
 ap = get(axH, 'Position');
 set(figH, 'Position', [fp(1), fp(2), fp(3), fp(4) + deficit]);
 set(axH, 'Position', [ap(1), ap(2) + deficit, ap(3), ap(4)]);
-geom.Position(2) = geom.Position(2) + deficit;
+geom.Position(2) = margin;
 end
 
 function h = measuredLineHeight(axH, fontName, fontSize)
@@ -349,7 +355,7 @@ e = get(probe, 'Extent');
 h = e(4);
 end
 
-function pos = anchorBox(box, over, geom, options)
+function [pos, wantedY] = anchorBox(box, over, geom, options)
 %ANCHORBOX  Where the bar's axes goes, in figure points.
 %   OVER is how far the graticule's labels reach past BOX on each side,
 %   [left right bottom top]. Only the side this bar is going gets it: a
@@ -386,6 +392,7 @@ end
 % scoped change with its own round rather than a line added here under
 % time pressure. Until then the clamp stays, named, with its measurement,
 % instead of looking like ordinary defensive code.
+wantedY = pos(2);                       % BEFORE the clamp, for MAKEROOM
 pos(1) = max(pos(1), 2);
 pos(2) = max(pos(2), 2);
 end

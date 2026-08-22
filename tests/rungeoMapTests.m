@@ -482,15 +482,29 @@ function d = rendererDescription()
 %   Reported rather than assumed, and never allowed to raise: a runner
 %   that fails while describing the machine is worse than one that says
 %   it could not tell.
+%   RENDERERINFO, NOT OPENGL('DATA'). The first version called
+%   opengl('data'), which was REMOVED in R2026a - and the broad catch
+%   below swallowed the error and printed "could not be determined",
+%   which reads like a machine that would not answer rather than a call
+%   that no longer exists. The static audit named it (OPGLD) where the
+%   runtime had hidden it, which is the argument for a check that reads
+%   sources and not only results.
+%
+%   The probe figure is deleted immediately rather than on cleanup: the
+%   figure census measures a delta per test method, so a figure living
+%   across the run would count as zero and still be wrong.
+d = "renderer could not be determined";
+probe = [];
 try
-    info = opengl('data');
-    if isfield(info, 'Software') && info.Software
-        d = "software OpenGL (no hardware acceleration on this machine)";
-    else
-        d = "hardware OpenGL";
-    end
+    probe = figure('Visible', 'off');
+    info = rendererinfo(axes('Parent', probe));
+    d = string(info.GraphicsRenderer);
 catch
-    d = "renderer could not be determined";
+    % Left as the default. A runner must not fail while describing the
+    % machine it is about to measure.
+end
+if ~isempty(probe) && isgraphics(probe)
+    delete(probe);
 end
 end
 

@@ -116,6 +116,8 @@ Stages B and D are delivered in checkpoints — consecutive turns within one cha
 | G | G.0b | PV-152 repaired at both causes; `verifyNoTextOverlap`; `geo.internal.textRects`, `labelOverhang` | ☑ **521 + 0 + 0**, worst overlap now **0 pt** against a 0.5 bound, bridge 22-Aug; R-033 |
 | G | G.1a | `geo.imageGrid` — the RGB kind, all seven categories | ☑ **532 + 0 + 0**, bridge 22-Aug; R-034 |
 | G | G.1b | `geo.basemap` draws an image via one kind branch and an index-map carrier | ☑ **535 + 0 + 0**, bridge 22-Aug; R-034 |
+| G | G.6 | Borders element; land/ocean fill; cylindrical equal-area; general legend | ☐ **not scheduled** — 10.11, and gated on the figure survey rather than on a feature list |
+| G | G.1c(i) | `geo.dataFolder` — the one data location, no default, refuses when unset | ◐ **CI-only (V16).** Predicted 541 |
 | G | G.1c | `geo.dataFolder`; `readGrid` image branch (O15); Blue Marble as a local file (O14) | ☐ **next.** D-028 settled where the imagery lives: the user provides it. Oracles fillable from `E:\DATAPOOL\Borders` — `world.topo.bathy.200401/200407` is Blue Marble itself, and the `_geo.tif` carries `ModelPixelScale`, `ModelTiepoint` and `GeoAsciiParams`, all readable by base MATLAB's `Tiff` |
 | G | PV-153 | `geo.colorbar`'s clamp silently overrode its own clearance | ☑ **535 + 0 + 0** bridge; five rounds, see R-035 |
 | G | PV-154 | `MATLAB:graphics:HardwareUnavailable` failed the warning gate | ◐ **CI-only from here (V16).** D-029 reports the renderer; the identifier survived because `lastwarn` records a DISABLED warning, so the plugin now asks the warning state. Green on CI is the verdict; the MATLAB tier is owed |
@@ -1340,6 +1342,24 @@ Three rows of Part 3 were wrong at 2.0.516, and two were wrong in the direction 
 
 ### 10.3 The gap against GMT, and which gaps this project should care about
 
+> **THIS TABLE IS PROVISIONAL IN WRITING, AND THE FEATURE-PARITY FRAMING IS
+> WITHDRAWN (23-Aug-2026).** It is a *reading*, not a measurement — the same
+> weakness V4 once carried for the v1 defect list — and it has already
+> misfired twice. D-025 caught the first: spherical filtering was put at the
+> head of the queue as "the domain's real gap" when `shSeries` had shipped it
+> in the spectral domain all along. The second was caught before it was
+> written down: Lambert azimuthal equal-area was about to be named as a
+> missing projection, and `lambert` is one of the sixteen.
+>
+> **Parity with GMT is not a goal.** GMT is a complete cartographic system
+> with thirty years of accretion; geoMap is a focused visualisation layer for
+> one group's work. "Which module is missing" generates a roadmap nobody
+> executes. The question that earns an answer is **"which figure can I not
+> make?"** — and it is answered by trying real figures, not by reading a
+> feature list. Until that survey exists (10.11), no row below is scope.
+
+
+
 The Generic Mapping Tools is the reference implementation of this domain and has been for thirty years. Comparing feature lists wholesale would produce a roadmap nobody executes, so the table below is scored by **what a GRACE-like gravimetry workflow actually needs**, which is this toolbox's stated purpose. A GMT capability that is genuinely irrelevant here is listed and dismissed, because an unstated dismissal is indistinguishable from an oversight.
 
 | GMT capability | geoMap v2.0 | Verdict for this project |
@@ -1424,6 +1444,33 @@ A real GRACE field drawn through `geo.map` on Robinson, with graticule, frame, c
 Two distinct causes. The graticule's own labels collide with each other where the ±90 parallel meets the ±180 meridian on a projection whose parallels converge; and **the colorbar and its tick labels are placed without reference to the graticule's label row at all**. `geo.internal.avoidRectCollisions` exists, is tested in every category, and is applied *within* an element — it never sees the other elements' text.
 
 **518 green points did not see this, and the reason is instructive.** Every graphics assertion in the suite measures one element against its own claim: the tick sits at its exact fraction, the label anchor unprojects to its own longitude, the title clears the map by the fraction asked for. **Not one assertion compares two elements' output to each other**, which is the one thing a finished map is. The check that found it is fifteen lines and belongs in the suite: *no two text objects in a completed front may overlap*. That is package **G.0**'s second deliverable — it is an instrument, and instruments ship first.
+
+### 10.11 The gaps that survive scrutiny, and the survey that should replace guessing
+
+**The survey, and it is the actual deliverable.** Five to ten figures that
+Matthias needs in practice — from a recent paper, a proposal, a thesis
+chapter — attempted in geoMap. Each one either renders or names one missing
+capability with a real use behind it. That is an afternoon of the only
+domain expert's time, and it converts 10.3 from speculation into evidence.
+**Nothing in the list below is scheduled until the survey either confirms it
+or is explicitly skipped.**
+
+**What survives scrutiny anyway**, each with the reason it is not just a
+feature name:
+
+| Gap | Why it stands | Confidence |
+|---|---|---|
+| **Political and administrative borders** | `+geo` has `coastline` and `rivers` and **no boundary element at all**. The tell is the data: `E:\DATAPOOL\Borders` is *named* Borders and holds shapefiles, and the Natural Earth shapefile reader already exists. GMT does it with one `pscoast` flag | **High** |
+| **Filled land and ocean** | `geo.coastline` is lines only *by design* — its help says filled land is `geo.overlayPolygons`' job. So it is possible and is not a flag, where GMT has `-G`/`-S`. A usability gap, not a capability gap, and common figures need it | **High** |
+| **Cylindrical equal-area** | The one projection absence worth defending: **EASE-Grid 2.0 global (EPSG:6933) is exactly this**, and NSIDC products adjacent to this domain use it. Eckert IV/VI would follow if asked; Van der Grinten and Miller would not | Medium |
+| **Vector fields and error ellipses** | Already **G.4b**. `shCoefficients.deformation` supplies the field, so this is drawing, not analysis | Medium |
+| **A general legend** | Only a points legend exists | Medium |
+
+**Checked and deliberately NOT scheduled**, recorded so a later session does
+not re-raise them as oversights: **contour labelling already exists**
+(`Labels`, `LabelSpacing` in `geo.overlayContours`); and **`grdview`-style 3D
+perspective** hides data behind terrain, which is the opposite of what a
+toolbox for quantitative reading is for.
 
 ### 10.5 Performance: what was measured, and what is worth doing
 

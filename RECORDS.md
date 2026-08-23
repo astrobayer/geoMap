@@ -3174,6 +3174,28 @@ session showed it was not.
    variable.** `clear classes` between arms is not neutral — it is a
    treatment applied to one arm.
 
+**The export failures are the same story.** `theFigureIsHandedBackUnchanged`
+was checked the same way, in one warm session, swapping only `colorbar.m` and
+`graticule.m`:
+
+| tree | warm | result |
+|---|---|---|
+| branch | yes | fails |
+| `main` | yes | fails, **same numbers to the digit** — axes Position back at `[2.88 9.58 15.24 10.53]` where it had been `[3.09 10.39 14.82 8.93]` |
+
+So **all three remaining failures are pre-existing on `main` and warm-session
+dependent.** None belongs to this branch. My original reading — that setting
+the data folder had exposed latent defects — was the right *shape* and the
+wrong *variable*: it is session warmth, and the data folder had nothing to do
+with it.
+
+**Why CI never saw any of this.** Every CI run starts a fresh MATLAB. The
+warm-state latch needs a session that has already drawn several figures, which
+only a long interactive session or a repeated local run produces. That is a
+genuine hole in the two-tier argument: CI covers Linux and a clean machine,
+the bridge covers Windows and the real data — and **neither covers a warm
+session**, which is what an actual user has after an afternoon's work.
+
 **The real defect is still open and now correctly scoped:** something caches
 after the first draws and makes `geo.panel` give its first tile a different
 plotted height from the rest — 62.21 against 52.68, against a 0.02 relative

@@ -117,7 +117,8 @@ Stages B and D are delivered in checkpoints — consecutive turns within one cha
 | G | G.1a | `geo.imageGrid` — the RGB kind, all seven categories | ☑ **532 + 0 + 0**, bridge 22-Aug; R-034 |
 | G | G.1b | `geo.basemap` draws an image via one kind branch and an index-map carrier | ☑ **535 + 0 + 0**, bridge 22-Aug; R-034 |
 | G | G.6 | Borders element; land/ocean fill; cylindrical equal-area; general legend | ☐ **not scheduled** — 10.11, and gated on the figure survey rather than on a feature list |
-| G | G.1c(ii) | Data-flow sweep; `DataRoot` via `geo.dataFolder`; runner reports the folder | ◐ **NOT GREEN.** PV-155 fixed; PV-157 open and non-deterministic; R-038 |
+| G | G.1c(ii) | Data-flow sweep; `DataRoot` via `geo.dataFolder`; runner reports the folder | ◐ PV-155 fixed. **PV-157 is PRE-EXISTING on `main`** (6 of 6 in a warm session there), so it does not belong to this branch; R-038 |
+| G | PV-157 | `geo.panel`'s first tile gets a different plotted height once the session is warm — 62.21 vs 52.68, bound 0.02 | ☐ **own round.** Deterministic given warmth, latches after the first few draws, present on `main` |
 | G | G.1c(i) | `geo.dataFolder` — the one data location, no default, refuses when unset | ☑ **541 + 0 + 0** bridge and CI **525 + 0 + 16**, 23-Aug; R-037 |
 | G | G.1c | `geo.dataFolder`; `readGrid` image branch (O15); Blue Marble as a local file (O14) | ☐ **next.** D-028 settled where the imagery lives: the user provides it. Oracles fillable from `E:\DATAPOOL\Borders` — `world.topo.bathy.200401/200407` is Blue Marble itself, and the `_geo.tif` carries `ModelPixelScale`, `ModelTiepoint` and `GeoAsciiParams`, all readable by base MATLAB's `Tiff` |
 | G | PV-153 | `geo.colorbar`'s clamp silently overrode its own clearance | ☑ **535 + 0 + 0** bridge; five rounds, see R-035 |

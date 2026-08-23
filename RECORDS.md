@@ -3147,12 +3147,38 @@ refuted the conclusion before the measurement did.
 deterministic.* A single measurement per side is evidence only when repeated
 measurements on one side agree.
 
-**Standing hypothesis, untested:** `geo.internal.textRects` calls plain
-`drawnow`, and the graticule's collision pass runs it *while `geo.panel` is
-still building tiles* — letting `TiledChartLayout` reposition mid-construction.
-That fits the shape (first tile taller, later tiles shorter) and the
-intermittency (it depends on whether a collision occurs). It is a hypothesis
-and is labelled one.
+**CORRECTION, same session — it is not flaky either, and it is not mine.**
+The hypothesis above and the "non-deterministic" label were both wrong, and
+the measurement that settled it took two calls:
+
+| tree | session state | bad runs |
+|---|---|---|
+| branch | warm | **12 of 12**, byte-identical every time |
+| branch | cold (`clear classes`) then warming | 0, 0, then bad from trial 3 |
+| **`main`'s `graticule.m` + `colorbar.m`** | **warm** | **6 of 6** |
+
+So the symptom is **deterministic given a warm session**, latching after the
+first few draws — and **`main` fails identically**. PV-157 is a pre-existing
+defect, not a regression from this branch.
+
+**My file bisect was wrong twice over.** The conclusion was wrong, and so was
+the method: I compared `main` measured *cold* against the branch measured
+*warm*, and read the difference as a property of the files. The confound was
+the session, not the code. Adding trials made it look flaky; controlling the
+session showed it was not.
+
+**The rules this earns, and the second is the one I keep paying for:**
+
+1. *Establish determinism before bisecting.*
+2. **A bisect must hold every other variable fixed, and session warmth is a
+   variable.** `clear classes` between arms is not neutral — it is a
+   treatment applied to one arm.
+
+**The real defect is still open and now correctly scoped:** something caches
+after the first draws and makes `geo.panel` give its first tile a different
+plotted height from the rest — 62.21 against 52.68, against a 0.02 relative
+bound. It belongs to `main`, it has nothing to do with G.1c, and it should be
+its own round rather than blocking this branch.
 
 ### Binding items a later stage could be wrong for not reading
 

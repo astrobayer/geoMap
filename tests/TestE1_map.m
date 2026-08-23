@@ -58,10 +58,15 @@ classdef TestE1_map < GeoMapTestCase
         end
 
         function p = axesPoints(~, ax)
-            u = ax.Units;
-            ax.Units = 'points';
-            p = ax.Position;
-            ax.Units = u;
+            %AXESPOINTS  Through the one authority (PV-157).
+            %   This helper was the EIGHTH copy of the Units-toggle read
+            %   and the one that mattered most, because
+            %   theTitleClearsTheMapByTheFractionAskedFor subtracts a
+            %   GEO.INTERNAL.PLOTTEDBOX rectangle from it at 1e-9
+            %   relative. Two readers on two units conventions made that
+            %   assertion fail at 0.0203 for a reason that had nothing
+            %   to do with titles.
+            p = geo.internal.axesRectPoints(ax);
         end
     end
 

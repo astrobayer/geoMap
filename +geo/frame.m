@@ -175,10 +175,10 @@ end
 
 function w = axesWidthPoints(axH)
 %AXESWIDTHPOINTS  Axes width in points, independent of the data limits.
-u = get(axH, 'Units');
-set(axH, 'Units', 'points');
-pos = get(axH, 'Position');
-set(axH, 'Units', u);
+%   PV-157: read WITHOUT setting Units. This runs from the layout
+%   manager on every resize, so it is exactly the place a mutating read
+%   would perturb the layout it was called by.
+pos = geo.internal.axesRectPoints(axH);
 w = pos(3);
 end
 
@@ -242,10 +242,9 @@ end
 
 function ppdu = pointsPerDataUnit(axH)
 %POINTSPERDATAUNIT  Axes width in points divided by its x range.
-u = get(axH, 'Units');
-set(axH, 'Units', 'points');
-pos = get(axH, 'Position');
-set(axH, 'Units', u);
+%   The second of two copies this file carried of one computation; both
+%   now ask GEO.INTERNAL.AXESRECTPOINTS (R1, and PV-157).
+pos = geo.internal.axesRectPoints(axH);
 xl = xlim(axH);
 ppdu = pos(3) / diff(xl);
 end

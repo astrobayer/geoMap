@@ -32,9 +32,11 @@ function box = plottedBox(axH)
 %                        correct for.
 %
 %   ACCURACY
-%     Exact arithmetic on the axes Position and its data limits. The
-%     units switch is done and undone around the read, so an axes in
-%     normalized units is returned to normalized units.
+%     Exact arithmetic on the axes rectangle and its data limits. The
+%     rectangle comes from GEO.INTERNAL.AXESRECTPOINTS, which reads it
+%     WITHOUT touching the axes; this function used to switch Units and
+%     switch them back, which is defect PV-157 and is why that authority
+%     exists. The letterboxing arithmetic below is unchanged.
 %
 %   ERRORS
 %     (none; a degenerate aspect returns the axes rectangle unchanged)
@@ -58,10 +60,13 @@ arguments
     axH (1,1) matlab.graphics.axis.Axes
 end
 
-u = get(axH, 'Units');
-set(axH, 'Units', 'points');
-pos = get(axH, 'Position');
-set(axH, 'Units', u);
+% PV-157: this used to set Units to 'points', read Position and set
+% them back. On a TILEDLAYOUT-managed axes that read is not free - it
+% flushes a pending relayout and the axes being read keeps the stale
+% rectangle, so whichever tile was measured FIRST came back a
+% different size from its siblings. One authority now, and it does
+% not touch the object it measures.
+pos = geo.internal.axesRectPoints(axH);
 
 dataAspect = diff(xlim(axH)) / diff(ylim(axH));
 boxAspect = pos(3) / pos(4);

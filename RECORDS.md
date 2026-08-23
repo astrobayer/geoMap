@@ -3266,6 +3266,34 @@ never as an outcome.** Twenty runs distinguishes 0.4 from 0.0 decisively and
 0.4 from 0.5 not at all — which is also why the `drawnow` result is reported
 as "no effect detected at n=20" rather than as "made it worse".
 
+### The mechanism, localised (same session, one BAD run inspected)
+
+`matchHeights` is **not** involved: `geo.panel` line 165 runs it only when the
+tiles are a *mix* of map and non-map, and this fixture is three maps. Nor is
+`plottedBox` wrong. The difference is in the **axes Position the tiled layout
+assigned**:
+
+| tile | Position (pt) | Position aspect | `plottedBox` |
+|---|---|---|---|
+| **1** | 116.64 x 62.2144 | **1.875** | **28.08 115.73 116.64 62.21** — fills the axes |
+| 2 | 113.4 x 52.679 | 2.153 | 162.72 97.99 **98.763** 52.679 — letterboxed |
+| 3 | 113.4 x 52.679 | 2.153 | 290.82 97.99 **98.763** 52.679 — letterboxed |
+
+All three carry `PlotBoxAspectRatio = [1.875 1 1.671]`, `PBARmode = manual`,
+`DARmode = manual`, and identical limits. Tile 1's Position aspect **exactly
+equals** its PBAR, so nothing is letterboxed away and `plottedBox` returns the
+whole axes; tiles 2 and 3 are wider than their PBAR and are letterboxed to
+`52.679 x 1.875 = 98.76` as they should be.
+
+So `plottedBox` is right in all three cases and is faithfully reporting a real
+difference. **Tile 1 simply has a different Position — wider by 3.24 pt and
+taller by 9.54 pt — than its two siblings in the same one-by-three layout.**
+It is also positioned higher (`y = 115.73` against `97.99`).
+
+That moves the question from "why does the measurement differ" to "why does
+`TiledChartLayout` give the first tile a different Position", and it rules out
+two components that had been in scope.
+
 ### What is NOT yet known
 
 The mechanism. `geo.panel` equalises tile heights from a measurement, and
@@ -3280,5 +3308,11 @@ tried.
    claim about it is a rate over N or it is not a claim.
 2. **`clear functions` does not fix it.** That was coincidence at a 40% rate.
 3. **The `drawnow` in `textRects` is not the cause** (n=20, no effect).
-4. Next action, as a command: read `geo.panel`'s tile-height equalisation, then
-   measure any change as a rate over at least 20 runs.
+4. **`matchHeights` and `plottedBox` are both exonerated.** `matchHeights`
+   does not run for an all-map panel; `plottedBox` correctly reports a real
+   Position difference. Do not re-open either.
+5. Next action: find why `TiledChartLayout` assigns the first tile a Position
+   of a different size and origin from its siblings — the axes are created and
+   configured in a loop, so the first differs from the rest in *when* its
+   aspect ratio was fixed, not in *what* was asked for. Measure any change as a
+   rate over at least 20 runs.

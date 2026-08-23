@@ -28,6 +28,47 @@ classdef TestStage0_instruments < GeoMapTestCase
     % ==================================================================
     % The ratio statistic
     % ==================================================================
+    methods (Test, TestTags = {'contract'})
+
+        function repeatRateRefusesAnEmptySelector(tc)
+            % An empty match is a TYPO, not a rate of zero. Reporting 0%
+            % for a selector that matched nothing is the most dangerous
+            % thing this function could do, because 0% is exactly the
+            % answer a hopeful reader wants.
+            tc.verifyError(@() geoMapRepeatRate("no such point anywhere", 2), ...
+                'geoMapRepeatRate:NoPointsMatched');
+        end
+
+        function itReportsRunsFailuresAndAnInterval(tc)
+            R = geoMapRepeatRate("TestStage0_instruments/", 2, Quiet = true);
+            tc.verifyEqual(string(R.Properties.VariableNames), ...
+                ["Name" "Runs" "Failures" "Rate" "CI95Low" "CI95High"]);
+            tc.verifyTrue(all(R.Runs == 2));
+            tc.verifyTrue(all(R.CI95Low <= R.Rate & R.Rate <= R.CI95High));
+        end
+    end
+
+    methods (Test, TestTags = {'precision'})
+
+        function theIntervalIsWilsonAndNotTheNormalApproximation(tc)
+            % THE FAULT INJECTION FOR THIS INSTRUMENT, and it is about
+            % the one case where the two formulae differ most. With zero
+            % failures the normal approximation collapses to [0 0] -
+            % certainty from twenty lucky runs. Wilson gives [0 0.161].
+            %
+            % Asserted through a run whose points all pass, so the zero
+            % is real rather than constructed.
+            R = geoMapRepeatRate("TestStage0_instruments/", 20, Quiet = true);
+            tc.assertTrue(all(R.Failures == 0), ...
+                "premise not built: these points must all pass");
+            tc.verifyAndRecord(max(abs(R.CI95High - 0.16113)), 1e-4, ...
+                "Wilson upper bound at 0 of 20 vs the published value", "");
+            tc.verifyGreaterThan(min(R.CI95High), 0.1, ...
+                "a zero count must NOT report a zero-width interval");
+        end
+    end
+
+
     methods (Test, TestTags = {'precision'})
 
         function recoversAConstructedRatio(tc)
@@ -491,46 +532,5 @@ for k = 1:20
     d = min(d, toc(t0));
 end
 r = max(d, eps);
-    methods (Test, TestTags = {'contract'})
-
-        function repeatRateRefusesAnEmptySelector(tc)
-            % An empty match is a TYPO, not a rate of zero. Reporting 0%
-            % for a selector that matched nothing is the most dangerous
-            % thing this function could do, because 0% is exactly the
-            % answer a hopeful reader wants.
-            tc.verifyError(@() geoMapRepeatRate("no such point anywhere", 2), ...
-                'geoMapRepeatRate:NoPointsMatched');
-        end
-
-        function itReportsRunsFailuresAndAnInterval(tc)
-            R = geoMapRepeatRate("TestStage0_instruments/", 2, Quiet = true);
-            tc.verifyEqual(string(R.Properties.VariableNames), ...
-                ["Name" "Runs" "Failures" "Rate" "CI95Low" "CI95High"]);
-            tc.verifyTrue(all(R.Runs == 2));
-            tc.verifyTrue(all(R.CI95Low <= R.Rate & R.Rate <= R.CI95High));
-        end
-    end
-
-    methods (Test, TestTags = {'precision'})
-
-        function theIntervalIsWilsonAndNotTheNormalApproximation(tc)
-            % THE FAULT INJECTION FOR THIS INSTRUMENT, and it is about
-            % the one case where the two formulae differ most. With zero
-            % failures the normal approximation collapses to [0 0] -
-            % certainty from twenty lucky runs. Wilson gives [0 0.161].
-            %
-            % Asserted through a run whose points all pass, so the zero
-            % is real rather than constructed.
-            R = geoMapRepeatRate("TestStage0_instruments/", 20, Quiet = true);
-            tc.assertTrue(all(R.Failures == 0), ...
-                "premise not built: these points must all pass");
-            tc.verifyAndRecord(max(abs(R.CI95High - 0.16113)), 1e-4, ...
-                "Wilson upper bound at 0 of 20 vs the published value", "");
-            tc.verifyGreaterThan(min(R.CI95High), 0.1, ...
-                "a zero count must NOT report a zero-width interval");
-        end
-    end
-
-
 end
 

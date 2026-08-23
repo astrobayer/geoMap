@@ -9,6 +9,23 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.557 — 2026-08-23
+
+**PV-157 closed, and it was never about panels.** `geo.panel`'s first tile got a different plotted height because of how it was **read**, not how it was drawn. Seven places in the toolbox — plus two test helpers and, decisively, a third — each carried the same four lines: save `Units`, set `'points'`, read `Position`, put `Units` back. On an axes managed by a `tiledlayout` that read is not free. It flushes a relayout the layout had pending, the axes being read keeps the **pre**-flush rectangle while its siblings get the **post**-flush one, and the difference is permanent.
+
+The experiment that settled it took two runs. Reading the tiles with `getpixelposition` diverged **0 times in 8**; reading them through the Units toggle, **7 in 12** — and reversing the read order moved the divergence to the **last** tile, **8 in 12**. The odd tile is the first one *read*, never the first one *drawn*. That is why "the layout gives the first tile a different Position" was the symptom and survived four wrong diagnoses.
+
+`geo.internal.axesRectPoints` is now the one authority, and it does not touch what it measures. Before and after, same protocol, warm session, N = 40: **9/40 → 0/40**, worst spread 0.153 → 3.5e-16.
+
+**The same defect on a figure, in `geo.export`.** `pageHeight` set `figH.Units`, read `Position` and set them back — and that round trip is not the identity. Only the *aspect* was wanted, and an aspect is unit-independent, so it reads pixels now and converts nothing.
+
+**`Position` joins the restored state, because MATLAB moves it.** Both write routes leave a figure at its outer rectangle: measured with no geoMap code involved, a bare `exportgraphics` took `[583 398 560 337.4462]` to `[583 646 576 398]` and a bare `print` to `[583 337 576 398.4462]`. Until this was put back, the *second* export of a figure sized its page from the wrong aspect — a 327 px image where the next two gave 285 — and `PaperPosition` read back changed under `PaperPositionMode = 'auto'`, which derives it from the figure.
+
+**Two findings that changed the design rather than decorating it.** MATLAB converts a *child's* units against the figure's pixel size **rounded to an integer**, while `getpixelposition` uses the unrounded value. The obvious repair was to reproduce the rounding; a sweep over 46 figure sizes found `[640.5 480.5]` → `[641 480]`, half-up in one axis and half-down in the other. The rule is not consistent, so it is deliberately **not** implemented — the difference is bounded by half a device pixel and asserted as such, with its derivation. And text extents are now read **normalized to the axes** and scaled by the axes rectangle, so no sum in the toolbox straddles the two conventions; mixing them made `theTitleClearsTheMapByTheFractionAskedFor` fail at 0.0203 against 1e-9.
+
+**The speed row is measured, not predicted.** The non-mutating read costs ~3.9× the toggle (four trials: 3.373, 4.064, 3.867, 3.917; 190–246 µs against 38–70 µs). Budget 12 against expected 3.9. Its first version said expected 1.0, budget 3, and failed at 3.147 — replaced by its first real measurement, which is what V11 asks for, not widened to pass.
+
+
 ## 2.0.544 — 2026-08-23
 
 **`geoMapRepeatRate` — V17.** Runs a selected point N times and reports the failure **rate** with its Wilson interval, rather than an outcome.

@@ -126,9 +126,15 @@ if DEPTH > 0
         "spawn N more. Point the probe at a class that does not contain " + ...
         "the probe.", selector);
 end
+% RESET BY ASSIGNMENT, NOT BY `clear`. The first version released the
+% guard with an onCleanup calling `clear geoMapRepeatRate`, which does
+% not reset a persistent in a function still on the stack: DEPTH stayed
+% at 1 and every later call in the session was refused as re-entrant.
+% Two of this file's own tests failed that way. try/catch is uglier and
+% it works, which settles it.
 DEPTH = 1;
-restoreDepth = onCleanup(@() resetDepth());
 
+try
 root = geoMapRoot();
 addpath(root, fullfile(root, 'tests'), fullfile(root, 'tools'), ...
         fullfile(root, 'records'));
@@ -185,16 +191,14 @@ if ~opts.Quiet
              '  without one invites the comparison it cannot support: at\n' ...
              '  n = %d, 0.40 and 0.50 are the same reading.\n'], n);
 end
+DEPTH = 0;
+catch err
+    DEPTH = 0;
+    rethrow(err);
+end
 end
 
 % ======================================================================
-function resetDepth()
-%RESETDEPTH  Clear the re-entrancy guard, on every exit path.
-%   A guard that survives an error would refuse every later call in the
-%   session, which is a worse failure than the one it prevents.
-clear geoMapRepeatRate
-end
-
 function [lo, hi] = wilson(k, m)
 %WILSON  Score interval, which behaves at k = 0 where the normal one does not.
 z = 1.959963984540054;                  % two-sided 95%

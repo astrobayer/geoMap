@@ -9,6 +9,16 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.544 — 2026-08-23
+
+**`geoMapRepeatRate` — V17.** Runs a selected point N times and reports the failure **rate** with its Wilson interval, rather than an outcome.
+
+It exists because PV-157 fails about 40% of the time and **both tiers run every point exactly once**, so neither can see it — CI has been green on PV-157 throughout not because it starts fresh, but because it rolled well. Worse, a once-per-point suite actively misleads: at a 40% rate two arms of one run each agree by chance about half the time, so a bisect over such a symptom is a coin toss dressed as evidence. Four consecutive wrong diagnoses of PV-157 were recorded as findings before anyone counted.
+
+**The interval is Wilson, not the normal approximation**, and that is the point rather than fastidiousness: with zero failures the normal interval collapses to `[0, 0]` and would report twenty lucky runs as proof of a zero rate. Wilson gives `[0, 0.161]`. The `precision` point asserts exactly that against the published value.
+
+**It does not judge.** No pass, no fail, no gate condition — a rate is evidence, and what rate is acceptable depends on the point. `rungeoMapTests` remains the one runner whose count is authoritative.
+
 ## 2.0.541 — 2026-08-23
 
 **G.1c(ii) — the data-flow sweep.** `TestC1_io` named `E:\DATAPOOL\Borders` in a property: one machine's drive letter written into the suite, so the oracle points could only ever run for one person. `DataRoot` now asks `geo.dataFolder()`, and a machine that has not set one **filters loudly** instead of failing on a path that was never going to exist there.

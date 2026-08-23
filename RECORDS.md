@@ -3214,3 +3214,71 @@ its own round rather than blocking this branch.
    physical quantity that merely happens to be vector-valued.
 5. Next action: `rungeoMapTests("all")` repeated **three times**, predicting
    541 each time. One green run does not close PV-157.
+
+---
+
+## R-039 — Stage G, PV-157 characterised, 23-Aug-2026, **tier A (bridge)**
+
+**Scope.** Measurement only. **No code changed.** The round set out to fix
+PV-157 and instead established what it actually is, which refuted everything
+previously written about it — including twice in this file.
+
+### What PV-157 is
+
+`geo.panel` with three map tiles gives its first tile a different plotted
+height from the other two — 62.21 pt against 52.68, a relative spread of
+**0.153266** against a 0.02 bound. It is present on `main`, unrelated to any
+recent branch.
+
+**It is INTERMITTENT, at a base rate of roughly 40–50%.**
+
+| condition | bad runs |
+|---|---|
+| baseline | **8 of 20** |
+| `drawnow` removed from `geo.internal.textRects` | **10 of 20** |
+| after `clear functions`, 8 consecutive runs | `F F T F T T F F` |
+
+### Three refutations, and the base rate is why all three happened
+
+1. **"A regression in `graticule.m`."** Refuted in R-038: bisected cold `main`
+   against warm branch.
+2. **"Deterministic given a warm session."** Refuted here. It looked
+   deterministic because 12 consecutive bad runs are unremarkable at a 40%
+   rate once a run of bad has started, and 2 consecutive good ones equally so.
+3. **"`clear functions` fixes it, so a persistent latches it."** Refuted here.
+   Two good runs after clearing looked like a cure; eight runs showed
+   `F F T F T T F F`. Clearing `geo.cache` and `geo.internal.robinson`
+   individually changed nothing.
+4. **"The `drawnow` inside `textRects` lets `TiledChartLayout` act on a
+   half-built figure."** Refuted by measurement — the strongest of the four,
+   and wrong: **0.40 baseline against 0.50 with the `drawnow` removed.**
+
+### The finding worth more than the defect
+
+**At a 40% base rate, a single-run comparison carries almost no information,
+and every wrong diagnosis above was a single-run comparison.** Two arms of one
+run each agree by chance 52% of the time and disagree 48% — so a bisect over
+this symptom is a coin toss dressed as evidence.
+
+**The rule: measure the base rate of an intermittent symptom BEFORE forming
+any hypothesis about it, and state every subsequent claim as a rate over N,
+never as an outcome.** Twenty runs distinguishes 0.4 from 0.0 decisively and
+0.4 from 0.5 not at all — which is also why the `drawnow` result is reported
+as "no effect detected at n=20" rather than as "made it worse".
+
+### What is NOT yet known
+
+The mechanism. `geo.panel` equalises tile heights from a measurement, and
+something about that measurement is timing-dependent; the `drawnow` in the
+graticule's collision pass is *not* it. The next candidate is `geo.panel`'s
+own measure-and-equalise step, which should be read before anything else is
+tried.
+
+### Binding items a later stage could be wrong for not reading
+
+1. **PV-157 is intermittent at ~40%. Never diagnose it from one run.** Any
+   claim about it is a rate over N or it is not a claim.
+2. **`clear functions` does not fix it.** That was coincidence at a 40% rate.
+3. **The `drawnow` in `textRects` is not the cause** (n=20, no effect).
+4. Next action, as a command: read `geo.panel`'s tile-height equalisation, then
+   measure any change as a rate over at least 20 runs.

@@ -43,10 +43,21 @@ function H = export(figs, files, options)
 %     GEO.INTERNAL.WRITEFIGUREFILE, one decision in one place.
 %
 %     THE FIGURE IS RESTORED. PaperUnits, PaperPosition, PaperSize,
-%     PaperPositionMode, Units and Color are saved before the write and
-%     put back after it, through ONCLEANUP so that a failed write
-%     restores them too. An export is a read of the figure; a caller who
-%     exports and then keeps working must not find the figure changed.
+%     PaperPositionMode, Units, Position and Color are saved before the
+%     write and put back after it, through ONCLEANUP so that a failed
+%     write restores them too. An export is a read of the figure; a
+%     caller who exports and then keeps working must not find the figure
+%     changed.
+%
+%     POSITION IS ON THAT LIST BECAUSE MATLAB MOVES IT. Both write
+%     routes leave the figure at its OUTER rectangle - measured, with no
+%     geoMap code involved: a bare EXPORTGRAPHICS took
+%     [583 398 560 337.4462] to [583 646 576 398] and a bare PRINT to
+%     [583 337 576 398.4462]. Until this was restored, the SECOND export
+%     of a figure sized its page from the wrong aspect (a 327 px image
+%     where the next two gave 285) and PaperPosition read back changed
+%     under PaperPositionMode = 'auto', which derives it from the
+%     figure.
 %
 %     THE PARALLEL FORM TAKES BUILDERS, NOT HANDLES, and this is the
 %     design point worth reading. Graphics handles cannot cross a worker
@@ -138,6 +149,18 @@ function H = export(figs, files, options)
 %     geo.export(builders, files, Width = 9, UseParallel = "auto");
 %
 %   LIMITATIONS
+%     EXPORTING ONE FIGURE MOVES THE OTHERS, and nothing here can stop
+%     it. MATLAB's write path resizes and repositions figures it was not
+%     given: measured, exporting one figure took a second, untouched,
+%     invisible figure from [583 398 560 337.446198] to
+%     [583 646 576 398] - its OUTER rectangle. The figure handed to this
+%     function IS restored, exactly and repeatably; the others are not,
+%     because restoring objects the caller did not pass would be a worse
+%     trespass than the one being reported. A caller holding several
+%     figures should read their Position after an export rather than
+%     assume it, or give Height explicitly so the page does not depend
+%     on an aspect that may have moved.
+%
 %     A BUILDER MUST BE SELF-CONTAINED, and this is the sharp edge of
 %     the parallel form. It runs on a worker, so it may not call a local
 %     function of the calling script, capture a variable from the base
@@ -358,10 +381,22 @@ if ~isempty(options.Height)
     height = options.Height(1);
     return
 end
-u = figH.Units;
-figH.Units = char(options.Units);
-onScreen = figH.Position;
-figH.Units = u;
+% PV-157, ON A FIGURE. This used to set figH.Units to the requested
+% unit, read Position and set the Units back - and that round trip is
+% NOT the identity. Measured: a figure at [583 398 560 337.4462] px
+% came back at [583 646 576 398], i.e. at its OUTER size, borders and
+% title bar included. Everything downstream then read the wrong
+% figure: the first export after this call sized its page from an
+% aspect of 398/576 instead of 337.4462/560, giving a 327 px image
+% where the next two gave 285, and PaperPositionMode = 'auto'
+% re-derived PaperPosition from the corrupted size so geo.export's
+% promise to hand the figure back unchanged was broken too.
+%
+% NO CONVERSION IS NEEDED AT ALL. Only the ASPECT is wanted here, and
+% an aspect ratio is unit-independent - the requested unit cancels.
+% Reading pixels is enough, and GETPIXELPOSITION does not touch the
+% figure.
+onScreen = getpixelposition(figH);
 height = options.Width * onScreen(4) / onScreen(3);
 end
 
@@ -377,12 +412,26 @@ end
 end
 
 function s = saveState(figH)
-%SAVESTATE  Everything APPLYPAGE touches, and nothing else.
+%SAVESTATE  Everything APPLYPAGE touches, PLUS the on-screen rectangle.
+%   POSITION IS SAVED BECAUSE MATLAB MOVES IT, not because this
+%   function does. Both write routes do it: measured, a figure at
+%   [583 398 560 337.4462] came back at [583 646 576 398] from a bare
+%   EXPORTGRAPHICS and at [583 337 576 398.4462] from a bare PRINT -
+%   the OUTER rectangle, borders and title bar included, with no geoMap
+%   code in the picture either time.
+%
+%   That broke two promises at once. The figure was left resized and
+%   moved, so this function's documented "the figure is restored" was
+%   false; and with PaperPositionMode = 'auto' the paper rectangle is
+%   DERIVED from the figure, so PaperPosition read back different even
+%   though nothing here had written it. Restoring Position is exact and
+%   stable across repeated cycles - checked twice round, byte for byte.
 s = struct('PaperUnits', figH.PaperUnits, ...
     'PaperPosition', figH.PaperPosition, ...
     'PaperSize', figH.PaperSize, ...
     'PaperPositionMode', figH.PaperPositionMode, ...
-    'Units', figH.Units, 'Color', figH.Color);
+    'Units', figH.Units, 'Position', figH.Position, ...
+    'Color', figH.Color);
 end
 
 function restoreState(figH, s)
@@ -390,11 +439,15 @@ function restoreState(figH, s)
 if ~isgraphics(figH)
     return
 end
+% UNITS BEFORE POSITION. Position is expressed IN Units, so putting the
+% rectangle back before the unit it is measured in would place the
+% figure by reading centimetres as pixels.
+figH.Units = s.Units;
+figH.Position = s.Position;
 figH.PaperUnits = s.PaperUnits;
 figH.PaperPosition = s.PaperPosition;
 figH.PaperSize = s.PaperSize;
 figH.PaperPositionMode = s.PaperPositionMode;
-figH.Units = s.Units;
 figH.Color = s.Color;
 end
 

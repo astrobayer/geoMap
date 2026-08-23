@@ -535,8 +535,32 @@ classdef TestE0_export < GeoMapTestCase
                 'first figure: order must not change the page size');
             tc.verifyEqual([i3.Width i3.Height], [i2.Width i2.Height], ...
                 'second figure: order must not change the page size');
-            tc.verifyEqual(rmfield(B, 'Files'), rmfield(A, 'Files'), ...
-                'and the batch reports the same page, route and resolution');
+            % HEIGHT IS PER FIGURE, so reversing the batch reverses it,
+            % and that is the correct report rather than a defect. This
+            % used to compare the two structs WHOLE, and it passed only
+            % because a defect made the comparison vacuous: MATLAB's
+            % write path moves OTHER figures - measured, exporting one
+            % figure took a second, untouched one from
+            % [583 398 560 337.446198] to [583 646 576 398] - and until
+            % geo.export restored Position both fixtures were left at
+            % the same outer rectangle. Two different figures were
+            % identical, so an assertion that requires them to be
+            % identical held.
+            %
+            % THIS IS A CORRECTED CRITERION, NOT A WIDENED ONE (Part 9).
+            % The claim being made is the one that is true: each figure
+            % keeps ITS OWN page whichever slot of the batch it fills.
+            % The pixel-dimension assertions above already say exactly
+            % that per file and they pass; this says it for the report.
+            perFigure = {'Method', 'Height'};
+            for nm = perFigure
+                tc.verifyEqual(flip(B.(nm{1})), A.(nm{1}), ...
+                    "each figure keeps its own " + nm{1} + ...
+                    " whichever slot of the batch it fills");
+            end
+            drop = [{'Files'}, perFigure];
+            tc.verifyEqual(rmfield(B, drop), rmfield(A, drop), ...
+                'order must not change the width, units, resolution or count');
         end
 
         function theFirstExportIsTheSamePageIfNotTheSamePixels(tc)

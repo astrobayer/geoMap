@@ -72,6 +72,12 @@ function R = geoMapRepeatRate(selector, n, opts)
 %     geoMapRepeatRate:NoPointsMatched - SELECTOR matched nothing, which
 %                                        is a typo rather than a rate of
 %                                        zero, and is refused as such.
+%       geoMapRepeatRate:Reentrant       - SELECTOR matched a point that
+%                                        calls this function, so each
+%                                        repetition would spawn N more.
+%                                        Refused rather than run: the
+%                                        symptom is a wedged machine,
+%                                        not a wrong number (PV-158).
 %
 %   EXAMPLE
 %     R = geoMapRepeatRate("TestE4_panel/theMapTilesHaveEqualPlottedHeights", 20)
@@ -99,6 +105,29 @@ arguments
     n (1,1) double {mustBeInteger, mustBePositive} = 20
     opts.Quiet (1,1) logical = false
 end
+
+% RE-ENTRANCY IS REFUSED, because the failure mode is not a wrong
+% answer but a wedged machine. A selector that matches a test which
+% itself calls this function makes every invocation spawn N more:
+% exponential, silent, and indistinguishable from a slow suite. It
+% wedged a CI run for 17 minutes before anyone looked (PV-158).
+%
+% A depth counter rather than a name check: what matters is that this
+% function is already running, not which selector reached it, and a
+% name check would need to know every caller.
+persistent DEPTH
+if isempty(DEPTH)
+    DEPTH = 0;
+end
+if DEPTH > 0
+    error("geoMapRepeatRate:Reentrant", ...
+        "geoMapRepeatRate is already running. The selector '%s' has " + ...
+        "matched a point that calls it again, so each repetition would " + ...
+        "spawn N more. Point the probe at a class that does not contain " + ...
+        "the probe.", selector);
+end
+DEPTH = 1;
+restoreDepth = onCleanup(@() resetDepth());
 
 root = geoMapRoot();
 addpath(root, fullfile(root, 'tests'), fullfile(root, 'tools'), ...
@@ -159,6 +188,13 @@ end
 end
 
 % ======================================================================
+function resetDepth()
+%RESETDEPTH  Clear the re-entrancy guard, on every exit path.
+%   A guard that survives an error would refuse every later call in the
+%   session, which is a worse failure than the one it prevents.
+clear geoMapRepeatRate
+end
+
 function [lo, hi] = wilson(k, m)
 %WILSON  Score interval, which behaves at k = 0 where the normal one does not.
 z = 1.959963984540054;                  % two-sided 95%

@@ -40,7 +40,12 @@ classdef TestStage0_instruments < GeoMapTestCase
         end
 
         function itReportsRunsFailuresAndAnInterval(tc)
-            R = geoMapRepeatRate("TestStage0_instruments/", 2, Quiet = true);
+            % A SELECTOR THAT MATCHES THIS CLASS MATCHES THIS TEST, which
+            % calls GEOMAPREPEATRATE again - each invocation spawning N
+            % more, exponentially. That is not hypothetical: it wedged a
+            % CI run for 17 minutes before it was cancelled. The probe
+            % therefore points at a small, fast, unrelated class.
+            R = geoMapRepeatRate("TestContentsConsistency/", 2, Quiet = true);
             tc.verifyEqual(string(R.Properties.VariableNames), ...
                 ["Name" "Runs" "Failures" "Rate" "CI95Low" "CI95High"]);
             tc.verifyTrue(all(R.Runs == 2));
@@ -58,7 +63,7 @@ classdef TestStage0_instruments < GeoMapTestCase
             %
             % Asserted through a run whose points all pass, so the zero
             % is real rather than constructed.
-            R = geoMapRepeatRate("TestStage0_instruments/", 20, Quiet = true);
+            R = geoMapRepeatRate("TestContentsConsistency/", 20, Quiet = true);
             tc.assertTrue(all(R.Failures == 0), ...
                 "premise not built: these points must all pass");
             tc.verifyAndRecord(max(abs(R.CI95High - 0.16113)), 1e-4, ...

@@ -3080,3 +3080,89 @@ replace guessing. **G.6 is listed NOT SCHEDULED**, gated on that survey.
    data-flow sweep, where producers and consumers both count, and it is the
    next round.
 4. Next action, as a command: `rungeoMapTests("all")`, predicting 541.
+
+---
+
+## R-038 — Stage G, PV-155 to PV-157, 23-Aug-2026, **tier A (bridge)**
+
+**Scope.** The bridge returned mid-round. Three findings, one of them a
+correction to my own diagnosis. **The branch is NOT green and does not merge
+in this state.**
+
+### The run that started it
+
+`rungeoMapTests("all")` read **535 + 6 + 0**. The header line added in
+G.1c(ii) earned itself immediately: `data folder: (not configured)` — the
+preference had never been set on the target machine, so the previous
+**541 + 0 + 0** green run had been resolving `dataFile` to the *shipped
+subset* rather than the full products. Setting it turned four latent failures
+visible.
+
+**That is the finding, not the footnote: a green suite on an unconfigured
+machine was worth less than it looked, and nothing in the log said so until
+the header did.**
+
+### PV-155 — a label must carry the value it names (FIXED)
+
+`aLabelAnchorUnprojectsToTheValueItNames` indexed `H.Labels(k)` against
+`H.LonTicks(k)`. PV-152's collision pass **deletes** a colliding label, so
+that positional correspondence is not guaranteed. When it broke, the error
+was **exactly 30 degrees — one graticule step** — which is what an off-by-one
+looks like when it is read as a geometry failure.
+
+Two arrays that must be indexed together are one fact stated twice.
+`H.LabelValues` and `H.LabelIsMeridian` now travel *with* the labels, element
+for element. Confirmed: the measurement returned to **2.84e-14** against
+1e-06, and the graticule's own arithmetic reconciles (13 labels + 1 omitted =
+7 LonTicks + 7 LatTicks).
+
+### PV-156 — `makeRoom` on a resize (FIXED, but it was not the cause)
+
+`geo.export` resizes the figure, firing every reposition callback, and
+PV-153's `makeRoom` was moving the caller's axes during that. `layoutOf` now
+takes `allowGrow`: true on the first draw, false on every reposition.
+
+**It fixed none of the three remaining failures.** It was shipped on an
+untested hypothesis, which is the same mistake as the four wrong repairs in
+R-035, made again one day later.
+
+### PV-157 — the panel height failure is NON-DETERMINISTIC, and my bisect was invalid
+
+Three consecutive trials of one fixture, one session, one tree:
+
+| trial | tile heights (pt) | spread |
+|---|---|---|
+| 1 | 60.49, 60.49, 60.49 | 0.000000 |
+| 2 | 60.49, 60.49, 60.49 | 0.000000 |
+| 3 | 62.21, 52.68, 52.68 | **0.153266** |
+
+**I had already "isolated" this to `+geo/graticule.m` by file bisection and
+said so.** That conclusion was wrong. I measured `main` once (good) and the
+branch once (bad) and attributed a flaky phenomenon to the file that differed
+— then confirmed only the *good* half of the bisect and never re-ran the bad
+half. The diff is purely additive and touches no geometry, which should have
+refuted the conclusion before the measurement did.
+
+**Rule this earns:** *before bisecting, establish that the symptom is
+deterministic.* A single measurement per side is evidence only when repeated
+measurements on one side agree.
+
+**Standing hypothesis, untested:** `geo.internal.textRects` calls plain
+`drawnow`, and the graticule's collision pass runs it *while `geo.panel` is
+still building tiles* — letting `TiledChartLayout` reposition mid-construction.
+That fits the shape (first tile taller, later tiles shorter) and the
+intermittency (it depends on whether a collision occurs). It is a hypothesis
+and is labelled one.
+
+### Binding items a later stage could be wrong for not reading
+
+1. **Establish determinism before bisecting.** PV-157.
+2. **A green run on a machine with no data folder configured is weak
+   evidence.** Read the header line.
+3. **`drawnow` in library code during construction is not free** — it lets a
+   layout manager act on a half-built figure.
+4. 10.9 corrected: particle animation takes `shAnalysis`'s **`gradient`**, not
+   `deformation`. Deformation is elastic loading displacement — a different
+   physical quantity that merely happens to be vector-valued.
+5. Next action: `rungeoMapTests("all")` repeated **three times**, predicting
+   541 each time. One green run does not close PV-157.

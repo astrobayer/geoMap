@@ -201,7 +201,7 @@ end
 
 function H = drawBar(axH, cLim, cmap, options)
 %DRAWBAR  The custom bar, in its own axes measured in points.
-geom = layoutOf(axH, options);
+geom = layoutOf(axH, options, true);
 cbAx = axes('Parent', ancestor(axH, 'figure'), 'Units', 'points', ...
     'Position', geom.Position, 'Color', 'none', 'XColor', 'none', ...
     'YColor', 'none', 'XLim', [0 geom.Width], 'YLim', [0 geom.Height], ...
@@ -233,7 +233,7 @@ H = struct('Axes', cbAx, 'Strip', strip, 'Ticks', ticks, ...
     'All', [cbAx, strip, box, ticks, labels, caps, extra]);
 end
 
-function geom = layoutOf(axH, options)
+function geom = layoutOf(axH, options, allowGrow)
 %LAYOUTOF  Every position this bar needs, in points, derived from content.
 %   v1 reserved a flat 34 points below the bar and then drew tick numbers
 %   and the axis label into overlapping bands. Here each row of content
@@ -291,7 +291,9 @@ else
     geom.BarY = [0 barLen];
 end
 [geom.Position, wantedY] = anchorBox(box, over, geom, options);
-geom = makeRoom(axH, geom, wantedY, options);
+if allowGrow
+    geom = makeRoom(axH, geom, wantedY, options);
+end
 end
 
 function geom = makeRoom(axH, geom, wantedY, options)
@@ -309,6 +311,22 @@ function geom = makeRoom(axH, geom, wantedY, options)
 %   too short. Growing the figure changes nothing anyone measures about
 %   the map, and it is what a person does by hand when a caption will not
 %   fit.
+%
+%   IT RUNS ON THE FIRST DRAW ONLY, NEVER ON A REPOSITION (PV-156).
+%   GEO.EXPORT resizes the figure to the requested paper size, which
+%   fires every registered reposition callback - and this function
+%   growing the figure and moving the axes DURING that resize left the
+%   caller's axes somewhere else afterwards. Measured: the map axes came
+%   back at [2.88 9.58 15.24 10.53] where it had been
+%   [3.09 10.39 14.82 8.93], and geo.export's promise to hand the figure
+%   back unchanged was broken by a colorbar. The panel tiles lost their
+%   equal plotted heights the same way, spread 0.153 against a 0.02
+%   bound.
+%
+%   It surfaced only when the data folder was configured, because the
+%   full products changed the fixture geometry enough to make the bar
+%   not fit - which is worth recording: this defect was latent in every
+%   run since PV-153 and needed a bigger figure to show.
 %
 %   It does nothing when the caller supplied the axes inside a layout
 %   they control - a panel tile - because resizing someone else's figure
@@ -648,6 +666,6 @@ H = geo.internal.layout("data", axH, "colorbar");
 if isempty(H) || ~isgraphics(H.Axes) || options.Style == "native"
     return
 end
-geom = layoutOf(axH, options);
+geom = layoutOf(axH, options, false);
 set(H.Axes, 'Units', 'points', 'Position', geom.Position);
 end

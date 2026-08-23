@@ -621,12 +621,22 @@ classdef TestD1_elements < GeoMapTestCase
             c = geo.crs("equirectangular");
             geo.basemap(G, c, Parent = ax);
             H = geo.graticule(ax, StepLon = 30, StepLat = 30);
+            % PV-155: this used to index H.Labels(k) against
+            % H.LonTicks(k). The PV-152 collision pass DELETES a label
+            % that would have overlapped, so that correspondence is not
+            % guaranteed - and when it broke, the error was exactly one
+            % step, 30 degrees, which is what an off-by-one looks like
+            % when it is read as a geometry failure. Each label now
+            % carries the value it names.
+            meridians = find(H.LabelIsMeridian);
+            tc.assertNotEmpty(meridians, ...
+                "no meridian label survived; the premise is not built");
             worst = 0;
-            for k = 1:numel(H.LonTicks)
+            for k = meridians
                 p = H.Labels(k).Position;
                 lonBack = geo.unproject(p(1), p(2), c);
                 worst = max(worst, ...
-                    abs(mod(lonBack - H.LonTicks(k) + 180, 360) - 180));
+                    abs(mod(lonBack - H.LabelValues(k) + 180, 360) - 180));
             end
             tc.verifyAndRecord(worst, tc.TolGeom, ...
                 "meridian label anchor unprojected to its own longitude", "deg");

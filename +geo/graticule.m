@@ -82,6 +82,19 @@ function H = graticule(axH, crs, options)
 %          Meridians  (1,:) Line   One object per meridian.
 %          Parallels  (1,:) Line
 %          Labels     (1,:) Text   Empty if Labels = false.
+%          LabelValues (1,:) double  The longitude or latitude each
+%                                SURVIVING label names, aligned with
+%                                Labels element for element. **Read this
+%                                rather than indexing Labels against
+%                                LonTicks**: the collision pass removes
+%                                labels, so positional correspondence
+%                                between those two arrays is not
+%                                guaranteed and broke silently once
+%                                (PV-155). Two arrays that must be
+%                                indexed together are one fact stated
+%                                twice; this one travels with the labels.
+%          LabelIsMeridian (1,:) logical  True where LabelValues is a
+%                                longitude, false where it is a latitude.
 %          LabelsOmitted (1,:) string  The labels NOT drawn because they
 %                                would have overlapped one already
 %                                placed. Empty on a projection where
@@ -188,8 +201,10 @@ end
 
 labels = gobjects(1, 0);
 dropped = strings(1, 0);
+values = double.empty(1, 0);
+isLon = false(1, 0);
 if options.Labels
-    [labels, dropped] = placeLabels(axH, crs, lonTicks, latTicks, lonLim, latLim, ...
+    [labels, dropped, values, isLon] = placeLabels(axH, crs, lonTicks, latTicks, lonLim, latLim, ...
         diag, options);
 end
 
@@ -204,6 +219,7 @@ end
 H = struct('Meridians', meridians, 'Parallels', parallels, ...
     'Labels', labels, 'LonTicks', lonTicks, 'LatTicks', latTicks, ...
     'MaxSegment', worst / max(diag, eps), 'LabelsOmitted', dropped, ...
+    'LabelValues', values, 'LabelIsMeridian', isLon, ...
     'All', [meridians, parallels, labels]);
 
 geo.internal.layout("register", axH, "graticule", @(~) []);
@@ -262,7 +278,7 @@ h = line('Parent', axH, 'XData', x, 'YData', y, ...
     'LineWidth', options.LineWidth);
 end
 
-function [labels, dropped] = placeLabels(axH, crs, lonTicks, latTicks, lonLim, latLim, ...
+function [labels, dropped, values, isLon] = placeLabels(axH, crs, lonTicks, latTicks, lonLim, latLim, ...
                               diag, options)
 %PLACELABELS  One label per tick, on the chosen edge, pushed outward.
 gap = options.LabelGap * diag;
@@ -307,10 +323,14 @@ for k = 1:numel(latTicks)
         formatLat(latTicks(k)), options);
 end
 labels = labels(1:m);
-[labels, dropped] = resolveCollisions(labels, numel(lonTicks));
+values = [lonTicks(:); latTicks(:)].';
+isLon = [true(1, numel(lonTicks)), false(1, numel(latTicks))];
+[labels, dropped, keep] = resolveCollisions(labels, numel(lonTicks));
+values = values(keep);
+isLon = isLon(keep);
 end
 
-function [labels, dropped] = resolveCollisions(labels, nLon)
+function [labels, dropped, keep] = resolveCollisions(labels, nLon)
 %RESOLVECOLLISIONS  Delete a label that lands on one already placed.
 %   PV-152. PLACELABELS pushed every label outward and compared it to
 %   nothing, so on Robinson "90S" and "180" overlapped by 12.4 x 9.6
@@ -331,6 +351,7 @@ function [labels, dropped] = resolveCollisions(labels, nLon)
 %   moves it away from the parallel it names, which is a label that lies
 %   rather than a label that is missing.
 dropped = strings(1, 0);
+keep = true(1, numel(labels));
 if numel(labels) < 2
     return
 end

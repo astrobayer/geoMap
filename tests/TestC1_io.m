@@ -38,7 +38,20 @@ classdef TestC1_io < GeoMapTestCase
     properties (Constant)
         CoveredFunctions = ["geo.readCoastline" "geo.readGrid" "geo.cache" ...
                             "geo.dataFolder"]
-        DataRoot = "E:\DATAPOOL\Borders"
+        % DATAROOT IS ASKED FOR, NOT NAMED. It read
+        % "E:\DATAPOOL\Borders" until G.1c(ii): one machine's drive
+        % letter, written into the suite, so the oracle points could only
+        % ever run for one person. It now comes from GEO.DATAFOLDER,
+        % which is the one authority for where data lives - so a second
+        % machine runs the same tests by setting the folder once, and a
+        % machine that has not set it filters LOUDLY instead of failing
+        % on a path that was never going to exist there.
+        %
+        % Resolved once in the property rather than at each call site,
+        % because the alternative is the shape CODING_GUIDE Part 9 is a
+        % worked example of: the location stated in more than one place,
+        % and a move that surprises whichever copy nobody edited.
+        DataRoot = resolveDataRoot()
     end
 
     % ==================================================================
@@ -777,6 +790,18 @@ classdef TestC1_io < GeoMapTestCase
             %   the fixture instead of the code when it is pointed at a
             %   535 kB prefix. PV-134 is what that looks like when it
             %   goes unnoticed for one CI run.
+            % A MESSAGE THAT NAMES THE WRONG PLACE COSTS MORE THAN NO
+            % MESSAGE (R3). With no folder configured, fullfile("", name)
+            % is just the bare filename, and the filter would report the
+            % product "not present at ne_110m_coastline.shp" - which
+            % sends the reader looking for a file rather than for a
+            % setting. The two causes are distinguished here.
+            if strlength(tc.DataRoot) == 0
+                tc.filterBecause("geo:filter:fullProductAbsent", ...
+                    "No data folder is configured on this machine, so " + ...
+                    "the FULL product cannot be located. Set it once " + ...
+                    "with geo.dataFolder(Set = ""<path>"").");
+            end
             f = fullfile(tc.DataRoot, name);
             if ~isfile(f)
                 tc.filterBecause("geo:filter:fullProductAbsent", sprintf( ...
@@ -810,7 +835,14 @@ classdef TestC1_io < GeoMapTestCase
             %   domain; the licences are quoted in PROVENANCE.md, and
             %   eighteen points had been filtering on CI on the strength
             %   of an unchecked sentence (audit finding A-6).
-            pool = fullfile(tc.DataRoot, name);
+            % Same distinction as POOLFILE: an unset folder is not a
+            % missing file, and the shipped subset is still a legitimate
+            % answer here, so this one falls through rather than filters.
+            if strlength(tc.DataRoot) == 0
+                pool = "";
+            else
+                pool = fullfile(tc.DataRoot, name);
+            end
             ship = fullfile(geoMapRoot(), 'tests', 'data', 'oracle', name);
             if isfile(pool)
                 f = pool;
@@ -939,5 +971,23 @@ if had
     setpref("geoMap", "DataFolder", prior);
 elseif ispref("geoMap", "DataFolder")
     rmpref("geoMap", "DataFolder");
+end
+end
+
+function root = resolveDataRoot()
+%RESOLVEDATAROOT  The data folder, or "" when the machine has none.
+%   A property initialiser may not raise: an unconfigured machine must
+%   still be able to CONSTRUCT the suite and then filter its oracle
+%   points one by one with a reason. That is the difference between "16
+%   points did not run, here is why" and a class that will not load -
+%   and a suite that fails to load passes unseen, which is worse than a
+%   failure because a failure is counted.
+try
+    root = geo.dataFolder();
+catch err
+    if err.identifier ~= "geo:dataFolder:NotConfigured"
+        rethrow(err);
+    end
+    root = "";
 end
 end

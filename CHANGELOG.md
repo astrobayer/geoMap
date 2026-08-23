@@ -11,6 +11,16 @@ It moves when the evidence moves.
 
 ## 2.0.541 — 2026-08-23
 
+**G.1c(ii) — the data-flow sweep.** `TestC1_io` named `E:\DATAPOOL\Borders` in a property: one machine's drive letter written into the suite, so the oracle points could only ever run for one person. `DataRoot` now asks `geo.dataFolder()`, and a machine that has not set one **filters loudly** instead of failing on a path that was never going to exist there.
+
+**The sweep enumerated consumers by data flow, not by literal text**, which is the correction `CODING_GUIDE` Part 9 records after a sibling project's first sweep found the two functions that *wrote* a location and missed the seven that *read* it. Doing it that way surfaced the thing a text search would have got wrong:
+
+**There are two data locations and they must not be merged.** `geo.internal.dataFile` finds the *shipped* samples relative to the code's own file — that is the fix for PV-115, where a reader composing its path from `geoMapRoot` passed every test and failed in an installed toolbox, because the harness has `tests/` on the path and a user's session does not. Routing those through a user setting would reintroduce that defect and make a shipped file's location depend on a preference. The rule is now written at the accessor: **shipped data is found from the code, user data is found from the setting.**
+
+Also: the filter messages distinguish *no folder configured* from *file missing*. `fullfile("", name)` is a bare filename, and a filter reporting the product "not present at ne_110m_coastline.shp" sends the reader looking for a file rather than for a setting (R3).
+
+
+
 **`geo.dataFolder` (G.1c).** One authority for where data lives. The repository carries no data and geoMap fetches none (D-028); the user provides the files and says once where they are.
 
 **There is no default, deliberately.** `CODING_GUIDE` Part 9 is a worked example of this function going wrong in a sibling project: the location lived in two private helpers, each composing `<root>/data` from its own file path, and a user who moved their data to an external drive got seven tests reporting as unexpected filters. The first repair deleted the two helpers that *wrote* the location and missed seven that *read* it — including an installer branch that would have re-fetched 700 MB into the toolbox tree. A default inside the tree is what made that defect expensive, so an unconfigured toolbox **refuses** with an identifier whose message names the call that fixes it.

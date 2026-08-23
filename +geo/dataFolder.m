@@ -83,7 +83,23 @@ function folder = dataFolder(options)
 %     that is right today and empty tomorrow is a reader's problem to
 %     report, with the name of the file it wanted.
 %
-%   See also GEO.READGRID, GEO.READCOASTLINE, GEO.CACHE.
+%     WHAT THIS IS NOT, AND THE SWEEP THAT HAD TO NOTICE IT. There are
+%     TWO data locations in this toolbox and they must not be merged.
+%     GEO.INTERNAL.DATAFILE finds the SHIPPED samples - the coastline
+%     subset, the colormap tables - relative to the code's own file, and
+%     that is the fix for PV-115: a reader that composed its path from
+%     GEOMAPROOT worked in every test and failed in an installed
+%     toolbox, because the harness has tests/ on the path and a user's
+%     session does not. Routing those through a user setting would
+%     reintroduce exactly that defect and make a shipped file's location
+%     depend on a preference.
+%
+%     The rule that separates them: **shipped data is found from the
+%     code, user data is found from this setting.** A file the repository
+%     carries is never looked for here.
+%
+%   See also GEO.READGRID, GEO.READCOASTLINE, GEO.CACHE,
+%   GEO.INTERNAL.DATAFILE.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 23-Aug-2026 | Claude Opus 5 (Anthropic)

@@ -3080,3 +3080,137 @@ replace guessing. **G.6 is listed NOT SCHEDULED**, gated on that survey.
    data-flow sweep, where producers and consumers both count, and it is the
    next round.
 4. Next action, as a command: `rungeoMapTests("all")`, predicting 541.
+
+---
+
+## R-038 — Stage G, PV-155 to PV-157, 23-Aug-2026, **tier A (bridge)**
+
+**Scope.** The bridge returned mid-round. Three findings, one of them a
+correction to my own diagnosis. **The branch is NOT green and does not merge
+in this state.**
+
+### The run that started it
+
+`rungeoMapTests("all")` read **535 + 6 + 0**. The header line added in
+G.1c(ii) earned itself immediately: `data folder: (not configured)` — the
+preference had never been set on the target machine, so the previous
+**541 + 0 + 0** green run had been resolving `dataFile` to the *shipped
+subset* rather than the full products. Setting it turned four latent failures
+visible.
+
+**That is the finding, not the footnote: a green suite on an unconfigured
+machine was worth less than it looked, and nothing in the log said so until
+the header did.**
+
+### PV-155 — a label must carry the value it names (FIXED)
+
+`aLabelAnchorUnprojectsToTheValueItNames` indexed `H.Labels(k)` against
+`H.LonTicks(k)`. PV-152's collision pass **deletes** a colliding label, so
+that positional correspondence is not guaranteed. When it broke, the error
+was **exactly 30 degrees — one graticule step** — which is what an off-by-one
+looks like when it is read as a geometry failure.
+
+Two arrays that must be indexed together are one fact stated twice.
+`H.LabelValues` and `H.LabelIsMeridian` now travel *with* the labels, element
+for element. Confirmed: the measurement returned to **2.84e-14** against
+1e-06, and the graticule's own arithmetic reconciles (13 labels + 1 omitted =
+7 LonTicks + 7 LatTicks).
+
+### PV-156 — `makeRoom` on a resize (FIXED, but it was not the cause)
+
+`geo.export` resizes the figure, firing every reposition callback, and
+PV-153's `makeRoom` was moving the caller's axes during that. `layoutOf` now
+takes `allowGrow`: true on the first draw, false on every reposition.
+
+**It fixed none of the three remaining failures.** It was shipped on an
+untested hypothesis, which is the same mistake as the four wrong repairs in
+R-035, made again one day later.
+
+### PV-157 — the panel height failure is NON-DETERMINISTIC, and my bisect was invalid
+
+Three consecutive trials of one fixture, one session, one tree:
+
+| trial | tile heights (pt) | spread |
+|---|---|---|
+| 1 | 60.49, 60.49, 60.49 | 0.000000 |
+| 2 | 60.49, 60.49, 60.49 | 0.000000 |
+| 3 | 62.21, 52.68, 52.68 | **0.153266** |
+
+**I had already "isolated" this to `+geo/graticule.m` by file bisection and
+said so.** That conclusion was wrong. I measured `main` once (good) and the
+branch once (bad) and attributed a flaky phenomenon to the file that differed
+— then confirmed only the *good* half of the bisect and never re-ran the bad
+half. The diff is purely additive and touches no geometry, which should have
+refuted the conclusion before the measurement did.
+
+**Rule this earns:** *before bisecting, establish that the symptom is
+deterministic.* A single measurement per side is evidence only when repeated
+measurements on one side agree.
+
+**CORRECTION, same session — it is not flaky either, and it is not mine.**
+The hypothesis above and the "non-deterministic" label were both wrong, and
+the measurement that settled it took two calls:
+
+| tree | session state | bad runs |
+|---|---|---|
+| branch | warm | **12 of 12**, byte-identical every time |
+| branch | cold (`clear classes`) then warming | 0, 0, then bad from trial 3 |
+| **`main`'s `graticule.m` + `colorbar.m`** | **warm** | **6 of 6** |
+
+So the symptom is **deterministic given a warm session**, latching after the
+first few draws — and **`main` fails identically**. PV-157 is a pre-existing
+defect, not a regression from this branch.
+
+**My file bisect was wrong twice over.** The conclusion was wrong, and so was
+the method: I compared `main` measured *cold* against the branch measured
+*warm*, and read the difference as a property of the files. The confound was
+the session, not the code. Adding trials made it look flaky; controlling the
+session showed it was not.
+
+**The rules this earns, and the second is the one I keep paying for:**
+
+1. *Establish determinism before bisecting.*
+2. **A bisect must hold every other variable fixed, and session warmth is a
+   variable.** `clear classes` between arms is not neutral — it is a
+   treatment applied to one arm.
+
+**The export failures are the same story.** `theFigureIsHandedBackUnchanged`
+was checked the same way, in one warm session, swapping only `colorbar.m` and
+`graticule.m`:
+
+| tree | warm | result |
+|---|---|---|
+| branch | yes | fails |
+| `main` | yes | fails, **same numbers to the digit** — axes Position back at `[2.88 9.58 15.24 10.53]` where it had been `[3.09 10.39 14.82 8.93]` |
+
+So **all three remaining failures are pre-existing on `main` and warm-session
+dependent.** None belongs to this branch. My original reading — that setting
+the data folder had exposed latent defects — was the right *shape* and the
+wrong *variable*: it is session warmth, and the data folder had nothing to do
+with it.
+
+**Why CI never saw any of this.** Every CI run starts a fresh MATLAB. The
+warm-state latch needs a session that has already drawn several figures, which
+only a long interactive session or a repeated local run produces. That is a
+genuine hole in the two-tier argument: CI covers Linux and a clean machine,
+the bridge covers Windows and the real data — and **neither covers a warm
+session**, which is what an actual user has after an afternoon's work.
+
+**The real defect is still open and now correctly scoped:** something caches
+after the first draws and makes `geo.panel` give its first tile a different
+plotted height from the rest — 62.21 against 52.68, against a 0.02 relative
+bound. It belongs to `main`, it has nothing to do with G.1c, and it should be
+its own round rather than blocking this branch.
+
+### Binding items a later stage could be wrong for not reading
+
+1. **Establish determinism before bisecting.** PV-157.
+2. **A green run on a machine with no data folder configured is weak
+   evidence.** Read the header line.
+3. **`drawnow` in library code during construction is not free** — it lets a
+   layout manager act on a half-built figure.
+4. 10.9 corrected: particle animation takes `shAnalysis`'s **`gradient`**, not
+   `deformation`. Deformation is elastic loading displacement — a different
+   physical quantity that merely happens to be vector-valued.
+5. Next action: `rungeoMapTests("all")` repeated **three times**, predicting
+   541 each time. One green run does not close PV-157.

@@ -100,6 +100,20 @@ fprintf(' machine: %s\n', geoMapMachineTag());
 prevHW = warning('off', 'MATLAB:graphics:HardwareUnavailable');
 restoreHW = onCleanup(@() warning(prevHW));                     %#ok<NASGU>
 fprintf(' renderer: %s\n', rendererDescription());
+
+% THE DATA FOLDER IS REPORTED FOR THE SAME REASON THE RENDERER IS, AND
+% THE RISK IS SHARPER (G.1c(ii)). TestC1_io used to name a drive letter,
+% so the full products were used whenever they existed. It now asks
+% GEO.DATAFOLDER - and on a machine that HAS the products but has not
+% set the preference, `dataFile` falls back to the shipped subset and
+% the affected points still PASS. That is PV-134's failure mode exactly:
+% a whole-product count asserted against a 535 kB prefix measures the
+% fixture instead of the code, and nothing in a green log would say so.
+%
+% Reporting it here does not prevent the downgrade; it makes it visible,
+% which is the difference between a silent degradation (R4's forbidden
+% fourth outcome) and a run whose header says what it measured against.
+fprintf(' data folder: %s\n', dataFolderDescription());
 fprintf('=============================================================\n');
 
 % --- 1. Manifest, before anything runs ------------------------------
@@ -477,6 +491,25 @@ s = ternary(isAllowed, '(deliberate probe)', '<-- NEW, fails the gate');
 end
 
 % ----------------------------------------------------------------------
+function d = dataFolderDescription()
+%DATAFOLDERDESCRIPTION  Where user data was looked for, measured.
+%   Never raises: a runner that fails while describing the machine is
+%   worse than one that says it could not tell.
+try
+    d = geo.dataFolder();
+    if ~isfolder(d)
+        d = d + "   <-- SET BUT MISSING; oracle points will filter";
+    end
+catch err
+    if err.identifier == "geo:dataFolder:NotConfigured"
+        d = "(not configured - oracle points use the shipped subset " + ...
+            "or filter; set it with geo.dataFolder(Set = ...))";
+    else
+        d = "(could not be determined: " + string(err.identifier) + ")";
+    end
+end
+end
+
 function d = rendererDescription()
 %RENDERERDESCRIPTION  Hardware or software OpenGL, measured.
 %   Reported rather than assumed, and never allowed to raise: a runner

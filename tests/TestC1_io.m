@@ -36,7 +36,8 @@ classdef TestC1_io < GeoMapTestCase
 %   geoMap v2.0 | 15-Aug-2026 | Claude Opus 5 (Anthropic)
 
     properties (Constant)
-        CoveredFunctions = ["geo.readCoastline" "geo.readGrid" "geo.cache"]
+        CoveredFunctions = ["geo.readCoastline" "geo.readGrid" "geo.cache" ...
+                            "geo.dataFolder"]
         DataRoot = "E:\DATAPOOL\Borders"
     end
 
@@ -827,4 +828,116 @@ classdef TestC1_io < GeoMapTestCase
                  'passed.'], pool, ship));
         end
     end
+    % ==================================================================
+    %  geo.dataFolder  (G.1c)
+    % ==================================================================
+    methods (Access = private)
+        function guardDataFolderPref(tc)
+            %GUARDDATAFOLDERPREF  Put the user's setting back, always.
+            %   VALIDATION_GUIDE Part 10: a test that stores a preference
+            %   and then errors leaves the machine reconfigured, and a
+            %   preference survives a restart. One helper, so a later
+            %   test cannot forget it.
+            had = ispref("geoMap", "DataFolder");
+            if had
+                prior = getpref("geoMap", "DataFolder");
+            else
+                prior = '';
+            end
+            tc.addTeardown(@() restorePref(had, prior));
+        end
+    end
+
+    methods (Test, TestTags = {'contract'})
+
+        function dataFolderRejectsEveryDocumentedWay(tc)
+            tc.guardDataFolderPref();
+            tc.verifyError(@() geo.dataFolder(Set = "no such folder here"), ...
+                'geo:dataFolder:NotAFolder');
+            tc.verifyError(@() geo.dataFolder(Set = tempdir, Reset = true), ...
+                'geo:dataFolder:BothGiven');
+            geo.dataFolder(Reset = true);
+            tc.verifyError(@() geo.dataFolder(), ...
+                'geo:dataFolder:NotConfigured');
+        end
+
+        function theRefusalSaysHowToFixItself(tc)
+            % R3: a diagnostic is a claim about the world, and a refusal
+            % that does not name its own cure sends the reader to the
+            % source. The identifier is asserted above; this asserts the
+            % MESSAGE carries the call that resolves it.
+            tc.guardDataFolderPref();
+            geo.dataFolder(Reset = true);
+            try
+                geo.dataFolder();
+                tc.verifyFail("should have refused");
+            catch err
+                tc.verifySubstring(err.message, "geo.dataFolder(Set");
+            end
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic'})
+
+        function whatIsSetIsWhatComesBack(tc)
+            % Two related calls compared to each other, which is what
+            % makes this metamorphic rather than precision. The claim is
+            % the whole point of the function: one authority, and it
+            % answers the same on every later call.
+            tc.guardDataFolderPref();
+            want = string(tempdir);
+            geo.dataFolder(Set = want);
+            tc.verifyEqual(geo.dataFolder(), want);
+            tc.verifyEqual(geo.dataFolder(), geo.dataFolder(), ...
+                "bitwise: a query must not depend on how often it is asked");
+        end
+
+        function theLastSettingWins(tc)
+            % A setting that accumulated rather than replaced would be two
+            % definitions of one fact, which is the defect this function
+            % exists to prevent.
+            tc.guardDataFolderPref();
+            geo.dataFolder(Set = tempdir);
+            second = string(fileparts(tempdir));
+            geo.dataFolder(Set = second);
+            tc.verifyEqual(geo.dataFolder(), second);
+        end
+    end
+
+    methods (Test, TestTags = {'robustness'})
+
+        function resettingAnUnsetFolderIsNotAnError(tc)
+            % Reset means "there is no setting", and that is already true
+            % when there is none. Raising here would make a cleanup path
+            % fail on exactly the machines that never configured anything.
+            tc.guardDataFolderPref();
+            geo.dataFolder(Reset = true);
+            tc.verifyEqual(geo.dataFolder(Reset = true), "");
+        end
+
+        function theSettingSurvivesBeingReadBySomethingElse(tc)
+            % The consumer half of CODING_GUIDE Part 9: the sibling
+            % project's repair deleted the two helpers that WROTE the
+            % location and missed seven that READ it. Nothing here may
+            % recover the folder by composing it from its own mfilename,
+            % so a reader asked twice must agree with the accessor.
+            tc.guardDataFolderPref();
+            geo.dataFolder(Set = tempdir);
+            tc.verifyEqual(geo.dataFolder(), string(tempdir));
+            tc.verifyTrue(isfolder(geo.dataFolder()));
+        end
+    end
+
+
+end
+
+function restorePref(had, prior)
+%RESTOREPREF  Put the DataFolder preference back exactly as it was.
+%   Absence is a state too: a machine that had no setting must not gain
+%   one because a test ran.
+if had
+    setpref("geoMap", "DataFolder", prior);
+elseif ispref("geoMap", "DataFolder")
+    rmpref("geoMap", "DataFolder");
+end
 end

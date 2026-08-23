@@ -42,7 +42,7 @@
 | V11 | Every speed ratio in the 518-point run still carries the **PREDICTED** stamp. V5 discharged the machine *baseline*; the budgets were never rebaselined against it, so each is ~3× wider than the measurement now supports. | Predictions transferred from the mirror were never replaced once the measurements existed. | One round reading the recorded per-repeat bands and rewriting each budget from them. | Low — the budgets are not wrong, they merely detect less than they could. |
 | ~~V12~~ | ~~The oracle register has no instrument~~ **DISCHARGED 22-Aug-2026 by G.0a.** `tools/oracle_sync.py` runs in CI and in `gates.sh`; it found four wrong rows on its first clean run (O2, O7, O8, O12) and its own self-test was rebuilt on an inline fixture after V15. | — | R-033. | — |
 
-| V16 | **The MATLAB MCP bridge is gone. Every verdict from 22-Aug 22:30 onward is CI-only.** Tier B: no interpreter is reachable from the authoring session, so nothing here is validated on Windows, on hardware OpenGL, with a parallel pool, or against the oracle data, the v1 tree and the full ETOPO product that only the target machine holds. | The bridge was withdrawn; not unavailability by accident, so O37's "which bridge and why" is: the MATLAB MCP server, removed deliberately, and the reason is not a fault to be repaired. | One `rungeoMapTests("all")` on the target machine when the bridge returns, naming the revisions it clears. **The board carries ◐ for every row landed in this state, never ☑** (O2, amended by O37). | **Medium**, and rising with every unrun revision — the ceiling is 15 consecutive, and it WARNS rather than blocks. |
+| ~~V16~~ | ~~The MATLAB MCP bridge is gone; every verdict CI-only~~ **DISCHARGED 23-Aug-2026.** The bridge returned and one `rungeoMapTests("all")` on the target machine read **541 + 0 + 0**, green gate on all seven, warning inventory empty, census clean, audit 0 findings. **It clears revisions 2.0.535 through 2.0.541** — every row landed between the bridge's withdrawal and its return, which is what O37 requires a discharge to name. What the run adds over CI, measured: **25 of 25** speed points against CI's 24, and **0** filtered against CI's 16 — the oracle data, the v1 tree, the full ETOPO product and a 16-worker pool. | — | R-037. | — |
 
 **Standing rule.** A debt is discharged only when a number exists end to end (BEST_PRACTICE §F5). "The mirror now computes it" is not discharge; "the mirror computes it, MATLAB reproduces it, and both are in `RECORDS.md`" is.
 
@@ -116,9 +116,11 @@ Stages B and D are delivered in checkpoints — consecutive turns within one cha
 | G | G.0b | PV-152 repaired at both causes; `verifyNoTextOverlap`; `geo.internal.textRects`, `labelOverhang` | ☑ **521 + 0 + 0**, worst overlap now **0 pt** against a 0.5 bound, bridge 22-Aug; R-033 |
 | G | G.1a | `geo.imageGrid` — the RGB kind, all seven categories | ☑ **532 + 0 + 0**, bridge 22-Aug; R-034 |
 | G | G.1b | `geo.basemap` draws an image via one kind branch and an index-map carrier | ☑ **535 + 0 + 0**, bridge 22-Aug; R-034 |
+| G | G.6 | Borders element; land/ocean fill; cylindrical equal-area; general legend | ☐ **not scheduled** — 10.11, and gated on the figure survey rather than on a feature list |
+| G | G.1c(i) | `geo.dataFolder` — the one data location, no default, refuses when unset | ☑ **541 + 0 + 0** bridge and CI **525 + 0 + 16**, 23-Aug; R-037 |
 | G | G.1c | `geo.dataFolder`; `readGrid` image branch (O15); Blue Marble as a local file (O14) | ☐ **next.** D-028 settled where the imagery lives: the user provides it. Oracles fillable from `E:\DATAPOOL\Borders` — `world.topo.bathy.200401/200407` is Blue Marble itself, and the `_geo.tif` carries `ModelPixelScale`, `ModelTiepoint` and `GeoAsciiParams`, all readable by base MATLAB's `Tiff` |
 | G | PV-153 | `geo.colorbar`'s clamp silently overrode its own clearance | ☑ **535 + 0 + 0** bridge; five rounds, see R-035 |
-| G | PV-154 | `MATLAB:graphics:HardwareUnavailable` failed the warning gate | ◐ **CI-only from here (V16).** D-029 reports the renderer; the identifier survived because `lastwarn` records a DISABLED warning, so the plugin now asks the warning state. Green on CI is the verdict; the MATLAB tier is owed |
+| G | PV-154 | `MATLAB:graphics:HardwareUnavailable` failed the warning gate | ☑ **541 + 0 + 0 on the bridge, 23-Aug** (was ◐ under V16). D-029 reports the renderer; the identifier survived because `lastwarn` records a DISABLED warning, so the plugin now asks the warning state. Green on CI is the verdict; the MATLAB tier is owed |
 
 **The planned checkpoint names did not survive contact, and the delivered ones are what is recorded above.** Stage D was planned as three checkpoints and ran as seven; Stage E as one and ran as seven. That is not drift to be tidied away — a checkpoint was cut whenever a confirming run was owed, which is the rule working.
 
@@ -1340,6 +1342,24 @@ Three rows of Part 3 were wrong at 2.0.516, and two were wrong in the direction 
 
 ### 10.3 The gap against GMT, and which gaps this project should care about
 
+> **THIS TABLE IS PROVISIONAL IN WRITING, AND THE FEATURE-PARITY FRAMING IS
+> WITHDRAWN (23-Aug-2026).** It is a *reading*, not a measurement — the same
+> weakness V4 once carried for the v1 defect list — and it has already
+> misfired twice. D-025 caught the first: spherical filtering was put at the
+> head of the queue as "the domain's real gap" when `shSeries` had shipped it
+> in the spectral domain all along. The second was caught before it was
+> written down: Lambert azimuthal equal-area was about to be named as a
+> missing projection, and `lambert` is one of the sixteen.
+>
+> **Parity with GMT is not a goal.** GMT is a complete cartographic system
+> with thirty years of accretion; geoMap is a focused visualisation layer for
+> one group's work. "Which module is missing" generates a roadmap nobody
+> executes. The question that earns an answer is **"which figure can I not
+> make?"** — and it is answered by trying real figures, not by reading a
+> feature list. Until that survey exists (10.11), no row below is scope.
+
+
+
 The Generic Mapping Tools is the reference implementation of this domain and has been for thirty years. Comparing feature lists wholesale would produce a roadmap nobody executes, so the table below is scored by **what a GRACE-like gravimetry workflow actually needs**, which is this toolbox's stated purpose. A GMT capability that is genuinely irrelevant here is listed and dismissed, because an unstated dismissal is indistinguishable from an oversight.
 
 | GMT capability | geoMap v2.0 | Verdict for this project |
@@ -1425,6 +1445,33 @@ Two distinct causes. The graticule's own labels collide with each other where th
 
 **518 green points did not see this, and the reason is instructive.** Every graphics assertion in the suite measures one element against its own claim: the tick sits at its exact fraction, the label anchor unprojects to its own longitude, the title clears the map by the fraction asked for. **Not one assertion compares two elements' output to each other**, which is the one thing a finished map is. The check that found it is fifteen lines and belongs in the suite: *no two text objects in a completed front may overlap*. That is package **G.0**'s second deliverable — it is an instrument, and instruments ship first.
 
+### 10.11 The gaps that survive scrutiny, and the survey that should replace guessing
+
+**The survey, and it is the actual deliverable.** Five to ten figures that
+Matthias needs in practice — from a recent paper, a proposal, a thesis
+chapter — attempted in geoMap. Each one either renders or names one missing
+capability with a real use behind it. That is an afternoon of the only
+domain expert's time, and it converts 10.3 from speculation into evidence.
+**Nothing in the list below is scheduled until the survey either confirms it
+or is explicitly skipped.**
+
+**What survives scrutiny anyway**, each with the reason it is not just a
+feature name:
+
+| Gap | Why it stands | Confidence |
+|---|---|---|
+| **Political and administrative borders** | `+geo` has `coastline` and `rivers` and **no boundary element at all**. The tell is the data: `E:\DATAPOOL\Borders` is *named* Borders and holds shapefiles, and the Natural Earth shapefile reader already exists. GMT does it with one `pscoast` flag | **High** |
+| **Filled land and ocean** | `geo.coastline` is lines only *by design* — its help says filled land is `geo.overlayPolygons`' job. So it is possible and is not a flag, where GMT has `-G`/`-S`. A usability gap, not a capability gap, and common figures need it | **High** |
+| **Cylindrical equal-area** | The one projection absence worth defending: **EASE-Grid 2.0 global (EPSG:6933) is exactly this**, and NSIDC products adjacent to this domain use it. Eckert IV/VI would follow if asked; Van der Grinten and Miller would not | Medium |
+| **Vector fields and error ellipses** | Already **G.4b**. `shCoefficients.deformation` supplies the field, so this is drawing, not analysis | Medium |
+| **A general legend** | Only a points legend exists | Medium |
+
+**Checked and deliberately NOT scheduled**, recorded so a later session does
+not re-raise them as oversights: **contour labelling already exists**
+(`Labels`, `LabelSpacing` in `geo.overlayContours`); and **`grdview`-style 3D
+perspective** hides data behind terrain, which is the opposite of what a
+toolbox for quantitative reading is for.
+
 ### 10.5 Performance: what was measured, and what is worth doing
 
 **Nothing here is a guess.** The ratios below are from the 518-point run of 22-Aug on `win64 | R2026a | 16 threads`, and every one of them is *inside* budget. That is the point: **there is no measured speed defect in v2.0, and no speed work is scheduled on the strength of a feeling.**
@@ -1456,6 +1503,7 @@ Two distinct causes. The graticule's own labels collide with each other where th
 | D-021 | 22-Aug-2026 | A figure this toolbox created and did not finish is **deleted** on the way out; a figure the caller supplied is never touched. One authority: `geo.internal.discardOnFailure` | An `onCleanup` in each front; or leaving the figure so the user can inspect the failure | PV-149: four figures survived a green 516-point run. `DELETE` and not `CLOSE`, because `CloseRequestFcn` is user-replaceable and may refuse, and error unwinding must not run user code or be refusable. Leaving the figure was rejected because a half-drawn map is read as a *result*, not as wreckage — two of the four showed a bare surface and were reported as an "unfinished plot" | A user asks to inspect a partially drawn map after a failure, which would make this an option rather than a rule |
 | D-022 | 22-Aug-2026 | The green gate includes a **figure census**, which reports and never closes | Closing leaked figures in the runner; or a global `close all` before the suite | `VALIDATION_GUIDE` Part 10: the instrument may not change the machine it measures. Closing them would make the gate green by destroying its own evidence, and would close figures the operator opened for their own reasons | Never — a consequence of a paid-for rule |
 | D-023 | 22-Aug-2026 | CI triggers are `push` on `main` plus `pull_request`. The twin run is withdrawn | Keeping both triggers as a hang-diagnosis instrument, as the file's own comment argued | `WORKFLOW_GUIDE` Part 4 forbids the pairing by name. The defence does not survive costing: a permanent doubling of every job to make one rare diagnosis easier, when the step-level 8-minute timeout on the MATLAB setup step already turns a hang into a named failure. **The original reasoning was not wrong about the diagnosis being hard — it was wrong about this being the cheapest instrument for it** | A hang occurs that the step timeout does not localise, **and** the twin comparison would have localised it |
+| D-030 | 22-Aug-2026 | **CI generates the manual and uploads it as an artefact; a session commits it. CI never commits** | Hand-writing the page; or blocking every Tier-B round that adds a public function | The bridge was withdrawn mid-package (V16) and `documentationSync` then failed on a page nobody could generate. Hand-writing is forbidden and not for tidiness: `DOCUMENTATION_GUIDE` Part 3 keeps ONE generator as the authority, because a transcription that survives becomes a second generator with no tests. The same section says the generated file is committed by whoever CAN run the generator — and CI can. **The step runs AFTER the gate, never before**: building first would make `documentationSync` read CI's own fresh output instead of the manual the repository ships, which is a gate grading its own homework | The bridge is reliably present again, at which point this is redundant rather than wrong — Matthias has confirmed it stands for Tier B, so the trigger is a decision to retire it, not a fault |
 | D-029 | 22-Aug-2026 | **`MATLAB:graphics:HardwareUnavailable` is turned off by the runner, and the renderer is reported in its header instead** | Registering it in `FILTERS.md`; or letting it fail the gate | It is a property of the MACHINE, raised by MATLAB and not by geoMap, and it is **non-deterministic**: it appeared in CI run 235 and not in 234 on rendering code that had not changed. A gate that fires on it is flaky about the hardware rather than informative about the toolbox, and `VALIDATION_GUIDE` Part 5's "exactly one permitted identifier" rule exists to avoid an allow-list — so registering it would have been the worse of the two. Nothing is hidden: the fact is promoted from a once-per-session warning to a measured header line on **every** run | A second environment identifier appears, at which point one suppression has become a habit and the runner needs an explicit environment section rather than a second special case |
 | D-028 | 22-Aug-2026 | **geoMap does not fetch. The user provides the file** | A cached tile/imagery fetch, as originally scoped for G.1c | Matthias's decision. It removes the network path, the provider terms-of-service question, the attribution obligation, the reproducibility problem of a figure whose backdrop comes from a live server, and a class of test that could only ever run on one machine. G.1c becomes local-file reading plus a configurable data folder | A user needs imagery geoMap could obtain and cannot, **and** the licensing of that source is unambiguous |
 | D-027 | 22-Aug-2026 | **One renderer for both kinds.** `geo.basemap` accepts a `geo.grid` or a `geo.imageGrid`, branching once | A separate `geo.imagebase` element | D-024 separates the *kinds* because a field carries a colour scale and an image does not. It does **not** follow that they need separate *renderers*: the projection, seam roll, rim clamp, edge mesh and flat-shading pad are identical, and duplicating ~200 lines of that geometry to avoid one branch is F6 with extra steps. The carrier is an **index map** — the pseudo-grid's Z is `1:numel`, so `rollToCentre` permutes it and the bands are gathered through the result, applying the seam roll to the picture with the same code that applies it to a field | A third kind arrives, at which point one branch becomes three and the geometry should be extracted instead |

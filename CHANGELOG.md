@@ -9,6 +9,16 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.541 — 2026-08-23
+
+**`geo.dataFolder` (G.1c).** One authority for where data lives. The repository carries no data and geoMap fetches none (D-028); the user provides the files and says once where they are.
+
+**There is no default, deliberately.** `CODING_GUIDE` Part 9 is a worked example of this function going wrong in a sibling project: the location lived in two private helpers, each composing `<root>/data` from its own file path, and a user who moved their data to an external drive got seven tests reporting as unexpected filters. The first repair deleted the two helpers that *wrote* the location and missed seven that *read* it — including an installer branch that would have re-fetched 700 MB into the toolbox tree. A default inside the tree is what made that defect expensive, so an unconfigured toolbox **refuses** with an identifier whose message names the call that fixes it.
+
+The query raises rather than returning a flag, because R4 forbids a returned status: it is useful only if the caller checks it, and in practice nobody does.
+
+**Also:** HANDOVER 10.3's GMT comparison is marked **provisional in writing** and the feature-parity framing is withdrawn. It is a reading, not a measurement, and it had already misfired twice — once caught by D-025, once caught before it was written down. 10.11 records the gaps that survive scrutiny and the figure survey that should replace guessing.
+
 ## 2.0.535 — 2026-08-22
 
 **PV-153 — the colorbar clamp silently overrode its own clearance.** `anchorBox` ends with `pos(2) = max(pos(2), 2)` to keep the bar on the figure; when the bar does not fit below the map, that clamp undid the clearance `labelOverhang` had just computed and pushed the bar back through the graticule's label row. Measured on a 700×400 figure: the bar wanted y = −39.8 / −52.9 / −69.8 at FontSize 9 / 14 / 20 and was clamped to 2.0 every time. R4's forbidden fourth outcome.

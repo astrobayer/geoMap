@@ -45,6 +45,12 @@ function lim = symmetricLimits(Z, p)
 %     Exact given GEO.QUANTILE; no arithmetic of its own beyond a sign.
 %
 %   ERRORS
+%     Input identity:
+%       geo:symmetricLimits:NotAGrid   - a struct was given that is not
+%                                        a GEO.GRID. An imageGrid has no
+%                                        signed field to bound, and an
+%                                        unknown struct is not guessed
+%                                        at
 %     Value validity:
 %       geo:quantile:PercentOutOfRange - raised by GEO.QUANTILE for a p
 %                                        outside [0, 100]

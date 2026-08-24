@@ -696,4 +696,103 @@ classdef TestA2_structs < GeoMapTestCase
     end
 
 
+    % ==================================================================
+    %  The shAnalysis bridge payload  (G.2, D-033)
+    % ==================================================================
+    methods (Access = private)
+
+        function b = bridgePayload(~, kind)
+            %BRIDGEPAYLOAD  A literal toGrid-shaped payload (v3.32.0).
+            %   LITERAL ON PURPOSE: these tests certify the ACCEPTING
+            %   half against the payload's documented shape. The real
+            %   crossing - shAnalysis actually producing one - is O16,
+            %   machine-bound (shAnalysis + ITSG on the path) and
+            %   filters loudly until then; only shAnalysis may author
+            %   an shAnalysis fixture.
+            b = struct( ...
+                'Z', magic(4) / 10 - 0.85, ...
+                'lat', (10.5:13.5).', ...
+                'lon', 100.5:103.5, ...
+                'Units', "m", ...
+                'LatType', "geodetic", ...
+                'Quantity', "ewh", ...
+                'ProductType', "GSM", ...
+                'Source', "ITSG-Grace2018 n60, residual vs mean", ...
+                'Name', "2008-04", ...
+                'FieldKind', kind, ...
+                'Epoch', 733876.5, ...
+                'C00', 0, ...
+                'Zmin', -0.85, 'Zmax', 0.75, 'Zmean', 0, ...
+                'History', ["read"; "residual"; "toGrid"]);
+        end
+    end
+
+    methods (Test, TestTags = {'contract'})
+
+        function theBridgePayloadIsAcceptedWholeAndMetadataFlows(tc)
+            % 10.8's measured R2 failure was three facts retyped by
+            % hand; D-033 makes the handover one argument. Units,
+            % Source and FieldKind must arrive without a keystroke.
+            G = geo.grid(tc.bridgePayload("anomaly"));
+            tc.verifyEqual(G.Identity, "geo.grid");
+            tc.verifyEqual(G.Units, "m");
+            tc.verifyEqual(G.Source, ...
+                "ITSG-Grace2018 n60, residual vs mean");
+            tc.verifyEqual(G.FieldKind, "anomaly");
+            tc.verifyEqual(G.Lon, 100.5:103.5);
+        end
+
+        function aGeocentricPayloadIsRefusedNotConverted(tc)
+            % The refuse-a-mismatch half of 10.8: 21.4 km at +-45 on
+            % the axis a coastline is judged by. Nothing converts here,
+            % because a renderer converting physics is how the mismatch
+            % arose.
+            b = tc.bridgePayload("anomaly");
+            b.LatType = "geocentric";
+            tc.verifyError(@() geo.grid(b), ...
+                'geo:grid:GeocentricLatitude');
+        end
+
+        function aPayloadWithTrailingArgumentsIsRefused(tc)
+            % Same rule as the idempotent form: the struct answers
+            % everything, so extra arguments have nothing to describe.
+            b = tc.bridgePayload("anomaly");
+            tc.verifyError(@() geo.grid(b, b.lat), ...
+                'geo:grid:SizeMismatch');
+            % And a struct that is neither a grid nor a payload earns
+            % the honest verdict, not a guess.
+            tc.verifyError(@() geo.grid(struct('Z', 1, 'lat', 1)), ...
+                'geo:grid:NotAGrid');
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic'})
+
+        function theBridgePathEqualsTheLooseTripleBitwise(tc)
+            % Two calls, one answer: acceptance is routing plus one
+            % field, never arithmetic, so every shared field is
+            % BITWISE equal and FieldKind is the only difference.
+            b = tc.bridgePayload("anomaly");
+            viaBridge = geo.grid(b);
+            byHand = geo.grid(b.lon, b.lat, b.Z, ...
+                Source = b.Source, Units = b.Units);
+            tc.verifyEqual(viaBridge.FieldKind, "anomaly");
+            viaBridge.FieldKind = "";
+            tc.verifyEqual(viaBridge, byHand);
+        end
+    end
+
+    methods (Test, TestTags = {'robustness'})
+
+        function fieldKindSurvivesARegrid(tc)
+            % An interpolated anomaly is still an anomaly (R2). regrid
+            % rebuilds through the constructor, which cannot know the
+            % kind, so the carry-through is an assignment that this
+            % point exists to keep alive.
+            G = geo.grid(tc.bridgePayload("anomaly"));
+            H = geo.regrid(G, 100.75:0.5:103.25, (10.75:0.5:13.25).');
+            tc.verifyEqual(H.FieldKind, "anomaly");
+        end
+    end
+
 end

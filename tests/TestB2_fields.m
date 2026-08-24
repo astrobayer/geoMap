@@ -365,4 +365,35 @@ classdef TestB2_fields < GeoMapTestCase
             s = median(abs(gx(3:end-2, 3:end-2)), 'all');
         end
     end
+    methods (Test, TestTags = {'contract'})
+
+        function symmetricLimitsWarnsOnAFullFieldAndStillAnswers(tc)
+            % The 1.16e7 m case from 10.8: a full field under symmetric
+            % limits is one flat colour. The warning names it; the
+            % limits are still returned, because refusing a lawful
+            % computation is not this function's call.
+            G = geo.grid(-179.5:179.5, (-89.5:89.5).', ...
+                1.16e7 + rand(180, 360), Units = "m");
+            G.FieldKind = "full";
+            tc.suppressWarning("geo:symmetricLimits:FullField");
+            lastwarn('', '');
+            lim = geo.symmetricLimits(G);
+            [~, id] = lastwarn();
+            tc.verifyEqual(string(id), "geo:symmetricLimits:FullField");
+            tc.verifyEqual(numel(lim), 2);
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic'})
+
+        function theGridFormOfSymmetricLimitsEqualsTheArrayForm(tc)
+            % Accepting the struct is unwrapping, not arithmetic, so
+            % the two forms are BITWISE equal - any tolerance here
+            % would hide a change in what the function reads.
+            G = geo.grid(0:2:20, (0:2:10).', randn(6, 11) * 0.4);
+            tc.verifyEqual(geo.symmetricLimits(G), ...
+                geo.symmetricLimits(G.Z));
+        end
+    end
+
 end

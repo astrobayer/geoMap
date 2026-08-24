@@ -3531,3 +3531,59 @@ teardown; the suite is 571, as predicted before any run.
 GATE on all seven, audit 0, inventory clean.** The bridge tier is owed
 (O37): one `rungeoMapTests("all")` on the machine, predict 571 with the
 16 filters filled where the oracle data lives.
+
+---
+
+## R-042 — Stage G.2 (accepting half), 24-Aug-2026, **tier B (sandbox), CI verdict**
+
+**Scope.** D-033/D-034 as approved same day. The producing half shipped in
+`shAnalysis` v3.32.0 (`toGrid`; cartography deleted; CI gate) — verified
+there at the byte level before this round was scoped, which is what
+shrank G.2 from "build a bridge" to "accept one".
+
+**Implementation.** `geo.grid(b)` recognises the payload by field
+signature ahead of the idempotent path; Units/Source flow; `FieldKind`
+is an always-present constructor field (uniform struct shape, so grid
+arrays still concatenate) set only by the bridge path and carried
+through `geo.regrid` by explicit assignment. `LatType = "geocentric"`
+refused (`geo:grid:GeocentricLatitude`, message carries the 21.4 km
+consequence). `geo.symmetricLimits` accepts a grid whole and warns once
+(`geo:symmetricLimits:FullField`) on the 1.16e7 m case; isfield-guarded
+for pre-D-033 grids loaded from .mat, and the array form keeps `double`
+coercion so logicals stay accepted.
+
+**Confirming run.** CI run 32744133818 on `87d4531`:
+**562 + 0 + 16 = 578, GREEN GATE on all seven**, audit 0, inventory
+clean. Predicted 578 before any run; the +7 reconciles as TestA2 +5,
+TestB2 +2. The docs first-red named `geo_grid` and `geo_symmetricLimits`
+— two pages, not the predicted three: `regrid`'s change was a body
+comment, and the artifact settled the count. Pages committed from the
+artifact (D-030), the route's third routine use.
+
+**Findings from the run, repaired in-branch before the green.** Three,
+each named by the instrument that owns it (commits `4fccb4d`, `f01be5d`,
+`953e6d1`): the oracle gate demanded O16 carry a CITED-NOT-CONSUMED
+marker once the ledger row cited it without a consuming test; the audit
+caught the new warning identifier undocumented and a version literal
+from the other toolbox's changelog quoted where only this toolbox's may
+appear; and one repair's second half did not land in its own commit and
+followed separately - the push-verified SHA discipline is what made
+that visible rather than silent.
+
+**Numbers this round.** None measured; acceptance is routing plus one
+field, asserted bitwise against the loose-triple path.
+
+**Binding items a later stage could be wrong for not reading.**
+1. **Only `shAnalysis` may author an `shAnalysis` fixture** — O16's
+   committed-fixture half and the real ITSG crossing both wait for the
+   machine (V13); the literal payload structs in TestA2 certify the
+   ACCEPTING half only.
+2. The bridge tier is owed for this round (O37): predict **578**.
+3. `FieldKind` is set by the bridge path alone; a rebuild PRESERVES,
+   never invents. `regrid` carries it; any future rebuilder must.
+4. G.4a proceeds per D-034: `geo.animate` in geoMap, importing
+   writeAnimation's acceptance lessons (resize race, byte-identity,
+   365/340/365) into its test design; `writeAnimation` thins to a
+   delegator only after `geo.animate` is verified, in its own round in
+   that repository.
+

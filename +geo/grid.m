@@ -65,6 +65,16 @@ function G = grid(lon, lat, Z, options)
 %          IsGlobalLon   (1,1) logical  Measured, see DESCRIPTION.
 %          Source        (1,1) string
 %          Units         (1,1) string
+%          FieldKind     (1,1) string   "full" | "anomaly" | "unknown"
+%                                       when the grid arrived through
+%                                       the shAnalysis bridge payload
+%                                       (D-033); "" otherwise. Carried
+%                                       so a static field expressed as
+%                                       water (1.16e7 m of EWH) stays
+%                                       distinguishable from a mass
+%                                       anomaly - Units = "m" is true
+%                                       of both and distinguishes
+%                                       nothing.
 %
 %   ACCURACY
 %     No numerical claim of its own: this function validates and records,
@@ -87,6 +97,13 @@ function G = grid(lon, lat, Z, options)
 %                                   longitude span of more than one
 %                                   turn. Usually a projected grid read
 %                                   as a geographic one (A-3).
+%     Bridge payload (D-033):
+%       geo:grid:GeocentricLatitude - the shAnalysis payload declares
+%                                   LatType = "geocentric"; geoMap's
+%                                   coastlines are geodetic, and the
+%                                   mismatch is refused rather than
+%                                   drawn. Ask toGrid for geodetic,
+%                                   which is its default
 %     Registration:
 %       geo:grid:RegistrationAmbiguous - longitude and latitude infer
 %                                   different registrations. One grid
@@ -128,6 +145,10 @@ end
 % Idempotent form. Checked before anything else so a grid never pays for
 % re-validation, which is what makes it safe to call this everywhere.
 if isstruct(lon)
+    if isBridgePayload(lon)
+        G = fromBridge(lon, nargin);
+        return
+    end
     G = passThrough(lon, nargin);
     return
 end
@@ -173,7 +194,8 @@ G = struct( ...
     'LonRegion', regionOf(lonRow, lonStep, reg), ...
     'LatRegion', regionOf(latCol(:).', latStep, reg), ...
     'Source', options.Source, ...
-    'Units', options.Units);
+    'Units', options.Units, ...
+    'FieldKind', "");
 end
 
 % ======================================================================
@@ -394,6 +416,46 @@ if ~(all(d > 0) || all(d < 0))
          'makes interpolation ambiguous rather than merely unusual.'], ...
         what);
 end
+end
+
+function tf = isBridgePayload(s)
+%ISBRIDGEPAYLOAD  Is this the shAnalysis bridge struct (D-033)?
+%   Recognised by its SIGNATURE, not by an Identity field it does not
+%   have: the five fields the crossing is about. Anything less falls
+%   through to the idempotent path and earns geo:grid:NotAGrid, which
+%   is the honest verdict on a struct this constructor cannot place.
+tf = ~isfield(s, 'Identity') ...
+    && all(isfield(s, {'LatType', 'FieldKind', 'Z', 'lat', 'lon'}));
+end
+
+function G = fromBridge(b, nIn)
+%FROMBRIDGE  The shAnalysis payload, accepted whole (D-033).
+%   The producing half shipped in shAnalysis v3.32.0: toGrid returns
+%   the field TOGETHER with what it is. This is the accepting half -
+%   metadata flows instead of being retyped (10.8's measured R2
+%   failure), and the one mismatch geoMap can detect is REFUSED here
+%   rather than drawn: a geocentric field against geodetic coastlines
+%   is shifted by up to 0.19 deg = 21.4 km north-south at +-45, read
+%   as a real geophysical offset on any regional map.
+if nIn > 1
+    error('geo:grid:SizeMismatch', ...
+        ['A bridge payload was given as the first argument, so the ' ...
+         'remaining arguments have nothing to describe. Pass the ' ...
+         'payload alone, or the loose triple.']);
+end
+if string(b.LatType) == "geocentric"
+    error('geo:grid:GeocentricLatitude', ...
+        ['The payload declares LatType = "geocentric", and geoMap''s ' ...
+         'coastlines (Natural Earth, GSHHG) are geodetic WGS84 - ' ...
+         'drawing this field against them shifts the whole signal ' ...
+         'toward the coast by up to 21.4 km at mid-latitudes. Call ' ...
+         'toGrid with LatType = "geodetic" (its default), which ' ...
+         'converts during synthesis; nothing is converted here, ' ...
+         'because a renderer converting physics is how the mismatch ' ...
+         'arose in the first place.']);
+end
+G = geo.grid(b.lon, b.lat, b.Z, Source = b.Source, Units = b.Units);
+G.FieldKind = string(b.FieldKind);
 end
 
 function G = passThrough(G, nIn)

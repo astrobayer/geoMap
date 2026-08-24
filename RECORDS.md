@@ -3560,6 +3560,16 @@ TestB2 +2. The docs first-red named `geo_grid` and `geo_symmetricLimits`
 comment, and the artifact settled the count. Pages committed from the
 artifact (D-030), the route's third routine use.
 
+**Findings from the run, repaired in-branch before the green.** Three,
+each named by the instrument that owns it (commits `4fccb4d`, `f01be5d`,
+`953e6d1`): the oracle gate demanded O16 carry a CITED-NOT-CONSUMED
+marker once the ledger row cited it without a consuming test; the audit
+caught the new warning identifier undocumented and a version literal
+from the other toolbox's changelog quoted where only this toolbox's may
+appear; and one repair's second half did not land in its own commit and
+followed separately - the push-verified SHA discipline is what made
+that visible rather than silent.
+
 **Numbers this round.** None measured; acceptance is routing plus one
 field, asserted bitwise against the loose-triple path.
 

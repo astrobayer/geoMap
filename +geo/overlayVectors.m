@@ -158,8 +158,12 @@ dLon = u ./ mag .* s ./ max(cosd(LAT), 0.05);
 dLat = v ./ mag .* s;
 keep = isfinite(dLon) & isfinite(dLat) & mag > 0;
 % An arrow cannot be cut: its base is inside the frame or it is not -
-% the marker rule, applied to bases.
-keep = keep & LON >= lonLim(1) & LON <= lonLim(2) ...
+% the marker rule, applied to bases. The base longitude is WRAPPED
+% into the extent's own window first: a 0..350 grid on a -180..180
+% map belongs on that map, and the raw comparison silently masked
+% half of it (2 failures, run 32774189891).
+LONw = geo.wrapLongitude(LON, mean(lonLim));
+keep = keep & LONw >= lonLim(1) & LONw <= lonLim(2) ...
     & LAT >= latLim(1) & LAT <= latLim(2);
 if ~any(keep(:))
     error('geo:overlayVectors:AllGaps', ...

@@ -49,6 +49,7 @@
 %     geo.splitTracks      - Split one continuous series into separate passes.
 %     geo.wrapLongitude    - Wrap longitudes into a half-open window, exactly.
 %     geo.regrid           - Resample a grid, periodically, and conservatively if asked.
+%     geo.sample           - The value of a grid under a point set or a track.
 %     geo.hillshade        - Analytic Horn hillshade with the spherical metric.
 %     geo.quantile         - Type-7 interpolated quantiles, without a toolbox.
 %     geo.symmetricLimits  - Colour limits symmetric about zero, for signed fields.

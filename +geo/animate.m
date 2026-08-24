@@ -160,8 +160,6 @@ if ~isempty(options.FrameLabels)
     labels = options.FrameLabels(:).';
 end
 
-[fmt, writeFrame, finish] = openContainer(file, options, T);
-
 lim = options.CLim;
 if isempty(lim)
     pooled = cellfun(@(g) g.Z(:), grids, 'UniformOutput', false);
@@ -192,6 +190,14 @@ if ~isfield(bm, 'Divergent')
     bm.Divergent = any(cellfun(@(g) g.FieldKind == "anomaly", grids));
 end
 
+% THE CONTAINER OPENS AFTER FRAME 1, because only a rendered frame
+% knows its pixel size - and for MP4 that size is a CONTRACT: H.264
+% requires even dimensions, and VideoWriter otherwise pads the frame
+% with a warning, so the written file no longer equals the ask (O18).
+% Measured on the bridge, run of 24-Aug: 79x54 frames, mp4FramePadded.
+% An odd dimension is REFUSED with the measurement and the remedy,
+% never silently reshaped.
+fmt = ""; writeFrame = []; finish = [];
 frameSize = [];
 for k = 1:T
     fig = figure('Visible', 'off', 'Color', 'w');
@@ -211,6 +217,8 @@ for k = 1:T
     RGB = print(fig, '-RGBImage', sprintf('-r%d', options.Resolution));
     if isempty(frameSize)
         frameSize = size(RGB, 1:2);
+        [fmt, writeFrame, finish] = ...
+            openContainer(file, options, frameSize);
     elseif ~isequal(size(RGB, 1:2), frameSize)
         error('geo:animate:SizeDisagrees', ...
             ['Frame %d rendered %s where frame 1 rendered %s. The ' ...
@@ -229,11 +237,13 @@ H = struct('File', file, 'Format', fmt, 'NumFrames', T, ...
 end
 
 % ======================================================================
-function [fmt, writeFrame, finish] = openContainer(file, options, T)
+function [fmt, writeFrame, finish] = openContainer(file, options, frameSize)
 %OPENCONTAINER  One place that knows which extension means what.
 %   MP4 availability is MEASURED from VideoWriter's own profile list
 %   rather than assumed from the OS name, so the refusal is about this
-%   installation, not about a platform table that goes stale.
+%   installation, not about a platform table that goes stale. It is
+%   called AFTER the first frame renders, because MP4's even-dimension
+%   requirement can only be judged against a measured size.
 [~, ~, ext] = fileparts(file);
 fmt = lower(string(ext));
 switch fmt
@@ -251,6 +261,16 @@ switch fmt
                      'VideoWriter profiles are: %s). Ask for .avi, ' ...
                      'which writes everywhere, or .gif.'], ...
                     strjoin(profiles, ', '));
+            end
+            if any(mod(frameSize, 2))
+                error('geo:animate:OddDimensionForMp4', ...
+                    ['The frames render at %d x %d and H.264 requires ' ...
+                     'even dimensions - VideoWriter would pad the ' ...
+                     'frame, so the written file would no longer ' ...
+                     'equal the ask (O18). Nudge Width or Resolution ' ...
+                     'until both dimensions are even, or ask for ' ...
+                     '.avi or .gif, which carry any size.'], ...
+                    frameSize(1), frameSize(2));
             end
             vw = VideoWriter(char(file), 'MPEG-4');
         else

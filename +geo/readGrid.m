@@ -864,13 +864,14 @@ if isempty(scale) || isempty(tie)
     R = [];
     return
 end
-% BY NUMBER, NOT BY NAME, and the reason is measured: on CI run
-% 32689625666 getTag('GeoKeyDirectoryTag') returned nothing for files
-% whose BYTES carry tag 34735 (verified independently: GTModelType and
-% GTRasterType both present), while ModelPixelScaleTag and
-% ModelTiepointTag resolved by name in the same call. The numeric id
-% asks libtiff the question the name table failed to route.
-dirv = tryTag(t, 34735);
+% FROM THE BYTES, because both class routes are measured dead:
+% getTag('GeoKeyDirectoryTag') on CI run 32689625666 and getTag(34735)
+% on run 32690474348 each returned nothing for files whose bytes carry
+% the tag - verified independently, GTModelType and GTRasterType both
+% present - while ModelPixelScaleTag and ModelTiepointTag resolved by
+% name in the very same calls. One tag, one thirty-line reader, and no
+% third guess at a tag table nothing here can inspect.
+dirv = geoKeyDirectoryBytes(char(name));
 [modelType, rasterType] = geoKeys(dirv);
 if modelType == 1
     error('geo:readGrid:ProjectedCRS', ...
@@ -928,6 +929,52 @@ try
     v = getTag(t, tagName);
 catch
     v = [];
+end
+end
+
+function dirv = geoKeyDirectoryBytes(name)
+%GEOKEYDIRECTORYBYTES  Tag 34735, read from the file's own bytes.
+%   Classic TIFF only: header, first IFD, one entry walk, SHORT
+%   values - the same walk the mirror's byte checker used to prove the
+%   tag is there. A BigTIFF (magic 43) or anything unparseable returns
+%   [] and takes the documented AssumedGeographic path, which is the
+%   honest outcome for a file this reader cannot interrogate.
+dirv = [];
+fs = fopen(name, 'r');
+if fs < 0
+    return
+end
+magic = fread(fs, 2, 'uint8=>char').';
+fclose(fs);
+if magic == "II"
+    order = 'ieee-le';
+elseif magic == "MM"
+    order = 'ieee-be';
+else
+    return
+end
+fid = fopen(name, 'r', order);
+closer = onCleanup(@() fclose(fid));
+fseek(fid, 2, 'bof');
+if fread(fid, 1, 'uint16') ~= 42          % 43 is BigTIFF: 8-byte offsets
+    return
+end
+fseek(fid, fread(fid, 1, 'uint32'), 'bof');
+n = fread(fid, 1, 'uint16');
+for k = 1:n
+    tid = fread(fid, 1, 'uint16');
+    typ = fread(fid, 1, 'uint16');
+    cnt = fread(fid, 1, 'uint32');
+    if tid == 34735 && typ == 3           % SHORT
+        if cnt <= 2
+            dirv = fread(fid, cnt, 'uint16').';
+        else
+            fseek(fid, fread(fid, 1, 'uint32'), 'bof');
+            dirv = fread(fid, cnt, 'uint16').';
+        end
+        return
+    end
+    fseek(fid, 4, 'cof');                 % skip the value/offset field
 end
 end
 

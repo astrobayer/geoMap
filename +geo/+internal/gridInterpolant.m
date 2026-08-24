@@ -40,6 +40,33 @@ function [F, windowCentre] = gridInterpolant(src, method)
 %     F             (1,1) griddedInterpolant   Evaluate as F(LAT, LON).
 %     windowCentre  (1,1) double               Degrees, for the wrap.
 %
+%   ACCURACY
+%     No numerical claim of its own: this function BUILDS, its two
+%     consumers evaluate. The claims live where the evaluations do -
+%     GEO.SAMPLE's node identity and O17 agreement, GEO.REGRID's
+%     acceptance suite - and the metamorphic point asserting
+%     sample-equals-regrid BITWISE is what certifies that both read
+%     this one kernel rather than two.
+%
+%   ERRORS
+%     None of its own, deliberately: the callers validate (a geo.grid
+%     arrives already checked, per its VALIDATED ONCE contract), and a
+%     malformed method cannot reach here past their option validation.
+%     griddedInterpolant's own errors would surface unwrapped, and any
+%     appearance of one is a defect in a CALLER's validation, not a
+%     condition for this function to translate.
+%
+%   EXAMPLE
+%     G = geo.grid(0:359, (-89.5:89.5)', rand(180, 360));
+%     [F, c] = geo.internal.gridInterpolant(G, "bilinear");
+%     v = F(20.25, geo.wrapLongitude(-0.5, c));   % inside the seam pad
+%
+%   LIMITATIONS
+%     The wrap of query longitudes stays at the caller, because the two
+%     consumers hold their queries in different shapes; a new consumer
+%     must wrap with GEO.WRAPLONGITUDE against the returned centre or
+%     inherit NaN at the window edge.
+%
 %   See also GEO.REGRID, GEO.SAMPLE, GEO.WRAPLONGITUDE.
 %
 %   ---------------------------------------------------------------------

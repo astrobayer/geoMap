@@ -21,8 +21,8 @@
   ],
   "generated": "2026-08-15",
   "oracle": "pyproj 3.7.2 / PROJ 9.5.1; GDAL 3.10.3 for O7/O8",
-  "expected_value_count": 66,
-  "expected_value_count_reason": "48 -> 66 on 24-Aug-2026 (G.1c, R-041): image_registration.py contributes 18 image_fix_* keys - expected axes for the five GDAL-authored registration fixtures, derived by pure arithmetic from the constants the module states. Nothing was lost; the 48 pre-existing leaves are byte-identical.",
+  "expected_value_count": 85,
+  "expected_value_count_reason": "66 -> 85 on 24-Aug-2026 (G.3, R-043): sample_track.py contributes 19 sample_track_* keys - six track points (lon, lat, expected bilinear value each) plus the count, derived by pure arithmetic from the closed form cos(lat)sin(lon) on the stated regional grid. grdtrack -nl confirms at 3.7e-8 where GMT lives. The 66 pre-existing leaves are byte-identical. Prior: 48 -> 66 on 24-Aug-2026 (G.1c, R-041), image_registration.py, 18 image_fix_* keys",
   "point_values": {
     "mercator_y_at_lat35": {
       "expected": 0.6528365797197981,

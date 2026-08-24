@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>geo.overlayVectors - geoMap</title>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<nav><a href="index.html">geoMap</a></nav>
+<h1>geo.overlayVectors</h1>
+<p class="h1line">Arrows for a vector field, honest on every CRS.</p>
+<h2>Syntax</h2>
+<pre class="syntax">     H = GEO.OVERLAYVECTORS(AXH, G, CRS, U = U, V = V)
+     H = GEO.OVERLAYVECTORS(..., Name, Value)
+</pre>
+<h2>Description</h2>
+<p>Draws one arrow per (decimated) grid node for the components U (eastward) and V (northward), on the SAME projected axes the map lives in - displacement and velocity fields are what GRACE users put beside these maps (G.4b), and shAnalysis's gradient supplies exactly this pair.</p>
+<p>DIRECTIONS GO THROUGH THE PROJECTION ITSELF (D-038). An eastward vector on a curved graticule must bend as the parallels do, and the only implementation that is right on all sixteen CRSes without sixteen formulae is the tangent map through the one projection authority: the arrow base is GEO.PROJECT(lon, lat) and the tip is GEO.PROJECT(lon + dLon, lat + dLat), with dLon = U*s / cosd(lat) and dLat = V*s for a small angular step s. What is drawn is therefore the projection's own image of the local east/north frame - no rotation formula exists here to drift from the graticule.</p>
+<p>THE ARROW LENGTH ENCODES MAGNITUDE LINEARLY: s scales with |(U,V)| relative to the field's largest magnitude, so the longest arrow spans Scale grid steps and a half-size vector draws half as long. NaN in either component draws NOTHING for that node - the gap convention, not a zero-length arrow lying about a measured zero.</p>
+
+<h2>Inputs</h2>
+<table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>axH</code></td><td>(1,1) axes</td><td>The map's axes (a front's Parent).</td></tr>
+<tr><td><code>G</code></td><td>(1,1) struct</td><td>A GEO.GRID carrying the axes U and V live on.</td></tr>
+<tr><td><code>crs</code></td><td></td><td>CRS, as every element takes it.</td></tr></table>
+<h2>Options</h2>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>U</code></td><td></td><td>(M,N) double []      Eastward component, sized like G.Z. REQUIRED - named, not positional: the element convention caps positionals at three, and a named component cannot be swapped for its partner silently.</td></tr>
+<tr><td><code>V</code></td><td></td><td>(M,N) double []      Northward component. REQUIRED.</td></tr>
+<tr><td><code>Stride</code></td><td></td><td>(1,2) double [4 4]   Every Stride-th node, lon/lat order; a scalar applies to both.</td></tr>
+<tr><td><code>Scale</code></td><td></td><td>(1,1) double [1.5]   Longest arrow's length in grid steps of the DECIMATED grid.</td></tr>
+<tr><td><code>Color</code></td><td></td><td>(1,3) double [0 0 0] LineWidth (1,1) double [0.75]</td></tr></table>
+<h2>Outputs</h2>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Line (the arrow graphics handle), NumDrawn, Stride, ScaleDeg (the angular step of the longest arrow, degrees).</td></tr></table>
+<h2>Accuracy</h2>
+<div class="accuracy"><p>On equirectangular at the equator the tangent map is the identity, so a unit eastward vector draws exactly along +x and a unit northward one exactly along +y - asserted bitwise as the `precision` point. On every other CRS the direction is the projection's own local frame by construction; the step s is small (a few grid cells in degrees), so the chord-vs-tangent difference is second order in s and the arrow is a chord of the projected parallel/meridian through its base.</p>
+</div>
+<h2>Errors</h2>
+<dl class="errors"><dt><code>geo:overlayVectors:NotAGrid</code></dt><dd>G is not a geo.grid Components:</dd>
+<dt><code>geo:overlayVectors:MissingComponent</code></dt><dd>U or V was not given; both are required, by name</dd>
+<dt><code>geo:overlayVectors:SizeMismatch</code></dt><dd>U or V is not sized like [numel(G.Lat) numel(G.Lon)]</dd>
+<dt><code>geo:overlayVectors:AllGaps</code></dt><dd>every node is NaN in U or V; there is nothing to draw and silence would hide that</dd></dl>
+<h2>Example</h2>
+<pre class="example"><span class="cmt">% dq = g.gradient(lat, lon, quantity = &quot;ewh&quot;, kn = kn);   % shAnalysis</span>
+<span class="cmt">% H = geo.overlayVectors(ax, G, &quot;robinson&quot;, ...</span>
+<span class="cmt">%                         U = dq.east, V = dq.north);</span></pre>
+<h2>Limitations</h2>
+<p>Display-side only: no error ellipses (a later element), no streamlines, no advection - GEO.PARTICLES is G.4b(ii) and owns motion. Arrow heads are MATLAB line markers, not filled patches.</p>
+
+<h2>See also</h2>
+<p><a href="geo_map.html"><code>geo.map</code></a>, <a href="geo_project.html"><code>geo.project</code></a>, <a href="geo_sample.html"><code>geo.sample</code></a>, <a href="geo_overlayPoints.html"><code>geo.overlayPoints</code></a></p>
+<footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
+</body></html>
+<!-- helpsha256: b8d78c0ecad47dc30cf3867eb9064741ba63593b1f94bf9623a064719db4cec3 -->

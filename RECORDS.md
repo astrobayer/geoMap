@@ -3587,3 +3587,59 @@ field, asserted bitwise against the loose-triple path.
    delegator only after `geo.animate` is verified, in its own round in
    that repository.
 
+
+## R-043 — Stage G.3, 24-Aug-2026, **tier B (sandbox), CI verdict**
+
+**Scope.** D-035 as recorded: `geo.sample` through one interpolation
+authority shared with `geo.regrid`. Frozen out: along-track distance
+(a track concern), any analysis (D-025), imageGrid sampling.
+
+**Implementation.** The kernel moved VERBATIM from regrid's pointwise
+local to `geo.internal.gridInterpolant` — flip normalisation, the F4
+seam pad on a MEASURED IsGlobalLon, the bilinear→'linear' spelling,
+extrapolation 'none' — and the two consumers differ only in evaluation
+shape: regrid on a tensor, sample at points. Sample-equals-regrid is
+asserted BITWISE, which is the decision's own proof that no second
+bilinear exists to drift. Tracks accepted whole through `geo.track`'s
+own validation; NaN outside coverage and for NaN queries; queries wrap
+into the source window.
+
+**O17, confirmed the interesting way.** grdtrack's first run
+"disagreed" with the mirror's bilinear by 2.050e-5 — almost exactly
+the bilinear's own 2.043e-5 distance from the closed form — because
+grdtrack's DEFAULT IS BICUBIC and it sat closer to the truth than the
+expectation it was checked against. `-nl` is the recorded oracle
+configuration (VALIDATION Part 2: configure the oracle deliberately);
+agreement then 3.7e-8, the float32 level GMT stores grids at. Register
+row ☑ 24-Aug-2026.
+
+**Findings from the run, repaired in-branch before the green.**
+1. The audit's first red was the PREDICTED documentationSync naming
+   the touched pages — the D-030 route's fourth routine use.
+2. `geo.sample` was absent from the Contents list, and two apparent
+   failures shared that one defect.
+3. `oracle_sync` REPORTS findings at exit 0: an incomplete O17 date
+   ("24-Aug") slipped a `&&` chain because the gate does not fail the
+   shell. Noted for an instrument round — a gate change is never
+   mixed (WORKFLOW 6b). The date now carries the dd-Mmm-yyyy shape the
+   gate re-derives.
+
+**Confirming run.** CI run 32750457295 on `47a86cf`:
+**573 + 0 + 16 = 589, GREEN GATE on all seven**, audit 0, inventory
+clean, 26 of 27 speed points ran (the 27th is the registered filter).
+Predicted 589 before any run; +11 reconciles as TestB2 +11.
+
+**Numbers this round.** grdtrack(-nl) vs mirror bilinear: 3.699e-8
+worst over six track points. Mirror bilinear vs closed form: 2.043e-5
+(second order in the 1-degree step; informational).
+
+**Binding items a later stage could be wrong for not reading.**
+1. **`geo.internal.gridInterpolant` is the only interpolation
+   authority.** Any future consumer — G.4b's particle advection
+   included — evaluates it; writing a second bilinear reopens the F6
+   shape D-035 closed.
+2. The `geo.sample` speed row is PREDICTED (expected 2, budget 10);
+   the first bridge measurement rebaselines it, V11 style.
+3. Bridge tier owed for this round (O37): predict **589**.
+4. `oracle_sync`'s exit-0-on-findings behaviour is an open instrument
+   item; until that round, read its COUNT, not the shell's verdict.

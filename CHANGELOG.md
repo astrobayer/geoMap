@@ -9,6 +9,31 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.578 — 2026-08-24
+
+**The shAnalysis bridge, accepting half (G.2, D-033).** The producing half
+shipped over there as v3.32.0 — `toGrid` returns the field together with
+what it is — and the handover into geoMap is now one argument:
+`geo.grid(b)` recognises the payload by its field signature, Units and
+Source flow without a keystroke, and `FieldKind` rides on the returned
+grid, surviving `geo.regrid` (an interpolated anomaly is still an
+anomaly). The one mismatch geoMap can prove is **refused rather than
+drawn**: `LatType = "geocentric"` earns `geo:grid:GeocentricLatitude`,
+because a geocentric field against geodetic coastlines is shifted by up
+to 21.4 km at mid-latitudes, in the direction a reader would take for
+signal.
+
+**`geo.symmetricLimits` accepts a grid whole** and warns once —
+`geo:symmetricLimits:FullField` — on the input it can prove is wrong for
+it: the static field expressed as water, 1.16e7 m everywhere, which
+symmetric limits render as one flat colour. The limits are still
+returned; refusing a lawful computation is not its call.
+
+Also decided this round (D-034): animation encoding is display-side —
+`geo.animate` will be geoMap's (G.4a), and `shLowLevel.writeAnimation`
+becomes a thin delegator once it is verified. For calculation the
+authority is shAnalysis; for every drawn or encoded pixel it is geoMap.
+
 ## 2.0.571 — 2026-08-24
 
 **G.1c: `geo.readGrid` reads registered images, and the return kind follows the content.** The stub identifier `ImageInputNotYetAvailable` is gone; `.tif`, `.png` and `.jpg` now register **from the file, never from an argument** (D-031) — GeoTIFF `ModelPixelScale` + `ModelTiepoint` with the two GeoKeys that change a read (a projected model is refused; `PixelIsArea` puts the tiepoint on the pixel corner, `PixelIsPoint` on the sample), or the world file beside the image, whose six numbers reference pixel centres and map to `Registration="cell"` verbatim. Rotation terms are refused: resampling is processing (D-025).

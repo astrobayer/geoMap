@@ -108,6 +108,10 @@ else
 end
 
 out = geo.grid(lonQ, latQ, Zi, Source = src.Source, Units = src.Units);
+% An interpolated anomaly is still an anomaly: FieldKind travels (R2,
+% D-033). Assigned after construction because only the bridge path may
+% SET it; every rebuild merely preserves what arrived.
+out.FieldKind = src.FieldKind;
 end
 
 % ======================================================================

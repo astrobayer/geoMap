@@ -62,7 +62,6 @@
 %     geo.cache            - Session cache for parsed and projected coastlines.
 %
 %   L3 — elements, one thing drawn into an axes
-%     geo.animate          - A stack of grids to GIF/AVI/MP4 under one colour scale.
 %     geo.basemap          - Draw a projected raster: one surface, no lights.
 %     geo.graticule        - Meridians, parallels and their labels.
 %     geo.frame            - The segmented neatline, at constant on-screen thickness.
@@ -86,6 +85,7 @@
 %     geo.timeseries       - Several stations' records, stacked and labelled.
 %     geo.panel            - Several maps and series in one figure, on one layout.
 %     geo.export           - Write figures to files at an exact physical size.
+%     geo.animate          - A stack of grids to GIF/AVI/MP4 under one colour scale.
 %
 %   Compatibility
 %     geo.v1.imagesc       - v1's geoImagesc call, drawn by v2.

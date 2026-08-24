@@ -1,0 +1,274 @@
+function H = animate(stack, file, options)
+%GEO.ANIMATE  A stack of grids to GIF/AVI/MP4 under ONE colour scale.
+%
+%   SYNTAX
+%     H = GEO.ANIMATE(STACK, FILE)
+%     H = GEO.ANIMATE(STACK, FILE, Name, Value)
+%
+%   DESCRIPTION
+%     Draws every grid of STACK with GEO.MAP and writes the frames to
+%     the container FILE's extension names - because GRACE is a monthly
+%     product, and a toolbox that draws one month beautifully needs a
+%     way to show 240 of them (G.4a). Calculation stays in shAnalysis;
+%     every drawn and encoded pixel is geoMap's (D-034).
+%
+%     THE COLOUR SCALE IS FIXED ACROSS EVERY FRAME, pooled from the
+%     whole stack before the first frame is drawn. A per-frame scale is
+%     the single most common animation mistake: it shows the scale
+%     changing and the signal not. The pooling is FieldKind-aware,
+%     exactly as shAnalysis's writeAnimation proved out: a stack whose
+%     grids say "anomaly" gets limits symmetric about zero from
+%     GEO.SYMMETRICLIMITS over the pooled values; anything else gets
+%     the pooled [min max]. CLim overrides either.
+%
+%     FRAMES COME FROM THE PAGE, NOT FROM THE SCREEN (D-036). Every
+%     frame is rendered by PRINT -RGBImage at the page geometry that
+%     GEO.INTERNAL.FIGUREPAGE - the same authority GEO.EXPORT uses -
+%     applied to a fresh invisible figure, so the pixel size follows
+%     Width and Resolution BY CONSTRUCTION. The alternative, getframe,
+%     was measured by shAnalysis to capture a transient layout 2 times
+%     in 20 even after the figure settled; this route does not ask the
+%     screen at all, so there is no race to lose. Their acceptance
+%     criteria survive as this function's tests: a re-rendered frame is
+%     byte-identical, and every frame has the first frame's size.
+%
+%     LABELS COME FROM THE DATA. A stack element that is a bridge
+%     payload carries Name ("2008-04"); it is harvested before the
+%     element passes through GEO.GRID and drawn as the frame's title.
+%     FrameLabels overrides; "" draws no title.
+%
+%   INPUTS
+%     stack  (1,:) struct  geo.grid structs, bridge payloads (each is
+%                          accepted through GEO.GRID, so a geocentric
+%                          payload is refused with geo.grid's own
+%                          identifier), or a mixture. All elements must
+%                          share their grid size.
+%     file   (1,1) string  Destination. The extension picks the
+%                          container: .gif | .avi | .mp4.
+%
+%   OUTPUTS
+%     H  (1,1) struct  File, Format, NumFrames, FrameSize [h w],
+%                      FrameRate, CLim, Width, Resolution.
+%
+%   OPTIONS
+%     FrameRate    (1,1) double [4]    Frames per second. For a GIF the
+%                                      per-frame delay is 1/FrameRate.
+%     CLim         (1,2) double []     Colour limits; empty pools from
+%                                      the stack as described.
+%     FrameLabels  (1,:) string []     One title per frame; empty
+%                                      harvests payload Names, "" for
+%                                      elements that have none.
+%     CRS          (1,1) string ["equirectangular"]  Forwarded to
+%                                      GEO.MAP as the projection.
+%     Width        (1,1) double [12]   Page width, in Units.
+%     Units        (1,1) string ["centimeters"]
+%     Resolution   (1,1) double [150]  Raster density for the frames.
+%     GeoArgs      (1,:) cell {}       Name-value pairs forwarded to
+%                                      GEO.MAP verbatim. geoMap's
+%                                      options are deliberately NOT
+%                                      restated here: mirroring another
+%                                      function's option table is how
+%                                      two callers drift apart.
+%
+%   ACCURACY
+%     Not a numerical function: it renders and encodes. The claims it
+%     does make are contractual and read back from the written file
+%     (oracle O18): frame count, pixel dimensions and - for formats
+%     whose container stores it - the frame rate equal what was asked
+%     for. GIF stores per-frame delay in centiseconds, so FrameRate is
+%     honoured to 0.01 s exactly and rates that do not divide 100
+%     round; the report carries the rate as asked.
+%
+%   ERRORS
+%     Stack:
+%       geo:animate:EmptyStack      - the stack has no elements
+%       geo:animate:SizeDisagrees   - element k's grid size differs
+%                                     from element 1's; one video has
+%                                     one frame size
+%       geo:animate:LabelCount      - FrameLabels given but not one per
+%                                     frame
+%     Destination:
+%       geo:animate:UnknownFormat   - the extension is not .gif, .avi
+%                                     or .mp4
+%       geo:animate:FormatNotOnPlatform - .mp4 asked for where
+%                                     VideoWriter's own profile list
+%                                     says this platform cannot write
+%                                     it (MEASURED, not assumed); .avi
+%                                     and .gif write everywhere
+%
+%   EXAMPLE
+%     % Twelve monthly payloads from shAnalysis, one fixed scale:
+%     % H = geo.animate(months, "ewh_2008.gif", FrameRate = 6);
+%
+%   LIMITATIONS
+%     Sequential by nature: one frame is drawn after another, and there
+%     is no parallel form - a video's frames share one figure lifecycle
+%     and one encoder. shSeries objects are consumed by shAnalysis's
+%     writeAnimation, which delegates here; this function knows grids,
+%     not spherical harmonics (D-025).
+%
+%   See also GEO.MAP, GEO.EXPORT, GEO.SYMMETRICLIMITS, GEO.GRID.
+%
+%   ---------------------------------------------------------------------
+%   geoMap v2.0 | 24-Aug-2026 | Claude Fable 5 (Anthropic)
+
+arguments
+    stack (1, :) struct
+    file (1, 1) string
+    options.FrameRate (1, 1) double {mustBePositive} = 4
+    options.CLim double = []
+    options.FrameLabels string = string.empty
+    options.CRS (1, 1) string = "equirectangular"
+    options.Width (1, 1) double {mustBePositive} = 12
+    options.Units (1, 1) string = "centimeters"
+    options.Resolution (1, 1) double {mustBePositive} = 150
+    options.GeoArgs (1, :) cell = {}
+end
+
+T = numel(stack);
+if T == 0
+    error('geo:animate:EmptyStack', ...
+        'The stack has no elements; a video needs at least one frame.');
+end
+
+% Harvest labels BEFORE geo.grid strips a payload down to a grid, then
+% accept every element through the one constructor - so a geocentric
+% payload is refused by geo.grid's own documented identifier, here,
+% before any figure exists.
+labels = strings(1, T);
+grids = cell(1, T);
+for k = 1:T
+    s = stack(k);
+    if isfield(s, 'Name') && ~isfield(s, 'Identity')
+        labels(k) = string(s.Name);
+    end
+    grids{k} = geo.grid(s);
+    if ~isequal(size(grids{k}.Z), size(grids{1}.Z))
+        error('geo:animate:SizeDisagrees', ...
+            ['Element %d is %s where element 1 is %s. One video has ' ...
+             'one frame size; regrid the stack onto one set of axes ' ...
+             'first.'], k, mat2str(size(grids{k}.Z)), ...
+            mat2str(size(grids{1}.Z)));
+    end
+end
+if ~isempty(options.FrameLabels)
+    if numel(options.FrameLabels) ~= T
+        error('geo:animate:LabelCount', ...
+            'FrameLabels has %d entries for %d frames.', ...
+            numel(options.FrameLabels), T);
+    end
+    labels = options.FrameLabels(:).';
+end
+
+[fmt, writeFrame, finish] = openContainer(file, options, T);
+
+lim = options.CLim;
+if isempty(lim)
+    pooled = cellfun(@(g) g.Z(:), grids, 'UniformOutput', false);
+    pooled = vertcat(pooled{:});
+    if any(cellfun(@(g) g.FieldKind == "anomaly", grids))
+        lim = geo.symmetricLimits(pooled);
+    else
+        lim = [min(pooled, [], 'omitnan'), max(pooled, [], 'omitnan')];
+    end
+end
+
+% CLIM LIVES IN THE BASEMAP, not on geo.map - the same insertion rule
+% writeAnimation proved out: the stack-wide limits and the Divergent
+% flag go into the caller's Basemap struct UNLESS the caller set them,
+% so overriding is deliberate and possible rather than accidental.
+ga = options.GeoArgs;
+bi = find(strcmpi(ga(1:2:end), 'Basemap'), 1);
+if isempty(bi)
+    bm = struct();
+else
+    bm = ga{2 * bi};
+    ga([2 * bi - 1, 2 * bi]) = [];
+end
+if ~isfield(bm, 'CLim')
+    bm.CLim = lim;
+end
+if ~isfield(bm, 'Divergent')
+    bm.Divergent = any(cellfun(@(g) g.FieldKind == "anomaly", grids));
+end
+
+frameSize = [];
+for k = 1:T
+    fig = figure('Visible', 'off', 'Color', 'w');
+    closer = onCleanup(@() close(fig)); %#ok<NASGU>
+    ax = axes('Parent', fig);
+    args = [{'Parent', ax, 'Basemap', bm}, ga];
+    if strlength(labels(k)) > 0
+        args = [args, {'Title', char(labels(k))}]; %#ok<AGROW>
+    end
+    geo.map(grids{k}, options.CRS, args{:});
+    geo.internal.figurePage(fig, struct('Width', options.Width, ...
+        'Height', [], 'Units', options.Units, 'BackgroundColor', []));
+    RGB = print(fig, '-RGBImage', sprintf('-r%d', options.Resolution));
+    if isempty(frameSize)
+        frameSize = size(RGB, 1:2);
+    elseif ~isequal(size(RGB, 1:2), frameSize)
+        error('geo:animate:SizeDisagrees', ...
+            ['Frame %d rendered %s where frame 1 rendered %s. The ' ...
+             'page geometry is fixed, so this means the per-frame ' ...
+             'layout differs - keep it constant across the stack.'], ...
+            k, mat2str(size(RGB, 1:2)), mat2str(frameSize));
+    end
+    writeFrame(RGB, k);
+end
+finish();
+
+H = struct('File', file, 'Format', fmt, 'NumFrames', T, ...
+    'FrameSize', frameSize, 'FrameRate', options.FrameRate, ...
+    'CLim', lim, 'Width', options.Width, ...
+    'Resolution', options.Resolution);
+end
+
+% ======================================================================
+function [fmt, writeFrame, finish] = openContainer(file, options, T)
+%OPENCONTAINER  One place that knows which extension means what.
+%   MP4 availability is MEASURED from VideoWriter's own profile list
+%   rather than assumed from the OS name, so the refusal is about this
+%   installation, not about a platform table that goes stale.
+[~, ~, ext] = fileparts(file);
+fmt = lower(string(ext));
+switch fmt
+    case ".gif"
+        delay = 1 / options.FrameRate;
+        writeFrame = @gifFrame;
+        finish = @() [];
+    case {".avi", ".mp4"}
+        if fmt == ".mp4"
+            p = VideoWriter.getProfiles();
+            profiles = {p.Name};
+            if ~any(strcmp(profiles, 'MPEG-4'))
+                error('geo:animate:FormatNotOnPlatform', ...
+                    ['This MATLAB cannot write MPEG-4 (its ' ...
+                     'VideoWriter profiles are: %s). Ask for .avi, ' ...
+                     'which writes everywhere, or .gif.'], ...
+                    strjoin(profiles, ', '));
+            end
+            vw = VideoWriter(char(file), 'MPEG-4');
+        else
+            vw = VideoWriter(char(file), 'Motion JPEG AVI');
+        end
+        vw.FrameRate = options.FrameRate;
+        open(vw);
+        writeFrame = @(RGB, k) writeVideo(vw, RGB);
+        finish = @() close(vw);
+    otherwise
+        error('geo:animate:UnknownFormat', ...
+            ['"%s" is not a container this function writes. ' ...
+             'Recognised: .gif, .avi, .mp4.'], fmt);
+end
+    function gifFrame(RGB, k)
+        [ind, cmap] = rgb2ind(RGB, 256);
+        if k == 1
+            imwrite(ind, cmap, char(file), 'gif', ...
+                'LoopCount', Inf, 'DelayTime', delay);
+        else
+            imwrite(ind, cmap, char(file), 'gif', ...
+                'WriteMode', 'append', 'DelayTime', delay);
+        end
+    end
+end

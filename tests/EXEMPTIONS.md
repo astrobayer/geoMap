@@ -183,3 +183,11 @@ pre-approved before the function exists and the claim can be checked.
 | geoMapRepeatRate | speed | It is a harness whose cost IS N runs of the suite it wraps. A budget would measure the suite, not the wrapper, and `VALIDATION_GUIDE` Part 4 forbids a ratio whose two sides do not do the same work. |
 | geoMapRepeatRate | vectorisation | It has no batched form: running N times IS the batch, and that is the argument, not the shape of the call. |
 | geoMapRepeatRate | metamorphic | The observable is a random variable. Two runs of the same input are not required to agree, which is the whole reason this function exists, so there is no invariance to assert through the API. |
+| geo.animate | vectorisation | The stack IS the batched form: a video's frames are sequential by the definition of the artefact, and there is no second, element-wise entry point to compare against. |
+| geo.animate | reference | The artefact is produced by the function under test at runtime; no external authority ships in-repo to certify a container this suite just wrote. Read-back (O18) is asserted with MATLAB's own readers under `contract`, and their agreement with the ask is the analytic invariant the register names. |
+| geo.animate | speed | Cost is T frames of geo.map plus an encoder; geo.map carries its own budgets, and an animate ratio would measure the renderer twice. Renderer-dependent budgets are weak evidence by doctrine (VALIDATION Part 4). |
+| geo.internal.figurePage | vectorisation | Applies a page to one figure; extracted verbatim from geo.export, whose suite covers the behaviour end to end. |
+| geo.internal.figurePage | metamorphic | Three property writes and one aspect read; no invariance beyond what TestE0's export round-trips already assert through it. |
+| geo.internal.figurePage | reference | No external authority for a MATLAB paper rectangle; certified through geo.export's read-back points. |
+| geo.internal.figurePage | speed | Property writes; a budget would time the graphics system's setter. |
+| geo.internal.figurePage | precision | The aspect division is one floating operation asserted through TestE0's page tests. |

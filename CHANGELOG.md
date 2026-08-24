@@ -9,6 +9,29 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.597 — 2026-08-24
+
+**`geo.animate` — a stack of grids to GIF/AVI/MP4 under ONE colour
+scale (G.4a, D-034/D-036).** Frames come from the page, not from the
+screen: the export page machinery moved verbatim to
+`geo.internal.figurePage` (the D-035 extraction pattern, second use)
+and every frame is `print -RGBImage` at that geometry, so pixel
+dimensions equal the ask BY CONSTRUCTION and the getframe transient
+shAnalysis measured — wrong-size captures 2 in 20 after settling — is
+bypassed rather than fought. Their acceptance criteria survive as
+tests: a re-rendered frame is byte-identical, every frame has the
+first frame's size, and the container reads back to exactly what was
+asked (O18).
+
+The scale is pooled from the whole stack before the first frame,
+FieldKind-aware exactly as `writeAnimation` proved out, and inserted
+into the caller's Basemap only where the caller said nothing. Bridge
+payloads animate directly — their Names become frame labels, and a
+geocentric element is refused by `geo.grid`'s own identifier before
+anything touches the disk. MP4 availability is MEASURED from
+VideoWriter's own profile list, never assumed from an OS name; GIF and
+AVI write everywhere.
+
 ## 2.0.589 — 2026-08-24
 
 **`geo.sample` — the map and its profile cannot disagree (G.3, D-035).**

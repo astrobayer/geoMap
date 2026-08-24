@@ -1,0 +1,149 @@
+function H = overlayVectors(axH, G, U, V, crs, options)
+%GEO.OVERLAYVECTORS  Arrows for a vector field, honest on every CRS.
+%
+%   SYNTAX
+%     H = GEO.OVERLAYVECTORS(AXH, G, U, V, CRS)
+%     H = GEO.OVERLAYVECTORS(..., Name, Value)
+%
+%   DESCRIPTION
+%     Draws one arrow per (decimated) grid node for the components U
+%     (eastward) and V (northward), on the SAME projected axes the map
+%     lives in - displacement and velocity fields are what GRACE users
+%     put beside these maps (G.4b), and shAnalysis's gradient supplies
+%     exactly this pair.
+%
+%     DIRECTIONS GO THROUGH THE PROJECTION ITSELF (D-038). An eastward
+%     vector on a curved graticule must bend as the parallels do, and
+%     the only implementation that is right on all sixteen CRSes
+%     without sixteen formulae is the tangent map through the one
+%     projection authority: the arrow base is GEO.PROJECT(lon, lat)
+%     and the tip is GEO.PROJECT(lon + dLon, lat + dLat), with
+%     dLon = U*s / cosd(lat) and dLat = V*s for a small angular step
+%     s. What is drawn is therefore the projection's own image of the
+%     local east/north frame - no rotation formula exists here to
+%     drift from the graticule.
+%
+%     THE ARROW LENGTH ENCODES MAGNITUDE LINEARLY: s scales with
+%     |(U,V)| relative to the field's largest magnitude, so the
+%     longest arrow spans Scale grid steps and a half-size vector
+%     draws half as long. NaN in either component draws NOTHING for
+%     that node - the gap convention, not a zero-length arrow lying
+%     about a measured zero.
+%
+%   INPUTS
+%     axH  (1,1) axes    The map's axes (a front's Parent).
+%     G    (1,1) struct  A GEO.GRID carrying the axes U and V live on.
+%     U    (M,N) double  Eastward component, sized like G.Z.
+%     V    (M,N) double  Northward component, sized like G.Z.
+%     crs               CRS, as every element takes it.
+%
+%   OUTPUTS
+%     H  (1,1) struct  Line (the arrow graphics handle), NumDrawn,
+%                      Stride, ScaleDeg (the angular step of the
+%                      longest arrow, degrees).
+%
+%   OPTIONS
+%     Stride  (1,2) double [4 4]   Every Stride-th node, lon/lat order;
+%                                  a scalar applies to both.
+%     Scale   (1,1) double [1.5]   Longest arrow's length in grid
+%                                  steps of the DECIMATED grid.
+%     Color   (1,3) double [0 0 0]
+%     LineWidth (1,1) double [0.75]
+%
+%   ACCURACY
+%     On equirectangular at the equator the tangent map is the
+%     identity, so a unit eastward vector draws exactly along +x and a
+%     unit northward one exactly along +y - asserted bitwise as the
+%     `precision` point. On every other CRS the direction is the
+%     projection's own local frame by construction; the step s is
+%     small (a few grid cells in degrees), so the chord-vs-tangent
+%     difference is second order in s and the arrow is a chord of the
+%     projected parallel/meridian through its base.
+%
+%   ERRORS
+%     Identity:
+%       geo:overlayVectors:NotAGrid      - G is not a geo.grid
+%     Components:
+%       geo:overlayVectors:SizeMismatch  - U or V is not sized like
+%                                          [numel(G.Lat) numel(G.Lon)]
+%       geo:overlayVectors:AllGaps       - every node is NaN in U or
+%                                          V; there is nothing to draw
+%                                          and silence would hide that
+%
+%   EXAMPLE
+%     % dq = g.gradient(lat, lon, quantity = "ewh", kn = kn);   % shAnalysis
+%     % H = geo.overlayVectors(ax, G, dq.east, dq.north, "robinson");
+%
+%   LIMITATIONS
+%     Display-side only: no error ellipses (a later element), no
+%     streamlines, no advection - GEO.PARTICLES is G.4b(ii) and owns
+%     motion. Arrow heads are MATLAB line markers, not filled patches.
+%
+%   See also GEO.MAP, GEO.PROJECT, GEO.SAMPLE, GEO.OVERLAYPOINTS.
+%
+%   ---------------------------------------------------------------------
+%   geoMap v2.0 | 24-Aug-2026 | Claude Fable 5 (Anthropic)
+
+arguments
+    axH (1,1) matlab.graphics.axis.Axes
+    G (1,1) struct
+    U double
+    V double
+    crs = []
+    options.Stride (1,2) double {mustBePositive, mustBeInteger} = [4 4]
+    options.Scale (1,1) double {mustBePositive} = 1.5
+    options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = [0 0 0]
+    options.LineWidth (1,1) double {mustBePositive} = 0.75
+end
+
+geo.internal.mustBeIdentity(G, "geo.grid", 'geo:overlayVectors:NotAGrid');
+want = [numel(G.Lat), numel(G.Lon)];
+if ~isequal(size(U), want) || ~isequal(size(V), want)
+    error('geo:overlayVectors:SizeMismatch', ...
+        ['U is %s and V is %s where the grid''s axes give %s. The ' ...
+         'components live on G''s own nodes; regrid them first if ' ...
+         'they do not.'], mat2str(size(U)), mat2str(size(V)), ...
+        mat2str(want));
+end
+
+iLon = 1:options.Stride(1):numel(G.Lon);
+iLat = 1:options.Stride(2):numel(G.Lat);
+[LON, LAT] = meshgrid(G.Lon(iLon), G.Lat(iLat));
+u = U(iLat, iLon);
+v = V(iLat, iLon);
+
+mag = hypot(u, v);
+top = max(mag(:), [], 'omitnan');
+if isempty(top) || ~isfinite(top) || top == 0
+    error('geo:overlayVectors:AllGaps', ...
+        ['Every decimated node is NaN or zero in (U, V); there is ' ...
+         'no arrow to draw, and drawing nothing silently would ' ...
+         'hide that.']);
+end
+
+% The longest arrow spans Scale steps of the DECIMATED grid, in
+% degrees; every other arrow scales linearly with its magnitude.
+stepDeg = mean([abs(G.LonStep) * options.Stride(1), ...
+    abs(G.LatStep) * options.Stride(2)]);
+s = options.Scale * stepDeg .* (mag / top);
+
+dLon = u ./ mag .* s ./ max(cosd(LAT), 0.05);
+dLat = v ./ mag .* s;
+keep = isfinite(dLon) & isfinite(dLat) & mag > 0;
+
+[x0, y0] = geo.project(LON(keep).', LAT(keep).', crs);
+[x1, y1] = geo.project(LON(keep).' + dLon(keep).', ...
+    LAT(keep).' + dLat(keep).', crs);
+
+n = numel(x0);
+X = [x0; x1; nan(1, n)];
+Y = [y0; y1; nan(1, n)];
+ln = line(axH, X(:), Y(:), 'Color', options.Color, ...
+    'LineWidth', options.LineWidth, 'Marker', 'none');
+tip = line(axH, x1, y1, 'LineStyle', 'none', 'Marker', '.', ...
+    'MarkerSize', 4 * options.LineWidth + 3, ...
+    'Color', options.Color);
+
+H = struct('Line', ln, 'Tips', tip, 'NumDrawn', n, ...
+    'Stride', options.Stride, 'ScaleDeg', options.Scale * stepDeg);
+end

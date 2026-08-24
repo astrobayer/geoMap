@@ -191,3 +191,6 @@ pre-approved before the function exists and the claim can be checked.
 | geo.internal.figurePage | reference | No external authority for a MATLAB paper rectangle; certified through geo.export's read-back points. |
 | geo.internal.figurePage | speed | Property writes; a budget would time the graphics system's setter. |
 | geo.internal.figurePage | precision | The aspect division is one floating operation asserted through TestE0's page tests. |
+| geo.overlayVectors | reference | No external authority draws arrows in this projection's own tangent frame; the direction claim is analytic (precision point: identity on equirectangular at the equator) and the projection beneath it carries its own PROJ-certified references. |
+| geo.overlayVectors | speed | Renderer-dominated: cost is one line object; a ratio would time the graphics system (VALIDATION Part 4, weak evidence). |
+| geo.overlayVectors | vectorisation | One call draws ALL arrows as a single NaN-separated line by construction; there is no element-wise entry point to compare against. |

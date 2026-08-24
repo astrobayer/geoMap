@@ -49,7 +49,8 @@ classdef TestD1_elements < GeoMapTestCase
                             "geo.internal.layout" ...
                             "geo.internal.mapBoundary" ...
                             "geo.internal.clipToBoundary" ...
-                            "geo.internal.avoidRectCollisions"]
+                            "geo.internal.avoidRectCollisions" ...
+                            "geo.overlayVectors"]
     end
 
     % ==================================================================
@@ -1083,4 +1084,87 @@ if numel(x) < 3
     return
 end
 a = abs(sum(x .* circshift(y, -1) - circshift(x, -1) .* y)) / 2;
+    % ==================================================================
+    %  geo.overlayVectors  (G.4b(i), D-038)
+    % ==================================================================
+    methods (Test, TestTags = {'contract'})
+
+        function vectorsRefuseWhatTheyCannotDraw(tc)
+            f = tc.figureFor(); ax = axes('Parent', f);
+            G = geo.grid(0:10:350, (-80:10:80).', zeros(17, 36));
+            tc.verifyError(@() geo.overlayVectors(ax, struct('Z', 1), ...
+                ones(17, 36), ones(17, 36)), 'geo:overlayVectors:NotAGrid');
+            tc.verifyError(@() geo.overlayVectors(ax, G, ones(3), ...
+                ones(17, 36)), 'geo:overlayVectors:SizeMismatch');
+            tc.verifyError(@() geo.overlayVectors(ax, G, ...
+                nan(17, 36), nan(17, 36)), 'geo:overlayVectors:AllGaps');
+        end
+
+        function theReportCountsWhatWasDrawn(tc)
+            f = tc.figureFor(); ax = axes('Parent', f);
+            G = geo.grid(0:10:350, (-80:10:80).', zeros(17, 36));
+            U = ones(17, 36); U(1, 1) = NaN;
+            H = geo.overlayVectors(ax, G, U, zeros(17, 36), ...
+                Stride = [1 1]);
+            tc.verifyEqual(H.NumDrawn, 17 * 36 - 1);
+            tc.verifyTrue(isgraphics(H.Line));
+        end
+    end
+
+    methods (Test, TestTags = {'precision'})
+
+        function eastAndNorthAreExactOnTheIdentityProjection(tc)
+            % Equirectangular at the equator: the tangent map is the
+            % identity, so a unit eastward vector draws exactly along
+            % +x and a unit northward one exactly along +y - the arrow
+            % segment's dy respectively dx is EXACTLY zero, bitwise.
+            f = tc.figureFor(); ax = axes('Parent', f);
+            G = geo.grid(-2:2, (-1:1).', zeros(3, 5));
+            U = zeros(3, 5); V = zeros(3, 5);
+            U(2, 3) = 1;                          % east at (0, 0)
+            He = geo.overlayVectors(ax, G, U, V, "equirectangular", ...
+                Stride = [1 1]);
+            tc.verifyEqual(He.NumDrawn, 1);
+            tc.verifyEqual(diff(He.Line.YData(1:2)), 0);
+            U(2, 3) = 0; V(2, 3) = 1;             % north at (0, 0)
+            Hn = geo.overlayVectors(ax, G, U, V, "equirectangular", ...
+                Stride = [1 1]);
+            tc.verifyEqual(diff(Hn.Line.XData(1:2)), 0);
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic'})
+
+        function aStridedFieldDrawsASubsetOfTheFullOne(tc)
+            % Every strided arrow base is also a base of the full draw,
+            % at identical projected coordinates - decimation selects,
+            % it never moves.
+            f = tc.figureFor(); ax = axes('Parent', f);
+            G = geo.grid(0:15:345, (-60:15:60).', zeros(9, 24));
+            rng(11, 'twister');
+            U = randn(9, 24); V = randn(9, 24);
+            Hf = geo.overlayVectors(ax, G, U, V, Stride = [1 1]);
+            Hs = geo.overlayVectors(ax, G, U, V, Stride = [3 3]);
+            xf = Hf.Line.XData(1:3:end);          % the bases
+            xs = Hs.Line.XData(1:3:end);
+            tc.verifyTrue(all(ismember(round(xs, 9), round(xf, 9))));
+            tc.verifyLessThan(Hs.NumDrawn, Hf.NumDrawn);
+        end
+    end
+
+    methods (Test, TestTags = {'robustness'})
+
+        function gapsAndPolesDrawNothingRatherThanNonsense(tc)
+            % NaN components vanish, and near-pole bases stay finite
+            % because the 1/cos(lat) stretch is clamped - the arrow may
+            % be short there, but it is never Inf.
+            f = tc.figureFor(); ax = axes('Parent', f);
+            G = geo.grid(0:30:330, (-88:22:88).', zeros(9, 12));
+            U = ones(9, 12); U(:, 2) = NaN;
+            H = geo.overlayVectors(ax, G, U, ones(9, 12), Stride = [1 1]);
+            tc.verifyEqual(H.NumDrawn, 9 * 11);
+            tc.verifyTrue(all(isfinite(H.Line.XData(~isnan(H.Line.XData)))));
+        end
+    end
+
 end

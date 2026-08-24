@@ -741,6 +741,28 @@ Z = [];
 alphaBand = [];
 colour = string(info.ColorType);
 bits = perSampleBits(info);
+% LAYOUT DECIDES, THE PHOTOMETRIC LABEL ONLY LABELS - measured, not
+% assumed: a GDAL-written 3-sample uint16 GTiff reports ColorType
+% 'grayscale' (Photometric = MinIsBlack), and classifying on that
+% label sent a COLOUR file down the one-band path on CI run
+% 32689625666, where the two-subscript index then read the pages
+% silently instead of refusing. Samples per pixel is the fact; where
+% a format's header does not state it, the ColorType maps to it and
+% nothing further is read from the label.
+if isfield(info, 'SamplesPerPixel') && ~isempty(info.SamplesPerPixel)
+    samples = info.SamplesPerPixel;
+elseif colour == "truecolor"
+    samples = 3;
+else
+    samples = 1;
+end
+if colour ~= "indexed"
+    if samples >= 3
+        colour = "truecolor";
+    else
+        colour = "grayscale";
+    end
+end
 switch colour
     case "indexed"
         [A, cmap] = imread(char(name));
@@ -754,6 +776,13 @@ switch colour
         kind = "image";
     case "grayscale"
         A = imread(char(name));
+        if ~ismatrix(A)
+            error('geo:readGrid:LossyImage', ...
+                ['"%s" decodes to %d planes although its header calls ' ...
+                 'it single-band. Neither reading one plane nor ' ...
+                 'averaging them is the file, so nothing is read.'], ...
+                name, size(A, 3));
+        end
         Z = double(A(iLat, iLon));
         kind = "data";
     case "truecolor"
@@ -835,7 +864,13 @@ if isempty(scale) || isempty(tie)
     R = [];
     return
 end
-dirv = tryTag(t, 'GeoKeyDirectoryTag');
+% BY NUMBER, NOT BY NAME, and the reason is measured: on CI run
+% 32689625666 getTag('GeoKeyDirectoryTag') returned nothing for files
+% whose BYTES carry tag 34735 (verified independently: GTModelType and
+% GTRasterType both present), while ModelPixelScaleTag and
+% ModelTiepointTag resolved by name in the same call. The numeric id
+% asks libtiff the question the name table failed to route.
+dirv = tryTag(t, 34735);
 [modelType, rasterType] = geoKeys(dirv);
 if modelType == 1
     error('geo:readGrid:ProjectedCRS', ...

@@ -821,7 +821,25 @@
       "initial_bearing_spherical_deg": 291.7938627483058,
       "initial_bearing_geodesic_deg": 291.826083196198,
       "bearing_difference_deg": -0.032220447892200355
-    }
+    },
+    "image_fix_area_rgb_tif_lon_first": 10.25,
+    "image_fix_area_rgb_tif_lon_step": 0.5,
+    "image_fix_area_rgb_tif_lon_n": 6,
+    "image_fix_area_rgb_tif_lat_first": 59.875,
+    "image_fix_area_rgb_tif_lat_step": -0.25,
+    "image_fix_area_rgb_tif_lat_n": 4,
+    "image_fix_point_dem_tif_lon_first": -29.5,
+    "image_fix_point_dem_tif_lon_step": 1.0,
+    "image_fix_point_dem_tif_lon_n": 5,
+    "image_fix_point_dem_tif_lat_first": 44.75,
+    "image_fix_point_dem_tif_lat_step": -0.5,
+    "image_fix_point_dem_tif_lat_n": 3,
+    "image_fix_world_jpg_lon_first": 100.5,
+    "image_fix_world_jpg_lon_step": 0.5,
+    "image_fix_world_jpg_lon_n": 6,
+    "image_fix_world_jpg_lat_first": -10.0,
+    "image_fix_world_jpg_lat_step": -0.25,
+    "image_fix_world_jpg_lat_n": 4
   },
   "findings": [
     {

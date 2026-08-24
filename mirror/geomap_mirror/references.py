@@ -20,6 +20,7 @@ import numpy as np
 
 from . import gdal_oracle as GD
 from . import hillshade as H
+from . import image_registration as IR
 from . import kernels as K
 from . import oracle as O
 from . import regrid as RG
@@ -453,6 +454,12 @@ def main():
     # formulation and the crossing parameter. Run in CI so a later change
     # to any of them is caught by the same gate as the rest.
     values.update(SA.measure())
+    # G.1c: the registration fixtures' expected axes.  Pure arithmetic on
+    # the constants image_registration states, so the file regenerates
+    # byte-identically anywhere; the GDAL read-back of the committed
+    # fixture BYTES is asserted by that module's verify_roundtrip, which
+    # the mirror job runs right after this.
+    values.update(IR.measure())
 
     payload = {
         "generated": "2026-08-15",

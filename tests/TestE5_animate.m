@@ -125,18 +125,24 @@ classdef TestE5_animate < GeoMapTestCase
 
         function reversingTheStackReversesTheFrames(tc)
             % Frame k of the reversed video equals frame T+1-k of the
-            % straight one, index plane and palette both - rgb2ind is
-            % deterministic, so equal renders quantise equally.
+            % straight one - read back through VIDEOREADER, where a
+            % frame arrives as RGB and no palette question exists.
+            % The GIF route was tried first and refuted on run
+            % 32755903272: imread's 'Frames' hands back a file-level
+            % palette, so two files' index planes are incomparable
+            % even when their pixels are identical. Same property,
+            % unambiguous reader: identical RGB input gives identical
+            % MJPEG bytes per frame, hence identical decodes, bitwise.
             s = tc.smallStack(3);
-            fa = tc.scratch("e5_fwd.gif");
-            fb = tc.scratch("e5_rev.gif");
+            fa = tc.scratch("e5_fwd.avi");
+            fb = tc.scratch("e5_rev.avi");
             geo.animate(s, fa, Width = 4, Resolution = 50);
             geo.animate(fliplr(s), fb, Width = 4, Resolution = 50);
+            va = VideoReader(char(fa));
+            vb = VideoReader(char(fb));
             for k = 1:3
-                [A, ca] = imread(char(fa), 'gif', 'Frames', k);
-                [B, cb] = imread(char(fb), 'gif', 'Frames', 4 - k);
-                tc.verifyEqual(B, A, "frame " + k);
-                tc.verifyEqual(cb, ca, "palette " + k);
+                tc.verifyEqual(read(vb, 4 - k), read(va, k), ...
+                    "frame " + k);
             end
         end
 
@@ -147,15 +153,17 @@ classdef TestE5_animate < GeoMapTestCase
             % be byte-identical to that element's frame inside the full
             % stack's file.
             s = tc.smallStack(3);
-            full = tc.scratch("e5_full.gif");
+            full = tc.scratch("e5_full.avi");
             H = geo.animate(s, full, Width = 4, Resolution = 50);
-            one = tc.scratch("e5_one.gif");
+            one = tc.scratch("e5_one.avi");
             geo.animate(s(2), one, CLim = H.CLim, ...
                 Width = 4, Resolution = 50);
-            [A, ca] = imread(char(full), 'gif', 'Frames', 2);
-            [B, cb] = imread(char(one), 'gif', 'Frames', 1);
-            tc.verifyEqual(B, A);
-            tc.verifyEqual(cb, ca);
+            % AVI, not GIF, for the same reason as the reversal point:
+            % VideoReader hands back RGB and leaves no palette to argue
+            % about (run 32755903272).
+            vf = VideoReader(char(full));
+            vo = VideoReader(char(one));
+            tc.verifyEqual(read(vo, 1), read(vf, 2));
         end
     end
 

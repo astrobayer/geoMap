@@ -102,6 +102,64 @@ classdef GeoMapTestCase < matlab.unittest.TestCase
         end
     end
 
+    methods (Static)
+        function dir = armFigureCapture(dir)
+            %ARMFIGURECAPTURE  Install/clear the run-wide DeleteFcn (D-037).
+            %   Called with a folder to arm, with "" to disarm, with no
+            %   argument to query. A DEFAULT DeleteFcn catches every
+            %   figure at the moment it closes - addTeardown closers and
+            %   geo.animate's per-frame closers included - which is why
+            %   this is a hook and not a teardown snapshot: most drawing
+            %   tests close their own figures long before teardown.
+            persistent armed
+            if isempty(armed), armed = ""; end
+            if nargin == 0
+                dir = armed;
+                return
+            end
+            armed = string(dir);
+            if strlength(armed) > 0
+                if ~isfolder(armed), mkdir(armed); end
+                set(groot, 'DefaultFigureDeleteFcn', ...
+                    @(f, ~) GeoMapTestCase.captureClosingFigure(f));
+            else
+                set(groot, 'DefaultFigureDeleteFcn', ...
+                    get(groot, 'FactoryFigureDeleteFcn'));
+            end
+        end
+
+        function name = figureCaptureTest(name)
+            %FIGURECAPTURETEST  The running test's name, for filenames.
+            persistent current
+            if isempty(current), current = "unattributed"; end
+            if nargin > 0, current = string(name); end
+            name = current;
+        end
+
+        function captureClosingFigure(f)
+            %CAPTURECLOSINGFIGURE  Export a figure as it dies (D-037).
+            %   Inside a DeleteFcn the handle is still valid and still
+            %   renders. Failures are swallowed DELIBERATELY: a review
+            %   instrument must never turn a passing suite red - a graph
+            %   that cannot export is simply absent from the review set,
+            %   and the suite's own gates keep judging behaviour.
+            try
+                d = GeoMapTestCase.armFigureCapture();
+                if strlength(d) == 0 || ~isgraphics(f)
+                    return
+                end
+                base = GeoMapTestCase.figureCaptureTest();
+                k = 1;
+                while isfile(fullfile(d, base + "__f" + k + ".png"))
+                    k = k + 1;
+                end
+                exportgraphics(f, fullfile(d, base + "__f" + k + ".png"), ...
+                    'Resolution', 100);
+            catch
+            end
+        end
+    end
+
     % ------------------------------------------------------------------
     % Fixtures
     % ------------------------------------------------------------------

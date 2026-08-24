@@ -21,6 +21,7 @@
     <tocitem target="geo_splitTracks.html">geo.splitTracks</tocitem>
     <tocitem target="geo_wrapLongitude.html">geo.wrapLongitude</tocitem>
     <tocitem target="geo_regrid.html">geo.regrid</tocitem>
+    <tocitem target="geo_sample.html">geo.sample</tocitem>
     <tocitem target="geo_hillshade.html">geo.hillshade</tocitem>
     <tocitem target="geo_quantile.html">geo.quantile</tocitem>
     <tocitem target="geo_symmetricLimits.html">geo.symmetricLimits</tocitem>

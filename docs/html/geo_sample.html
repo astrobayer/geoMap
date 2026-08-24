@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>geo.sample - geoMap</title>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<nav><a href="index.html">geoMap</a></nav>
+<h1>geo.sample</h1>
+<p class="h1line">The value of a grid under a point set or a track.</p>
+<h2>Syntax</h2>
+<pre class="syntax">     V = GEO.SAMPLE(G, LON, LAT)
+     V = GEO.SAMPLE(G, T)
+     V = GEO.SAMPLE(..., Method = &quot;nearest&quot;)
+</pre>
+<h2>Description</h2>
+<p>Reads the displayed array at the queried coordinates, so that a map and the profile drawn beside it CANNOT disagree: both come from the same Z through the same interpolation authority. This is the display-side answer to &quot;what does the grid say under this track&quot; (G.3); it samples what is drawn and does no analysis - basin averages, filtering and anything physical belong in shAnalysis (D-025).</p>
+<p>ONE INTERPOLATION AUTHORITY, SHARED WITH GEO.REGRID (D-035). The kernel - the flip of a descending latitude axis, the F4 seam pad applied only when IsGlobalLon was MEASURED true, the bilinear-to-'linear' spelling, extrapolation 'none' - lives in GEO.INTERNAL.GRIDINTERPOLANT and is evaluated here at points where GEO.REGRID evaluates it on a tensor. A profile therefore agrees with a regrid of the same grid not by coincidence but by construction: there is no second bilinear to drift.</p>
+<p>QUERIES WRAP INTO THE SOURCE'S OWN WINDOW, so asking for -0.5 against a 0:359 grid lands on the padded seam rather than answering NaN, and a track crossing the antimeridian samples straight through on a global grid. On a REGIONAL grid nothing is padded, and a query outside the coverage answers NaN - the honest value for &quot;the map does not show anything here&quot;, and the gap convention every consumer in this toolbox already speaks.</p>
+<p>A GEO.TRACK IS ACCEPTED WHOLE, and the values return in the track's own shape. Along-track distance is deliberately NOT computed here: it is a property of the track, not of the grid under it, and belongs where the track lives.</p>
+
+<h2>Inputs</h2>
+<table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>G</code></td><td>(1,1) struct</td><td>A GEO.GRID. A GEO.IMAGEGRID is refused: colours are not a quantity a profile can read.</td></tr>
+<tr><td><code>lon</code></td><td>double</td><td>Query longitudes [deg], any shape - or a GEO.TRACK given alone.</td></tr>
+<tr><td><code>lat</code></td><td>double</td><td>Query latitudes [deg], same size as lon.</td></tr></table>
+<h2>Options</h2>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>Method</code></td><td>(1,1) string</td><td>[&quot;bilinear&quot;]  &quot;bilinear&quot; | &quot;nearest&quot;. The same two the interpolation authority offers GEO.REGRID, with the same default, so a profile and a regrid of one grid agree without either caller choosing carefully.</td></tr></table>
+<h2>Outputs</h2>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>V</code></td><td>double</td><td>Sampled values, the same size as the query. NaN where the query falls outside the grid, and NaN where a query coordinate is NaN - a gap in the question is a gap in the answer.</td></tr></table>
+<h2>Accuracy</h2>
+<div class="accuracy"><p>Sampling AT a grid node returns that node's stored value exactly - bitwise, both methods - because the interpolant's weights collapse to the node itself (asserted as a `precision` point). Between nodes, bilinear interpolation is exact for any field that is separately linear in longitude and latitude, and its error for a smooth field is second order in the grid step. Certified against GMT grdtrack on an analytically known surface (oracle O17): the mirror derives the expected values from the closed form, and grdtrack's independent read of the same grid confirms them where GMT is installed.</p>
+</div>
+<h2>Errors</h2>
+<dl class="errors"><dt><code>geo:sample:NotAGrid</code></dt><dd>G is not a geo.grid; a geo.imageGrid lands here too, on purpose</dd>
+<dt><code>geo:track:NotATrack</code></dt><dd>a struct query that is not a geo.track (raised by GEO.TRACK's own validation, one authority) Query geometry:</dd>
+<dt><code>geo:sample:SizeMismatch</code></dt><dd>lon and lat differ in size</dd>
+<dt><code>geo:sample:LatOutOfRange</code></dt><dd>a finite query latitude outside [-90 90]; longitudes wrap, latitudes do not</dd></dl>
+<h2>Example</h2>
+<pre class="example">G = geo.readGrid(<span class="str">&quot;etopo_sample.nc&quot;</span>);
+T = geo.track([-30 -20 -10], [10 25 38]);
+V = geo.sample(G, T);          <span class="cmt">% the profile the map would show</span></pre>
+<h2>Limitations</h2>
+<p>Display-side only: no basin averaging, no gap filling, no physical interpretation (D-025). NaN cells in Z propagate into any bilinear stencil that touches them, which is the gap convention, not a defect.</p>
+
+<h2>See also</h2>
+<p><a href="geo_regrid.html"><code>geo.regrid</code></a>, <a href="geo_track.html"><code>geo.track</code></a>, <a href="geo_grid.html"><code>geo.grid</code></a>, <a href="geo_map.html"><code>geo.map</code></a></p>
+<footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
+</body></html>
+<!-- helpsha256: 010d28328cfe38cf4654f03a6bd0eaabadbb0b0fdcc45eefd3cbea984fca4d6f -->

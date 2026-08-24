@@ -197,10 +197,14 @@ for k = 1:T
     fig = figure('Visible', 'off', 'Color', 'w');
     closer = onCleanup(@() close(fig)); %#ok<NASGU>
     ax = axes('Parent', fig);
-    args = [{'Parent', ax, 'Basemap', bm}, ga];
+    % Built in one expression - F13 forbids growth in +geo, pragma or
+    % not, and a two-element conditional cell needs none.
     if strlength(labels(k)) > 0
-        args = [args, {'Title', char(labels(k))}]; %#ok<AGROW>
+        titleArg = {'Title', char(labels(k))};
+    else
+        titleArg = {};
     end
+    args = [{'Parent', ax, 'Basemap', bm}, titleArg, ga];
     geo.map(grids{k}, options.CRS, args{:});
     geo.internal.figurePage(fig, struct('Width', options.Width, ...
         'Height', [], 'Units', options.Units, 'BackgroundColor', []));

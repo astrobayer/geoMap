@@ -26,6 +26,21 @@ function height = figurePage(figH, options)
 %   OUTPUTS
 %     height   (1,1) double  The page height actually applied.
 %
+%   ACCURACY
+%     One floating division for the aspect; no numerical claim of its
+%     own. The behaviour is certified end to end through GEO.EXPORT's
+%     read-back points (TestE0), which exercised these exact lines
+%     before and after the extraction.
+%
+%   ERRORS
+%     None raised here: OPTIONS arrives validated by the caller's
+%     arguments block, and a bad handle fails in MATLAB's own setters
+%     with MATLAB's own identifiers.
+%
+%   EXAMPLE
+%     % Inside geo.export / geo.animate, after validation:
+%     % geo.internal.figurePage(figH, opts);   % page applied, height out
+%
 %   See also GEO.EXPORT, GEO.ANIMATE.
 %
 %   ---------------------------------------------------------------------

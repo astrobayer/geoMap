@@ -48,7 +48,11 @@ classdef TestE5_animate < GeoMapTestCase
                 FrameRate = 5, Width = 4, Resolution = 50);
             info = imfinfo(char(f));
             tc.verifyEqual(numel(info), 3);
-            tc.verifyEqual([info(1).Height, info(1).Width], H.FrameSize);
+            % double() on both sides: the values printed identically and
+            % still failed on run 32754845482 - a CLASS mismatch, the
+            % kind a printed diagnostic cannot show.
+            tc.verifyEqual(double([info(1).Height, info(1).Width]), ...
+                double(H.FrameSize));
             tc.verifyEqual(info(2).DelayTime, 1 / 5 * 100);
             tc.verifyEqual(H.NumFrames, 3);
         end
@@ -129,8 +133,8 @@ classdef TestE5_animate < GeoMapTestCase
             geo.animate(s, fa, Width = 4, Resolution = 50);
             geo.animate(fliplr(s), fb, Width = 4, Resolution = 50);
             for k = 1:3
-                [A, ca] = imread(char(fa), 'gif', 'Index', k);
-                [B, cb] = imread(char(fb), 'gif', 'Index', 4 - k);
+                [A, ca] = imread(char(fa), 'gif', 'Frames', k);
+                [B, cb] = imread(char(fb), 'gif', 'Frames', 4 - k);
                 tc.verifyEqual(B, A, "frame " + k);
                 tc.verifyEqual(cb, ca, "palette " + k);
             end
@@ -148,8 +152,8 @@ classdef TestE5_animate < GeoMapTestCase
             one = tc.scratch("e5_one.gif");
             geo.animate(s(2), one, CLim = H.CLim, ...
                 Width = 4, Resolution = 50);
-            [A, ca] = imread(char(full), 'gif', 'Index', 2);
-            [B, cb] = imread(char(one), 'gif', 'Index', 1);
+            [A, ca] = imread(char(full), 'gif', 'Frames', 2);
+            [B, cb] = imread(char(one), 'gif', 'Frames', 1);
             tc.verifyEqual(B, A);
             tc.verifyEqual(cb, ca);
         end

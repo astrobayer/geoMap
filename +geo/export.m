@@ -358,9 +358,11 @@ saved = saveState(figH);
 restorer = onCleanup(@() restoreState(figH, saved));   %#ok<NASGU>
 
 % The page machinery moved to GEO.INTERNAL.FIGUREPAGE (D-036) so
-% GEO.ANIMATE sizes its frames through the SAME authority; this call
-% is what it always was, in one line.
-geo.internal.figurePage(figH, options);
+% GEO.ANIMATE sizes its frames through the SAME authority. The height
+% comes BACK because the report carries it - and dropping the return
+% errored five export tests across four suites on run 32754845482,
+% which is what an extraction that changes a signature costs.
+height = geo.internal.figurePage(figH, options);
 
 try
     method = geo.internal.writeFigureFile(figH, file, ...

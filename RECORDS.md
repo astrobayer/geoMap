@@ -3497,3 +3497,37 @@ deferral identifier before checking the disk and now must say
 3. O14/O15 remain ☐: the fixtures are the parsers' twin, not the
    product. The real files resolve through `geo.dataFolder` and filter
    loudly until the machine that has `E:\DATAPOOL\Borders` runs them.
+
+**Postscript — the suite's first execution, and what the bytes decided.**
+Five findings across three CI runs, none reachable from a sandbox:
+
+1. **Tag 34735 is unreachable through the Tiff class**, by name (run
+   32689625666) and by numeric id (run 32690474348), while the sibling
+   geo tags resolve by name in the same calls. Read from the bytes now,
+   with a thirty-line classic-TIFF walk; BigTIFF returns empty and takes
+   the documented AssumedGeographic path. This one defect carried three
+   symptoms: the Point fixture half a pixel off (an Area shift applied
+   to a Point tiepoint), the ProjectedCRS refusal never firing, and
+   stray warnings failing the inventory.
+2. **The photometric label lies about layout**: a GDAL-written 3-sample
+   uint16 GTiff reports ColorType 'grayscale', and the one-band path
+   then indexed the planes silently. Classification follows
+   SamplesPerPixel now, and the one-band branch refuses a multi-plane
+   decode.
+3. **The stride criterion was wrong, not the reader**: striding does not
+   commute with imageGrid's flip at even row counts ({1,3} vs {4,2}).
+   Corrected to the axes-matched comparison, still bitwise per cell.
+4. **A teardown deleted an empty string array** and took down the
+   refusal test it cleaned for; guarded per candidate.
+5. **A provoked warning must go through suppressWarning**, whose help
+   documents the exact trap: a disabled warning still sets LASTWARN,
+   which is what the inventory reads (run 32691165335, zero failures,
+   one inventory entry).
+
+The 572-point count of run 32689625666 was an artefact of the errored
+teardown; the suite is 571, as predicted before any run.
+
+**CI verdict, run 32701371669 on `3cbf861`: 555 + 0 + 16 = 571, GREEN
+GATE on all seven, audit 0, inventory clean.** The bridge tier is owed
+(O37): one `rungeoMapTests("all")` on the machine, predict 571 with the
+16 filters filled where the oracle data lives.

@@ -1,8 +1,8 @@
-function H = overlayVectors(axH, G, U, V, crs, options)
+function H = overlayVectors(axH, G, crs, options)
 %GEO.OVERLAYVECTORS  Arrows for a vector field, honest on every CRS.
 %
 %   SYNTAX
-%     H = GEO.OVERLAYVECTORS(AXH, G, U, V, CRS)
+%     H = GEO.OVERLAYVECTORS(AXH, G, CRS, U = U, V = V)
 %     H = GEO.OVERLAYVECTORS(..., Name, Value)
 %
 %   DESCRIPTION
@@ -33,8 +33,6 @@ function H = overlayVectors(axH, G, U, V, crs, options)
 %   INPUTS
 %     axH  (1,1) axes    The map's axes (a front's Parent).
 %     G    (1,1) struct  A GEO.GRID carrying the axes U and V live on.
-%     U    (M,N) double  Eastward component, sized like G.Z.
-%     V    (M,N) double  Northward component, sized like G.Z.
 %     crs               CRS, as every element takes it.
 %
 %   OUTPUTS
@@ -43,6 +41,13 @@ function H = overlayVectors(axH, G, U, V, crs, options)
 %                      longest arrow, degrees).
 %
 %   OPTIONS
+%     U       (M,N) double []      Eastward component, sized like G.Z.
+%                                  REQUIRED - named, not positional:
+%                                  the element convention caps
+%                                  positionals at three, and a named
+%                                  component cannot be swapped for its
+%                                  partner silently.
+%     V       (M,N) double []      Northward component. REQUIRED.
 %     Stride  (1,2) double [4 4]   Every Stride-th node, lon/lat order;
 %                                  a scalar applies to both.
 %     Scale   (1,1) double [1.5]   Longest arrow's length in grid
@@ -64,6 +69,8 @@ function H = overlayVectors(axH, G, U, V, crs, options)
 %     Identity:
 %       geo:overlayVectors:NotAGrid      - G is not a geo.grid
 %     Components:
+%       geo:overlayVectors:MissingComponent - U or V was not given;
+%                                          both are required, by name
 %       geo:overlayVectors:SizeMismatch  - U or V is not sized like
 %                                          [numel(G.Lat) numel(G.Lon)]
 %       geo:overlayVectors:AllGaps       - every node is NaN in U or
@@ -72,7 +79,8 @@ function H = overlayVectors(axH, G, U, V, crs, options)
 %
 %   EXAMPLE
 %     % dq = g.gradient(lat, lon, quantity = "ewh", kn = kn);   % shAnalysis
-%     % H = geo.overlayVectors(ax, G, dq.east, dq.north, "robinson");
+%     % H = geo.overlayVectors(ax, G, "robinson", ...
+%     %                         U = dq.east, V = dq.north);
 %
 %   LIMITATIONS
 %     Display-side only: no error ellipses (a later element), no
@@ -87,9 +95,9 @@ function H = overlayVectors(axH, G, U, V, crs, options)
 arguments
     axH (1,1) matlab.graphics.axis.Axes
     G (1,1) struct
-    U double
-    V double
     crs = []
+    options.U double = []
+    options.V double = []
     options.Stride (1,2) double {mustBePositive, mustBeInteger} = [4 4]
     options.Scale (1,1) double {mustBePositive} = 1.5
     options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = [0 0 0]
@@ -97,6 +105,14 @@ arguments
 end
 
 geo.internal.mustBeIdentity(G, "geo.grid", 'geo:overlayVectors:NotAGrid');
+if isempty(options.U) || isempty(options.V)
+    error('geo:overlayVectors:MissingComponent', ...
+        ['Both components are required, by name: U = eastward, ' ...
+         'V = northward. Named rather than positional so the pair ' ...
+         'cannot be swapped silently.']);
+end
+U = options.U;
+V = options.V;
 want = [numel(G.Lat), numel(G.Lon)];
 if ~isequal(size(U), want) || ~isequal(size(V), want)
     error('geo:overlayVectors:SizeMismatch', ...

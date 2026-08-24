@@ -58,6 +58,15 @@ classdef FigureCensusPlugin < matlab.unittest.plugins.TestRunnerPlugin
 
     methods (Access = protected)
         function runTest(plugin, pluginData)
+            % D-037: the census is the one component that already holds
+            % every test's NAME while it runs, so the figure-review
+            % capture is stamped here rather than teaching the harness
+            % framework introspection it does not have. Costless when
+            % the capture is not armed.
+            if strlength(GeoMapTestCase.armFigureCapture()) > 0
+                GeoMapTestCase.figureCaptureTest( ...
+                    strrep(string(pluginData.Name), "/", "__"));
+            end
             before = numel(findall(groot, 'Type', 'figure'));
             runTest@matlab.unittest.plugins.TestRunnerPlugin(plugin, ...
                 pluginData);

@@ -72,11 +72,25 @@ arguments
     selector (1,1) string = "default"
     opts.SkipManifest (1,1) logical = false
     opts.Verbosity (1,1) double = 2
+    opts.KeepFigures (1,1) logical = ...
+        strlength(string(getenv("GEOMAP_KEEP_FIGURES"))) > 0
 end
 
 root = geoMapRoot();
 addpath(root, fullfile(root, 'tests'), fullfile(root, 'tools'), ...
         fullfile(root, 'records'));
+
+% D-037: figure review. Armed for the WHOLE run through the harness's
+% capture hook - a default DeleteFcn, so every figure is exported at
+% the moment it closes, whoever closes it. Off by default, zero cost
+% when off; the env variable is the batch-friendly spelling.
+if opts.KeepFigures
+    outDir = fullfile(root, 'figure_review', ...
+        char(datetime('now', 'Format', 'yyyyMMdd_HHmmss')));
+    GeoMapTestCase.armFigureCapture(outDir);
+    cleanupCapture = onCleanup(@() GeoMapTestCase.armFigureCapture(""));
+    fprintf(' figure review     -> %s\n', outDir);
+end
 
 fprintf('\n=============================================================\n');
 fprintf(' geoMap v2 test runner   %s\n', string(datetime("now")));

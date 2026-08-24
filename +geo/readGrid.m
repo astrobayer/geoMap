@@ -56,20 +56,34 @@ function G = readGrid(source, options)
 %     and for .mat, does the size-comparison fallback run; that fallback
 %     cannot resolve a square grid and says so rather than guessing.
 %
-%     THE GEOTIFF AND WORLDFILE PATHS ARE DEFERRED, and fail loudly with
-%     their own identifier rather than being absent. They need a binary
-%     TIFF tag parser, which is a substantial piece of work and belongs
-%     in its own round rather than rushed in beside three other readers
-%     (§6.6). The contract test for the identifier ships now, so the
-%     round that adds them converts a failing test rather than inventing
-%     the behaviour. When it arrives it must not assume the .tif and the
-%     .nc of the same ETOPO tile agree on row order: they do not. NCO
-%     flipped latitude to ascending when it wrote the NetCDF, while the
-%     GeoTransform carried along inside the file still describes a
-%     north-up raster with a negative step.
+%     IMAGES REGISTER FROM THE FILE, NEVER FROM AN ARGUMENT (D-031). A
+%     GeoTIFF answers through its own tags - ModelPixelScale plus
+%     ModelTiepoint, with GeoKeyDirectory read for the two keys that
+%     change the meaning: GTModelType (a projected model is refused,
+%     because geoMap consumes geographic axes and reprojection is
+%     processing, D-025) and GTRasterType (PixelIsArea puts the tiepoint
+%     on the pixel CORNER, so centres are half a step inside;
+%     PixelIsPoint puts it on the centre and the axes are postings). A
+%     .png/.jpg, or a .tif without tags, answers through the world file
+%     beside it (.pgw/.pngw, .jgw/.jpgw, .tfw/.tifw, or .wld) - six
+%     numbers whose x/y reference PIXEL CENTRES, mapping to
+%     Registration = "cell" verbatim; rotation terms are refused. When a
+%     GeoTIFF carries scale and tiepoint but no GeoKeyDirectory, the
+%     axes are TAKEN AS geographic and the documented warning
+%     geo:readGrid:AssumedGeographic says so once, because an omission
+%     must stay distinguishable from a choice.
+%
+%     THE .tif AND THE .nc OF ONE PRODUCT NEED NOT AGREE ON ROW ORDER,
+%     and this reader does not make them: ETOPO's NetCDF ascends because
+%     NCO flipped it, while the GeoTransform inside the same product's
+%     .tif still describes a north-up raster with a negative step. The
+%     file's order is preserved through selection on every branch, and
+%     the consumer canonicalises: GEO.GRID for data, GEO.IMAGEGRID -
+%     which records `Flipped` - for pictures.
 %
 %   INPUTS
-%     source  A filename (.nc, .nc4, .cdf, .mat) or a GEO.GRID. A grid is
+%     source  A filename (.nc, .nc4, .cdf, .mat, .tif, .tiff, .png,
+%             .jpg, .jpeg) or a GEO.GRID. A grid is
 %             returned unchanged, unless Region or Stride is given, in
 %             which case the selection is applied to it in memory - the
 %             same two arguments mean the same thing whether the source
@@ -98,7 +112,13 @@ function G = readGrid(source, options)
 %     Units     (1,1) string  [""]  Recorded in the grid.
 %
 %   OUTPUTS
-%     G  (1,1) struct  A GEO.GRID, carrying Source and Units.
+%     G  (1,1) struct  A GEO.GRID carrying Source and Units - or a
+%                      GEO.IMAGEGRID when the file is a colour image that
+%                      converts without loss (D-032). `Identity` says
+%                      which, and the choice follows the file's CONTENT,
+%                      never its extension: a grayscale .tif is data and
+%                      returns a GEO.GRID; an 8-bit RGB .tif is a picture
+%                      and returns a GEO.IMAGEGRID.
 %
 %   ACCURACY
 %     No arithmetic beyond reading: values arrive as stored, and the only
@@ -133,9 +153,27 @@ function G = readGrid(source, options)
 %                                        together with Region, which
 %                                        would renumber the axis of a
 %                                        window and mean nothing
-%     Deferred capability:
-%       geo:readGrid:ImageInputNotYetAvailable - a GeoTIFF or an image
-%                                        with a worldfile
+%     Image registration (D-031):
+%       geo:readGrid:NoRegistration    - an image with neither GeoTIFF
+%                                        tags nor a world file beside it;
+%                                        the message lists the names that
+%                                        were tried
+%       geo:readGrid:RotatedRegistration - the world file carries
+%                                        rotation/shear terms; a geoMap
+%                                        axes pair is axis-aligned, and
+%                                        resampling is processing (D-025)
+%       geo:readGrid:ProjectedCRS      - the GeoTIFF declares a projected
+%                                        model (GTModelType = 1); geoMap
+%                                        consumes geographic axes only
+%     Image content (D-032):
+%       geo:readGrid:LossyImage        - colour deeper than 8 bits per
+%                                        sample, or a sample layout that
+%                                        uint8 RGB(A) would truncate; the
+%                                        message names depth and layout
+%       geo:readGrid:OptionNotForImage - Variable with any image, or
+%                                        Units with a colour image; both
+%                                        describe data a picture does not
+%                                        carry
 %     A bad Region specification is rejected by GEO.REGION, which raises
 %     its own identifiers rather than duplicated ones here. That includes
 %     the antimeridian box written the wrong way round.
@@ -217,16 +255,27 @@ switch lower(ext)
         [lon, lat, Z] = readNetcdf(source, options.Variable, sel);
     case ".mat"
         [lon, lat, Z] = readMat(source, sel);
-    case {".tif", ".tiff", ".png", ".jpg"}
-        error('geo:readGrid:ImageInputNotYetAvailable', ...
-            ['Reading "%s" needs a GeoTIFF tag or worldfile parser, ' ...
-             'which is deferred to its own round rather than rushed in ' ...
-             'beside three other readers. Convert to NetCDF, or pass ' ...
-             'the array with Lon and Lat.'], source);
+    case {".tif", ".tiff", ".png", ".jpg", ".jpeg"}
+        [lon, lat, Z, imageKind, RGB, alpha, reg] = ...
+            readImage(source, ext, sel, options);
     otherwise
         error('geo:readGrid:UnknownFormat', ...
             ['Cannot tell what format "%s" is. Recognised: .nc, .nc4, ' ...
-             '.cdf, .mat.'], source);
+             '.cdf, .mat, .tif, .tiff, .png, .jpg, .jpeg.'], source);
+end
+
+if exist('imageKind', 'var') && imageKind == "image"
+    % THE COLOUR PATH ENDS HERE, NOT IN GEO.GRID (D-032). An image's
+    % colours ARE the data, so it becomes the kind that refuses a colour
+    % scale (D-024). Row order is NOT normalised on the way: the file's
+    % order is preserved through selection exactly as the data branch
+    % preserves it, and GEO.IMAGEGRID - the one authority for flipping -
+    % measures the direction and records Flipped itself.
+    if ~isempty(options.Lon), lon = options.Lon; end
+    if ~isempty(options.Lat), lat = options.Lat; end
+    G = geo.imageGrid(lon(:).', lat(:).', RGB, Registration = reg, ...
+        Source = source, Alpha = alpha);
+    return
 end
 
 if ~isempty(options.Lon), lon = options.Lon; end
@@ -636,5 +685,255 @@ function Z = orientZ(Z, lon, lat)
 if size(Z, 1) == numel(lon) && size(Z, 2) == numel(lat) && ...
         numel(lon) ~= numel(lat)
     Z = Z.';
+end
+end
+
+% ======================================================================
+%  The image branch (G.1c, D-031/D-032)
+% ======================================================================
+function [lon, lat, Z, kind, RGB, alpha, reg] = readImage(name, ext, sel, options)
+%READIMAGE  A registered raster to axes plus either data or colour.
+%   The classification is MEASURED from IMFINFO before a pixel is
+%   decoded (R3), so a refusal costs a header read and names what it
+%   saw. IMREAD is the one pixel authority; the Tiff class is consulted
+%   for TAGS only, so no file has two readers of the same fact.
+if ~isfile(name)
+    error('geo:readGrid:FileNotFound', 'No such file: "%s".', name);
+end
+if strlength(options.Variable) > 0
+    error('geo:readGrid:OptionNotForImage', ...
+        ['Variable was given, and "%s" is an image. An image has no ' ...
+         'named variables to choose between; the option describes ' ...
+         'NetCDF data.'], name);
+end
+
+R = imageRegistration(name, ext);
+reg = R.reg;
+
+info = imfinfo(char(name));
+info = info(1);
+W = info.Width;
+H = info.Height;
+lonFull = (R.x0c + (0:W-1) * R.dx).';
+latFull = (R.y0c + (0:H-1) * R.dy).';
+
+[iLon, lon] = selectLon(lonFull, sel.LonLim, sel.Stride(1), name);
+[iLat, lat] = selectLat(latFull, sel.LatLim, sel.Stride(2), name);
+
+[kind, RGB, Z, alpha] = classifyAndRead(name, info, iLat, iLon);
+if kind == "image" && strlength(options.Units) > 0
+    error('geo:readGrid:OptionNotForImage', ...
+        ['Units was given, and "%s" is a colour image. Its colours ' ...
+         'ARE the values; there is no quantity for a unit to ' ...
+         'describe. For a data raster (single band) Units is ' ...
+         'recorded as usual.'], name);
+end
+end
+
+function [kind, RGB, Z, alpha] = classifyAndRead(name, info, iLat, iLon)
+%CLASSIFYANDREAD  D-032 verbatim: GEO.IMAGEGRID if no information is lost.
+%   8-bit RGB(A), and an indexed image (whose palette expands exactly),
+%   are pictures. A single band of ANY depth is data - double holds it
+%   without loss. Everything a uint8 picture would truncate is refused
+%   with the depth and layout named, never quietly rounded.
+RGB = [];
+Z = [];
+alpha = [];
+colour = string(info.ColorType);
+bits = perSampleBits(info);
+switch colour
+    case "indexed"
+        [A, cmap] = imread(char(name));
+        A = A(iLat, iLon);
+        % An index plus its palette IS the colour, exactly: expansion
+        % looks values up, computes nothing, loses nothing. The palette
+        % arrives as double in 0..1 and GEO.IMAGEGRID's documented
+        % conversion applies from there.
+        idx = double(A) + double(~isfloat(A));   % uint8 0-based, double 1-based
+        RGB = reshape(cmap(idx, :), [size(A, 1), size(A, 2), 3]);
+        kind = "image";
+    case "grayscale"
+        A = imread(char(name));
+        Z = double(A(iLat, iLon));
+        kind = "data";
+    case "truecolor"
+        if bits > 8
+            error('geo:readGrid:LossyImage', ...
+                ['"%s" is %d-bit-per-sample colour. Converting it to ' ...
+                 'the 8-bit RGB a GEO.IMAGEGRID holds would discard ' ...
+                 'the low bits, and D-032 forbids a lossy read. If ' ...
+                 'one band is the data, extract it externally and ' ...
+                 'read it as a single-band raster, which loads ' ...
+                 'losslessly as a GEO.GRID.'], name, bits);
+        end
+        [A, ~, tr] = imread(char(name));
+        if size(A, 3) == 4                       % TIFF-style packed RGBA
+            tr = A(:, :, 4);
+            A = A(:, :, 1:3);
+        elseif size(A, 3) ~= 3
+            error('geo:readGrid:LossyImage', ...
+                ['"%s" holds %d samples per pixel, which is neither ' ...
+                 'RGB nor RGBA. Reading it as a picture would drop ' ...
+                 'bands.'], name, size(A, 3));
+        end
+        RGB = A(iLat, iLon, :);
+        if ~isempty(tr)
+            alpha = double(tr(iLat, iLon)) / 255;
+        end
+        kind = "image";
+    otherwise
+        error('geo:readGrid:LossyImage', ...
+            ['"%s" reports ColorType "%s", which does not map onto ' ...
+             'RGB(A) or a single data band without a colour-space ' ...
+             'conversion, and a conversion is a loss.'], name, colour);
+end
+end
+
+function b = perSampleBits(info)
+%PERSAMPLEBITS  Bits per sample, whichever field the format filled.
+if isfield(info, 'BitsPerSample') && ~isempty(info.BitsPerSample)
+    b = max(info.BitsPerSample);
+elseif string(info.ColorType) == "truecolor"
+    b = info.BitDepth / 3;
+else
+    b = info.BitDepth;
+end
+end
+
+function R = imageRegistration(name, ext)
+%IMAGEREGISTRATION  Where the raster sits, from the file (D-031).
+%   A .tif asks its own tags first and the world file second; .png and
+%   .jpg have no tags to ask. Neither answering is refused with every
+%   name that was tried, so the caller fixes the right file.
+R = [];
+if ext == ".tif" || ext == ".tiff"
+    R = tiffRegistration(name);
+end
+if isempty(R)
+    R = worldFileRegistration(name, ext);
+end
+if isempty(R)
+    error('geo:readGrid:NoRegistration', ...
+        ['"%s" carries no registration: no ModelPixelScale/' ...
+         'ModelTiepoint GeoTIFF tags, and no world file beside it ' ...
+         '(tried %s). geoMap does not guess where a raster sits ' ...
+         '(D-031).'], name, strjoin(worldFileNames(name, ext), ', '));
+end
+end
+
+function R = tiffRegistration(name)
+%TIFFREGISTRATION  ModelPixelScale + ModelTiepoint, or [] when absent.
+%   The tiepoint maps raster (i,j) to model (X,Y). GTRasterType decides
+%   what that means: PixelIsArea (1, and the default) anchors the pixel
+%   CORNER, so the first centre is half a step inside; PixelIsPoint (2)
+%   anchors the centre itself and the axes are postings.
+t = Tiff(char(name), 'r');
+closer = onCleanup(@() close(t));
+scale = tryTag(t, 'ModelPixelScaleTag');
+tie = tryTag(t, 'ModelTiepointTag');
+if isempty(scale) || isempty(tie)
+    R = [];
+    return
+end
+dirv = tryTag(t, 'GeoKeyDirectoryTag');
+[modelType, rasterType] = geoKeys(dirv);
+if modelType == 1
+    error('geo:readGrid:ProjectedCRS', ...
+        ['"%s" declares a projected coordinate model (GTModelType = ' ...
+         '1), so its axes are eastings and northings, not degrees. ' ...
+         'geoMap consumes geographic axes; reproject the raster ' ...
+         'first - reprojection is processing (D-025) and does not ' ...
+         'belong in a reader.'], name);
+end
+if isnan(modelType)
+    % An omission must stay distinguishable from a choice (R5): the
+    % file said nothing about its model, and this read proceeds only
+    % by assuming degrees. Once per call, with the documented id.
+    warning('geo:readGrid:AssumedGeographic', ...
+        ['"%s" carries ModelPixelScale and ModelTiepoint but no ' ...
+         'GeoKeyDirectory, so nothing in the file says its axes are ' ...
+         'geographic. They are taken as degrees.'], name);
+end
+i = double(tie(1)); j = double(tie(2));
+X = double(tie(4)); Y = double(tie(5));
+sx = double(scale(1)); sy = double(scale(2));
+if rasterType == 2                               % PixelIsPoint
+    R = struct('x0c', X - i * sx, 'y0c', Y + j * sy, ...
+        'dx', sx, 'dy', -sy, 'reg', "posting");
+else                                             % PixelIsArea
+    R = struct('x0c', (X - i * sx) + sx / 2, ...
+        'y0c', (Y + j * sy) - sy / 2, ...
+        'dx', sx, 'dy', -sy, 'reg', "cell");
+end
+end
+
+function [modelType, rasterType] = geoKeys(dirv)
+%GEOKEYS  The two GeoKeys that change a read: 1024 model, 1025 raster.
+%   The directory is uint16 quadruples after a 4-value header; a value
+%   stored inline has TagLocation 0. Keys held in companion tags are
+%   irrelevant here because both wanted keys are SHORTs by definition.
+modelType = NaN;
+rasterType = 1;
+if isempty(dirv)
+    return
+end
+d = double(dirv(:)).';
+for k = 5:4:numel(d) - 3
+    if d(k + 1) ~= 0
+        continue
+    end
+    if d(k) == 1024, modelType = d(k + 3); end
+    if d(k) == 1025, rasterType = d(k + 3); end
+end
+end
+
+function v = tryTag(t, tagName)
+%TRYTAG  A tag's value, or [] when the file does not carry it.
+try
+    v = getTag(t, tagName);
+catch
+    v = [];
+end
+end
+
+function R = worldFileRegistration(name, ext)
+%WORLDFILEREGISTRATION  The six-line affine, or [] when no file matches.
+%   Order is fixed by the format: dx, rotD, rotB, dy, xCentre, yCentre -
+%   and x/y reference the CENTRE of the top-left pixel, so the numbers
+%   map to Registration = "cell" with no arithmetic at all (D-031).
+R = [];
+for cand = worldFileNames(name, ext)
+    if ~isfile(cand)
+        continue
+    end
+    v = sscanf(fileread(cand), '%f');
+    if numel(v) < 6
+        continue
+    end
+    if v(2) ~= 0 || v(3) ~= 0
+        error('geo:readGrid:RotatedRegistration', ...
+            ['The world file "%s" carries rotation terms (%.6g, ' ...
+             '%.6g). A geoMap axes pair is axis-aligned longitude ' ...
+             'and latitude; resampling a rotated raster onto one is ' ...
+             'processing (D-025) and is refused rather than done ' ...
+             'badly here.'], cand, v(2), v(3));
+    end
+    R = struct('x0c', v(5), 'y0c', v(6), 'dx', v(1), 'dy', v(4), ...
+        'reg', "cell");
+    return
+end
+end
+
+function names = worldFileNames(name, ext)
+%WORLDFILENAMES  The candidates, in the order they are tried.
+[p, b] = fileparts(name);
+stem = fullfile(string(p), string(b));
+switch ext
+    case {".jpg", ".jpeg"}
+        names = stem + [".jgw", ".jpgw", ".wld"];
+    case ".png"
+        names = stem + [".pgw", ".pngw", ".wld"];
+    otherwise
+        names = stem + [".tfw", ".tifw", ".wld"];
 end
 end

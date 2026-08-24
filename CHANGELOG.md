@@ -12,7 +12,7 @@ It moves when the evidence moves.
 ## 2.0.578 — 2026-08-24
 
 **The shAnalysis bridge, accepting half (G.2, D-033).** The producing half
-shipped over there as v3.32.0 — `toGrid` returns the field together with
+shipped over there in shAnalysis's 3.32 line — `toGrid` returns the field together with
 what it is — and the handover into geoMap is now one argument:
 `geo.grid(b)` recognises the payload by its field signature, Units and
 Source flow without a keystroke, and `FieldKind` rides on the returned

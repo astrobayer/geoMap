@@ -9,6 +9,28 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.589 — 2026-08-24
+
+**`geo.sample` — the map and its profile cannot disagree (G.3, D-035).**
+The value of a grid under a point set or a `geo.track`, through the SAME
+interpolation authority `geo.regrid` uses: the kernel — flip, F4 seam
+pad on a measured IsGlobalLon, the bilinear-to-'linear' spelling,
+extrapolation 'none' — moved verbatim to `geo.internal.gridInterpolant`,
+and the two consumers differ only in evaluation shape. Sample-equals-
+regrid is asserted BITWISE, because with one kernel there is no second
+bilinear to drift. Queries wrap into the source window, so a track
+crosses the antimeridian of a global grid straight through; outside a
+regional grid the answer is NaN, the gap convention everything here
+already speaks.
+
+**The oracle earned its keep on its first run (O17).** GMT `grdtrack`
+disagreed with the mirror's bilinear by 2.05e-5 — almost exactly the
+bilinear's own 2.04e-5 distance from the closed form — because
+grdtrack's default is BICUBIC and it was sitting closer to the truth
+than the expectation it was checked against. With `-nl` recorded as the
+oracle configuration, agreement is 3.7e-8: the float32 level GMT stores
+grids at.
+
 ## 2.0.578 — 2026-08-24
 
 **The shAnalysis bridge, accepting half (G.2, D-033).** The producing half

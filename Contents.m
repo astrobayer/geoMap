@@ -1,5 +1,5 @@
 % geoMap — cartographic visualisation in base MATLAB
-% Version 2.0.589 24-Aug-2026
+% Version 2.0.597 24-Aug-2026
 %
 %   THIS FILE IS THE VERSION AUTHORITY.
 %
@@ -85,6 +85,7 @@
 %     geo.timeseries       - Several stations' records, stacked and labelled.
 %     geo.panel            - Several maps and series in one figure, on one layout.
 %     geo.export           - Write figures to files at an exact physical size.
+%     geo.animate          - A stack of grids to GIF/AVI/MP4 under ONE colour scale.
 %
 %   Compatibility
 %     geo.v1.imagesc       - v1's geoImagesc call, drawn by v2.

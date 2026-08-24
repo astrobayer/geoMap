@@ -3643,3 +3643,48 @@ worst over six track points. Mirror bilinear vs closed form: 2.043e-5
 3. Bridge tier owed for this round (O37): predict **589**.
 4. `oracle_sync`'s exit-0-on-findings behaviour is an open instrument
    item; until that round, read its COUNT, not the shell's verdict.
+
+## R-044 — Stage G.4a, 24-Aug-2026, **tier B (sandbox), CI verdict**
+
+**Scope.** D-034/D-036: `geo.animate`, frames from the page.
+
+**Implementation.** `pageHeight`/`applyPage` moved verbatim to
+`geo.internal.figurePage` (D-035 pattern, second use); frames are
+`print -RGBImage` at that geometry, so O18's dimensions hold by
+construction and getframe's measured transient is bypassed. Pooled
+FieldKind-aware CLim with writeAnimation's insertion rule; payload
+Names become labels; geocentric refused before the disk; mp4 measured
+from VideoWriter's own profile list, both arms asserted so no filter.
+
+**Findings, each repaired against its run.**
+1. **The extraction changed a signature** (run 32754845482): dropping
+   figurePage's height return errored five export tests across four
+   suites. An extraction is verbatim OR it is a change; this one was a
+   change and had to say so.
+2. Static round (run 32753897592): F13 growth pragma'd instead of
+   removed; three help sections missing on figurePage — the audit read
+   what mcheck does not, which is the second gate's whole job.
+3. **imread's GIF 'Frames' hands back a file-level palette** (run
+   32755903272), so two files' index planes are incomparable even with
+   identical pixels. Both metamorphic points read back through
+   VideoReader instead: RGB frames, no palette, bitwise.
+4. The oracle gate's exit-0-on-findings caught the author AGAIN, one
+   turn after R-043 recorded it (O18 cited-but-open sailed a && chain).
+   The instrument round is now twice-motivated.
+5. Contents summaries are H1s character for character; "one" is not
+   "ONE" (TestContentsConsistency).
+
+**Confirming run.** CI run 32756945979: **582 + 0 + 16 = 598, GREEN
+GATE on all seven**, audit 0. (597 was predicted; the runner counted
+598 and its three-way reconcile is the authority — the estimate was
+one short, noted, not chased.)
+
+**Binding items.**
+1. `geo.internal.figurePage` serves export AND animate; its return is
+   part of the contract.
+2. Bridge tier owed (O37): one run discharges R-040…R-044 together —
+   predict **598** on this content — and fills O14/O15/O16 plus the
+   two PREDICTED speed rows (TestA2 geo.grid validation is DONE;
+   TestB2 geo.sample and any remaining V11 rows are not).
+3. G.4b's advection uses `geo.internal.gridInterpolant` (R-043 item 1)
+   and `geo.animate` for its output; both authorities now exist.

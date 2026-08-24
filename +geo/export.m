@@ -357,8 +357,12 @@ end
 saved = saveState(figH);
 restorer = onCleanup(@() restoreState(figH, saved));   %#ok<NASGU>
 
-height = pageHeight(figH, options);
-applyPage(figH, height, options);
+% The page machinery moved to GEO.INTERNAL.FIGUREPAGE (D-036) so
+% GEO.ANIMATE sizes its frames through the SAME authority. The height
+% comes BACK because the report carries it - and dropping the return
+% errored five export tests across four suites on run 32754845482,
+% which is what an extraction that changes a signature costs.
+height = geo.internal.figurePage(figH, options);
 
 try
     method = geo.internal.writeFigureFile(figH, file, ...
@@ -375,42 +379,6 @@ end
 % ======================================================================
 % Page geometry and figure state
 % ======================================================================
-function height = pageHeight(figH, options)
-%PAGEHEIGHT  Explicit if given, otherwise the figure's own aspect.
-if ~isempty(options.Height)
-    height = options.Height(1);
-    return
-end
-% PV-157, ON A FIGURE. This used to set figH.Units to the requested
-% unit, read Position and set the Units back - and that round trip is
-% NOT the identity. Measured: a figure at [583 398 560 337.4462] px
-% came back at [583 646 576 398], i.e. at its OUTER size, borders and
-% title bar included. Everything downstream then read the wrong
-% figure: the first export after this call sized its page from an
-% aspect of 398/576 instead of 337.4462/560, giving a 327 px image
-% where the next two gave 285, and PaperPositionMode = 'auto'
-% re-derived PaperPosition from the corrupted size so geo.export's
-% promise to hand the figure back unchanged was broken too.
-%
-% NO CONVERSION IS NEEDED AT ALL. Only the ASPECT is wanted here, and
-% an aspect ratio is unit-independent - the requested unit cancels.
-% Reading pixels is enough, and GETPIXELPOSITION does not touch the
-% figure.
-onScreen = getpixelposition(figH);
-height = options.Width * onScreen(4) / onScreen(3);
-end
-
-function applyPage(figH, height, options)
-%APPLYPAGE  The three properties that turn a request into a page.
-figH.PaperUnits = char(options.Units);
-figH.PaperPositionMode = 'manual';
-figH.PaperPosition = [0 0 options.Width height];
-figH.PaperSize = [options.Width height];
-if ~isempty(options.BackgroundColor)
-    figH.Color = options.BackgroundColor;
-end
-end
-
 function s = saveState(figH)
 %SAVESTATE  Everything APPLYPAGE touches, PLUS the on-screen rectangle.
 %   POSITION IS SAVED BECAUSE MATLAB MOVES IT, not because this

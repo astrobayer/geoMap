@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>geo.animate - geoMap</title>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<nav><a href="index.html">geoMap</a></nav>
+<h1>geo.animate</h1>
+<p class="h1line">A stack of grids to GIF/AVI/MP4 under ONE colour scale.</p>
+<h2>Syntax</h2>
+<pre class="syntax">     H = GEO.ANIMATE(STACK, FILE)
+     H = GEO.ANIMATE(STACK, FILE, Name, Value)
+</pre>
+<h2>Description</h2>
+<p>Draws every grid of STACK with GEO.MAP and writes the frames to the container FILE's extension names - because GRACE is a monthly product, and a toolbox that draws one month beautifully needs a way to show 240 of them (G.4a). Calculation stays in shAnalysis; every drawn and encoded pixel is geoMap's (D-034).</p>
+<p>THE COLOUR SCALE IS FIXED ACROSS EVERY FRAME, pooled from the whole stack before the first frame is drawn. A per-frame scale is the single most common animation mistake: it shows the scale changing and the signal not. The pooling is FieldKind-aware, exactly as shAnalysis's writeAnimation proved out: a stack whose grids say &quot;anomaly&quot; gets limits symmetric about zero from GEO.SYMMETRICLIMITS over the pooled values; anything else gets the pooled [min max]. CLim overrides either.</p>
+<p>FRAMES COME FROM THE PAGE, NOT FROM THE SCREEN (D-036). Every frame is rendered by PRINT -RGBImage at the page geometry that GEO.INTERNAL.FIGUREPAGE - the same authority GEO.EXPORT uses - applied to a fresh invisible figure, so the pixel size follows Width and Resolution BY CONSTRUCTION. The alternative, getframe, was measured by shAnalysis to capture a transient layout 2 times in 20 even after the figure settled; this route does not ask the screen at all, so there is no race to lose. Their acceptance criteria survive as this function's tests: a re-rendered frame is byte-identical, and every frame has the first frame's size.</p>
+<p>LABELS COME FROM THE DATA. A stack element that is a bridge payload carries Name (&quot;2008-04&quot;); it is harvested before the element passes through GEO.GRID and drawn as the frame's title. FrameLabels overrides; &quot;&quot; draws no title.</p>
+
+<h2>Inputs</h2>
+<table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>stack</code></td><td>(1,:) struct</td><td>geo.grid structs, bridge payloads (each is accepted through GEO.GRID, so a geocentric payload is refused with geo.grid's own identifier), or a mixture. All elements must share their grid size.</td></tr>
+<tr><td><code>file</code></td><td>(1,1) string</td><td>Destination. The extension picks the container: .gif | .avi | .mp4.</td></tr></table>
+<h2>Options</h2>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>FrameRate</code></td><td></td><td>(1,1) double [4]    Frames per second. For a GIF the per-frame delay is 1/FrameRate.</td></tr>
+<tr><td><code>CLim</code></td><td></td><td>(1,2) double []     Colour limits; empty pools from the stack as described.</td></tr>
+<tr><td><code>FrameLabels</code></td><td></td><td>(1,:) string []     One title per frame; empty harvests payload Names, &quot;&quot; for elements that have none.</td></tr>
+<tr><td><code>CRS</code></td><td></td><td>(1,1) string [&quot;equirectangular&quot;]  Forwarded to GEO.MAP as the projection.</td></tr>
+<tr><td><code>Width</code></td><td></td><td>(1,1) double [12]   Page width, in Units.</td></tr>
+<tr><td><code>Units</code></td><td></td><td>(1,1) string [&quot;centimeters&quot;]</td></tr>
+<tr><td><code>Resolution</code></td><td></td><td>(1,1) double [150]  Raster density for the frames.</td></tr>
+<tr><td><code>GeoArgs</code></td><td></td><td>(1,:) cell {}       Name-value pairs forwarded to GEO.MAP verbatim. geoMap's options are deliberately NOT restated here: mirroring another function's option table is how two callers drift apart.</td></tr></table>
+<h2>Outputs</h2>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>File, Format, NumFrames, FrameSize [h w], FrameRate, CLim, Width, Resolution.</td></tr></table>
+<h2>Accuracy</h2>
+<div class="accuracy"><p>Not a numerical function: it renders and encodes. The claims it does make are contractual and read back from the written file (oracle O18): frame count, pixel dimensions and - for formats whose container stores it - the frame rate equal what was asked for. GIF stores per-frame delay in centiseconds, so FrameRate is honoured to 0.01 s exactly and rates that do not divide 100 round; the report carries the rate as asked.</p>
+</div>
+<h2>Errors</h2>
+<dl class="errors"><dt><code>geo:animate:EmptyStack</code></dt><dd>the stack has no elements</dd>
+<dt><code>geo:animate:SizeDisagrees</code></dt><dd>element k's grid size differs from element 1's; one video has one frame size</dd>
+<dt><code>geo:animate:LabelCount</code></dt><dd>FrameLabels given but not one per frame Destination:</dd>
+<dt><code>geo:animate:UnknownFormat</code></dt><dd>the extension is not .gif, .avi or .mp4</dd>
+<dt><code>geo:animate:FormatNotOnPlatform</code></dt><dd>.mp4 asked for where VideoWriter's own profile list says this platform cannot write it (MEASURED, not assumed); .avi and .gif write everywhere</dd></dl>
+<h2>Example</h2>
+<pre class="example"><span class="cmt">% Twelve monthly payloads from shAnalysis, one fixed scale:</span>
+<span class="cmt">% H = geo.animate(months, &quot;ewh_2008.gif&quot;, FrameRate = 6);</span></pre>
+<h2>Limitations</h2>
+<p>Sequential by nature: one frame is drawn after another, and there is no parallel form - a video's frames share one figure lifecycle and one encoder. shSeries objects are consumed by shAnalysis's writeAnimation, which delegates here; this function knows grids, not spherical harmonics (D-025).</p>
+
+<h2>See also</h2>
+<p><a href="geo_map.html"><code>geo.map</code></a>, <a href="geo_export.html"><code>geo.export</code></a>, <a href="geo_symmetricLimits.html"><code>geo.symmetricLimits</code></a>, <a href="geo_grid.html"><code>geo.grid</code></a></p>
+<footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
+</body></html>
+<!-- helpsha256: 19703688669fe04bf09be5353fdf98f8f22fb8eb343d1e8af1c354427acef453 -->

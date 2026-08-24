@@ -1,0 +1,212 @@
+classdef TestE5_animate < GeoMapTestCase
+    %TESTE5_ANIMATE  geo.animate (G.4a, D-036): a stack, one scale, O18.
+    %
+    %   DESCRIPTION
+    %   The acceptance criteria shAnalysis paid for are imported here as
+    %   assertions rather than re-bought as incidents: a re-rendered
+    %   frame is byte-identical, every frame has the first frame's size,
+    %   and the written file reads back to exactly what was asked
+    %   (oracle O18, analytic invariant).
+    %
+    %   See also GEO.ANIMATE, GEO.MAP, GEOMAPTESTCASE.
+    %
+    %   ---------------------------------------------------------------
+    %   geoMap v2.0 | 24-Aug-2026 | Claude Fable 5 (Anthropic)
+
+    properties (Constant)
+        CoveredFunctions = ["geo.animate" "geo.internal.figurePage"]
+    end
+
+    methods (Access = private)
+
+        function s = smallStack(~, T)
+            %SMALLSTACK  T tiny anomaly grids, values a function of k.
+            lon = 0:24:336;
+            lat = (-60:24:60).';
+            for k = T:-1:1
+                s(k) = geo.grid(lon, lat, ...
+                    (k / T) * cosd(lat) .* sind(lon), Units = "m");
+                s(k).FieldKind = "anomaly";
+            end
+        end
+
+        function p = scratch(tc, name)
+            p = string(fullfile(tempdir, name));
+            tc.addTeardown(@() delete(p + "*"));
+        end
+    end
+
+    methods (Test, TestTags = {'contract'})
+
+        function aGifReadsBackToExactlyWhatWasAsked(tc)
+            % O18. Frame count, pixel dimensions and the per-frame
+            % delay come back out of the container equal to the ask -
+            % the delay in the centiseconds GIF actually stores, so a
+            % rate of 5 is 0.2 s exactly.
+            f = tc.scratch("e5_o18.gif");
+            H = geo.animate(tc.smallStack(3), f, ...
+                FrameRate = 5, Width = 4, Resolution = 50);
+            info = imfinfo(char(f));
+            tc.verifyEqual(numel(info), 3);
+            % double() on both sides: the values printed identically and
+            % still failed on run 32754845482 - a CLASS mismatch, the
+            % kind a printed diagnostic cannot show.
+            tc.verifyEqual(double([info(1).Height, info(1).Width]), ...
+                double(H.FrameSize));
+            tc.verifyEqual(info(2).DelayTime, 1 / 5 * 100);
+            tc.verifyEqual(H.NumFrames, 3);
+        end
+
+        function anAviReadsBackFramesRateAndSize(tc)
+            % The portable video container, through MATLAB's own reader.
+            f = tc.scratch("e5_o18.avi");
+            H = geo.animate(tc.smallStack(4), f, ...
+                FrameRate = 8, Width = 4, Resolution = 50);
+            vr = VideoReader(char(f));
+            tc.verifyEqual(vr.NumFrames, 4);
+            tc.verifyEqual([vr.Height, vr.Width], H.FrameSize);
+            tc.verifyEqual(vr.FrameRate, 8);
+        end
+
+        function mp4IsWrittenOrRefusedPerTheMeasuredProfileList(tc)
+            % BOTH ARMS ASSERTED, so this point runs on every platform
+            % without a filter: where VideoWriter's own list carries
+            % MPEG-4 the file must read back; where it does not, the
+            % refusal must be the documented one naming the list.
+            f = tc.scratch("e5_o18.mp4");
+            p = VideoWriter.getProfiles();
+            if any(strcmp({p.Name}, 'MPEG-4'))
+                H = geo.animate(tc.smallStack(2), f, ...
+                    Width = 4, Resolution = 50);
+                vr = VideoReader(char(f));
+                tc.verifyEqual(vr.NumFrames, H.NumFrames);
+            else
+                tc.verifyError(@() geo.animate(tc.smallStack(2), f, ...
+                    Width = 4, Resolution = 50), ...
+                    'geo:animate:FormatNotOnPlatform');
+            end
+        end
+
+        function theRefusalsNameTheirCauses(tc)
+            f = tc.scratch("e5_ref.gif");
+            s = tc.smallStack(2);
+            tc.verifyError(@() geo.animate(s([]), f), ...
+                'geo:animate:EmptyStack');
+            bad = s;
+            bad(2) = geo.grid(0:30:330, (-60:30:60).', zeros(5, 12));
+            tc.verifyError(@() geo.animate(bad, f), ...
+                'geo:animate:SizeDisagrees');
+            tc.verifyError(@() geo.animate(s, f, ...
+                FrameLabels = "only one"), 'geo:animate:LabelCount');
+            tc.verifyError(@() geo.animate(s, "e5.webm"), ...
+                'geo:animate:UnknownFormat');
+        end
+    end
+
+    methods (Test, TestTags = {'precision'})
+
+        function reRenderingAFrameIsByteIdentical(tc)
+            % shAnalysis's acceptance criterion, imported: the page
+            % route has no capture race to lose, so two runs over the
+            % same one-element stack must produce THE SAME BYTES - not
+            % similar pixels, the same file.
+            s = tc.smallStack(1);
+            f1 = tc.scratch("e5_a.gif");
+            f2 = tc.scratch("e5_b.gif");
+            geo.animate(s, f1, Width = 4, Resolution = 50);
+            geo.animate(s, f2, Width = 4, Resolution = 50);
+            a = fileread(char(f1));
+            b = fileread(char(f2));
+            tc.verifyEqual(a, b);
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic'})
+
+        function reversingTheStackReversesTheFrames(tc)
+            % Frame k of the reversed video equals frame T+1-k of the
+            % straight one - read back through VIDEOREADER, where a
+            % frame arrives as RGB and no palette question exists.
+            % The GIF route was tried first and refuted on run
+            % 32755903272: imread's 'Frames' hands back a file-level
+            % palette, so two files' index planes are incomparable
+            % even when their pixels are identical. Same property,
+            % unambiguous reader: identical RGB input gives identical
+            % MJPEG bytes per frame, hence identical decodes, bitwise.
+            s = tc.smallStack(3);
+            fa = tc.scratch("e5_fwd.avi");
+            fb = tc.scratch("e5_rev.avi");
+            geo.animate(s, fa, Width = 4, Resolution = 50);
+            geo.animate(fliplr(s), fb, Width = 4, Resolution = 50);
+            va = VideoReader(char(fa));
+            vb = VideoReader(char(fb));
+            for k = 1:3
+                tc.verifyEqual(read(vb, 4 - k), read(va, k), ...
+                    "frame " + k);
+            end
+        end
+
+        function theStackWideScaleIsWhatEveryFrameIsDrawnUnder(tc)
+            % The claim "one colour scale fixed across every frame" is
+            % testable without opening a single image: a one-element
+            % animation given the STACK's pooled limits explicitly must
+            % be byte-identical to that element's frame inside the full
+            % stack's file.
+            s = tc.smallStack(3);
+            full = tc.scratch("e5_full.avi");
+            H = geo.animate(s, full, Width = 4, Resolution = 50);
+            one = tc.scratch("e5_one.avi");
+            geo.animate(s(2), one, CLim = H.CLim, ...
+                Width = 4, Resolution = 50);
+            % AVI, not GIF, for the same reason as the reversal point:
+            % VideoReader hands back RGB and leaves no palette to argue
+            % about (run 32755903272).
+            vf = VideoReader(char(full));
+            vo = VideoReader(char(one));
+            tc.verifyEqual(read(vo, 1), read(vf, 2));
+        end
+    end
+
+    methods (Test, TestTags = {'robustness'})
+
+        function bridgePayloadsAnimateAndTheirNamesBecomeLabels(tc)
+            % The G.2 crossing feeds the G.4a consumer: payloads pass
+            % through geo.grid inside animate, and a geocentric one is
+            % refused by geo.grid's OWN identifier before any figure
+            % exists - nothing half-written on disk.
+            lon = 0:24:336;
+            lat = (10:24:82).';
+            mk = @(k, latType) struct('Z', k * ones(4, 15), ...
+                'lat', lat, 'lon', lon, 'Units', "m", ...
+                'LatType', latType, 'Quantity', "ewh", ...
+                'ProductType', "GSM", 'Source', "test", ...
+                'Name', "2008-0" + k, 'FieldKind', "anomaly", ...
+                'Epoch', k, 'C00', 0, 'Zmin', 0, 'Zmax', k, ...
+                'Zmean', k, 'History', "t");
+            f = tc.scratch("e5_pay.gif");
+            H = geo.animate([mk(1, "geodetic"), mk(2, "geodetic")], f, ...
+                Width = 4, Resolution = 50);
+            tc.verifyEqual(H.NumFrames, 2);
+            g = tc.scratch("e5_geoc.gif");
+            tc.verifyError(@() geo.animate( ...
+                [mk(1, "geodetic"), mk(2, "geocentric")], g), ...
+                'geo:grid:GeocentricLatitude');
+            tc.verifyFalse(isfile(g));
+        end
+
+        function noFigureSurvivesTheCall(tc)
+            % Frames are drawn on invisible figures that must ALL be
+            % gone afterwards - on success and on refusal alike. The
+            % suite's census would catch a leak too; this point makes
+            % the promise local and the diagnostic immediate.
+            before = numel(findall(groot, 'Type', 'figure'));
+            f = tc.scratch("e5_leak.gif");
+            geo.animate(tc.smallStack(2), f, Width = 4, Resolution = 50);
+            try %#ok<TRYNC>
+                geo.animate(tc.smallStack(2), "bad.webm");
+            end
+            after = numel(findall(groot, 'Type', 'figure'));
+            tc.verifyEqual(after, before);
+        end
+    end
+end

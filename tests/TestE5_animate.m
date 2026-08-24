@@ -76,10 +76,25 @@ classdef TestE5_animate < GeoMapTestCase
             f = tc.scratch("e5_o18.mp4");
             p = VideoWriter.getProfiles();
             if any(strcmp({p.Name}, 'MPEG-4'))
-                H = geo.animate(tc.smallStack(2), f, ...
+                % The frame size is MEASURED first through a one-frame
+                % GIF at the same page settings, because mp4's contract
+                % depends on it: even dimensions write and read back;
+                % odd ones are refused rather than padded - the bridge
+                % run of 24-Aug caught VideoWriter's mp4FramePadded on
+                % 79x54 frames, a file that no longer equalled the ask.
+                probe = tc.scratch("e5_probe.gif");
+                Hp = geo.animate(tc.smallStack(1), probe, ...
                     Width = 4, Resolution = 50);
-                vr = VideoReader(char(f));
-                tc.verifyEqual(vr.NumFrames, H.NumFrames);
+                if any(mod(Hp.FrameSize, 2))
+                    tc.verifyError(@() geo.animate(tc.smallStack(2), ...
+                        f, Width = 4, Resolution = 50), ...
+                        'geo:animate:OddDimensionForMp4');
+                else
+                    H = geo.animate(tc.smallStack(2), f, ...
+                        Width = 4, Resolution = 50);
+                    vr = VideoReader(char(f));
+                    tc.verifyEqual(vr.NumFrames, H.NumFrames);
+                end
             else
                 tc.verifyError(@() geo.animate(tc.smallStack(2), f, ...
                     Width = 4, Resolution = 50), ...

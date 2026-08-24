@@ -90,6 +90,13 @@ function H = animate(stack, file, options)
 %     Destination:
 %       geo:animate:UnknownFormat   - the extension is not .gif, .avi
 %                                     or .mp4
+%       geo:animate:OddDimensionForMp4 - the frames render at an odd
+%                                     pixel dimension and H.264
+%                                     requires even ones; VideoWriter
+%                                     would pad, so the file would no
+%                                     longer equal the ask (O18).
+%                                     Nudge Width or Resolution, or
+%                                     ask for .avi or .gif
 %       geo:animate:FormatNotOnPlatform - .mp4 asked for where
 %                                     VideoWriter's own profile list
 %                                     says this platform cannot write

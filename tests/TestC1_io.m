@@ -1221,8 +1221,12 @@ classdef TestC1_io < GeoMapTestCase
             tw.write(uint8([1 2 3 4; 5 6 7 8; 9 10 11 12]));
             tw.close();
             tc.addTeardown(@() delete(f));
-            prior = warning('off', 'geo:readGrid:AssumedGeographic');
-            tc.addTeardown(@() warning(prior));
+            % Through the harness's own mechanism, which restores
+            % LASTWARN as well as the state - the inventory reads
+            % lastwarn around each method, so a hand-rolled off/restore
+            % still failed the gate (run 32691165335) exactly as
+            % suppressWarning's help says it will.
+            tc.suppressWarning("geo:readGrid:AssumedGeographic");
             lastwarn('', '');
             G = geo.readGrid(string(f));
             [~, id] = lastwarn();

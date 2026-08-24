@@ -1039,19 +1039,23 @@ classdef TestD1_elements < GeoMapTestCase
         function vectorsRefuseWhatTheyCannotDraw(tc)
             f = tc.figureFor(); ax = axes('Parent', f);
             G = geo.grid(0:10:350, (-80:10:80).', zeros(17, 36));
-            tc.verifyError(@() geo.overlayVectors(ax, struct('Z', 1), [], ...
+            tc.verifyError(@() geo.overlayVectors(ax, struct('Z', 1), "equirectangular", ...
                 U = ones(17, 36), V = ones(17, 36)), 'geo:overlayVectors:NotAGrid');
-            tc.verifyError(@() geo.overlayVectors(ax, G, [], ...
+            tc.verifyError(@() geo.overlayVectors(ax, G, "equirectangular", ...
                 U = ones(3), V = ones(17, 36)), 'geo:overlayVectors:SizeMismatch');
-            tc.verifyError(@() geo.overlayVectors(ax, G, [], ...
+            tc.verifyError(@() geo.overlayVectors(ax, G, "equirectangular", ...
                 U = nan(17, 36), V = nan(17, 36)), 'geo:overlayVectors:AllGaps');
+            % And a bare axes with no crs has nothing to inherit:
+            tc.verifyError(@() geo.overlayVectors(ax, G, [], ...
+                U = ones(17, 36), V = ones(17, 36)), ...
+                'geo:overlayVectors:NoBasemap');
         end
 
         function theReportCountsWhatWasDrawn(tc)
             f = tc.figureFor(); ax = axes('Parent', f);
             G = geo.grid(0:10:350, (-80:10:80).', zeros(17, 36));
             U = ones(17, 36); U(1, 1) = NaN;
-            H = geo.overlayVectors(ax, G, [], U = U, ...
+            H = geo.overlayVectors(ax, G, "equirectangular", U = U, ...
                 V = zeros(17, 36), Stride = [1 1]);
             tc.verifyEqual(H.NumDrawn, 17 * 36 - 1);
             tc.verifyTrue(isgraphics(H.Line));
@@ -1090,8 +1094,8 @@ classdef TestD1_elements < GeoMapTestCase
             G = geo.grid(0:15:345, (-60:15:60).', zeros(9, 24));
             rng(11, 'twister');
             U = randn(9, 24); V = randn(9, 24);
-            Hf = geo.overlayVectors(ax, G, [], U = U, V = V, Stride = [1 1]);
-            Hs = geo.overlayVectors(ax, G, [], U = U, V = V, Stride = [3 3]);
+            Hf = geo.overlayVectors(ax, G, "equirectangular", U = U, V = V, Stride = [1 1]);
+            Hs = geo.overlayVectors(ax, G, "equirectangular", U = U, V = V, Stride = [3 3]);
             xf = Hf.Line.XData(1:3:end);          % the bases
             xs = Hs.Line.XData(1:3:end);
             tc.verifyTrue(all(ismember(round(xs, 9), round(xf, 9))));
@@ -1108,7 +1112,7 @@ classdef TestD1_elements < GeoMapTestCase
             f = tc.figureFor(); ax = axes('Parent', f);
             G = geo.grid(0:30:330, (-88:22:88).', zeros(9, 12));
             U = ones(9, 12); U(:, 2) = NaN;
-            H = geo.overlayVectors(ax, G, [], U = U, V = ones(9, 12), Stride = [1 1]);
+            H = geo.overlayVectors(ax, G, "equirectangular", U = U, V = ones(9, 12), Stride = [1 1]);
             tc.verifyEqual(H.NumDrawn, 9 * 11);
             tc.verifyTrue(all(isfinite(H.Line.XData(~isnan(H.Line.XData)))));
         end

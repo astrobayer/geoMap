@@ -33,7 +33,9 @@ function H = overlayVectors(axH, G, crs, options)
 %   INPUTS
 %     axH  (1,1) axes    The map's axes (a front's Parent).
 %     G    (1,1) struct  A GEO.GRID carrying the axes U and V live on.
-%     crs               CRS, as every element takes it.
+%     crs               A GEO.CRS or a name. Defaults to the
+%                       basemap's, through the same
+%                       GEO.INTERNAL.ELEMENTEXTENT every element uses.
 %
 %   OUTPUTS
 %     H  (1,1) struct  Line (the arrow graphics handle), NumDrawn,
@@ -68,6 +70,9 @@ function H = overlayVectors(axH, G, crs, options)
 %   ERRORS
 %     Identity:
 %       geo:overlayVectors:NotAGrid      - G is not a geo.grid
+%       geo:overlayVectors:NoBasemap     - no crs given and the axes
+%                                          carry no basemap to inherit
+%                                          one from
 %     Components:
 %       geo:overlayVectors:MissingComponent - U or V was not given;
 %                                          both are required, by name
@@ -113,6 +118,12 @@ if isempty(options.U) || isempty(options.V)
 end
 U = options.U;
 V = options.V;
+% The element convention, verbatim: crs normalised (a name becomes a
+% geo.crs, empty inherits the basemap's) and the extent read, through
+% the same internal every element uses - skipping it is what errored
+% four of five points on the first run (geo.project wants the struct).
+[crs, lonLim, latLim] = geo.internal.elementExtent(axH, crs, ...
+    ErrorId = "geo:overlayVectors:NoBasemap");
 want = [numel(G.Lat), numel(G.Lon)];
 if ~isequal(size(U), want) || ~isequal(size(V), want)
     error('geo:overlayVectors:SizeMismatch', ...
@@ -146,6 +157,16 @@ s = options.Scale * stepDeg .* (mag / top);
 dLon = u ./ mag .* s ./ max(cosd(LAT), 0.05);
 dLat = v ./ mag .* s;
 keep = isfinite(dLon) & isfinite(dLat) & mag > 0;
+% An arrow cannot be cut: its base is inside the frame or it is not -
+% the marker rule, applied to bases.
+keep = keep & LON >= lonLim(1) & LON <= lonLim(2) ...
+    & LAT >= latLim(1) & LAT <= latLim(2);
+if ~any(keep(:))
+    error('geo:overlayVectors:AllGaps', ...
+        ['Every decimated node is NaN, zero, or outside the map''s ' ...
+         'extent; there is no arrow to draw, and drawing nothing ' ...
+         'silently would hide that.']);
+end
 
 [x0, y0] = geo.project(LON(keep).', LAT(keep).', crs);
 [x1, y1] = geo.project(LON(keep).' + dLon(keep).', ...

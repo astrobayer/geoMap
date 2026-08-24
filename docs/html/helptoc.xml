@@ -57,6 +57,7 @@
     <tocitem target="geo_timeseries.html">geo.timeseries</tocitem>
     <tocitem target="geo_panel.html">geo.panel</tocitem>
     <tocitem target="geo_export.html">geo.export</tocitem>
+    <tocitem target="geo_animate.html">geo.animate</tocitem>
   </tocitem>
   <tocitem target="index.html">Compatibility
     <tocitem target="geo_v1_imagesc.html">geo.v1.imagesc</tocitem>

@@ -964,35 +964,7 @@ classdef TestC1_io < GeoMapTestCase
     end
 
 
-end
 
-function restorePref(had, prior)
-%RESTOREPREF  Put the DataFolder preference back exactly as it was.
-%   Absence is a state too: a machine that had no setting must not gain
-%   one because a test ran.
-if had
-    setpref("geoMap", "DataFolder", prior);
-elseif ispref("geoMap", "DataFolder")
-    rmpref("geoMap", "DataFolder");
-end
-end
-
-function root = resolveDataRoot()
-%RESOLVEDATAROOT  The data folder, or "" when the machine has none.
-%   A property initialiser may not raise: an unconfigured machine must
-%   still be able to CONSTRUCT the suite and then filter its oracle
-%   points one by one with a reason. That is the difference between "16
-%   points did not run, here is why" and a class that will not load -
-%   and a suite that fails to load passes unseen, which is worse than a
-%   failure because a failure is counted.
-try
-    root = geo.dataFolder();
-catch err
-    if err.identifier ~= "geo:dataFolder:NotConfigured"
-        rethrow(err);
-    end
-    root = "";
-end
     % ==================================================================
     %  geo.readGrid image branch  (G.1c, D-031/D-032)
     % ==================================================================
@@ -1255,5 +1227,33 @@ end
             tc.verifyEqual(sort(unique(G.Z(:))), double(unique(Z16(:))));
         end
     end
+end
 
+function restorePref(had, prior)
+%RESTOREPREF  Put the DataFolder preference back exactly as it was.
+%   Absence is a state too: a machine that had no setting must not gain
+%   one because a test ran.
+if had
+    setpref("geoMap", "DataFolder", prior);
+elseif ispref("geoMap", "DataFolder")
+    rmpref("geoMap", "DataFolder");
+end
+end
+
+function root = resolveDataRoot()
+%RESOLVEDATAROOT  The data folder, or "" when the machine has none.
+%   A property initialiser may not raise: an unconfigured machine must
+%   still be able to CONSTRUCT the suite and then filter its oracle
+%   points one by one with a reason. That is the difference between "16
+%   points did not run, here is why" and a class that will not load -
+%   and a suite that fails to load passes unseen, which is worse than a
+%   failure because a failure is counted.
+try
+    root = geo.dataFolder();
+catch err
+    if err.identifier ~= "geo:dataFolder:NotConfigured"
+        rethrow(err);
+    end
+    root = "";
+end
 end

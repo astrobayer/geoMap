@@ -256,7 +256,7 @@ switch lower(ext)
     case ".mat"
         [lon, lat, Z] = readMat(source, sel);
     case {".tif", ".tiff", ".png", ".jpg", ".jpeg"}
-        [lon, lat, Z, imageKind, RGB, alpha, reg] = ...
+        [lon, lat, Z, imageKind, RGB, alphaBand, reg] = ...
             readImage(source, ext, sel, options);
     otherwise
         error('geo:readGrid:UnknownFormat', ...
@@ -274,7 +274,7 @@ if exist('imageKind', 'var') && imageKind == "image"
     if ~isempty(options.Lon), lon = options.Lon; end
     if ~isempty(options.Lat), lat = options.Lat; end
     G = geo.imageGrid(lon(:).', lat(:).', RGB, Registration = reg, ...
-        Source = source, Alpha = alpha);
+        Source = source, Alpha = alphaBand);
     return
 end
 
@@ -691,7 +691,7 @@ end
 % ======================================================================
 %  The image branch (G.1c, D-031/D-032)
 % ======================================================================
-function [lon, lat, Z, kind, RGB, alpha, reg] = readImage(name, ext, sel, options)
+function [lon, lat, Z, kind, RGB, alphaBand, reg] = readImage(name, ext, sel, options)
 %READIMAGE  A registered raster to axes plus either data or colour.
 %   The classification is MEASURED from IMFINFO before a pixel is
 %   decoded (R3), so a refusal costs a header read and names what it
@@ -720,7 +720,7 @@ latFull = (R.y0c + (0:H-1) * R.dy).';
 [iLon, lon] = selectLon(lonFull, sel.LonLim, sel.Stride(1), name);
 [iLat, lat] = selectLat(latFull, sel.LatLim, sel.Stride(2), name);
 
-[kind, RGB, Z, alpha] = classifyAndRead(name, info, iLat, iLon);
+[kind, RGB, Z, alphaBand] = classifyAndRead(name, info, iLat, iLon);
 if kind == "image" && strlength(options.Units) > 0
     error('geo:readGrid:OptionNotForImage', ...
         ['Units was given, and "%s" is a colour image. Its colours ' ...
@@ -730,7 +730,7 @@ if kind == "image" && strlength(options.Units) > 0
 end
 end
 
-function [kind, RGB, Z, alpha] = classifyAndRead(name, info, iLat, iLon)
+function [kind, RGB, Z, alphaBand] = classifyAndRead(name, info, iLat, iLon)
 %CLASSIFYANDREAD  D-032 verbatim: GEO.IMAGEGRID if no information is lost.
 %   8-bit RGB(A), and an indexed image (whose palette expands exactly),
 %   are pictures. A single band of ANY depth is data - double holds it
@@ -738,7 +738,7 @@ function [kind, RGB, Z, alpha] = classifyAndRead(name, info, iLat, iLon)
 %   with the depth and layout named, never quietly rounded.
 RGB = [];
 Z = [];
-alpha = [];
+alphaBand = [];
 colour = string(info.ColorType);
 bits = perSampleBits(info);
 switch colour
@@ -778,7 +778,7 @@ switch colour
         end
         RGB = A(iLat, iLon, :);
         if ~isempty(tr)
-            alpha = double(tr(iLat, iLon)) / 255;
+            alphaBand = double(tr(iLat, iLon)) / 255;
         end
         kind = "image";
     otherwise

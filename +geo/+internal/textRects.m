@@ -94,14 +94,27 @@ for k = 1:numel(handles)
     if isempty(ax)
         continue
     end
-    priorAx = get(ax, 'Units');
+    % PV-157: the AXES' Units are no longer touched. Only the TEXT's
+    % are, because a text object is not positioned by a layout manager
+    % and an axes inside a TILEDLAYOUT is - setting Units on the latter
+    % flushes a pending relayout and leaves it a different size from
+    % its siblings. The text extent is relative to the axes either way,
+    % so the arithmetic below is unchanged.
+    % THE EXTENT IS READ NORMALIZED TO THE AXES, then scaled by the
+    % axes rectangle, so that NOTHING here straddles two units
+    % conventions. Reading it in points instead mixes MATLAB's child
+    % conversion - which rounds the figure's pixel size to an integer -
+    % with this function's unrounded one, and the sum is wrong by up to
+    % half a pixel. Measured: 0.042 pt on a world map's label, against
+    % a 0.5 pt collision bound. Scaling a normalized extent keeps the
+    % text rect a pure function of the axes rect.
     priorT = get(t, 'Units');
-    restore = onCleanup(@() set([ax t], {'Units'}, {priorAx; priorT}));
-    set(ax, 'Units', 'points');
-    set(t, 'Units', 'points');
+    restore = onCleanup(@() set(t, 'Units', priorT));
+    set(t, 'Units', 'normalized');
     e = get(t, 'Extent');
-    ap = get(ax, 'Position');
-    rects(k, :) = [ap(1) + e(1), ap(2) + e(2), e(3), e(4)];
+    ap = geo.internal.axesRectPoints(ax);
+    rects(k, :) = [ap(1) + e(1) * ap(3), ap(2) + e(2) * ap(4), ...
+                   e(3) * ap(3), e(4) * ap(4)];
     clear restore
 end
 end

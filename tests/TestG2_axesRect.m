@@ -1,0 +1,345 @@
+classdef TestG2_axesRect < GeoMapTestCase
+%TESTG2_AXESRECT  GEO.INTERNAL.AXESRECTPOINTS, and the PV-157 regression.
+%
+%   DESCRIPTION
+%     The function under test replaces seven hand-rolled copies of "read
+%     an axes rectangle in points" that each did it by setting Units and
+%     putting them back. On a TILEDLAYOUT-managed axes that read is not
+%     free: it flushes a pending relayout and the axes being read keeps
+%     the stale rectangle. See the function's own DESCRIPTION for the
+%     measurements.
+%
+%     THE VECTORISATION POINT IS THE REGRESSION TEST, deliberately. "A
+%     batched call equals the same inputs one at a time" is exactly the
+%     property PV-157 broke: whichever tile was read first came back
+%     different from its siblings. Asserting it bitwise, on real panel
+%     tiles, is a stronger statement than any tolerance on plotted
+%     heights, and it fails on the old implementation.
+%
+%   See also GEO.INTERNAL.AXESRECTPOINTS, GEO.INTERNAL.PLOTTEDBOX, GEO.PANEL.
+%
+%   ---------------------------------------------------------------------
+%   geoMap v2.0 | 23-Aug-2026 | Claude Opus 5 (Anthropic)
+
+    properties (Constant)
+        CoveredFunctions = "geo.internal.axesRectPoints"
+    end
+
+    methods (Access = private)
+
+        function ax = plainAxes(tc, pos)
+            %PLAINAXES  An axes parented straight to a figure.
+            %   No layout manager, so MATLAB's own Units conversion is
+            %   safe to call here and can serve as the oracle.
+            arguments
+                tc
+                pos (1,4) double = [0.3 0.4 0.25 0.35]
+            end
+            ax = axes('Parent', tc.figureFor(), 'Units', 'normalized', ...
+                'Position', pos);
+        end
+
+        function r = byUnitsToggle(~, axH)
+            %BYUNITSTOGGLE  The idiom this function replaces.
+            %   Kept HERE and nowhere in the toolbox: it is the oracle for
+            %   the unmanaged case and the baseline for the speed budget,
+            %   and it must not be reachable from library code again.
+            u = get(axH, 'Units');
+            set(axH, 'Units', 'points');
+            r = get(axH, 'Position');
+            set(axH, 'Units', u);
+        end
+
+        function b = halfPixelPoints(~)
+            %HALFPIXELPOINTS  The bound between the two units conventions.
+            %   MATLAB converts a CHILD's units against the figure's pixel
+            %   size rounded to an integer; GETPIXELPOSITION uses the
+            %   unrounded value. A normalized coordinate is at most 1, so
+            %   the two can differ by at most half a pixel. DERIVED, not
+            %   fitted - see AXESRECTPOINTS ACCURACY for the four
+            %   measurements that established the rounding rule.
+            b = 0.5 * 72 / get(groot, 'ScreenPixelsPerInch');
+        end
+
+        function pt = figureSizePoints(~, figH)
+            %FIGURESIZEPOINTS  The figure's own size, in points.
+            %   A figure is not managed by a layout, so toggling ITS units
+            %   is safe - which is the whole distinction this round drew.
+            u = get(figH, 'Units');
+            set(figH, 'Units', 'points');
+            p = get(figH, 'Position');
+            set(figH, 'Units', u);
+            pt = p(3:4);
+        end
+
+        function H = threeMapPanel(tc)
+            %THREEMAPPANEL  The PV-157 fixture, at the size it was measured.
+            lon = -180:4:180;
+            lat = -90:4:90;
+            fld = @(amp) geo.grid(lon, lat, ...
+                amp * repmat(sind(lat(:)), 1, numel(lon)));
+            spec = struct('Type', {"map", "map", "map"}, ...
+                'Data', {fld(50), fld(30), fld(10)});
+            H = tc.keep(geo.panel(spec, Layout = [1 3]));
+            drawnow
+        end
+    end
+
+    % ==================================================================
+    methods (Test, TestTags = {'contract'})
+
+        function oneRowPerHandleOfDoubles(tc)
+            ax = [tc.plainAxes(), tc.plainAxes([0 0 0.5 0.5])];
+            r = geo.internal.axesRectPoints(ax);
+            tc.verifySize(r, [2 4]);
+            tc.verifyClass(r, 'double');
+        end
+
+        function theAxesIsNotChangedByBeingMeasured(tc)
+            % THE CONTRACT THE FUNCTION EXISTS FOR. Not just this axes:
+            % its SIBLINGS too, because the defect this replaces showed
+            % up on the tiles that were not the one being read.
+            H = tc.threeMapPanel();
+            before = arrayfun(@(a) string(a.Units), H.Axes);
+            posBefore = arrayfun(@(a) getpixelposition(a, true), ...
+                H.Axes, 'UniformOutput', false);
+            geo.internal.axesRectPoints(H.Axes(1));
+            after = arrayfun(@(a) string(a.Units), H.Axes);
+            posAfter = arrayfun(@(a) getpixelposition(a, true), ...
+                H.Axes, 'UniformOutput', false);
+            tc.verifyEqual(after, before, 'Units must survive a read');
+            tc.verifyEqual(posAfter, posBefore, ...
+                'measuring one axes must not move any of them');
+        end
+
+        function aHandleThatIsNotAnAxesIsRejected(tc)
+            % Validation runs before the body, so this is refutable in
+            % microseconds however expensive a real read is.
+            tc.verifyError(@() geo.internal.axesRectPoints(tc.figureFor()), ...
+                'MATLAB:validation:UnableToConvert');
+        end
+
+        function aDeletedHandleGivesANaNRowRatherThanAnError(tc)
+            % Lines up with the input the way TEXTRECTS does, so a caller
+            % never has to track which handles survived.
+            ax = [tc.plainAxes(), tc.plainAxes([0 0 0.5 0.5])];
+            delete(ax(1));
+            r = geo.internal.axesRectPoints(ax);
+            tc.verifyTrue(all(isnan(r(1, :))));
+            tc.verifyTrue(all(isfinite(r(2, :))));
+        end
+    end
+
+    % ==================================================================
+    methods (Test, TestTags = {'reference'})
+
+        function agreesWithMatlabsOwnUnitsConversion(tc)
+            % ORACLE O21: MATLAB's units conversion, on an axes with NO
+            % layout manager - the one configuration where the toggle
+            % cannot perturb anything and is therefore an authority
+            % rather than a participant.
+            %
+            % NOT bitwise, and the reason is measured rather than
+            % assumed: MATLAB converts a child's units against the
+            % figure's pixel size ROUNDED TO AN INTEGER while this
+            % function uses the unrounded value, so the two conventions
+            % differ by at most half a pixel. The bound is that half
+            % pixel expressed in points - a derivation, not a number
+            % chosen to make today's run pass (R6).
+            ax = tc.plainAxes();
+            drawnow
+            d = max(abs(geo.internal.axesRectPoints(ax) - tc.byUnitsToggle(ax)));
+            tc.verifyAndRecord(d, tc.halfPixelPoints(), ...
+                "axesRectPoints vs MATLAB's own units conversion, plain axes", ...
+                "points");
+        end
+    end
+
+    % ==================================================================
+    methods (Test, TestTags = {'precision'})
+
+        function aKnownNormalizedPositionGivesItsClosedFormRectangle(tc)
+            % ORACLE O22, one call and one known answer: an axes at
+            % normalized [0.25 0.25 0.5 0.5] of a figure W x H points
+            % must occupy [0.25W 0.25H 0.5W 0.5H]. The figure's OWN
+            % points conversion is used for W and H because a figure is
+            % not a child and is not subject to the child rounding above,
+            % so this comparison is exact. Nothing fitted, nothing
+            % measured on the object under test.
+            ax = tc.plainAxes([0.25 0.25 0.5 0.5]);
+            drawnow
+            wh = tc.figureSizePoints(ancestor(ax, 'figure'));
+            want = [0.25 * wh(1), 0.25 * wh(2), 0.5 * wh(1), 0.5 * wh(2)];
+            r = geo.internal.axesRectPoints(ax);
+            tc.verifyAndRecord(max(abs(r - want)), tc.TolGeom, ...
+                "axes rectangle vs its closed form at normalized 0.25/0.5", ...
+                "points");
+        end
+    end
+
+    % ==================================================================
+    methods (Test, TestTags = {'vectorisation'})
+
+        function oneBatchedCallEqualsThreeSingleCalls(tc)
+            % PV-157 REGRESSION, and it is bitwise on purpose. Read the
+            % three tiles in one call, then one at a time in REVERSE
+            % order. Under the Units toggle these disagree: the first
+            % handle READ came back 62.214 pt against 52.679 for its
+            % siblings, 7 to 8 times in 12, and reversing the order moved
+            % the odd one to the far end. A pure read cannot care about
+            % order or about how many handles it was given, so bitwise
+            % equality is the honest expectation.
+            H = tc.threeMapPanel();
+            batched = geo.internal.axesRectPoints(H.Axes);
+            singly = nan(3, 4);
+            for k = 3:-1:1
+                singly(k, :) = geo.internal.axesRectPoints(H.Axes(k));
+            end
+            tc.verifyEqual(singly, batched, ...
+                'a read must not depend on how many handles it was given');
+        end
+    end
+
+    % ==================================================================
+    methods (Test, TestTags = {'metamorphic'})
+
+        function theAnswerDoesNotDependOnTheAxesCurrentUnits(tc)
+            % Two calls on one axes wearing different Units. A caller
+            % must never have to normalise the axes before asking where
+            % it is.
+            %
+            % NOT BITWISE, and the first version of this test asserted
+            % that it was and FAILED - correctly. Changing an axes'
+            % Units is not a no-op: MATLAB converts the stored value
+            % using the figure's pixel size rounded to an integer, so
+            % the axes physically MOVES by up to half a pixel. The
+            % premise was wrong, not the function, and the honest
+            % assertion is the same half-pixel bound the reference test
+            % derives. 'characters' is excluded: it quantises to a font
+            % cell, which is a much coarser move and a different claim.
+            ax = tc.plainAxes();
+            drawnow
+            a = geo.internal.axesRectPoints(ax);
+            ax.Units = 'inches';
+            b = geo.internal.axesRectPoints(ax);
+            tc.verifyAndRecord(max(abs(b - a)), tc.halfPixelPoints(), ...
+                "axes rectangle read through normalized vs inches", ...
+                "points");
+        end
+
+        function resizingTheFigureScalesTheRectangle(tc)
+            % Equivariance, not invariance: a normalized axes in a figure
+            % of twice the width occupies twice the points. Eps-level and
+            % not bitwise, because the figure size round-trips through the
+            % window manager, which may not honour a request exactly - so
+            % the assertion is against the size actually obtained.
+            ax = tc.plainAxes();
+            figH = ancestor(ax, 'figure');
+            drawnow
+            before = geo.internal.axesRectPoints(ax);
+            w0 = tc.figureSizePoints(figH);
+            figH.Position(3) = figH.Position(3) * 2;
+            drawnow
+            w1 = tc.figureSizePoints(figH);
+            after = geo.internal.axesRectPoints(ax);
+            k = w1(1) / w0(1);
+            tc.verifyAndRecord( ...
+                max(abs(after([1 3]) - before([1 3]) * k)), tc.TolGeom, ...
+                "axes rectangle under a figure width change, x and w", ...
+                "points");
+        end
+    end
+
+    % ==================================================================
+    methods (Test, TestTags = {'robustness'})
+
+        function anAxesInsideAUipanelIsMeasuredAgainstTheFigure(tc)
+            % THE CASE THAT RULES OUT THE NAIVE ARITHMETIC. Multiplying a
+            % normalized Position by the FIGURE size is right for an axes
+            % in a figure and in a tiledlayout, and wrong here, because
+            % the reference container is the panel. Measured on this
+            % geometry: the naive route says x = 105 pt where the truth is
+            % 126. The assertion is against the panel-composed truth,
+            % which is arithmetic this test does itself (O22), with the
+            % half-pixel bound because the panel is a child too.
+            figH = tc.figureFor();
+            wh = tc.figureSizePoints(figH);
+            p = uipanel(figH, 'Position', [0.1 0.1 0.8 0.8]);
+            axes('Parent', p, 'Units', 'normalized', ...
+                'Position', [0.25 0.25 0.5 0.5]);
+            ax = findobj(p, 'Type', 'axes');
+            drawnow
+            want = [(0.1 + 0.8 * 0.25) * wh(1), (0.1 + 0.8 * 0.25) * wh(2), ...
+                    0.8 * 0.5 * wh(1), 0.8 * 0.5 * wh(2)];
+            r = geo.internal.axesRectPoints(ax);
+            tc.verifyAndRecord(max(abs(r - want)), 2 * tc.halfPixelPoints(), ...
+                "axes rectangle through a uipanel, vs the composed truth", ...
+                "points");
+        end
+
+        function aFigureThatHasNotBeenDrawnIsStillMeasurable(tc)
+            % No DRAWNOW anywhere above. Library code must be able to ask
+            % where an axes is during construction without forcing a
+            % render - forcing one is what lets a layout manager act on a
+            % half-built figure (R-038).
+            ax = tc.plainAxes();
+            r = geo.internal.axesRectPoints(ax);
+            tc.verifyTrue(all(isfinite(r)));
+            tc.verifyGreaterThan(r(3), 0);
+        end
+
+        function aZeroSizedAxesReportsZeroRatherThanFailing(tc)
+            % Degeneracy constructed from the geometry, not stumbled on.
+            ax = tc.plainAxes([0.5 0.5 0 0]);
+            drawnow
+            r = geo.internal.axesRectPoints(ax);
+            tc.verifyTrue(all(isfinite(r)));
+            tc.verifyLessThanOrEqual(r(3), tc.TolGeom);
+        end
+    end
+
+    % ==================================================================
+    methods (Test, TestTags = {'speed'})
+
+        function theNonMutatingReadCostsNoMoreThanTheToggle(tc)
+            tc.assumeSpeedTestsEnabled();
+            % The pair is the two ways of answering ONE question about
+            % ONE axes, so both sides do the same work on the same
+            % object. Unmanaged axes deliberately: the toggle must be
+            % safe to call here, and a budget must not be measured on a
+            % figure the numerator is repairing.
+            %
+            % N = 1 axes, inner batch 20; expected 3.9, budget 12.
+            % MEASURED on the baseline machine (win64 | R2026a | 16
+            % threads), not predicted: four trials read 3.373, 4.064,
+            % 3.867 and 3.917, at 190-246 us against 38-70 us absolute.
+            % This row is therefore NOT part of debt V11.
+            %
+            % THE FIRST VERSION OF THIS BUDGET SAID expected 1.0, budget
+            % 3, AND FAILED AT 3.147. The repair is a rebaseline against
+            % the first real measurement, which is what V11 asks for -
+            % not a widening to make today's run pass. A validated
+            % threshold is never moved that way; a PREDICTED one is
+            % replaced by its measurement the moment one exists.
+            %
+            % The non-mutating read really is ~4x the toggle, and that
+            % is the price of not moving the object being measured. It
+            % is 0.2 ms on a call made a handful of times per draw.
+            % What the budget is FOR is an order-of-magnitude regression
+            % if GETPIXELPOSITION is ever replaced by something that
+            % walks the container chain the expensive way.
+            %
+            % InnerBatch is fixed rather than auto: the automatic choice
+            % was 2, which put each sample under a millisecond and gave
+            % a band of 0.898 .. 3.826 - timing the timer, not the work.
+            ax = tc.plainAxes();
+            drawnow
+            tc.assertRatioBudget( ...
+                @() geo.internal.axesRectPoints(ax), ...
+                @() tc.byUnitsToggle(ax), ...
+                12, 3.9, ...
+                "axesRectPoints / Units-toggle idiom, one axes", ...
+                InnerBatch = 20, Weak = true);
+        end
+    end
+end

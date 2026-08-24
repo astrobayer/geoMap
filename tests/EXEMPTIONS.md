@@ -179,3 +179,7 @@ pre-approved before the function exists and the claim can be checked.
 | geo.dataFolder | precision | It carries no numerical claim; a path is not a quantity whose precision can be round-tripped. |
 | geo.dataFolder | vectorisation | There is one data folder. A batched form would be a list of settings, which is the second-authority defect this function exists to prevent. |
 | geo.dataFolder | speed | A `getpref` read is far below the millisecond floor, where `VALIDATION_GUIDE` Part 4 says you are timing the timer rather than the function. Budgeting it would report the harness. |
+| geoMapRepeatRate | reference | The rate it reports is a property of THIS machine and THIS suite; no outside authority holds it. Its one numerical claim — the Wilson interval — is checked against the published value under `precision`, which is where the authority actually applies. |
+| geoMapRepeatRate | speed | It is a harness whose cost IS N runs of the suite it wraps. A budget would measure the suite, not the wrapper, and `VALIDATION_GUIDE` Part 4 forbids a ratio whose two sides do not do the same work. |
+| geoMapRepeatRate | vectorisation | It has no batched form: running N times IS the batch, and that is the argument, not the shape of the call. |
+| geoMapRepeatRate | metamorphic | The observable is a random variable. Two runs of the same input are not required to agree, which is the whole reason this function exists, so there is no invariance to assert through the API. |

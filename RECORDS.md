@@ -3316,3 +3316,126 @@ tried.
    configured in a loop, so the first differs from the rest in *when* its
    aspect ratio was fixed, not in *what* was asked for. Measure any change as a
    rate over at least 20 runs.
+
+## R-040 — Stage G, PV-157 closed, 23-Aug-2026, **tier A (bridge) then tier B (sandbox push)**
+
+**This entry supersedes R-039's conclusion, and says what it keeps.** R-039's
+measurements stand and were the ground this round built on: the failure is a
+rate, not an outcome (three diagnoses fell to that alone), and the tile's
+Position delta — wider by 3.24 pt, taller, higher, with identical limits and
+`PlotBoxAspectRatio` — is real data, reproduced here to the digit. What is
+overturned is the localisation drawn from it: "the tile Position, not the
+measurement". The new information is the read-order experiment below — the
+divergent tile is the first one READ, never the first one drawn, at 7/12 and
+8/12 with the odd tile following the order — so the measurement WAS the
+mechanism, and the Position delta was its footprint. (Commits `509a121` and
+`4115f50` refer to this entry as R-039; `main` took the number first, via
+#46, and history is not rewritten to chase it.)
+
+**Confirming run.** `rungeoMapTests("all")` on the target machine
+(win64 | R2026a Update 4 | 16 threads), data folder `E:\DATAPOOL\Borders`:
+**557 + 0 + 0, GREEN GATE PASS on all seven conditions** — manifest 167
+files verified, warning inventory empty, 26 of 26 speed points, category
+coverage clean, figure census 0, static audit 0. Predicted 557, ran 557,
+reconciled three ways. One earlier prediction MISSED: 556 predicted where
+557 ran, because the new class contributes 13 points and was counted as 12
+— recorded per Part 7, the cheapest signal available that a change was
+not the change one thought.
+
+**The finding, and why four diagnoses missed it.** The odd panel tile is
+the first one **read**, never the first one drawn. Measured on a bare
+three-map `geo.panel`: `getpixelposition` reads diverged **0/8**; the
+Units-toggle read diverged **7/12** with tile 1 odd, and reversing the read
+order moved the divergence to tile 3, **8/12**. The prediction of that
+order-reversal was written before the run. `set(ax,'Units','points')` on a
+`tiledlayout`-managed axes flushes a pending relayout; the axes being read
+keeps the pre-flush rectangle, its siblings get the post-flush one, and the
+divergence is permanent — visible in the rendered figure, and still
+present to a later non-mutating read. Eight copies of the idiom existed
+(`plottedBox`, `frame` ×2, `panel`, `title` ×2, `textRects`,
+`TestE1_map.axesPoints`, `TestE4_panel.seriesBoxHeight`), invisible to the
+duplicate-local check because every copy had a different name.
+
+**Repair.** `geo.internal.axesRectPoints` — `(1,:)` axes → `(N,4)`
+figure points, the `textRects` grammar — is the one authority; all
+eight readers route through it. `TestG2_axesRect`: 13 points, all seven
+categories, and the `vectorisation` point (batched == singles, bitwise, on
+real panel tiles, read in reverse) IS the PV-157 regression.
+
+**Before/after, identical protocol** (one full suite run to warm, then
+N = 40 panel probes): **9/40 → 0/40**, worst spread 0.153266 →
+3.52e-16. Binomial p ≈ 4e-5. The cold rate is ~1/12 and unstable
+across sessions (10/12 was observed earlier the same day), which is why
+warmth was held fixed across arms.
+
+**Findings that changed the design.**
+1. *MATLAB rounds the figure's pixel size to an integer for child unit
+   conversions* — four heights measured — and a 46-size sweep
+   refuted round-to-nearest ([640.5 480.5] → [641 480], half-up in x,
+   half-down in y). The rule is inconsistent, so it is deliberately NOT
+   reproduced in library code; the half-pixel bound is asserted instead,
+   with its derivation (oracle O21). Text extents are read NORMALIZED to
+   the axes and scaled by the axes rectangle so no sum straddles the two
+   conventions — mixing them failed
+   `theTitleClearsTheMapByTheFractionAskedFor` at 0.0203 against 1e-9,
+   through the EIGHTH toggle copy in the test helper.
+2. *`geo.export`'s `pageHeight` carried the same defect on a figure*: the
+   Units round trip is not the identity ([583 398 560 337.4462] →
+   [583 646 576 398], the OUTER rectangle). Only the aspect is needed and
+   an aspect is unit-free; it reads pixels now.
+3. *MATLAB's write path moves figures it was not handed* — a bare
+   `exportgraphics` and a bare `print` both moved a second, untouched,
+   invisible figure to its outer rectangle. `Position` joined
+   `geo.export`'s saved state (restore verified exact over repeated
+   cycles); the collateral movement of OTHER figures is documented as a
+   LIMITATION, not "fixed", because restoring objects the caller did not
+   pass would be the worse trespass. The batch-order test had passed only
+   because this defect made two different figures identical — its
+   criterion is corrected (per-figure fields flip with the batch), per
+   VALIDATION_GUIDE Part 9: corrected, not widened.
+4. *Two speed budgets rebaselined from predictions to measurements* (V11,
+   partial): `geo.grid / one pass over Z` 0.006→0.090 expected
+   (five trials), budget 0.27; the new TestG2 row born measured at 3.9,
+   budget 12.
+
+**Numbers measured this round.** Toggle-vs-getpixelposition divergence
+rates 7/12, 8/12, 0/8; panel rate 9/40 warm before, 0/40 after; figure
+child-rounding samples 337.4462→337, 300.6→301, 300.4→300,
+401.5→401, and the refuting [640.5 480.5]→[641 480];
+axesRectPoints/toggle cost 3.373, 4.064, 3.867, 3.917 at 190–246 µs
+vs 38–70 µs; `geo.grid` validation ratio 0.0967, 0.0898, 0.0858,
+0.0899, 0.0906; export PNG heights [327 285 285] → [285 285 285].
+
+**Superseded procedure, frozen.** The read-order probe: build the panel,
+`drawnow`, then per tile either `getpixelposition(ax,true)` (arm A) or the
+Units toggle in a stated order (arm B); classify by height spread > 0.02;
+state the order-reversal prediction in writing before arm B'.
+
+**Tier B postscript — how this push was made.** The machine went
+offline after the green gate and before the commit. The tree was
+reconstructed in the sandbox from the GitHub state at `8d181be` plus the
+24 recorded edit diffs (each applied with an exactly-once assertion; all
+24 matched) and the two new files. Licence-free gates on the
+reconstruction: `mcheck` 130 files / 0 problems, `provenance_audit` 0,
+`ledger_sync` 0, `oracle_sync` clean once O21/O22 landed. The regenerated
+`docs/html/geo_export.html` exists only on the offline machine: it was
+built by the real generator and verified by the green gate there, and it
+is NOT hand-reproduced here, per DOCUMENTATION_GUIDE Part 3. CI's audit
+is therefore expected to report exactly one finding, naming that page.
+
+**Binding items a later stage could be wrong for not reading.**
+1. **Never set Units to read.** `geo.internal.axesRectPoints` is the one
+   reader; the toggle idiom survives only inside `TestG2.byUnitsToggle`,
+   as oracle and speed baseline.
+2. **The bridge injects into running code.** A call that outlives the
+   ~4-minute MCP timeout keeps running; every later call is executed
+   INSIDE it, through any `drawnow` — corrupting both. Standing
+   rules: one suite run per bridge call, never more; after any timeout,
+   zero further calls until the human confirms MATLAB idle. Three wedges
+   in one day were caused by ignoring this.
+3. `docs/html/geo_export.html` regeneration + one confirming
+   `rungeoMapTests("all")` (predict 557) on the machine discharges this
+   round's debt; commit the page, nothing else.
+4. MATLAB's export routes move figures they were not given. `geo.export`
+   restores its own figure exactly; a caller holding several figures
+   reads their Position afterwards rather than assuming it.

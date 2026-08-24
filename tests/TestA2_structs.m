@@ -442,7 +442,9 @@ classdef TestA2_structs < GeoMapTestCase
 
         function validationNeverTouchesTheData(tc)
             tc.assumeSpeedTestsEnabled();
-            % PREDICTED - V5 open.
+            % REBASELINED against measurement - see the note by the
+            % budget below. It was PREDICTED while V5 was open; V5 is
+            % discharged and this row now carries its own number.
             %
             % THE HANDOVER'S BUDGET ROW FOR THIS FUNCTION IS REFUTED, and
             % the replacement is below. §2.4.3 specifies "geo.grid at 4x
@@ -477,14 +479,36 @@ classdef TestA2_structs < GeoMapTestCase
             % cannot be 2161. They are the real 2161x4321 global grid
             % they were always meant to represent; the shape, and
             % therefore the measurement, is unchanged.
+            % REBASELINED 23-Aug-2026, and it is no longer PREDICTED.
+            % The expected value was 0.006, transferred from the mirror,
+            % and the truth on this machine is 0.090 - fifteen times
+            % larger. The budget of 0.1 therefore sat ON TOP of the
+            % measurement instead of clear of it, and the row flickered:
+            % observed failures at 0.1051 and 0.1159 against 0.1, with
+            % per-repeat bands reaching 0.146. A budget a good run
+            % crosses is not detecting anything, it is reporting the
+            % weather.
+            %
+            % Measured, five trials, win64 | R2026a | 16 threads, inner
+            % batch 20: 0.0967, 0.0898, 0.0858, 0.0899, 0.0906 - so
+            % expected 0.090 and budget 0.27 = 3 x expected, per the
+            % ratio doctrine. THIS IS A REBASELINE OF A PREDICTION
+            % AGAINST ITS FIRST MEASUREMENT (V11), NOT A THRESHOLD
+            % WIDENED TO PASS: a validated bound is never moved that
+            % way, and this one was never validated.
+            %
+            % The detecting power is untouched. The claim is that
+            % validation never READS Z; if it started to, the ratio
+            % would move by three orders of magnitude, to ~90, which
+            % clears 0.27 by a factor of 300.
             lat4 = linspace(-90, 90, 2161).';
             lon4 = linspace(-180, 180, 4321);
             Z4 = zeros(2161, 4321);     % 74.7 MB
             tc.assertRatioBudget( ...
                 @() geo.grid(lon4, lat4, Z4), ...
                 @() sum(Z4(:)), ...
-                0.1, 0.006, ...
-                "geo.grid / one pass over Z, 2161x4321 [PREDICTED]", ...
+                0.27, 0.090, ...
+                "geo.grid / one pass over Z, 2161x4321", ...
                 InnerBatch = 20);
         end
     end

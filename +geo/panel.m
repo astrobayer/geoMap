@@ -344,9 +344,12 @@ end
 end
 
 function p = inPoints(axH)
-%INPOINTS  The axes rectangle in points, read and put back.
-u = axH.Units;
-axH.Units = 'points';
-p = axH.Position;
-axH.Units = u;
+%INPOINTS  The axes rectangle in points, read without putting anything back.
+%   PV-157 was AT ITS WORST here. Every tile of a panel is a child of
+%   the same TILEDLAYOUT, and this function read them in a loop: setting
+%   Units on the first one flushed a pending relayout, so that tile kept
+%   the old rectangle while the rest got the new one - 62.214 pt against
+%   52.679, on a 0.02 relative bound. The odd tile was always the first
+%   one READ, which reversing the loop order proved.
+p = geo.internal.axesRectPoints(axH);
 end

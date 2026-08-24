@@ -63,10 +63,13 @@ classdef TestE4_panel < GeoMapTestCase
 
         function h = seriesBoxHeight(~, axH)
             %SERIESBOXHEIGHT  The drawn height a PlotBoxAspectRatio gives.
-            u = axH.Units;
-            axH.Units = 'points';
-            p = axH.Position;
-            axH.Units = u;
+            %   Through the one authority (PV-157). This helper used to
+            %   set Units itself, which both perturbed the tile it
+            %   measured AND put it on a different units convention from
+            %   GEO.INTERNAL.PLOTTEDBOX - and the assertion that compares
+            %   the two is at 1e-12 relative, so a mixed convention would
+            %   fail it for a reason that has nothing to do with panels.
+            p = geo.internal.axesRectPoints(axH);
             r = axH.PlotBoxAspectRatio;
             h = p(3) * r(2) / r(1);
         end

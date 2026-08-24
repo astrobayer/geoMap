@@ -147,10 +147,7 @@ function [xc, yTop] = mapTop(axH)
 %   so its answer is converted back rather than recomputed - one
 %   authority, two units, no second copy of the letterboxing rule (F6).
 box = geo.internal.plottedBox(axH);
-u = axH.Units;
-axH.Units = 'points';
-p = axH.Position;
-axH.Units = u;
+p = geo.internal.axesRectPoints(axH);
 xl = axH.XLim;
 yl = axH.YLim;
 xc = xl(1) + (box(1) + box(3) / 2 - p(1)) / p(3) * (xl(2) - xl(1));
@@ -162,14 +159,19 @@ function rect = footprint(axH, h)
 %   Read from the Text's own Extent in points rather than estimated from
 %   the font size: a two-line title is not twice a one-line title, and
 %   the renderer is the only authority on where the glyphs landed.
+%   THE TEXT's Units are switched and the AXES' are not (PV-157). A
+%   text object is not positioned by a layout manager, so measuring it
+%   that way is safe; an axes inside a TILEDLAYOUT is, and measuring it
+%   that way moved it. Two objects, two rules, one reason.
 u = h.Units;
-h.Units = 'points';
+h.Units = 'normalized';
 e = h.Extent;
 h.Units = u;
 
-au = axH.Units;
-axH.Units = 'points';
-p = axH.Position;
-axH.Units = au;
-rect = [p(1) + e(1), p(2) + e(2), e(3), e(4)];
+% Normalized to the axes, then scaled by the axes rectangle, exactly as
+% GEO.INTERNAL.TEXTRECTS does and for the same reason: a points extent
+% comes from MATLAB's child conversion and the axes rectangle does not,
+% and adding them straddles two units conventions.
+p = geo.internal.axesRectPoints(axH);
+rect = [p(1) + e(1) * p(3), p(2) + e(2) * p(4), e(3) * p(3), e(4) * p(4)];
 end

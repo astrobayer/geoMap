@@ -357,13 +357,18 @@ end
 figH = axH.Parent;
 deficit = margin - wantedY;
 
+%   THE READ IS NON-MUTATING; ONLY THE WRITE SETS UNITS (PV-157). This
+%   is reached only when the axes' immediate Parent IS a figure - the
+%   guard above - so setting Units to write is safe here. The READ still
+%   goes through the one authority, because a second way of asking where
+%   an axes is is what the whole round removed.
+ap = geo.internal.axesRectPoints(axH);
 priorF = get(figH, 'Units');
 priorA = get(axH, 'Units');
 restore = onCleanup(@() set([figH axH], {'Units'}, {priorF; priorA}));
 set(figH, 'Units', 'points');
 set(axH, 'Units', 'points');
 fp = get(figH, 'Position');
-ap = get(axH, 'Position');
 set(figH, 'Position', [fp(1), fp(2), fp(3), fp(4) + deficit]);
 set(axH, 'Position', [ap(1), ap(2) + deficit, ap(3), ap(4)]);
 geom.Position(2) = margin;

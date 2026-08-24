@@ -116,46 +116,16 @@ end
 
 % ======================================================================
 function Zi = pointwise(src, lonQ, latQ, method)
-%POINTWISE  Bilinear or nearest, with the seam padded when it exists.
-lon = src.Lon(:).';
-lat = src.Lat(:);
-Z = src.Z;
-
-% Latitude must ascend for griddedInterpolant; a descending axis is
-% legitimate input and is flipped here, not at the caller.
-if lat(end) < lat(1)
-    lat = flipud(lat);
-    Z = flipud(Z);
-end
-
-% F4: pad one wrapped column each side, but only if the source really
-% closes the circle. IsGlobalLon was MEASURED by geo.grid from the
-% coordinate vector, so this decision is not a guess either.
-if src.IsGlobalLon
-    step = abs(src.LonStep);
-    lon = [lon(end) - 360, lon, lon(1) + 360];
-    Z = [Z(:, end), Z, Z(:, 1)];
-    % A source stored 0:360 repeats its seam; the pad then duplicates a
-    % coordinate and griddedInterpolant refuses. Drop the duplicate.
-    keep = [true, diff(lon) > step * 1e-6];
-    lon = lon(keep);
-    Z = Z(:, keep);
-end
-
-% The PUBLIC name is "bilinear", because that is what it is called on a
-% two-dimensional grid and what v1's users will look for. MATLAB's
-% interpolant calls the same thing 'linear'. Translated here, once,
-% rather than exposing MATLAB's spelling in this toolbox's option list.
-if method == "bilinear"
-    mlMethod = 'linear';
-else
-    mlMethod = char(method);
-end
-F = griddedInterpolant({lat, lon(:)}, Z, mlMethod, 'none');
+%POINTWISE  Tensor evaluation of the one interpolation authority.
+%   The kernel - flip, seam pad, spelling, extrapolation - moved to
+%   GEO.INTERNAL.GRIDINTERPOLANT verbatim (D-035), so that GEO.SAMPLE
+%   could share it instead of growing a second bilinear. This local
+%   keeps only what is tensor-shaped: the meshgrid and the wrap.
+[F, ctr] = geo.internal.gridInterpolant(src, method);
 [LQ, AQ] = meshgrid(lonQ, latQ);
 % Queries are wrapped into the source's own window, so a caller asking
 % for -0.5 against a 0:359 source lands inside the padded hull.
-LQ = geo.wrapLongitude(LQ, mean(lon([1 end])));
+LQ = geo.wrapLongitude(LQ, ctr);
 Zi = F(AQ, LQ);
 end
 

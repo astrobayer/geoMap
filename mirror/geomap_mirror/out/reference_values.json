@@ -839,7 +839,26 @@
     "image_fix_world_jpg_lon_n": 6,
     "image_fix_world_jpg_lat_first": -10.0,
     "image_fix_world_jpg_lat_step": -0.25,
-    "image_fix_world_jpg_lat_n": 4
+    "image_fix_world_jpg_lat_n": 4,
+    "sample_track_n": 6,
+    "sample_track_lon_0": -30.0,
+    "sample_track_lat_0": -20.0,
+    "sample_track_v_0": -0.46984631039295416,
+    "sample_track_lon_1": -12.5,
+    "sample_track_lat_1": -7.5,
+    "sample_track_v_1": -0.2145716016451112,
+    "sample_track_lon_2": 0.25,
+    "sample_track_lat_2": 0.75,
+    "sample_track_v_2": 0.004362603218189685,
+    "sample_track_lon_3": 7.0,
+    "sample_track_lat_3": 3.0,
+    "sample_track_v_3": 0.12170232570552782,
+    "sample_track_lon_4": 21.75,
+    "sample_track_lat_4": 14.25,
+    "sample_track_v_4": 0.3591352916804107,
+    "sample_track_lon_5": 29.0,
+    "sample_track_lat_5": 19.0,
+    "sample_track_v_5": 0.45839650157216233
   },
   "findings": [
     {

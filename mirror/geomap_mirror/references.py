@@ -21,6 +21,7 @@ import numpy as np
 from . import gdal_oracle as GD
 from . import hillshade as H
 from . import image_registration as IR
+from . import sample_track as ST
 from . import kernels as K
 from . import oracle as O
 from . import regrid as RG
@@ -460,6 +461,10 @@ def main():
     # fixture BYTES is asserted by that module's verify_roundtrip, which
     # the mirror job runs right after this.
     values.update(IR.measure())
+    # G.3: geo.sample's expected values on the analytic surface. Pure
+    # arithmetic; grdtrack's independent confirmation runs in
+    # sample_track.verify_grdtrack where GMT lives (O17).
+    values.update(ST.measure())
 
     payload = {
         "generated": "2026-08-15",

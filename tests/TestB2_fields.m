@@ -396,4 +396,175 @@ classdef TestB2_fields < GeoMapTestCase
         end
     end
 
+    % ==================================================================
+    %  geo.sample  (G.3, D-035)
+    % ==================================================================
+    methods (Access = private)
+
+        function G = analyticSurface(~)
+            %ANALYTICSURFACE  The O17 surface, regional so nothing pads.
+            lon = -30:30;
+            lat = (-20:20).';
+            G = geo.grid(lon, lat, cosd(lat) .* sind(lon), ...
+                Units = "1", Source = "cos(lat)sin(lon), analytic");
+        end
+    end
+
+    methods (Test, TestTags = {'contract'})
+
+        function sampleRefusesWhatItCannotRead(tc)
+            % An imageGrid's colours are not a quantity a profile can
+            % read; a non-grid struct is not a grid; and the track
+            % identity is judged by GEO.TRACK itself - one authority
+            % per verdict, three verdicts.
+            IG = geo.imageGrid(0:2, 0:2, ...
+                repmat(reshape(uint8([10 20 30]), 1, 1, 3), 3, 3));
+            tc.verifyError(@() geo.sample(IG, 1, 1), ...
+                'geo:sample:NotAGrid');
+            tc.verifyError(@() geo.sample(struct('Z', 1), 1, 1), ...
+                'geo:sample:NotAGrid');
+            G = tc.analyticSurface();
+            tc.verifyError(@() geo.sample(G, struct('Lon', 1)), ...
+                'geo:track:NotATrack');
+        end
+
+        function queryShapeAndRangeAreEnforced(tc)
+            G = tc.analyticSurface();
+            tc.verifyError(@() geo.sample(G, [1 2 3], [1 2]), ...
+                'geo:sample:SizeMismatch');
+            tc.verifyError(@() geo.sample(G, 0, 91), ...
+                'geo:sample:LatOutOfRange');
+        end
+
+        function aTrackIsAcceptedWholeAndAnswersInItsShape(tc)
+            G = tc.analyticSurface();
+            T = geo.track([-25 -5 15], [4 -8 12]);
+            V = geo.sample(G, T);
+            tc.verifyEqual(size(V), size(T.Lon));
+            tc.verifyEqual(V, geo.sample(G, T.Lon, T.Lat));
+        end
+    end
+
+    methods (Test, TestTags = {'reference'})
+
+        function sampleAgreesWithTheMirrorOnTheAnalyticSurface(tc)
+            % O17. The mirror derives these values from the closed form
+            % by its OWN bilinear, and GMT grdtrack - forced to
+            % bilinear with -nl, because its default is bicubic and the
+            % first mirror run proved it by sitting CLOSER to the
+            % closed form than the expectation - confirms them at
+            % 3.7e-8, the float32 level GMT stores grids at. Here the
+            % same weights run in doubles on both sides, so 1e-12 is
+            % generous and any drift past it is an arithmetic change.
+            G = tc.analyticSurface();
+            n = tc.loadMirrorReference("sample_track_n");
+            for k = 0:n-1
+                lonQ = tc.loadMirrorReference("sample_track_lon_" + k);
+                latQ = tc.loadMirrorReference("sample_track_lat_" + k);
+                vRef = tc.loadMirrorReference("sample_track_v_" + k);
+                tc.verifyEqual(geo.sample(G, lonQ, latQ), vRef, ...
+                    'AbsTol', 1e-12, "track point " + k);
+            end
+        end
+    end
+
+    methods (Test, TestTags = {'precision'})
+
+        function samplingANodeReturnsItsStoredValueBitwise(tc)
+            % The interpolant's weights collapse on a node, so this is
+            % an identity, not an approximation - bitwise, BOTH
+            % methods, every node.
+            G = tc.analyticSurface();
+            [LQ, AQ] = meshgrid(G.Lon, G.Lat);
+            for m = ["bilinear" "nearest"]
+                V = geo.sample(G, LQ, AQ, Method = m);
+                tc.verifyEqual(V, G.Z, "method " + m);
+            end
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic'})
+
+        function sampleAndRegridAgreeByConstruction(tc)
+            % D-035's whole point: one kernel, two evaluation shapes.
+            % The same query axes through both paths must agree
+            % BITWISE - a tolerance here would hide the second
+            % implementation this decision exists to forbid.
+            G = tc.analyticSurface();
+            lonQ = -28.5:2:28.5;
+            latQ = (-18.25:2:18.25).';
+            H = geo.regrid(G, lonQ, latQ);
+            [LQ, AQ] = meshgrid(lonQ, latQ);
+            tc.verifyEqual(geo.sample(G, LQ, AQ), H.Z);
+        end
+
+        function aFullTurnDoesNotChangeTheAnswer(tc)
+            % Wrap equivariance on a GLOBAL grid, bitwise: +-360 in
+            % these doubles is exact, and the wrap lands both queries
+            % on identical coordinates inside the padded hull.
+            lon = 0:359;
+            lat = (-89.5:89.5).';
+            G = geo.grid(lon, lat, cosd(lat) .* sind(lon));
+            q = [-170.25, -0.5, 12.75, 200.5];
+            a = geo.sample(G, q, 10.5 + zeros(size(q)));
+            b = geo.sample(G, q + 360, 10.5 + zeros(size(q)));
+            tc.verifyEqual(a, b);
+        end
+    end
+
+    methods (Test, TestTags = {'vectorisation'})
+
+        function aBatchOfPointsEqualsThePointsOneAtATime(tc)
+            G = tc.analyticSurface();
+            rng(4, "twister");
+            lonQ = -29 + 58 * rand(1, 40);
+            latQ = -19 + 38 * rand(1, 40);
+            V = geo.sample(G, lonQ, latQ);
+            one = arrayfun(@(x, y) geo.sample(G, x, y), lonQ, latQ);
+            tc.verifyEqual(V, one);
+        end
+    end
+
+    methods (Test, TestTags = {'robustness'})
+
+        function outsideAndNaNQueriesAnswerNaNNotInvention(tc)
+            G = tc.analyticSurface();
+            V = geo.sample(G, [-31, 0, NaN, 45], [0, NaN, 5, 0]);
+            tc.verifyEqual(isnan(V), [true true true true]);
+            tc.verifyFalse(isnan(geo.sample(G, -30, 0)));  % edge is IN
+        end
+
+        function theSeamOfAGlobalGridSamplesStraightThrough(tc)
+            % F4 through the shared kernel: -0.5 on a 0:359 source is
+            % the padded seam column, and it equals 359.5 bitwise.
+            lon = 0:359;
+            lat = (-89.5:89.5).';
+            G = geo.grid(lon, lat, cosd(lat) .* sind(lon));
+            tc.verifyEqual(geo.sample(G, -0.5, 20.5), ...
+                geo.sample(G, 359.5, 20.5));
+        end
+    end
+
+    methods (Test, TestTags = {'speed'})
+
+        function sampleCostsLittleMoreThanTheKernelItWraps(tc)
+            tc.assumeSpeedTestsEnabled();
+            % PREDICTED, not baselined: expected 2 is a guess at the
+            % cost of validation + build over a prebuilt evaluation,
+            % and V11 says first guesses here have missed by 15x.
+            % Budget 10 = wide on purpose; the first bridge measurement
+            % rebaselines this row exactly as TestA2's was.
+            G = tc.analyticSurface();
+            rng(7, "twister");
+            lonQ = -29 + 58 * rand(1, 2e4);
+            latQ = -19 + 38 * rand(1, 2e4);
+            F = geo.internal.gridInterpolant(G, "bilinear");
+            tc.assertRatioBudget( ...
+                @() geo.sample(G, lonQ, latQ), ...
+                @() F(latQ, lonQ), ...
+                10, 2, "geo.sample / prebuilt kernel eval, N=2e4 [PREDICTED]", ...
+                InnerBatch = 5);
+        end
+    end
+
 end

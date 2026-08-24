@@ -3688,3 +3688,30 @@ one short, noted, not chased.)
    TestB2 geo.sample and any remaining V11 rows are not).
 3. G.4b's advection uses `geo.internal.gridInterpolant` (R-043 item 1)
    and `geo.animate` for its output; both authorities now exist.
+
+## R-045 — The consolidated bridge discharge, 24-Aug-2026, **tier A (batch)**
+
+**One run, six debts.** `rungeoMapTests("all")` on main `9f00621`
+(#51 + #52 merged), executed through the new DETACHED BATCH model —
+the bridge is a control plane, the suite runs as its own
+`matlab -batch` process writing `gate_run.log`, so the 4-minute MCP
+timeout and the injection hazard are structural non-events rather than
+disciplines. The first attempt under the old model timed out and died
+with the killed engine; the model changed instead of the rules
+tightening again.
+
+**Verdict: 598 + 0 + 0 = 598, GREEN GATE on all seven, warning
+inventory EMPTY, zero filters, 27 of 27 speed points.** Predicted
+verbatim before launch. This discharges the O37 rows of R-040, R-041,
+R-042, R-043 and R-044 in one measurement; O14 and O15 are confirmed
+on the real products (register rows dated); the two PREDICTED speed
+rows held inside their wide budgets and keep their expected values
+until a dedicated measurement session rebaselines them.
+
+**One finding preceded it, found where only the bridge could** (R-044
+sequence, shipped as #52): Windows has the MPEG-4 profile, the mp4
+write arm ran for the first time anywhere, and VideoWriter's
+mp4FramePadded exposed the H.264 even-dimension contract — repaired as
+a refusal with the measurement in the message, and the follow-on
+lesson recorded: a help edit ALWAYS pulls a docs cycle behind it, and
+the prediction must contain it.

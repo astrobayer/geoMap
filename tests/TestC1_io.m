@@ -77,12 +77,15 @@ classdef TestC1_io < GeoMapTestCase
                 'geo:readCoastline:FileNotFound');
         end
 
-        function theDeferredImagePathRefusesWithItsOwnIdentifier(tc)
-            % Converted by the round that adds a GeoTIFF parser, not
-            % deleted and rewritten.
+        function aMissingImageFileSaysFileNotFoundLikeEveryOtherFormat(tc)
+            % CONVERTED, as its own comment promised, by the round that
+            % added the parser (G.1c). While the branch was deferred
+            % these names raised the deferral identifier BEFORE anyone
+            % checked the disk; now that images read, a missing image
+            % answers exactly what a missing NetCDF answers.
             for f = ["dem.tif" "dem.png"]
                 tc.verifyError(@() geo.readGrid(f), ...
-                    'geo:readGrid:ImageInputNotYetAvailable', f);
+                    'geo:readGrid:FileNotFound', f);
             end
         end
 
@@ -961,6 +964,289 @@ classdef TestC1_io < GeoMapTestCase
     end
 
 
+
+    % ==================================================================
+    %  geo.readGrid image branch  (G.1c, D-031/D-032)
+    % ==================================================================
+    methods (Access = private)
+
+        function p = fixtureFile(~, name)
+            %FIXTUREFILE  A committed, GDAL-authored registration fixture.
+            %   These are the O15-TWIN: bytes written by the second
+            %   toolkit from constants the mirror states, so the
+            %   `reference` points below meet GDAL on a file rather than
+            %   this reader on itself. Committed and tiny, so unlike the
+            %   O14/O15 real products they are present on every machine
+            %   and never filter.
+            p = string(fullfile(geoMapRoot(), "mirror", ...
+                "geomap_mirror", "out", "fixtures", name));
+        end
+
+        function stem = scratchImage(tc, name)
+            %SCRATCHIMAGE  A tempdir path, removed with its sidecars.
+            stem = string(fullfile(tempdir, name));
+            [d, b] = fileparts(stem);
+            side = fullfile(string(d), string(b)) + ...
+                [".png" ".jpg" ".tif" ".pgw" ".jgw" ".tfw" ".wld"];
+            % DELETE refuses an empty string array, so a test that never
+            % created its files errored in TEARDOWN on CI run
+            % 32689625666 - the cleanup taking down the test it cleans
+            % for. Guarded per candidate instead.
+            tc.addTeardown(@() arrayfun(@(p) deleteIfPresent(p), side));
+        end
+
+        function writeWorldFile(~, path, dx, dy, xc, yc, rot)
+            %WRITEWORLDFILE  Six lines, centre-anchored, per the format.
+            arguments
+                ~
+                path
+                dx
+                dy
+                xc
+                yc
+                rot (1,2) double = [0 0]
+            end
+            fid = fopen(path, 'w');
+            closer = onCleanup(@() fclose(fid));
+            fprintf(fid, '%.10g\n', [dx, rot(1), rot(2), dy, xc, yc]);
+        end
+    end
+
+    methods (Test, TestTags = {'contract'})
+
+        function anImageWithoutRegistrationNamesWhatItTried(tc)
+            % D-031: geoMap does not guess where a raster sits. The
+            % refusal must NAME the candidates, so the caller fixes the
+            % right file instead of rediscovering the naming rules.
+            stem = tc.scratchImage("g1c_bare");
+            imwrite(uint8(zeros(3, 4, 3)), stem + ".png");
+            try
+                geo.readGrid(stem + ".png");
+                tc.verifyFail("an unregistered image must refuse");
+            catch ME
+                tc.verifyEqual(string(ME.identifier), ...
+                    "geo:readGrid:NoRegistration");
+                tc.verifySubstring(ME.message, ".pgw");
+                tc.verifySubstring(ME.message, ".wld");
+            end
+        end
+
+        function aRotatedWorldFileIsRefusedNotResampled(tc)
+            % Rotation terms make the raster's rows run obliquely to the
+            % parallels; drawing that on an axis-aligned lon/lat pair
+            % means resampling, and resampling is processing (D-025).
+            stem = tc.scratchImage("g1c_rot");
+            imwrite(uint8(zeros(3, 4, 3)), stem + ".png");
+            tc.writeWorldFile(stem + ".pgw", 0.5, -0.5, 10, 20, [0.01 0]);
+            tc.verifyError(@() geo.readGrid(stem + ".png"), ...
+                'geo:readGrid:RotatedRegistration');
+        end
+
+        function aProjectedGeoTiffIsRefusedWithTheReason(tc)
+            % GTModelType = 1 in the fixture's own GeoKeys, written by
+            % GDAL from EPSG:32632. Eastings read as degrees would put
+            % the picture 500000 degrees east of Greenwich, silently.
+            tc.verifyError(@() geo.readGrid(tc.fixtureFile("fix_proj.tif")), ...
+                'geo:readGrid:ProjectedCRS');
+        end
+
+        function deepColourIsRefusedRatherThanTruncated(tc)
+            % D-032 verbatim: a 16-bit RGB squeezed into uint8 loses the
+            % low byte of every sample. The file is real - GDAL wrote
+            % it - so the refusal is exercised against a writer's bytes,
+            % not against a shape this suite invented.
+            tc.verifyError(@() geo.readGrid(tc.fixtureFile("fix_deep_rgb.tif")), ...
+                'geo:readGrid:LossyImage');
+        end
+
+        function optionsThatDescribeDataAreRefusedOnAPicture(tc)
+            % Variable names a NetCDF variable; Units names a quantity.
+            % A picture has neither, and silently ignoring an option the
+            % caller typed is the degradation R4 forbids.
+            f = tc.fixtureFile("fix_area_rgb.tif");
+            tc.verifyError(@() geo.readGrid(f, Variable = "z"), ...
+                'geo:readGrid:OptionNotForImage');
+            tc.verifyError(@() geo.readGrid(f, Units = "m"), ...
+                'geo:readGrid:OptionNotForImage');
+        end
+    end
+
+    methods (Test, TestTags = {'reference'})
+
+        function theAreaGeoTiffAxesMatchTheSecondToolkit(tc)
+            % O15-twin. GDAL wrote ModelPixelScale, ModelTiepoint and
+            % the GeoKeys from constants the mirror states; this reader
+            % must land every centre where the mirror's arithmetic says.
+            % PixelIsArea: the tiepoint is the CORNER, centres half a
+            % step inside. The file runs north-up (negative lat step)
+            % and GEO.IMAGEGRID - the flip authority - ascends and says
+            % so, which is why Lat is compared end-to-first.
+            IG = geo.readGrid(tc.fixtureFile("fix_area_rgb.tif"));
+            tc.verifyEqual(IG.Identity, "geo.imageGrid");
+            tc.verifyEqual(IG.Registration, "cell");
+            tc.verifyTrue(IG.Flipped);
+            lonF = tc.loadMirrorReference("image_fix_area_rgb_tif_lon_first");
+            lonS = tc.loadMirrorReference("image_fix_area_rgb_tif_lon_step");
+            n = tc.loadMirrorReference("image_fix_area_rgb_tif_lon_n");
+            tc.verifyEqual(IG.Lon, lonF + lonS * (0:n-1), 'AbsTol', 1e-12);
+            latF = tc.loadMirrorReference("image_fix_area_rgb_tif_lat_first");
+            latS = tc.loadMirrorReference("image_fix_area_rgb_tif_lat_step");
+            m = tc.loadMirrorReference("image_fix_area_rgb_tif_lat_n");
+            tc.verifyEqual(IG.Lat(end:-1:1), latF + latS * (0:m-1), ...
+                'AbsTol', 1e-12);
+        end
+
+        function thePointGeoTiffLandsOnPostings(tc)
+            % O15-twin, the other RasterType - and the case both drafts
+            % of the mirror got wrong in opposite directions before the
+            % BYTES settled it: GDAL keeps the transform corner-anchored
+            % and writes the tiepoint half a pixel INSIDE for a Point
+            % raster, measured (-29.5, 44.75) against a (-30, 45)
+            % corner. A single float32 band is data, so this returns a
+            % GEO.GRID, which preserves the file's north-up order.
+            G = geo.readGrid(tc.fixtureFile("fix_point_dem.tif"));
+            tc.verifyEqual(G.Identity, "geo.grid");
+            lonF = tc.loadMirrorReference("image_fix_point_dem_tif_lon_first");
+            latF = tc.loadMirrorReference("image_fix_point_dem_tif_lat_first");
+            latS = tc.loadMirrorReference("image_fix_point_dem_tif_lat_step");
+            tc.verifyEqual(G.Lon(1), lonF, 'AbsTol', 1e-12);
+            tc.verifyEqual(G.Lat(1), latF, 'AbsTol', 1e-12);
+            tc.verifyEqual(G.Lat(2) - G.Lat(1), latS, 'AbsTol', 1e-12);
+        end
+
+        function theWorldFileJpgRegistersFromItsSixNumbers(tc)
+            % D-031's other route, on the .wld spelling deliberately:
+            % the third candidate in the search order, so the fallback
+            % is what ships, not only the happy path. JPEG pixels are
+            % lossy-coded and are asserted by nothing sharper than
+            % their count; the AXES are the fixture.
+            IG = geo.readGrid(tc.fixtureFile("fix_world.jpg"));
+            tc.verifyEqual(IG.Identity, "geo.imageGrid");
+            lonF = tc.loadMirrorReference("image_fix_world_jpg_lon_first");
+            lonS = tc.loadMirrorReference("image_fix_world_jpg_lon_step");
+            n = tc.loadMirrorReference("image_fix_world_jpg_lon_n");
+            tc.verifyEqual(IG.Lon, lonF + lonS * (0:n-1), 'AbsTol', 1e-12);
+            tc.verifyEqual(size(IG.RGB, 3), 3);
+        end
+    end
+
+    methods (Test, TestTags = {'precision'})
+
+        function aRuntimeWorldFileGivesItsClosedFormAxes(tc)
+            % One call, one known answer, BITWISE: the reader's axis is
+            % x0c + (0:W-1)*dx, and this test computes the identical
+            % expression from the identical doubles, so equality is
+            % exact by construction - any tolerance here would only
+            % hide an arithmetic change.
+            stem = tc.scratchImage("g1c_closed");
+            imwrite(uint8(zeros(4, 6, 3)), stem + ".png");
+            tc.writeWorldFile(stem + ".pgw", 0.125, -0.0625, 5.5, -2.25);
+            IG = geo.readGrid(stem + ".png");
+            tc.verifyEqual(IG.Lon, 5.5 + 0.125 * (0:5));
+            tc.verifyEqual(IG.Lat(end:-1:1), -2.25 - 0.0625 * (0:3));
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic'})
+
+        function aRegionWindowEqualsTheSameCellsOfTheFullRead(tc)
+            % The reader's standing metamorphic claim, extended to the
+            % image branch: a subset is bit-identical to the same cells
+            % of a full read, raster and axes both.
+            f = tc.fixtureFile("fix_area_rgb.tif");
+            full = geo.readGrid(f);
+            win = geo.readGrid(f, Region = [11 12.5 58.6 59.9]);
+            iLon = find(ismember(full.Lon, win.Lon));
+            iLat = find(ismember(full.Lat, win.Lat));
+            tc.verifyGreaterThan(numel(iLon), 1);
+            tc.verifyEqual(win.RGB, full.RGB(iLat, iLon, :));
+            tc.verifyEqual(win.Lon, full.Lon(iLon));
+        end
+
+        function strideKeepsEveryOtherCellExactly(tc)
+            % THE FIRST CRITERION HERE WAS WRONG, not the reader: it
+            % assumed striding commutes with the flip GEO.IMAGEGRID
+            % applies to this north-up file, and with an even row count
+            % it does not - stride-then-flip keeps file rows {1,3},
+            % flip-then-stride keeps {4,2} (CI run 32689625666). The
+            % honest claim is the one the Region point already makes:
+            % every returned cell equals the FULL read's cell at the
+            % same coordinates, axes doing the matching. CORRECTED, not
+            % widened: the comparison is still bitwise per cell.
+            f = tc.fixtureFile("fix_area_rgb.tif");
+            full = geo.readGrid(f);
+            half = geo.readGrid(f, Stride = 2);
+            iLon = find(ismember(full.Lon, half.Lon));
+            iLat = find(ismember(full.Lat, half.Lat));
+            tc.verifyEqual(numel(iLon), numel(half.Lon));
+            tc.verifyEqual(half.RGB, full.RGB(iLat, iLon, :));
+            tc.verifyEqual(half.Lat, full.Lat(iLat));
+        end
+    end
+
+    methods (Test, TestTags = {'robustness'})
+
+        function alphaSurvivesTheReadAndTheWindow(tc)
+            % RGBA through the PNG route, where the alpha arrives as
+            % IMREAD's third output rather than a fourth band, windowed
+            % so the selection indices provably reach it too.
+            stem = tc.scratchImage("g1c_alpha");
+            a = repmat(uint8(0:63:252).', 1, 6);      % 5x6, one ramp per row
+            imwrite(uint8(zeros(5, 6, 3)), stem + ".png", "Alpha", a);
+            tc.writeWorldFile(stem + ".pgw", 1, -1, 0.5, 9.5);
+            IG = geo.readGrid(stem + ".png", Region = [-1 4 5 10]);
+            tc.verifyFalse(isempty(IG.Alpha));
+            tc.verifyLessThanOrEqual(max(IG.Alpha(:)), 1);
+        end
+
+        function aGeoTiffWithoutGeoKeysWarnsOnceAndProceeds(tc)
+            % R5: the file said nothing about its model, so the read
+            % proceeds only by assuming degrees, and an omission must
+            % stay distinguishable from a choice. The identifier is
+            % turned off for the duration - LASTWARN is set even for a
+            % disabled warning, which is the whole mechanism - and
+            % restored by cleanup so a failing assertion cannot leak
+            % warning state into later suites.
+            stem = tc.scratchImage("g1c_nokeys");
+            f = char(stem + ".tif");
+            tw = Tiff(f, 'w');
+            tw.setTag('ImageLength', 3);
+            tw.setTag('ImageWidth', 4);
+            tw.setTag('Photometric', Tiff.Photometric.MinIsBlack);
+            tw.setTag('BitsPerSample', 8);
+            tw.setTag('SamplesPerPixel', 1);
+            tw.setTag('PlanarConfiguration', Tiff.PlanarConfiguration.Chunky);
+            tw.setTag('ModelPixelScaleTag', [0.5 0.5 0]);
+            tw.setTag('ModelTiepointTag', [0 0 0 10 20 0]);
+            tw.write(uint8([1 2 3 4; 5 6 7 8; 9 10 11 12]));
+            tw.close();
+            tc.addTeardown(@() delete(f));
+            % Through the harness's own mechanism, which restores
+            % LASTWARN as well as the state - the inventory reads
+            % lastwarn around each method, so a hand-rolled off/restore
+            % still failed the gate (run 32691165335) exactly as
+            % suppressWarning's help says it will.
+            tc.suppressWarning("geo:readGrid:AssumedGeographic");
+            lastwarn('', '');
+            G = geo.readGrid(string(f));
+            [~, id] = lastwarn();
+            tc.verifyEqual(string(id), "geo:readGrid:AssumedGeographic");
+            tc.verifyEqual(G.Lon(1), 10.25);   % PixelIsArea default
+        end
+
+        function aSixteenBitGrayscaleIsDataNotAPicture(tc)
+            % The other side of D-032's line: one band of ANY depth is
+            % data, and double holds uint16 exactly, so nothing is lost
+            % and nothing is refused.
+            stem = tc.scratchImage("g1c_deepgray");
+            Z16 = uint16(reshape(0:11, 3, 4)) * 5000;
+            imwrite(Z16, stem + ".png", "BitDepth", 16);
+            tc.writeWorldFile(stem + ".pgw", 1, -1, 0.5, 2.5);
+            G = geo.readGrid(stem + ".png");
+            tc.verifyEqual(G.Identity, "geo.grid");
+            tc.verifyEqual(sort(unique(G.Z(:))), double(unique(Z16(:))));
+        end
+    end
 end
 
 function restorePref(had, prior)
@@ -989,5 +1275,12 @@ catch err
         rethrow(err);
     end
     root = "";
+end
+end
+
+function deleteIfPresent(p)
+%DELETEIFPRESENT  One candidate sidecar, removed if it exists.
+if isfile(p)
+    delete(p);
 end
 end

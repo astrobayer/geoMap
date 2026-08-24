@@ -3439,3 +3439,95 @@ is therefore expected to report exactly one finding, naming that page.
 4. MATLAB's export routes move figures they were not given. `geo.export`
    restores its own figure exactly; a caller holding several figures
    reads their Position afterwards rather than assuming it.
+
+---
+
+## R-041 — Stage G, G.1c image branch, 24-Aug-2026, **tier B (sandbox + CI)**
+
+**Scope, frozen before code (D-031, D-032).** The `.tif`/`.png`/`.jpg`
+branch of `geo.readGrid` only: GeoTIFF tags and world files, `Region` and
+`Stride` through the selectors every other reader already uses, a
+projected model refused, rotation refused, and the return kind following
+the file's content losslessly. Not touched: fetching (D-028),
+reprojection (D-025), `geo.basemap`.
+
+**The oracle wrote the fixtures, and its bytes overruled both drafts.**
+Five fixtures under `mirror/geomap_mirror/out/fixtures/`, authored by
+GDAL (rasterio's bundled libgdal — the route `requirements.txt` names as
+load-bearing for exactly this no-root case) from constants
+`image_registration.py` states. The Point-raster case was drafted twice,
+wrongly, in opposite directions: first "GDAL half-shifts the transform on
+write" (rasterio's read-back refuted it — the transform comes back
+verbatim), then "the tiepoint IS the stated corner, unshifted" (the TIFF
+bytes refuted that — tag 33922 reads `(-29.5, 44.75)` against the stated
+`(-30, 45)` corner). The settled fact, measured at byte level and now
+stated in the module: GDAL keeps the transform corner-anchored AND writes
+a Point tiepoint half a pixel inside, so a spec-compliant reader lands on
+the same locations for Area and Point, and only the registration LABEL
+differs. `expected()` derives from that evidence; nothing in
+`reference_values.json` was regenerated — the committed blob gained
+exactly the 18 new `image_fix_*` keys and one comma, so the sync gate's
+exact-by-default comparison is untouched for every pre-existing leaf.
+
+**What ran, and what could not.** No MATLAB reaches this sandbox, so the
+MATLAB-facing code is certified here only structurally: `mcheck` 0
+problems, `ledger_sync` 0, `oracle_sync` 0 new findings,
+`provenance_audit` 0, and the mirror's `verify_roundtrip` reading all
+five committed fixtures back to their stated constants through rasterio.
+Behaviour is CI's to judge; the bridge tier is owed per O37 and this
+entry names it. Known unverified-by-any-run risks, stated rather than
+hidden: MATLAB's `Tiff` accepting `setTag('ModelPixelScaleTag', ...)` in
+the runtime-fixture test, and the `(1,2)` scalar expansion of `Stride`
+inside an `arguments` block — both standard, neither measured here.
+
+**Prediction, written before any run: 557 + 14 = 571** (fifteen methods
+shipped, one of them the promised in-place conversion of
+`theDeferredImagePathRefusesWithItsOwnIdentifier`, which raised the
+deferral identifier before checking the disk and now must say
+`FileNotFound` like every other format).
+
+**Binding items a later stage could be wrong for not reading.**
+1. A GDAL "Point" GeoTIFF's tiepoint is half a pixel inside its
+   transform's corner. Do not "fix" `expected()` back to either draft;
+   the bytes in `fix_point_dem.tif` are the arbiter and a one-line
+   parser of tag 33922 re-proves it.
+2. JPEG pixels are lossy-coded and are never reference values; only the
+   world-file AXES of `fix_world.jpg` are asserted, deliberately through
+   the `.wld` fallback spelling.
+3. O14/O15 remain ☐: the fixtures are the parsers' twin, not the
+   product. The real files resolve through `geo.dataFolder` and filter
+   loudly until the machine that has `E:\DATAPOOL\Borders` runs them.
+
+**Postscript — the suite's first execution, and what the bytes decided.**
+Five findings across three CI runs, none reachable from a sandbox:
+
+1. **Tag 34735 is unreachable through the Tiff class**, by name (run
+   32689625666) and by numeric id (run 32690474348), while the sibling
+   geo tags resolve by name in the same calls. Read from the bytes now,
+   with a thirty-line classic-TIFF walk; BigTIFF returns empty and takes
+   the documented AssumedGeographic path. This one defect carried three
+   symptoms: the Point fixture half a pixel off (an Area shift applied
+   to a Point tiepoint), the ProjectedCRS refusal never firing, and
+   stray warnings failing the inventory.
+2. **The photometric label lies about layout**: a GDAL-written 3-sample
+   uint16 GTiff reports ColorType 'grayscale', and the one-band path
+   then indexed the planes silently. Classification follows
+   SamplesPerPixel now, and the one-band branch refuses a multi-plane
+   decode.
+3. **The stride criterion was wrong, not the reader**: striding does not
+   commute with imageGrid's flip at even row counts ({1,3} vs {4,2}).
+   Corrected to the axes-matched comparison, still bitwise per cell.
+4. **A teardown deleted an empty string array** and took down the
+   refusal test it cleaned for; guarded per candidate.
+5. **A provoked warning must go through suppressWarning**, whose help
+   documents the exact trap: a disabled warning still sets LASTWARN,
+   which is what the inventory reads (run 32691165335, zero failures,
+   one inventory entry).
+
+The 572-point count of run 32689625666 was an artefact of the errored
+teardown; the suite is 571, as predicted before any run.
+
+**CI verdict, run 32701371669 on `3cbf861`: 555 + 0 + 16 = 571, GREEN
+GATE on all seven, audit 0, inventory clean.** The bridge tier is owed
+(O37): one `rungeoMapTests("all")` on the machine, predict 571 with the
+16 filters filled where the oracle data lives.

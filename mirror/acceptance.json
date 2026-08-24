@@ -21,7 +21,8 @@
   ],
   "generated": "2026-08-15",
   "oracle": "pyproj 3.7.2 / PROJ 9.5.1; GDAL 3.10.3 for O7/O8",
-  "expected_value_count": 48,
+  "expected_value_count": 66,
+  "expected_value_count_reason": "48 -> 66 on 24-Aug-2026 (G.1c, R-041): image_registration.py contributes 18 image_fix_* keys - expected axes for the five GDAL-authored registration fixtures, derived by pure arithmetic from the constants the module states. Nothing was lost; the 48 pre-existing leaves are byte-identical.",
   "point_values": {
     "mercator_y_at_lat35": {
       "expected": 0.6528365797197981,
@@ -188,24 +189,89 @@
       "geo.wrapLongitude into that form, this criterion is what says no."
     ],
     "criteria": [
-      {"path": ["stage_a_wrap_exactness", "lon=180.0, lon0=0.0", "A_bitwise"],
-       "expect": true, "why": "the antimeridian must be exactly -180"},
-      {"path": ["stage_a_wrap_exactness", "lon=-180.0, lon0=0.0", "A_bitwise"],
-       "expect": true, "why": "and -180 must stay put"},
-      {"path": ["stage_a_wrap_exactness", "_shifted_windows", "lon0=0.1", "lon=0.1", "A_bitwise"],
-       "expect": true, "why": "PV-040: the window centre, where formulation B loses precision"},
-      {"path": ["stage_a_wrap_exactness", "idempotent_A_lon0=40.0", "bitwise"],
-       "expect": true, "why": "wrapping twice must change nothing, bitwise"},
-      {"path": ["stage_a_wrap_exactness", "inwindow_A_lon0=-96.0", "all_in_half_open"],
-       "expect": true, "why": "half-open at both ends, on a shifted window"},
-      {"path": ["stage_a_degenerate_conic", "p1=45.0, p2=-45.0", "lcc_exactly_zero"],
-       "expect": true, "why": "PV-039: degeneracy is exact, not approximate"},
-      {"path": ["stage_a_degenerate_conic", "p1=45.0, p2=-45.0", "albers_exactly_zero"],
-       "expect": true, "why": "same, for the other conic"},
-      {"path": ["stage_a_declared_domains", "gnomonic", "declared_is_inside_exact"],
-       "expect": true, "why": "the declared clip must not exceed the angle v1's literal meant"},
-      {"path": ["stage_a_declared_domains", "stereographic", "declared_is_inside_exact"],
-       "expect": true, "why": "same"}
+      {
+        "path": [
+          "stage_a_wrap_exactness",
+          "lon=180.0, lon0=0.0",
+          "A_bitwise"
+        ],
+        "expect": true,
+        "why": "the antimeridian must be exactly -180"
+      },
+      {
+        "path": [
+          "stage_a_wrap_exactness",
+          "lon=-180.0, lon0=0.0",
+          "A_bitwise"
+        ],
+        "expect": true,
+        "why": "and -180 must stay put"
+      },
+      {
+        "path": [
+          "stage_a_wrap_exactness",
+          "_shifted_windows",
+          "lon0=0.1",
+          "lon=0.1",
+          "A_bitwise"
+        ],
+        "expect": true,
+        "why": "PV-040: the window centre, where formulation B loses precision"
+      },
+      {
+        "path": [
+          "stage_a_wrap_exactness",
+          "idempotent_A_lon0=40.0",
+          "bitwise"
+        ],
+        "expect": true,
+        "why": "wrapping twice must change nothing, bitwise"
+      },
+      {
+        "path": [
+          "stage_a_wrap_exactness",
+          "inwindow_A_lon0=-96.0",
+          "all_in_half_open"
+        ],
+        "expect": true,
+        "why": "half-open at both ends, on a shifted window"
+      },
+      {
+        "path": [
+          "stage_a_degenerate_conic",
+          "p1=45.0, p2=-45.0",
+          "lcc_exactly_zero"
+        ],
+        "expect": true,
+        "why": "PV-039: degeneracy is exact, not approximate"
+      },
+      {
+        "path": [
+          "stage_a_degenerate_conic",
+          "p1=45.0, p2=-45.0",
+          "albers_exactly_zero"
+        ],
+        "expect": true,
+        "why": "same, for the other conic"
+      },
+      {
+        "path": [
+          "stage_a_declared_domains",
+          "gnomonic",
+          "declared_is_inside_exact"
+        ],
+        "expect": true,
+        "why": "the declared clip must not exceed the angle v1's literal meant"
+      },
+      {
+        "path": [
+          "stage_a_declared_domains",
+          "stereographic",
+          "declared_is_inside_exact"
+        ],
+        "expect": true,
+        "why": "same"
+      }
     ]
   },
   "stage03_true": {

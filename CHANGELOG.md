@@ -9,6 +9,16 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.571 — 2026-08-24
+
+**G.1c: `geo.readGrid` reads registered images, and the return kind follows the content.** The stub identifier `ImageInputNotYetAvailable` is gone; `.tif`, `.png` and `.jpg` now register **from the file, never from an argument** (D-031) — GeoTIFF `ModelPixelScale` + `ModelTiepoint` with the two GeoKeys that change a read (a projected model is refused; `PixelIsArea` puts the tiepoint on the pixel corner, `PixelIsPoint` on the sample), or the world file beside the image, whose six numbers reference pixel centres and map to `Registration="cell"` verbatim. Rotation terms are refused: resampling is processing (D-025).
+
+**D-032 verbatim: `geo.imageGrid` if no information is lost.** 8-bit RGB(A) and exactly-expanding indexed images are pictures; a single band of any depth is data and returns a `geo.grid`; 16-bit colour is refused with the depth named rather than quietly truncated. `Region` and `Stride` run through the same selectors every other reader uses, and row order is preserved on every branch — the consumer canonicalises, and `geo.imageGrid` records `Flipped`.
+
+**The fixtures are GDAL's bytes, and the bytes overruled both drafts.** Five registration fixtures are authored by the second toolkit from constants the mirror states, committed under `mirror/geomap_mirror/out/fixtures/`, and the `reference` points meet GDAL on those files. Writing them surfaced a fact neither draft of the mirror had right: GDAL keeps the transform corner-anchored **and** writes a Point raster's tiepoint half a pixel inside — measured `(-29.5, 44.75)` against a `(-30, 45)` corner — so Area and Point land on the same locations and only their *meaning* differs, which the registration label carries.
+
+**O15's synthetic twin, not O15.** The committed fixtures certify the parsers against GDAL's writer on every machine; the real-product points (Blue Marble, `E:\DATAPOOL\Borders`) still filter loudly until the machine that holds them fills O14/O15.
+
 ## 2.0.557 — 2026-08-23
 
 **PV-157 closed, and it was never about panels.** `geo.panel`'s first tile got a different plotted height because of how it was **read**, not how it was drawn. Seven places in the toolbox — plus two test helpers and, decisively, a third — each carried the same four lines: save `Units`, set `'points'`, read `Position`, put `Units` back. On an axes managed by a `tiledlayout` that read is not free. It flushes a relayout the layout had pending, the axes being read keeps the **pre**-flush rectangle while its siblings get the **post**-flush one, and the difference is permanent.

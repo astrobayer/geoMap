@@ -587,6 +587,32 @@ classdef TestD1_elements < GeoMapTestCase
                 'No drawn segment may span the branch cut.');
         end
 
+        function theFillBreaksWhereTheLinesBreak(tc)
+            % PV-158's image made a criterion (D-042): the SAME
+            % transverse frame whose graticule breaks with NaN was
+            % still painting filled quads across the cut - the
+            % sawtooth fringing. Every DRAWABLE face's edges must now
+            % stay under the jump threshold, recomputed here
+            % independently of the implementation.
+            ax = tc.axesFor();
+            geo.basemap(tc.demoGrid(), geo.crs("transversemercator"), ...
+                Parent = ax, Hillshade = "off");
+            S = findall(ax, 'Type', 'surface');
+            tc.assertNotEmpty(S);
+            S = S(1);
+            X = S.XData; Y = S.YData; A = S.AlphaData;
+            eH = hypot(diff(X, 1, 2), diff(Y, 1, 2));
+            eV = hypot(diff(X, 1, 1), diff(Y, 1, 1));
+            cutLen = 8 * median([eH(isfinite(eH)); eV(isfinite(eV))]);
+            bad = eH(1:end-1, :) > cutLen | eH(2:end, :) > cutLen ...
+                | eV(:, 1:end-1) > cutLen | eV(:, 2:end) > cutLen;
+            painted = A(1:end-1, 1:end-1) > 0;
+            tc.verifyFalse(any(painted(:) & bad(:)), ...
+                "a painted face spans the branch cut");
+            tc.verifyTrue(any(painted(:)), ...
+                "the mask must not have erased the map");
+        end
+
         function graticuleLinesReachTheMapEdge(tc)
             % Bisecting the segment that straddles the domain boundary is
             % what makes a meridian arrive AT the edge rather than

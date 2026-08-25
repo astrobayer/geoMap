@@ -362,9 +362,12 @@ classdef TestE2_dataMaps < GeoMapTestCase
             lonT = -20:2:60;
             T = geo.track(lonT, 25 + 12 * sind(3 * lonT), ...
                 Obs = sind(lonT));
-            f = tc.keep(geo.map(G, "equirectangular", ...
+            H = tc.keep(geo.map(G, "equirectangular", ...
                 Track = struct('T', T), Colorbar = false));
-            ax = findall(f, 'Type', 'axes');
+            % The front returns its REPORT; the figure is a field of
+            % it - findall on the struct is what errored the first
+            % execution (run 32842305908).
+            ax = findall(H.Figure, 'Type', 'axes');
             ax = ax(1);
             P = findall(ax, 'Type', 'patch');
             tc.assertNotEmpty(P, "the band must exist to be judged");
@@ -389,9 +392,9 @@ classdef TestE2_dataMaps < GeoMapTestCase
             lon = -170:4:170;
             G = geo.grid(0:4:356, (-88:4:88).', zeros(45, 90));
             T = geo.track(lon, 55 * sind(1.5 * lon), Obs = sind(lon));
-            f = tc.keep(geo.map(G, "mollweide", ...
+            H = tc.keep(geo.map(G, "mollweide", ...
                 Track = struct('T', T), Colorbar = false));
-            ax = findall(f, 'Type', 'axes');
+            ax = findall(H.Figure, 'Type', 'axes');
             ax = ax(1);
             P = findall(ax, 'Type', 'patch');
             tc.assertNotEmpty(P);

@@ -35,6 +35,11 @@ function cmap = crameriColormap(name, n)
 %     Data:
 %       geo:colormaps:DataFileMissing    - the vendored file is absent
 %
+%   EXAMPLE
+%     cmap = geo.internal.crameriColormap("vik", 64);
+%     % the same map through the public front:
+%     % cmap = geo.colormaps("get", "vik", 64);
+%
 %   LIMITATIONS
 %     Ships exactly three of Crameri's maps - the divergent trio the
 %     toolbox's own use cases need. Adding one is a data-file edit

@@ -113,6 +113,13 @@ function out = colormaps(cmd, a, b, options)
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 15-Aug-2026 | Claude Opus 5 (Anthropic)
+%     Palette files (G.5):
+%       geo:colormaps:FileNotFound     - read: no .cpt at the path
+%       geo:colormaps:MalformedCpt     - read: a line is not an 8-field
+%                                        RGB slice row (named by line)
+%       geo:colormaps:NotACptStruct    - write: the struct lacks the
+%                                        8-wide Slices field read makes
+%       geo:colormaps:FileNotWritable  - write: destination refused
 
 arguments
     cmd (1,1) string {mustBeMember(cmd, ...
@@ -323,7 +330,10 @@ if exist(path, 'file') ~= 2
         'No .cpt file at %s.', path);
 end
 lines = string(splitlines(string(fileread(path))));
-rows = zeros(0, 8);
+% Accumulate into a cell and vertcat once - the F13 rule the static
+% gate enforces; growing a matrix in the loop is O(N^2).
+acc = cell(numel(lines), 1);
+m = 0;
 for i = 1:numel(lines)
     s = strtrim(lines(i));
     if s == "" || startsWith(s, "#") || startsWith(s, "B") ...
@@ -337,8 +347,11 @@ for i = 1:numel(lines)
              'row has 8 (z1 r g b z2 r g b). Only plain RGB slice ' ...
              'tables are supported.'], i, path, numel(v));
     end
-    rows(end + 1, :) = v; %#ok<AGROW>
+    m = m + 1;
+    acc{m} = v;
 end
+rows = vertcat(acc{1:m});
+if m == 0, rows = zeros(0, 8); end
 if isempty(rows)
     error('geo:colormaps:MalformedCpt', ...
         '%s contains no slice rows.', path);
@@ -363,13 +376,15 @@ if ~isfield(S, 'Slices') || size(S.Slices, 2) ~= 8
         ['write expects the struct read returns: a Slices field of ' ...
          'width 8 (z1 r g b z2 r g b).']);
 end
-fid = fopen(path, 'w');
-if fid < 0
+% writelines, not fprintf: the barePrinting gate is right that +geo
+% owns no print statements, and emitting a string array needs none.
+body = compose("%.10g %.10g %.10g %.10g %.10g %.10g %.10g %.10g", ...
+    S.Slices);
+out = ['# Written by geo.colormaps("write"), geoMap v2.'; ...
+    "# COLOR_MODEL = RGB"; body];
+try
+    writelines(out, path);
+catch
     error('geo:colormaps:FileNotWritable', 'Cannot write %s.', path);
 end
-closer = onCleanup(@() fclose(fid));
-fprintf(fid, '# Written by geo.colormaps("write"), geoMap v2.\n');
-fprintf(fid, '# COLOR_MODEL = RGB\n');
-fprintf(fid, '%.10g %.10g %.10g %.10g %.10g %.10g %.10g %.10g\n', ...
-    S.Slices.');
 end

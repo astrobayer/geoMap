@@ -3841,3 +3841,45 @@ which is how PV-158 (fill fringing) was found in an unflagged image.
    without knowing the intent" is solved by giving the review to the
    party that knows the intent.
 3. Next after PV triage: G.5 (design ready) or the PV round itself.
+
+## R-049 — Stage G, PV-160 + PV-161, 25-Aug-2026, **tier B (sandbox), CI verdict**
+
+**Scope.** D-040 as recorded: both findings share one root in
+`overlayTrack`'s ribbon; one repair site.
+
+**Repair.** One-sided normals at jump ends (a centred difference
+across a boundary exit/re-entry flip was the bow-tie); the faces that
+would bridge a jump deleted; and the band's amplitude forced to ZERO
+at every vertex the clip invented - recognised by the fractional
+`SourceIndex` entries the clip already carried - so the ribbon ends
+exactly ON the frame. Both review images are regression criteria in
+TestE2 (vertex-in-frame; no face base edge over a fifth of the map).
+
+**Findings along the way, each named by its run or its own failure.**
+1. TWO scripts died on misquoted anchors AND their command chains kept
+   going, shipping half-commits (a heredoc's exit does not stop a
+   chain whose next link was appended carelessly). The lesson is now
+   procedural: anchors are READ before they are replaced, and a
+   replace without an assert is a silent no-op.
+2. Which is exactly how the version chain was found broken: Contents
+   and CITATION still said 2.0.597 - the 603 and 610 bumps were
+   unchecked replaces that never landed - and NO GATE compares the
+   Contents version to the CHANGELOG top. Recorded in the changelog;
+   owed to the instrument round beside oracle_sync's exit-0.
+3. First execution: `findall` on the front's REPORT struct (H.Figure
+   is the handle, run 32842305908); then `range` - Statistics
+   Toolbox, absent on the base-MATLAB runner - killed both points on
+   one line shape (run 32843365174). `diff` is the base spelling.
+
+**Confirming run.** CI run 32847773592: **596 + 0 + 16 = 612, GREEN
+GATE on all seven**, audit 0. Predicted. The 614/18 of the error runs
+was burst distortion, the R-046 pattern, twice more.
+
+**Binding items.**
+1. Bridge tier owed (O37): predict **612**.
+2. Instrument round now owes THREE gates: oracle_sync exit-0,
+   ledger_sync exit-0 (same shape), and a Contents-vs-CHANGELOG
+   version comparison.
+3. Next per the confirmed order: PV-159 (inset placement + north
+   arrow), then PV-158 (fill fringing at the cut), PV-162 (strip
+   tile aspect), then G.5.

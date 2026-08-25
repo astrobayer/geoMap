@@ -3915,3 +3915,27 @@ axes and crs) cost seconds and saved two repair cycles.
 1. Bridge tier owed (O37): predict **613**.
 2. Next per the confirmed order: PV-158 (fill fringing at the branch
    cut), PV-162 (strip tile aspect), then G.5.
+
+## R-051 — Stage G, PV-158, 25-Aug-2026, **tier B (sandbox), CI verdict**
+
+**Scope.** D-042: the fill breaks where the lines break.
+
+**Repair.** The basemap surface's per-face drawable mask (FaceAlpha
+'flat' — the channel already existed) now refuses any face whose
+projected edge exceeds 8x the median finite edge: D-040's jump
+detector, third application. Line authority and fill authority agree
+by construction. The regression point recomputes the threshold
+independently of the implementation, asserts no painted face spans
+the cut AND that the mask did not erase the map.
+
+**Confirming run.** CI run 32855046750: **598 + 0 + 16 = 614, GREEN
+GATE on all seven**, audit 0 — first suite execution, second round in
+a row: read-before-write is holding.
+
+**Binding items.**
+1. The jump detector now guards lines (D-040), band faces (D-040) and
+   fill faces (D-042). A FOURTH consumer should extract it into an
+   internal rather than write a fourth copy - noted for whoever gets
+   there first.
+2. Bridge tier owed (O37): predict **614**.
+3. Next: PV-162 (strip tile aspect), then G.5.

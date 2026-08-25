@@ -3939,3 +3939,34 @@ a row: read-before-write is holding.
    there first.
 2. Bridge tier owed (O37): predict **614**.
 3. Next: PV-162 (strip tile aspect), then G.5.
+
+## R-052 — Stage G, PV-162, 25-Aug-2026, **tier B (sandbox), CI verdict**
+
+**Scope.** D-043: a degenerate automatic box is widened, not obeyed.
+
+**Repair.** In `geo.internal.mapBackdrop` — the ONE box authority
+trackmap and pointmap share — the shorter automatic side rises to at
+least an eighth of the longer, symmetric about its midpoint, before
+the padding rule: the strip-shaped sibling of the ±0.5° single-point
+case already living in that function. Explicit limits never reach the
+branch and stay literal, per trackmap's own help doctrine. The E4
+tile collapse was `axis equal` doing correct geometry on an
+unreadable request.
+
+**Pre-push catch.** The regression first read `R.LonLimit` — the
+region's fields are `LonLim`/`LatLim`, READ from the constructor
+before CI could say so. Third first-execution green in a row;
+read-before-write is now the round rhythm, not a resolution.
+
+**Confirming run.** CI run 32860203086: **599 + 0 + 16 = 615, GREEN
+GATE on all seven**, audit 0.
+
+**Binding items.**
+1. **PV-158…PV-162 are ALL repaired** — the full first-review-set
+   defect list, each closed on its own image as a regression
+   criterion, in four rounds (#59, #60, #61, #62).
+2. Bridge tier owed (O37): predict **615** — one batch discharges
+   R-049 through R-052, and a fresh KeepFigures set can photograph
+   the repairs for Matthias's own eyes.
+3. Next: **G.5** (CPT/Crameri, design ready); then the instrument
+   round (three gates owed), G.6 survey, G.2b.

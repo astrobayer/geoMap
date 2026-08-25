@@ -412,4 +412,30 @@ classdef TestE2_dataMaps < GeoMapTestCase
         end
     end
 
+    methods (Test, TestTags = {'robustness'})
+
+        function aConstantLatitudeTrackStillGetsAReadableMap(tc)
+            % PV-162 (D-043): the E4 strip tile was trackmap on a
+            % constant-latitude track - the automatic box inherited
+            % the track's ~zero height and axis equal collapsed the
+            % tile. The box authority now widens a degenerate side to
+            % an eighth of the longer, so the region this front
+            % reports must honour that floor.
+            lonT = -20:2:25;
+            T = geo.track(lonT, 40 + 0 * lonT, Obs = sind(lonT));
+            H = tc.keep(geo.trackmap(T, [], 'Colorbar', false));
+            % Field names READ from geo.region's constructor (LonLim,
+            % not LonLimit) - the pre-push check that keeps first
+            % executions green.
+            R = H.Region;
+            dLon = diff(R.LonLim);
+            dLat = diff(R.LatLim);
+            tc.verifyGreaterThanOrEqual(dLat, dLon / 8 * 0.999, ...
+                "the shorter side must reach the legibility floor");
+            tc.verifyTrue(all([min(T.Lat) max(T.Lat)] >= R.LatLim(1) ...
+                & [min(T.Lat) max(T.Lat)] <= R.LatLim(2)), ...
+                "widening must still contain the track");
+        end
+    end
+
 end

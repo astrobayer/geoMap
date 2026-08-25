@@ -9,6 +9,18 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.615 — 2026-08-25
+
+**PV-162 repaired: a degenerate automatic box is widened, not obeyed
+(D-043).** A constant-latitude track hands the automatic box a ~zero
+height and `axis equal` then collapses the map to a sliver — correct
+geometry, unreadable picture (the E4 panel tile). The one box
+authority trackmap and pointmap share now raises the shorter side to
+at least an eighth of the longer, symmetric about its midpoint,
+before the padding rule — the strip-shaped sibling of the ±0.5°
+single-point case that already lived there. Explicit limits stay
+literal, per the help's own doctrine.
+
 ## 2.0.614 — 2026-08-25
 
 **PV-158 repaired: the fill breaks where the lines break (D-042).**

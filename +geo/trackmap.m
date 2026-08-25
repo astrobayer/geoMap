@@ -62,7 +62,10 @@ function H = trackmap(T, crs, varargin)
 %   ACCURACY
 %     One claim, and it is asserted on the returned limits: the
 %     automatic extent CONTAINS every finite track point, and the margin
-%     on each side equals Pad times that side's span. A map that clipped
+%     on each side equals Pad times that side's span. A DEGENERATE box -
+%     a constant-latitude track has ~zero height - is widened so the
+%     shorter side is at least an eighth of the longer (D-043): a
+%     legibility floor, not a measurement. Explicit limits stay literal. A map that clipped
 %     the track it was built for would be worse than no map.
 %
 %   ERRORS

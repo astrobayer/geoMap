@@ -3753,3 +3753,45 @@ as TestD1 +5.
    `geo.animate`, oracle **O19** = solid-body rotation — a tracer
    returns after exactly one period, closure error = integrator order;
    costless, fileless.
+
+## R-047 — Stage G.4b(ii), 25-Aug-2026, **tier B (sandbox), CI verdict**
+
+**Scope.** D-039 as recorded: `geo.particles`, RK4 through the one
+kernel; `geo.animate` gains the `FrameFcn(ax, k)` overlay hook.
+
+**Findings, each repaired against its run.**
+1. Predicted docs-only red (particles' page new, animate's help
+   changed) — the D-030 route, priced in and paid.
+2. First execution, three byte findings in one commit (run
+   32812170280): `solidBody` mixed cell-centred lon with posting lat
+   and `geo.grid` MEASURED it (`RegistrationAmbiguous` on the round's
+   own fixture); the death test's 10-day steps at 20 m/s moved 155
+   deg per step so the RK4 midpoint left the window at step 1 —
+   `AllDead` refusing a bad test, not a bad function; and the
+   convergence threshold was mis-derived.
+3. **The convergence claim was mislaid, and the run measured where it
+   belongs** (run 32812893377): closure CONSTANT at 5.71/5.32/5.36/
+   5.35e-3 deg from 50 to 400 steps — that whole range is the
+   bilinear floor of the 1-degree velocity grid (the derived ~3.4e-3
+   was the right order). The RK4 slope is asserted at 10 vs 20 steps
+   per period, where h^4 towers over the floor; the floor at 200 vs
+   400, measured ratio 1.002. Thresholds moved because the claim
+   moved, never to let a miss pass.
+
+**Confirming run.** CI run 32815550509: **594 + 0 + 16 = 610, GREEN
+GATE on all seven**, audit 0. Predicted before the run; +7 reconciles
+as TestB2 +6, TestE5 +1. The 616/22 of the error run was burst
+distortion, the R-046 pattern.
+
+**Numbers this round.** O19 closure floor: 5.3e-3 deg over one period
+on the 1-degree grid, constant 50→400 steps. Register row carries it.
+
+**Binding items.**
+1. `FrameFcn(ax, k)` is `geo.animate`'s overlay contract: after
+   geo.map, before the render; callback errors are the caller's,
+   undisguised. G.4b(ii) consumes it; anything else may.
+2. Bridge tier owed (O37): predict **610**.
+3. Stage G remaining: G.5 (CPT/Crameri, design ready), G.6 figure
+   survey (needs Matthias's 5–10 figures; the D-037 review set feeds
+   it), G.2b path-persistence decision, the oracle_sync exit-code
+   instrument round, and the pull_request-synchronize webhook round.

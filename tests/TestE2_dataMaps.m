@@ -371,7 +371,9 @@ classdef TestE2_dataMaps < GeoMapTestCase
             ax = ax(1);
             P = findall(ax, 'Type', 'patch');
             tc.assertNotEmpty(P, "the band must exist to be judged");
-            tol = 1e-6 * max(range(ax.XLim), range(ax.YLim));
+            tol = 1e-6 * max(diff(ax.XLim), diff(ax.YLim));
+            % diff, not range: range is Statistics Toolbox, and the
+            % base-MATLAB CI runner said so (run 32843365174).
             for p = P.'
                 V = p.Vertices;
                 tc.verifyTrue(all( ...
@@ -398,7 +400,7 @@ classdef TestE2_dataMaps < GeoMapTestCase
             ax = ax(1);
             P = findall(ax, 'Type', 'patch');
             tc.assertNotEmpty(P);
-            lim = 0.2 * range(ax.XLim);
+            lim = 0.2 * diff(ax.XLim);
             for p = P.'
                 V = p.Vertices;
                 F = p.Faces;

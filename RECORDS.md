@@ -3819,8 +3819,22 @@ tests' intent** (the reviewer read the images, not only the names):
 | E4 four tiles | The profile/strip tile collapses to ~15 px: a fixed data-aspect forced onto a 45-deg-wide, sub-degree-tall strip (candidate PV-E), with PV-D's unclipped band on top. |
 | Integration f1 red / f2 blue | INTENTIONAL, verified at the byte: `figure(Color=[1 0 0])` / `[0 0 1]` are the serial-equals-parallel fixtures — the cheapest deterministic renderings for a byte compare. |
 
+**The full-set sweep (402 images).** Machine-side triage with five
+detectors — uniformity (std < 2), emptiness (> 98.5 % white), tininess
+(< 60 px), extreme aspect (> 8), and border-touch (> 10 % of the 2-px
+rim non-white, the overflow detector that would have caught PV-159 and
+PV-161): **38 flagged, all 38 explained by their tests' intent** —
+refusal and mechanics tests whose empty picture IS the assertion, the
+solid-colour export fixtures, and two deliberately squeezed figures
+named as such. No sixth defect. STATED LIMIT of the sweep: it sees
+emptiness, uniformity and overflow, not wrongness inside a plausible
+image — label overlap stays `verifyNoTextOverlap`'s job (V14), and
+content-level judgement stays with a reader who knows the intent,
+which is how PV-158 (fill fringing) was found in an unflagged image.
+
 **Binding items.**
-1. Candidates PV-A…PV-E await Matthias's confirmation and numbering;
+1. Candidates PV-A…PV-E are REGISTERED as **PV-158…PV-162**, each
+   repro-addressed by filename; they await and numbering;
    they are G.6 survey feed, each repro-addressed by its filename.
 2. The review workflow is proven end to end: switch → set → the
    reviewer READS the images against test intent — "hard to judge

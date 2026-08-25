@@ -18,7 +18,12 @@ function out = colormaps(cmd, a, b, options)
 %     WHICH PRESETS EXIST. All six of v1's survive. parula, jet, turbo
 %     and gray are DELEGATED to base MATLAB, so this toolbox neither
 %     copies nor maintains them. viridis, magma and cividis are included
-%     as tables in data/cvd_colormaps.txt.
+%     as tables in data/cvd_colormaps.txt. The Scientific Colour Maps
+%     vik, roma and broc (Crameri, MIT, doi:10.5281/zenodo.1243862)
+%     ship the same way in data/crameri_colormaps.txt (G.5). Two more
+%     verbs speak GMT: colormaps("read", path) parses a .cpt into its
+%     slice table plus a drawable colormap, and colormaps("write", S,
+%     path) re-emits the slices unchanged - values, not comments.
 %
 %     THE THREE TABLES ARE CC0 AND ARE HERE ON PURPOSE. B.3 first dropped
 %     them, reasoning that reproducing third-party tables is copying.
@@ -111,7 +116,7 @@ function out = colormaps(cmd, a, b, options)
 
 arguments
     cmd (1,1) string {mustBeMember(cmd, ...
-        ["names" "get" "discretize" "truecolor"])}
+        ["names" "get" "discretize" "truecolor" "read" "write"])}
     a = []
     b = []
     options.CLim (1,2) double = [NaN NaN]
@@ -126,6 +131,18 @@ end
 switch cmd
     case "names"
         out = presetNames();
+
+    case "read"
+        % G.5 / D-045: a GMT .cpt, parsed. a = path. Returns the slice
+        % table VERBATIM as numbers plus a drawable colormap, so the
+        % write verb can re-emit what was read (O20's claim).
+        out = readCpt(a);
+
+    case "write"
+        % a = the struct read returns (or one shaped like it),
+        % b = destination path.
+        writeCpt(a, b);
+        out = string(b);
 
     case "get"
         n = 256;
@@ -156,6 +173,10 @@ switch lower(name)
         cmap = sequentialRamp(n);
     case {"viridis", "magma", "cividis"}
         cmap = geo.internal.cvdColormap(lower(name), n);
+    case {"vik", "roma", "broc"}
+        % The Scientific Colour Maps (Crameri, MIT), vendored with
+        % their provenance in data/crameri_colormaps.txt (G.5).
+        cmap = geo.internal.crameriColormap(lower(name), n);
     case "parula"
         cmap = parula(n);
     case "jet"
@@ -285,4 +306,70 @@ if ~isnumeric(c) || ~isreal(c) || ndims(c) ~= 2 || size(c, 2) ~= 3 || ...
     error('geo:colormaps:NotAColormap', ...
         'A colormap must be a non-empty Nx3 real array with values in [0, 1].');
 end
+end
+
+% ======================================================================
+function S = readCpt(path)
+%READCPT  A GMT colour palette table, as numbers plus a colormap.
+%   The slice rows (z1 r g b z2 r g b) are kept VERBATIM as read, so
+%   WRITECPT can re-emit them unchanged - that is O20's claim, and it
+%   is about the VALUES: comment lines are not data and do not
+%   round-trip. Colours are 0-255 in the file and [0, 1] in Colormap.
+arguments
+    path (1, 1) string
+end
+if exist(path, 'file') ~= 2
+    error('geo:colormaps:FileNotFound', ...
+        'No .cpt file at %s.', path);
+end
+lines = string(splitlines(string(fileread(path))));
+rows = zeros(0, 8);
+for i = 1:numel(lines)
+    s = strtrim(lines(i));
+    if s == "" || startsWith(s, "#") || startsWith(s, "B") ...
+            || startsWith(s, "F") || startsWith(s, "N")
+        continue
+    end
+    v = sscanf(s, '%f').';
+    if numel(v) ~= 8
+        error('geo:colormaps:MalformedCpt', ...
+            ['Line %d of %s has %d numeric fields where a slice ' ...
+             'row has 8 (z1 r g b z2 r g b). Only plain RGB slice ' ...
+             'tables are supported.'], i, path, numel(v));
+    end
+    rows(end + 1, :) = v; %#ok<AGROW>
+end
+if isempty(rows)
+    error('geo:colormaps:MalformedCpt', ...
+        '%s contains no slice rows.', path);
+end
+S = struct('Identity', "geo.cpt", 'Slices', rows, ...
+    'Colormap', min(max([rows(:, 2:4); rows(end, 6:8)] / 255, 0), 1), ...
+    'ZLim', [rows(1, 1) rows(end, 5)]);
+end
+
+% ======================================================================
+function writeCpt(S, path)
+%WRITECPT  Re-emit a slice table the way READCPT keeps it.
+%   %.10g preserves every value sscanf produced from the file - the
+%   integers a published table carries survive bitwise, which is what
+%   the O20 round-trip asserts.
+arguments
+    S (1, 1) struct
+    path (1, 1) string
+end
+if ~isfield(S, 'Slices') || size(S.Slices, 2) ~= 8
+    error('geo:colormaps:NotACptStruct', ...
+        ['write expects the struct read returns: a Slices field of ' ...
+         'width 8 (z1 r g b z2 r g b).']);
+end
+fid = fopen(path, 'w');
+if fid < 0
+    error('geo:colormaps:FileNotWritable', 'Cannot write %s.', path);
+end
+closer = onCleanup(@() fclose(fid));
+fprintf(fid, '# Written by geo.colormaps("write"), geoMap v2.\n');
+fprintf(fid, '# COLOR_MODEL = RGB\n');
+fprintf(fid, '%.10g %.10g %.10g %.10g %.10g %.10g %.10g %.10g\n', ...
+    S.Slices.');
 end

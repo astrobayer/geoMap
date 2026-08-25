@@ -9,6 +9,11 @@ function [figH, axH, H] = basemap(G, crs, options)
 %     The one raster engine. v1 had three near-copies of it inside a
 %     3413-line function and its two clones (defect F8); every element in
 %     Stage D composes with this one instead.
+%     THE FILL BREAKS WHERE THE LINES BREAK (D-042, PV-158): no filled
+%     cell spans a projection's branch cut - faces whose projected
+%     edges jump are masked undrawable, the same break the graticule
+%     draws with NaN.
+%
 %
 %     THE SHADING IS COMPUTED, NOT LIT, and this is the largest single
 %     departure from v1. v1 drew a genuine three-dimensional surface
@@ -299,6 +304,25 @@ else
     % roll cannot move the picture and leave the transparency behind.
     A = image.Alpha(Z);
     drawable = padLast(A(:, colIdx)) .* double(isfinite(X) & isfinite(Y));
+end
+
+% D-042 / PV-158: A FACE WHOSE PROJECTED EDGE SPANS THE BRANCH CUT IS
+% NOT DRAWABLE. The graticule already breaks its lines there with NaN;
+% the fill was still painting quads whose corners project to opposite
+% sides of the cut - the sawtooth fringing in the review image. The
+% jump detector is D-040's, third application: any face edge over 8x
+% the median finite edge masks the face, and line and fill authority
+% agree by construction.
+eH = hypot(diff(X, 1, 2), diff(Y, 1, 2));
+eV = hypot(diff(X, 1, 1), diff(Y, 1, 1));
+allE = [eH(isfinite(eH)); eV(isfinite(eV))];
+if ~isempty(allE)
+    cutLen = 8 * median(allE);
+    bad = eH(1:end-1, :) > cutLen | eH(2:end, :) > cutLen ...
+        | eV(:, 1:end-1) > cutLen | eV(:, 2:end) > cutLen;
+    dr = drawable(1:end-1, 1:end-1);
+    dr(bad) = 0;
+    drawable(1:end-1, 1:end-1) = dr;
 end
 
 s = surface('Parent', axH, 'XData', X, 'YData', Y, ...

@@ -9,6 +9,15 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.614 — 2026-08-25
+
+**PV-158 repaired: the fill breaks where the lines break (D-042).**
+The basemap surface's per-face drawable mask now refuses any face
+whose projected edge exceeds the jump detector — D-040's medicine in
+its third application — so no filled quad spans a branch cut the
+graticule's NaNs already respect. The review image's sawtooth
+fringing is a regression criterion beside the line test it escaped.
+
 ## 2.0.613 — 2026-08-25
 
 **PV-159 repaired: the inset's anchor is normalized (D-041).** The

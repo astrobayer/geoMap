@@ -177,8 +177,13 @@ for k = 1:numel(runs)
     latK = T.Lat(idx).';
     obsK = obs(idx).';
     [lonK, latK, cinfo] = geo.internal.clipToBoundary(lonK, latK, B);
+    invK = false(size(lonK));
     if cinfo.Clipped
         obsK = interpObs(obsK, cinfo.SourceIndex);
+        % D-040: a FRACTIONAL source index IS the invented-vertex
+        % marker - the clip already says which points it made up at
+        % the frame, and the ribbon tapers to zero exactly there.
+        invK = mod(cinfo.SourceIndex(:).', 1) ~= 0;
         nExtentCuts = nExtentCuts + cinfo.NumCuts;
     end
     if numel(lonK) < 1
@@ -188,14 +193,19 @@ for k = 1:numel(runs)
         crs, Target = target, Densify = false);
     nCuts = nCuts + info.NumCuts;
     o = alignObs(obsK, info.SourceIndex);
+    % Invented at the extent (aligned like obs) OR invented at a wrap
+    % cut (the projection's own fractional indices): both are seam
+    % vertices the band must reach with zero width (D-040).
+    inv = alignObs(double(invK), info.SourceIndex) > 0 ...
+        | mod(info.SourceIndex(:).', 1) ~= 0;
     for sub = subRuns(x, y)
         s = sub{1};
         if numel(s) < 2 && options.Style ~= "markers"
             continue
         end
         nRuns = nRuns + 1;
-        groups{nRuns} = drawRun(axH, x(s), y(s), o(s), scale, ...
-            cLim, cmap, options);
+        groups{nRuns} = drawRun(axH, x(s), y(s), o(s), inv(s), ...
+            scale, cLim, cmap, options);
     end
 end
 objects = [groups{:}];
@@ -282,7 +292,7 @@ for k = 1:numel(starts)
 end
 end
 
-function objs = drawRun(axH, x, y, obs, scale, cLim, cmap, options)
+function objs = drawRun(axH, x, y, obs, inv, scale, cLim, cmap, options)
 %DRAWRUN  One unbroken piece of track, in the chosen style.
 z = 5;
 objs = gobjects(1, 0);
@@ -312,41 +322,62 @@ switch options.Style
             'FaceColor', 'none', 'EdgeColor', 'interp', ...
             'LineWidth', options.LineWidth, 'FaceLighting', 'none');
     case "bicolor"
-        [nx, ny] = unitNormals(x, y);
+        [nx, ny, jump] = unitNormals(x, y);
         amp = obs * scale;
+        amp(inv) = 0;              % D-040: the band ENDS at the frame
         objs(end + 1) = ribbon(axH, x, y, nx, ny, max(amp, 0), z, ...
-            options.BicolorColors(2, :), []);
+            jump, options.BicolorColors(2, :), []);
         objs(end + 1) = ribbon(axH, x, y, nx, ny, min(amp, 0), z, ...
-            options.BicolorColors(1, :), []);
+            jump, options.BicolorColors(1, :), []);
     otherwise
-        [nx, ny] = unitNormals(x, y);
+        [nx, ny, jump] = unitNormals(x, y);
         rgb = reshape(geo.colormaps("truecolor", obs, cmap, CLim = cLim), [], 3);
-        objs(end + 1) = ribbon(axH, x, y, nx, ny, obs * scale, z, ...
-            'interp', rgb);
+        amp = obs * scale;
+        amp(inv) = 0;              % D-040: the band ENDS at the frame
+        objs(end + 1) = ribbon(axH, x, y, nx, ny, amp, z, ...
+            jump, 'interp', rgb);
 end
 end
 
-function [nx, ny] = unitNormals(x, y)
-%UNITNORMALS  Left-hand normal from centred differences, IN PROJECTED SPACE.
-xp = [x(1), x(1:end-1)];
-xn = [x(2:end), x(end)];
-yp = [y(1), y(1:end-1)];
-yn = [y(2:end), y(end)];
-tx = xn - xp;
-ty = yn - yp;
+function [nx, ny, jump] = unitNormals(x, y)
+%UNITNORMALS  Left-hand normal from centred differences, IN PROJECTED
+%   SPACE - but never ACROSS a jump (D-040). A boundary exit and its
+%   re-entry land in one run with nothing between them, and a centred
+%   difference over that jump flips the normal, which is exactly the
+%   bow-tie PV-160's image shows. JUMP marks segments longer than 5x
+%   the run's median segment; normals go one-sided at their ends, and
+%   the ribbon deletes the faces that would bridge them.
+n = numel(x);
+d = hypot(diff(x), diff(y));
+med = median(d(d > 0));
+if isempty(med) || ~isfinite(med) || med == 0
+    jump = false(1, max(n - 1, 0));
+else
+    jump = d > 5 * med;
+end
+pIdx = [1, 1:n-1];
+nIdx = [2:n, n];
+brk = find(jump);
+pIdx(brk + 1) = brk + 1;                % first after a jump: forward only
+nIdx(brk) = brk;                        % last before a jump: backward only
+tx = x(nIdx) - x(pIdx);
+ty = y(nIdx) - y(pIdx);
 len = hypot(tx, ty);
 len(len == 0) = 1;                      % a repeated point has no direction
 nx = -ty ./ len;
 ny = tx ./ len;
 end
 
-function h = ribbon(axH, x, y, nx, ny, amp, z, faceColour, rgb)
+function h = ribbon(axH, x, y, nx, ny, amp, z, jump, faceColour, rgb)
 %RIBBON  The filled band between the track and its deviated copy.
+%   Faces that would bridge a jump are DELETED (D-040): the band is as
+%   discontinuous as the clipped line it decorates.
 n = numel(x);
 xw = x + nx .* amp;
 yw = y + ny .* amp;
 verts = [x(:), y(:), z * ones(n, 1); xw(:), yw(:), z * ones(n, 1)];
 faces = [(1:n-1).', (2:n).', (n+2:2*n).', (n+1:2*n-1).'];
+faces(jump(:), :) = [];
 if isempty(rgb)
     h = patch('Parent', axH, 'Vertices', verts, 'Faces', faces, ...
         'FaceColor', faceColour, 'EdgeColor', 'none', ...

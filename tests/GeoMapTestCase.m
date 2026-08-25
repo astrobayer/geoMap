@@ -153,6 +153,15 @@ classdef GeoMapTestCase < matlab.unittest.TestCase
             %   swallower, because closing is this hook's obligation
             %   the moment it replaces closereq - a capture failure
             %   must never leave an unclosable figure behind.
+            % WARNING-TRANSPARENT as well as error-silent: the first
+            % armed run proved that a warning raised inside the export
+            % (a uifigure met print) ESCAPES a try/catch into the
+            % inventory gate and can flip lastwarn under a test's
+            % feet. State is saved, everything silenced, and both the
+            % warning switches and lastwarn are restored - the hook
+            % leaves no trace either way.
+            [pm, pid] = lastwarn();
+            ws = warning('off', 'all');
             try
                 d = GeoMapTestCase.armFigureCapture();
                 if strlength(d) > 0 && isgraphics(f)
@@ -167,6 +176,8 @@ classdef GeoMapTestCase < matlab.unittest.TestCase
                 end
             catch
             end
+            warning(ws);
+            lastwarn(pm, pid);
             if isgraphics(f)
                 delete(f);
             end

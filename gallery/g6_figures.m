@@ -113,7 +113,8 @@ for g = 1:numel(gapList)
 end
 lon = -177:6:177;
 lat = (-87:6:87).';
-spec = cell(1, 12 * numel(years));
+% A STRUCT ARRAY, not a cell: panel's arguments block said so on
+% the first render (position 1 must be struct).
 n = 0;
 for m = 1:12
     for y = 1:numel(years)
@@ -125,7 +126,7 @@ for m = 1:12
             Z = 120 * sind(2 * lat) .* cosd(2 * lon + ph) ...
                 + 60 * sind(3 * lon - ph) .* cosd(lat);
         end
-        spec{n} = struct('Data', geo.grid(lon, lat, Z));
+        spec(n) = struct('Data', geo.grid(lon, lat, Z)); %#ok<AGROW>
     end
 end
 H = geo.panel(spec, Layout = [12 numel(years)], ...
@@ -144,7 +145,7 @@ base = 6 * sind(2 * lat) .* cosd(3 * lon) ...
     - 8 * exp(-(((lat - 47).^2) / 30 + ((lon - 25).^2) / 60));
 noise = 3 * sind(11 * lat + 3) .* cosd(9 * lon - 7);
 mk = @(Z) struct('Data', geo.grid(lon, lat, Z));
-H1 = geo.panel({mk(base + noise), mk(base + 0.4 * noise), mk(base)}, ...
+H1 = geo.panel([mk(base + noise), mk(base + 0.4 * noise), mk(base)], ...
     Layout = [1 3], Title = "original | assimilated | GRACE/-FO", ...
     Colorbar = "shared");
 f1 = string(fullfile(od, "g6_fig4a_triptych.png"));

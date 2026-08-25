@@ -346,4 +346,65 @@ classdef TestE2_dataMaps < GeoMapTestCase
             end
         end
     end
+    % ==================================================================
+    %  PV-160 / PV-161 regressions (D-040): the ribbon and its frame
+    % ==================================================================
+    methods (Test, TestTags = {'robustness'})
+
+        function theBandStaysInsideTheFrameItWasClippedTo(tc)
+            % PV-161's image made a criterion: a track wider than the
+            % map, drawn with a band - every ribbon vertex must sit
+            % inside the axes limits, because the band tapers to zero
+            % AT the invented frame vertices instead of overhanging by
+            % its own amplitude.
+            G = geo.grid(0:2:40, (20:2:50).', ...
+                cosd((20:2:50).') .* sind(0:2:40));
+            lonT = -20:2:60;
+            T = geo.track(lonT, 25 + 12 * sind(3 * lonT), ...
+                Obs = sind(lonT));
+            f = tc.keep(geo.map(G, "equirectangular", ...
+                Track = struct('T', T), Colorbar = false));
+            ax = findall(f, 'Type', 'axes');
+            ax = ax(1);
+            P = findall(ax, 'Type', 'patch');
+            tc.assertNotEmpty(P, "the band must exist to be judged");
+            tol = 1e-6 * max(range(ax.XLim), range(ax.YLim));
+            for p = P.'
+                V = p.Vertices;
+                tc.verifyTrue(all( ...
+                    V(:,1) >= ax.XLim(1) - tol & ...
+                    V(:,1) <= ax.XLim(2) + tol & ...
+                    V(:,2) >= ax.YLim(1) - tol & ...
+                    V(:,2) <= ax.YLim(2) + tol), ...
+                    "a ribbon vertex escaped the frame");
+            end
+        end
+
+        function theBandBridgesNoJumpAcrossTheMap(tc)
+            % PV-160's bow-tie, refuted structurally: on a global
+            % Mollweide the track leaves and re-enters the boundary,
+            % and no ribbon face may span a base edge longer than a
+            % fifth of the map - the bridging faces are deleted, so a
+            % flipped normal has nothing left to draw with.
+            lon = -170:4:170;
+            G = geo.grid(0:4:356, (-88:4:88).', zeros(45, 90));
+            T = geo.track(lon, 55 * sind(1.5 * lon), Obs = sind(lon));
+            f = tc.keep(geo.map(G, "mollweide", ...
+                Track = struct('T', T), Colorbar = false));
+            ax = findall(f, 'Type', 'axes');
+            ax = ax(1);
+            P = findall(ax, 'Type', 'patch');
+            tc.assertNotEmpty(P);
+            lim = 0.2 * range(ax.XLim);
+            for p = P.'
+                V = p.Vertices;
+                F = p.Faces;
+                base = hypot(V(F(:,1),1) - V(F(:,2),1), ...
+                             V(F(:,1),2) - V(F(:,2),2));
+                tc.verifyTrue(all(base < lim), ...
+                    "a face bridges a jump: worst " + max(base));
+            end
+        end
+    end
+
 end

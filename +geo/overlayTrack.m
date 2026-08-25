@@ -28,6 +28,12 @@ function H = overlayTrack(axH, T, crs, options)
 %     tracks at all, though it did on coastlines, so a track crossing a
 %     projection's seam drew a ribbon straight across the map.
 %
+%     THE BAND IS AS DISCONTINUOUS AS THE LINE IT DECORATES (D-040,
+%     PV-160/PV-161): ribbon faces never bridge a jump inside a run,
+%     and the band's width tapers to ZERO at every vertex the clip
+%     invented at the frame - the ribbon ends exactly ON the frame
+%     instead of overhanging it by its own amplitude.
+%
 %     SCATTER3 CLEARS THE AXES, and in a composable toolbox that is a
 %     landmine. It is a high-level plotting call, so unless HOLD is on it
 %     resets the axes first - measured: a map carrying fifty objects came
@@ -136,7 +142,11 @@ T = geo.track(T);
 % could not say where it had invented a point. It can now: the clip's
 % SourceIndex is fractional at a crossing, so the observation there is
 % INTERPOLATED along the segment rather than guessed or dropped
-% (PV-144). geo.trackmap derives the extent from the track, so on the
+% (PV-144). D-040 rides the same marker: the fractional index is also
+% where the ribbon's amplitude is forced to zero, so the band ENDS at
+% the frame the clip pinned it to (PV-161), and its faces never bridge
+% the exit/re-entry jump a centred normal would flip across (PV-160).
+% geo.trackmap derives the extent from the track, so on the
 % common path this finds nothing to cut; it is the track drawn over
 % somebody else's map that was wrong.
 B = geo.internal.mapBoundary(crs, [lonLim(1) lonLim(2)], ...

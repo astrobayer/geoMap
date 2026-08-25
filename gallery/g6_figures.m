@@ -147,7 +147,7 @@ noise = 3 * sind(11 * lat + 3) .* cosd(9 * lon - 7);
 mk = @(Z) struct('Data', geo.grid(lon, lat, Z));
 H1 = geo.panel([mk(base + noise), mk(base + 0.4 * noise), mk(base)], ...
     Layout = [1 3], Title = "original | assimilated | GRACE/-FO", ...
-    Colorbar = "shared");
+    Colorbar = "last");
 f1 = string(fullfile(od, "g6_fig4a_triptych.png"));
 geo.export(H1.Figure, f1, Width = 20, Resolution = 150, CloseAfter = true);
 

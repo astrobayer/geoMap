@@ -1,0 +1,38 @@
+classdef TestG6_gallery < GeoMapTestCase
+    %TESTG6_GALLERY  The rot guard for the acceptance gallery.
+    %   Gallery scripts age silently: the API moves on and nobody
+    %   renders. Two cheap representatives run here and assert only
+    %   that FILES APPEAR AND ARE NON-TRIVIAL - no pixel compare
+    %   (software OpenGL makes those brittle), just "the gallery
+    %   still runs" as a gate. Structural criteria per figure arrive
+    %   after the bridge-day verdicts, the PV pattern.
+
+    methods (TestClassSetup)
+        function galleryOnPath(tc)
+            p = fullfile(geoMapRoot(), "gallery");
+            addpath(p);
+            tc.addTeardown(@() rmpath(p));
+        end
+    end
+
+    methods (Test, TestTags = {'contract'})
+
+        function theSeriesFigureStillRenders(tc)
+            f = g6_sinai();
+            tc.addTeardown(@() delete(f));
+            tc.assertTrue(isfile(f), "g6_sinai wrote nothing");
+            d = dir(f);
+            tc.verifyGreaterThan(d.bytes, 20e3, ...
+                "a trivial file is a blank figure in disguise");
+        end
+
+        function theSingleMapStillRenders(tc)
+            f = g6_swarm("single");
+            tc.addTeardown(@() delete(f));
+            tc.assertTrue(isfile(f), "g6_swarm wrote nothing");
+            d = dir(f);
+            tc.verifyGreaterThan(d.bytes, 50e3, ...
+                "a trivial file is a blank figure in disguise");
+        end
+    end
+end

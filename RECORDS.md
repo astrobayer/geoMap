@@ -3970,3 +3970,39 @@ GATE on all seven**, audit 0.
    the repairs for Matthias's own eyes.
 3. Next: **G.5** (CPT/Crameri, design ready); then the instrument
    round (three gates owed), G.6 survey, G.2b.
+
+## R-053 — Stage G, PV-163, 25-Aug-2026, **tier A found it, tier B (CI) confirmed the repair**
+
+**The catch.** The 615 discharge batch failed on ONE point:
+`serialEqualsParallel`, Height 3.610242 vs 3.615495. Base rate
+measured FIRST (the PV-157 lesson): 6/6 red, hook-independent,
+values bit-identical - deterministic, not noise. Root measured to
+six decimals: the worker's headless DefaultFigurePosition (703x423,
+h/w 0.601707) vs the desktop session's (1394x840, h/w 0.602582) -
+each worker derived the page height from ITS OWN default. CI is
+structurally blind: headless equals headless there. The second
+tier's textbook catch.
+
+**Repair (D-044).** Export the CONTEXT, not the conclusion: the main
+DefaultFigurePosition travels into each worker, set before the
+builder runs, restored by cleanup - so a worker-born figure inherits
+the serial context, for builders with and without their own
+Position. Fixing Height up front was rejected (wrong for
+self-positioning builders); widening 1e-12 was rejected (the
+instrument was right).
+
+**Test sharpened to bite on CI**: the point now FORCES the main
+default to an aspect no worker shares. Its power is proven on the
+live defect, not on an injected one.
+
+**Confirming run.** CI run 32866631066: **599 + 0 + 16 = 615, GREEN
+GATE on all seven**, audit 0. Fourth first-execution green in a row.
+
+**Binding items.**
+1. Bridge batch #2 owed: predict **615 = 599 + 0 + 0**, inventory
+   empty - discharges R-049 through R-053 in one run and photographs
+   the five PV repairs for Matthias's eyes.
+2. figure_review/ belongs in .gitignore (the 615 batch found the
+   tree "dirty" by one untracked folder) - a one-line rider for the
+   next round that touches the repo root.
+3. Then G.5.

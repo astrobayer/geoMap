@@ -159,7 +159,11 @@ function H = export(figs, files, options)
 %     trespass than the one being reported. A caller holding several
 %     figures should read their Position after an export rather than
 %     assume it, or give Height explicitly so the page does not depend
-%     on an aspect that may have moved.
+%     on an aspect that may have moved. THE PARALLEL PATH EXPORTS THE
+%     MAIN PROCESS'S DEFAULT FIGURE POSITION INTO EACH WORKER (D-044),
+%     so a builder figure born on a worker inherits the same
+%     proportion it would have had serially - serial and parallel
+%     agree by construction.
 %
 %     A BUILDER MUST BE SELF-CONTAINED, and this is the sharp edge of
 %     the parallel form. It runs on a worker, so it may not call a local
@@ -318,10 +322,19 @@ function [routes, heights] = exportOnWorkers(figs, files, options)
 n = numel(figs);
 nv = namedargs2cell(options);
 pool = gcp();
+% D-044 / PV-163: THE MAIN PROCESS'S FIGURE CONTEXT TRAVELS INTO THE
+% WORKERS. A worker's own DefaultFigurePosition is the headless one,
+% so a builder figure born there had a different proportion than the
+% same builder run serially - Height differed by 0.145% on the
+% machine that found it, deterministically, and CI could never see it
+% (headless equals headless there). Exporting the CONTEXT rather than
+% a precomputed Height keeps builders that set their own Position
+% honest too.
+dp = get(groot, 'DefaultFigurePosition');
 futures(1, n) = parallel.FevalFuture();
 for k = 1:n
-    futures(k) = parfeval(pool, @geo.export, 1, figs(k), files(k), ...
-        nv{:}, 'UseParallel', "never", 'CloseAfter', true);
+    futures(k) = parfeval(pool, @workerExport, 1, dp, figs(k), ...
+        files(k), nv{:}, 'UseParallel', "never", 'CloseAfter', true);
 end
 routes = strings(1, n);
 heights = zeros(1, n);
@@ -421,4 +434,17 @@ end
 
 function s = plural(n)
 if n == 1, s = ""; else, s = "s"; end
+end
+
+% ======================================================================
+function out = workerExport(dp, fig, file, varargin)
+%WORKEREXPORT  A serial GEO.EXPORT inside the main process's context.
+%   The default figure position is set BEFORE the builder runs and
+%   restored by cleanup on every exit path, so the worker figure
+%   inherits the same proportion the serial path would have given it
+%   (D-044) and nothing leaks into the worker's later tasks.
+old = get(groot, 'DefaultFigurePosition');
+restore = onCleanup(@() set(groot, 'DefaultFigurePosition', old));
+set(groot, 'DefaultFigurePosition', dp);
+out = geo.export(fig, file, varargin{:});
 end

@@ -4006,3 +4006,39 @@ GATE on all seven**, audit 0. Fourth first-execution green in a row.
    tree "dirty" by one untracked folder) - a one-line rider for the
    next round that touches the repo root.
 3. Then G.5.
+
+## R-054 — Stage G, consolidated bridge discharge #2, 25-Aug-2026, **tier A (batch)**
+
+**The discharge.** Batch on `00e724e` (main after #59–#63):
+**615 + 0 + 0 = 615, GREEN GATE on all seven, inventory EMPTY, zero
+filters, 27/27 speed** — predicted verbatim. Discharges the O37 rows
+of R-049 through R-053. A fresh 407-image review set accompanies it
+(20260825_180252).
+
+**Repairs photographed and READ against the old defects.**
+- E1: the inset sits fully inside the figure, locator and all —
+  PV-159 confirmed by eye. It overlaps the ellipse corner by design
+  (in-box placement clamps to the plotted box, whose corner lies
+  outside a Mollweide ellipse).
+- E4: the strip tile is READABLE (37–42°N over 45° width — the 1/8
+  legibility floor at work), and the band ends inside the frame —
+  PV-162 and the PV-161 clip confirmed by eye.
+
+**A misreading corrected, on the record.** The teal "bow-tie" in E1
+and E4 is the WIGGLE'S OWN SIGN CHANGE: obs = sin(lon) flips at 0°,
+so the band runs below the line on one side, above on the other,
+pinching to zero at the crossing — by design, and still present
+after repair because it was never a defect. PV-160's image evidence
+was misread; what WAS real is the face-bridging half (a boundary
+exit/re-entry inside one run flipping the centred normal), which the
+code allowed, the repair removed, and the TestE2 Mollweide
+regression now forbids structurally. The lesson: a review image
+convicts a MECHANISM only after the mechanism is read — the same
+discipline that separated the red/blue integration fixtures from
+defects applies to shapes inside real maps.
+
+**Binding items.**
+1. R-049…R-053 discharged; the ledger's ◐ rows for them close.
+2. figure_review/ still owes its .gitignore line.
+3. **Next: G.5** (CPT/Crameri, design ready), then the instrument
+   round (three gates owed), G.6 survey, G.2b.

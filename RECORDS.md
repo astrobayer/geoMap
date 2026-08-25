@@ -4042,3 +4042,40 @@ defects applies to shapes inside real maps.
 2. figure_review/ still owes its .gitignore line.
 3. **Next: G.5** (CPT/Crameri, design ready), then the instrument
    round (three gates owed), G.6 survey, G.2b.
+
+## R-055 — Stage G.5, 25-Aug-2026, **tier B (sandbox), CI verdict**
+
+**Scope.** D-045: the Scientific Colour Maps and the GMT palette verbs.
+
+**Shipped.** vik/roma/broc vendored as data/crameri_colormaps.txt
+(cmcrameri distribution, MIT, Crameri doi:10.5281/zenodo.1243862,
+provenance in the header), loaded by a SIBLING of the CVD loader and
+reachable as plain names. colormaps("read"/"write") speak GMT .cpt:
+read keeps the slice table verbatim, write re-emits %.10g via
+writelines. figure_review/ joined .gitignore.
+
+**O20 confirmed.** Fixture concretised at design time (the register
+said "a published GMT .cpt"; GMT's repo carries none loose to
+vendor): cmocean thermal.cpt (Thyng 2016), vendored UNMODIFIED.
+Control rows asserted verbatim from the file's own lines; the round
+trip re-reads BITWISE. "Unchanged" means values - comments are not
+data.
+
+**Findings.** One static red, four classes in one commit, each cured
+by its own documented rule: F13 cell-and-vertcat for the grown
+array; writelines for the three fprintf lines (the barePrinting gate
+is categorical and right); four palette identifiers joined the
+ERRORS block; the loader's EXAMPLE. The finding run's docs artifact
+was stale by construction and discarded - the next cycle's was
+committed. Suite green on its first execution: 604 + 0 + 16 = 620
+(run 32881830270).
+
+**Binding items.**
+1. Bridge tier owed (O37): predict **620**.
+2. **G.6 is the final test** (Matthias, 25-Aug): his 5-10 real
+   figures through the toolbox, the north-arrow cosmetic from
+   PV-159's remainder on the list. The review workflow (KeepFigures
+   batch + machine sweep + read-the-images) is the instrument.
+3. Still owed: the instrument round (oracle_sync/ledger_sync exit-0
+   + Contents-vs-CHANGELOG version gate), G.2b, the
+   pull_request-synchronize webhook.

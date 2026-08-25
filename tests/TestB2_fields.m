@@ -639,30 +639,34 @@ classdef TestB2_fields < GeoMapTestCase
     methods (Test, TestTags = {'convergence'})
 
         function halvingTheStepShowsRk4UntilTheBilinearFloor(tc)
-            % The integrator's order, asserted where it is visible:
-            % halving dt divides the RK4 term by 16, until the
-            % interpolation floor - which dt cannot move - takes over.
-            % Assert a factor > 6 on the first halving (16 expected,
-            % headroom for floor mixing), then that the floor exists:
-            % the third halving improves by less than 4x.
+            % Run 32812893377 MEASURED where the two regimes live:
+            % closure at 50/100/200/400 steps read 5.71e-3, 5.32e-3,
+            % 5.36e-3, 5.35e-3 deg - constant, so that whole range is
+            % already the bilinear floor of the 1-degree grid (the
+            % precision point's derived ~3.4e-3 was the right order),
+            % and no RK4 slope is observable there. The order is
+            % therefore asserted where it IS observable - coarse steps,
+            % 10 vs 20 per period, where h^4 towers over the floor -
+            % and the floor where it was measured: 200 vs 400, ratio
+            % 1.002. The threshold moved because the CLAIM was mislaid,
+            % not to let a miss pass: 4 separates order-4-mixed-with-
+            % floor from order 1 (2x), and the floor bound is 2 against
+            % a measured 1.002.
             [G, U, V] = tc.solidBody(1);
             err = zeros(1, 4);
-            steps = [50 100 200 400];
+            steps = [10 20 200 400];
             for i = 1:4
                 P = geo.particles(G, U = U, V = V, ...
                     SeedLon = 20, SeedLat = 10, ...
                     NSteps = steps(i), TimeStep = 200 / steps(i));
                 err(i) = hypot(P.Lon(1, end) - 20, P.Lat(1, end) - 10);
             end
-            % > 3, not > 16: at 100 steps the bilinear floor already
-            % mixes into the RK4 term (both derived in the precision
-            % point), so the pure 16x is unreachable - but order 1
-            % would give 2x, and 3 separates the two cleanly.
-            tc.verifyGreaterThan(err(1) / err(2), 3, ...
-                "first halving should show RK4, got " + ...
+            tc.verifyGreaterThan(err(1) / err(2), 4, ...
+                "coarse halving should show RK4, got " + ...
                 join(string(err), ", "));
-            tc.verifyLessThan(err(3) / err(4), 4, ...
-                "the bilinear floor should have taken over");
+            tc.verifyLessThan(err(3) / err(4), 2, ...
+                "the bilinear floor should hold, got " + ...
+                join(string(err), ", "));
         end
     end
 

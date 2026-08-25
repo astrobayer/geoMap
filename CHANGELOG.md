@@ -9,6 +9,24 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.612 — 2026-08-25
+
+**PV-160 and PV-161 repaired at their one root — `overlayTrack`'s
+ribbon (D-040).** The clipped line was honest; the band was not: a
+boundary exit/re-entry pair lands in one run, a centred normal flips
+across the jump (the bow-tie), and the projected-space offset pushed
+frame-pinned vertices over the frame by the band's own amplitude. Now
+the normals go one-sided at jump ends, the faces that would bridge a
+jump are deleted, and the band's width tapers to ZERO at every vertex
+the clip invented — recognised by the fractional source indices the
+clip already carried — so the ribbon ends exactly ON the frame. Both
+review images are regression criteria now.
+
+Housekeeping found by its own failure: the 2.0.603 and 2.0.610 bumps
+never landed in Contents.m and CITATION.cff (an unchecked replace is
+a silent no-op), and no gate compares the Contents version to the
+CHANGELOG's top entry — recorded for the instrument round.
+
 ## 2.0.610 — 2026-08-25
 
 **`geo.particles` — tracers through the one kernel (G.4b(ii), D-039).**

@@ -567,4 +567,156 @@ classdef TestB2_fields < GeoMapTestCase
         end
     end
 
+    % ==================================================================
+    %  geo.particles  (G.4b(ii), D-039)
+    % ==================================================================
+    methods (Access = private)
+
+        function [G, U, V, omega] = solidBody(~, stepDeg)
+            %SOLIDBODY  O19's field: rotation about the equatorial
+            %   x-axis. U = -omega R sin(lat) cos(lon), V = omega R
+            %   sin(lon); every tracer rides a great circle and returns
+            %   after T = 2 pi / omega. omega is chosen so one period
+            %   is exactly 200 steps of 1 day.
+            R = 6371000;
+            omega = 2 * pi / (200 * 86400);
+            lon = -180:stepDeg:(180 - stepDeg);
+            lat = (-90:stepDeg:90).';
+            U = -omega * R * sind(lat) .* cosd(lon);
+            V =  omega * R * sind(lon) .* ones(size(lat));
+            G = geo.grid(lon, lat, hypot(U, V));
+        end
+    end
+
+    methods (Test, TestTags = {'contract'})
+
+        function particlesRefuseWhatTheyCannotAdvect(tc)
+            [G, U, V] = tc.solidBody(2);
+            tc.verifyError(@() geo.particles(struct('Z', 1), U = U, ...
+                V = V, SeedLon = 0, SeedLat = 0), ...
+                'geo:particles:NotAGrid');
+            tc.verifyError(@() geo.particles(G, V = V, ...
+                SeedLon = 0, SeedLat = 0), ...
+                'geo:particles:MissingComponent');
+            tc.verifyError(@() geo.particles(G, U = U(2:end, :), ...
+                V = V, SeedLon = 0, SeedLat = 0), ...
+                'geo:particles:SizeMismatch');
+            tc.verifyError(@() geo.particles(G, U = U, V = V, ...
+                SeedLon = 200, SeedLat = 95), ...
+                'geo:particles:AllDead');
+        end
+    end
+
+    methods (Test, TestTags = {'precision'})
+
+        function aTracerClosesAfterOneSolidBodyPeriod(tc)
+            % O19. Two derived error terms bound the closure:
+            % (1) RK4, global O(h^4) with h = 2*pi/200 rad of phase per
+            %     step: (2*pi/200)^4 * period-count ~ 1e-6 rad ~ 1e-4
+            %     deg - negligible here.
+            % (2) The bilinear floor: the field is read from a
+            %     1-degree grid, curvature error ~ (1*pi/180)^2 / 8
+            %     ~ 3.8e-5 relative per evaluation, accumulated over
+            %     one period of path ~ 90 deg of arc: ~ 3.4e-3 deg,
+            %     the DOMINANT term.
+            % Tolerance 0.05 deg = 10x the summed estimate: closure at
+            % a twentieth of a grid cell, and any second bilinear or
+            % sign slip lands kilometres away, not inside it.
+            [G, U, V] = tc.solidBody(1);
+            P = geo.particles(G, U = U, V = V, ...
+                SeedLon = [20 -60 110], SeedLat = [10 35 -25], ...
+                NSteps = 200, TimeStep = 1);
+            tc.verifyEqual(P.NumAlive, 3);
+            tc.verifyEqual(P.Lon(:, end), P.Lon(:, 1), 'AbsTol', 0.05);
+            tc.verifyEqual(P.Lat(:, end), P.Lat(:, 1), 'AbsTol', 0.05);
+        end
+    end
+
+    methods (Test, TestTags = {'convergence'})
+
+        function halvingTheStepShowsRk4UntilTheBilinearFloor(tc)
+            % The integrator's order, asserted where it is visible:
+            % halving dt divides the RK4 term by 16, until the
+            % interpolation floor - which dt cannot move - takes over.
+            % Assert a factor > 6 on the first halving (16 expected,
+            % headroom for floor mixing), then that the floor exists:
+            % the third halving improves by less than 4x.
+            [G, U, V] = tc.solidBody(1);
+            err = zeros(1, 4);
+            steps = [50 100 200 400];
+            for i = 1:4
+                P = geo.particles(G, U = U, V = V, ...
+                    SeedLon = 20, SeedLat = 10, ...
+                    NSteps = steps(i), TimeStep = 200 / steps(i));
+                err(i) = hypot(P.Lon(1, end) - 20, P.Lat(1, end) - 10);
+            end
+            tc.verifyGreaterThan(err(1) / err(2), 6, ...
+                "first halving should show RK4, got " + ...
+                join(string(err), ", "));
+            tc.verifyLessThan(err(3) / err(4), 4, ...
+                "the bilinear floor should have taken over");
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic'})
+
+        function reversingTheFieldRetracesTheTrajectory(tc)
+            % Advect forward N steps through (U, V), then advect the
+            % endpoint through (-U, -V): the tracer retraces to its
+            % seed within the same two error terms - RK4 is symmetric
+            % enough for this bound, and a wrap or sign defect is
+            % kilometres, not millidegrees.
+            [G, U, V] = tc.solidBody(1);
+            F = geo.particles(G, U = U, V = V, SeedLon = 40, ...
+                SeedLat = 15, NSteps = 60, TimeStep = 1);
+            B = geo.particles(G, U = -U, V = -V, ...
+                SeedLon = F.Lon(1, end), SeedLat = F.Lat(1, end), ...
+                NSteps = 60, TimeStep = 1);
+            tc.verifyEqual(B.Lon(1, end), 40, 'AbsTol', 0.05);
+            tc.verifyEqual(B.Lat(1, end), 15, 'AbsTol', 0.05);
+        end
+    end
+
+    methods (Test, TestTags = {'vectorisation'})
+
+        function aBatchOfSeedsEqualsTheSeedsOneAtATime(tc)
+            % Bitwise: the batch evaluates the same interpolant at the
+            % same points; only the array shape differs.
+            [G, U, V] = tc.solidBody(2);
+            sl = [20 -60 110 5];
+            sa = [10 35 -25 -50];
+            B = geo.particles(G, U = U, V = V, SeedLon = sl, ...
+                SeedLat = sa, NSteps = 25);
+            for p = 1:4
+                S = geo.particles(G, U = U, V = V, ...
+                    SeedLon = sl(p), SeedLat = sa(p), NSteps = 25);
+                tc.verifyEqual(S.Lon, B.Lon(p, :), "seed " + p);
+                tc.verifyEqual(S.Lat, B.Lat(p, :), "seed " + p);
+            end
+        end
+    end
+
+    methods (Test, TestTags = {'robustness'})
+
+        function deathIsExplicitAndFinal(tc)
+            % A seed advected off a REGIONAL grid dies - NaN from that
+            % step on, never a silent freeze - and a live neighbour is
+            % untouched. Eastward flow on a lon-bounded grid does it.
+            R = 6371000;
+            lon = -30:30;
+            lat = (-20:20).';
+            U = 20 * ones(41, 61);           % m/s eastward everywhere
+            V = zeros(41, 61);
+            G = geo.grid(lon, lat, U);
+            P = geo.particles(G, U = U, V = V, ...
+                SeedLon = [28 0], SeedLat = [0 0], ...
+                NSteps = 40, TimeStep = 10);
+            tc.verifyEqual(P.NumAlive, 1);
+            tc.verifyTrue(any(isnan(P.Lon(1, :))));
+            k = find(isnan(P.Lon(1, :)), 1);
+            tc.verifyTrue(all(isnan(P.Lon(1, k:end))), "final");
+            tc.verifyFalse(any(isnan(P.Lon(2, :))), "neighbour lives");
+        end
+    end
+
 end

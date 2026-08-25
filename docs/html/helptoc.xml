@@ -48,6 +48,7 @@
     <tocitem target="geo_overlayContours.html">geo.overlayContours</tocitem>
     <tocitem target="geo_overlayTrack.html">geo.overlayTrack</tocitem>
     <tocitem target="geo_overlayPoints.html">geo.overlayPoints</tocitem>
+    <tocitem target="geo_overlayVectors.html">geo.overlayVectors</tocitem>
     <tocitem target="geo_series.html">geo.series</tocitem>
   </tocitem>
   <tocitem target="index.html">L4 — fronts, orchestration only

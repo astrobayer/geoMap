@@ -76,6 +76,7 @@
 %     geo.overlayContours  - Contour lines of a field, projected and broken.
 %     geo.overlayTrack     - An along-track series, as a wiggle or a coloured line.
 %     geo.overlayPoints    - Scattered locations, coloured and optionally sized.
+%     geo.overlayVectors   - Arrows for a vector field, honest on every CRS.
 %     geo.series           - One time series: line, gaps, and an uncertainty band.
 %
 %   L4 — fronts, orchestration only

@@ -3715,3 +3715,41 @@ mp4FramePadded exposed the H.264 even-dimension contract — repaired as
 a refusal with the measurement in the message, and the follow-on
 lesson recorded: a help edit ALWAYS pulls a docs cycle behind it, and
 the prediction must contain it.
+
+## R-046 — Stage G.4b(i), 24-Aug-2026, **tier B (sandbox), CI verdict**
+
+**Scope.** D-038 as recorded: `geo.overlayVectors`, arrows through the
+projection itself; particles are G.4b(ii), their own round.
+
+**Findings, each repaired against its run.**
+1. Static round (run 32771635421): five positionals against the
+   element convention's three — U and V became required NAMED
+   components (a pair that cannot be swapped silently), with
+   `MissingComponent` documented at birth; and the test block had
+   landed AFTER the classdef end because rfind took a local helper's
+   `end` for the class's — placement is now asserted, not assumed.
+2. **The element convention, joined instead of skipped** (run
+   32772881289, four of five points errored on one cause):
+   `geo.internal.elementExtent` normalises crs and reads the extent
+   for EVERY element; `geo.project` wants the struct. The count that
+   run reported (607 + 20 filters) was an artefact of the errors —
+   burst points shift discovery and filters — and the original 603/16
+   estimate was right.
+3. **The extent mask wraps before it compares** (run 32774189891, two
+   failures): a 0..350 grid on a −180..180 map belongs on that map;
+   the raw comparison silently masked everything past 180.
+
+**Confirming run.** CI run 32775169692: **587 + 0 + 16 = 603, GREEN
+GATE on all seven**, audit 0. Predicted before the run; +5 reconciles
+as TestD1 +5.
+
+**Binding items.**
+1. Every new element joins `geo.internal.elementExtent` FIRST — three
+   positionals, crs normalised, extent masked with wrap. Two runs of
+   this round are the price of learning that late.
+2. Bridge tier owed (O37): predict **603**.
+3. G.4b(ii) (`geo.particles`): advection through
+   `geo.internal.gridInterpolant` (R-043 item 1), output through
+   `geo.animate`, oracle **O19** = solid-body rotation — a tracer
+   returns after exactly one period, closure error = integrator order;
+   costless, fileless.

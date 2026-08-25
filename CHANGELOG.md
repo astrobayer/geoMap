@@ -9,6 +9,19 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.603 — 2026-08-24
+
+**`geo.overlayVectors` — arrows honest on every CRS (G.4b(i), D-038).**
+Directions go through the projection itself: tip =
+`geo.project(lon + dLon, lat + dLat)` with the tangent-map components,
+so an eastward arrow bends exactly as the parallels do on all sixteen
+CRSes, and no per-projection rotation formula exists to drift from the
+graticule. Magnitude encodes linearly (longest arrow = Scale decimated
+grid steps); NaN draws nothing — the gap convention, never a
+zero-length arrow lying about a measured zero. Particles are G.4b(ii),
+their own round: advection is a different failure profile from arrow
+drawing.
+
 ## 2.0.597 — 2026-08-24
 
 **`geo.animate` — a stack of grids to GIF/AVI/MP4 under ONE colour

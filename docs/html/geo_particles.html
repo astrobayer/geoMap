@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>geo.particles - geoMap</title>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<nav><a href="index.html">geoMap</a></nav>
+<h1>geo.particles</h1>
+<p class="h1line">Tracers advected through a gridded velocity field.</p>
+<h2>Syntax</h2>
+<pre class="syntax">     P = GEO.PARTICLES(G, U = U, V = V, SeedLon = s1, SeedLat = s2)
+     P = GEO.PARTICLES(..., File = &quot;flow.gif&quot;, CRS = &quot;robinson&quot;)
+</pre>
+<h2>Description</h2>
+<p>Integrates tracer positions through the velocity field (U, V) given on G's own nodes, and — when File names a container — renders the trails as an animation. Flow is what a static arrow field only hints at (G.4b(ii)); the vector pair is real and already exists: shAnalysis's gradient ships exactly this.</p>
+<p>VELOCITIES ARE READ THROUGH THE ONE INTERPOLATION AUTHORITY (D-039, the R-043 binding): both components are evaluated by GEO.INTERNAL.GRIDINTERPOLANT at every integration stage, so the flow a tracer feels is bitwise the field GEO.SAMPLE would report at that point — advection cannot grow a second bilinear.</p>
+<p>THE INTEGRATOR IS CLASSIC FIXED-STEP RK4 in lon/lat: dlon/dt = u / (R cos(lat)), dlat/dt = v / R, in degrees via 180/pi. Fourth order, so the step budget is spent on the field's resolution rather than on the clock. A particle whose velocity reads NaN — off a regional grid, or inside a data gap — is DEAD from that step on: its positions are NaN, its trail shows a gap, and nothing freezes silently in place pretending to be data. Longitudes wrap; a particle pushed past a pole is dead too (|lat| &gt; 90 has no honest continuation in this parameterisation, and the display this function feeds cannot draw one).</p>
+<p>DRAWING DELEGATES TO GEO.ANIMATE. With File set, every frame is the background G under the trails-so-far, drawn through geo.animate's FrameFcn hook — one page authority, one encoder, one colour scale, exactly as D-034 divided the labour.</p>
+
+<h2>Inputs</h2>
+<table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>G</code></td><td>(1,1) struct</td><td>A GEO.GRID: the axes U and V live on, and the background every frame draws when File is set.</td></tr></table>
+<h2>Options</h2>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>U</code></td><td></td><td>(M,N) double []     Eastward velocity, m/s, on G's nodes. REQUIRED, by name - a component pair cannot be swapped silently.</td></tr>
+<tr><td><code>V</code></td><td></td><td>(M,N) double []     Northward velocity, m/s. REQUIRED.</td></tr>
+<tr><td><code>SeedLon</code></td><td></td><td>(1,:) double []     Seed longitudes, deg. REQUIRED.</td></tr>
+<tr><td><code>SeedLat</code></td><td></td><td>(1,:) double []     Seed latitudes, deg. REQUIRED.</td></tr>
+<tr><td><code>NSteps</code></td><td></td><td>(1,1) double [200]  Integration steps.</td></tr>
+<tr><td><code>TimeStep</code></td><td></td><td>(1,1) double [1]    Days per step.</td></tr>
+<tr><td><code>Radius</code></td><td></td><td>(1,1) double [6371000]  Sphere radius, m. An option so the test's solid body and a user's planet state their assumption; the default is the mean Earth radius.</td></tr>
+<tr><td><code>File</code></td><td></td><td>(1,1) string [&quot;&quot;]   Animation destination; &quot;&quot; computes trajectories only.</td></tr>
+<tr><td><code>CRS</code></td><td></td><td>(1,1) string [&quot;equirectangular&quot;]  Forwarded to geo.animate when File is set. FrameStride (1,1) double [5]  Every FrameStride-th step becomes a frame. TrailColor (1,3) double [0.1 0.1 0.1] AnimateArgs (1,:) cell {}     Forwarded to GEO.ANIMATE verbatim (Width, Resolution, FrameRate, GeoArgs, ...), not restated here.</td></tr></table>
+<h2>Outputs</h2>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>P</code></td><td></td><td>(1,1) struct Lon    (nSeeds, NSteps+1) double  Trajectories, degrees. Lat    (nSeeds, NSteps+1) double  NaN once a particle dies. TimeDays (1, NSteps+1) double     Elapsed time. NumAlive (1,1) double             Alive at the final step. Animation                          geo.animate's report, or [] when File was &quot;&quot;.</td></tr></table>
+<h2>Accuracy</h2>
+<div class="accuracy"><p>Certified against oracle O19, the solid-body rotation: for U = -Omega R sin(lat) cos(lon), V = Omega R sin(lon) - rotation about the equatorial x-axis - every tracer returns to its start after exactly one period. The closure error has TWO derived contributors: RK4's O(h^4) with h the angular step per integration step, and the bilinear floor of reading a curved field from a 1-degree grid, O(step^2) ~ 4e-5 relative per evaluation. The precision point's tolerance states both; the convergence point halves the time step and asserts the RK4 slope until the floor, then the floor's existence.</p>
+</div>
+<h2>Errors</h2>
+<dl class="errors"><dt><code>geo:particles:NotAGrid</code></dt><dd>G is not a geo.grid Components:</dd>
+<dt><code>geo:particles:MissingComponent</code></dt><dd>U, V, SeedLon or SeedLat was not given; all four are required, by name</dd>
+<dt><code>geo:particles:SizeMismatch</code></dt><dd>U or V is not sized like G's axes, or the seed vectors differ in length</dd>
+<dt><code>geo:particles:AllDead</code></dt><dd>every seed is dead at step 0: outside the grid or on NaN velocity; nothing to advect, and silence would hide that</dd></dl>
+<h2>Example</h2>
+<pre class="example"><span class="cmt">% dq = g.gradient(...); U = dq.east; V = dq.north;   % shAnalysis</span>
+<span class="cmt">% P = geo.particles(G, U = U, V = V, ...</span>
+<span class="cmt">%         SeedLon = -150:30:150, SeedLat = zeros(1, 11), ...</span>
+<span class="cmt">%         File = &quot;flow.gif&quot;, CRS = &quot;robinson&quot;);</span></pre>
+<h2>Limitations</h2>
+<p>Fixed step, no adaptivity: the display budget is frames, not error control. No streamlines (a later element if wanted), no physics beyond advection, no analysis (D-025). Velocities are frozen in time - a monthly field animates as a steady flow; time-varying fields are shAnalysis series territory and arrive one epoch at a time.</p>
+
+<h2>See also</h2>
+<p><a href="geo_overlayVectors.html"><code>geo.overlayVectors</code></a>, <a href="geo_animate.html"><code>geo.animate</code></a>, <a href="geo_sample.html"><code>geo.sample</code></a>, <a href="geo_grid.html"><code>geo.grid</code></a></p>
+<footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
+</body></html>
+<!-- helpsha256: 2891f76465e3e5f6fa8ebca47c39c97cb4f8efb219dce0a253e34415f24a58f0 -->

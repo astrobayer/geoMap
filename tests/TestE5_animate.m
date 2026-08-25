@@ -224,4 +224,24 @@ classdef TestE5_animate < GeoMapTestCase
             tc.verifyEqual(after, before);
         end
     end
+    methods (Test, TestTags = {'contract'})
+
+        function theFrameFcnHookFiresOncePerFrameInOrder(tc)
+            % D-039's overlay hook: called after geo.map, before the
+            % frame renders, with (ax, k) - asserted by recording every
+            % k and by the file still reading back whole.
+            f = tc.scratch("e5_hook.gif");
+            % appdata, not a nested recorder: classdef methods may not
+            % contain nested functions, so the callback appends to a
+            % groot appdata list by pure expression.
+            setappdata(groot, 'e5hookSeen', []);
+            tc.addTeardown(@() rmappdata(groot, 'e5hookSeen'));
+            H = geo.animate(tc.smallStack(3), f, Width = 4, ...
+                Resolution = 50, FrameFcn = @(ax, k) setappdata(groot, ...
+                'e5hookSeen', [getappdata(groot, 'e5hookSeen'), k]));
+            tc.verifyEqual(getappdata(groot, 'e5hookSeen'), [1 2 3]);
+            tc.verifyEqual(numel(imfinfo(char(f))), H.NumFrames);
+        end
+    end
+
 end

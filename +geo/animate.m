@@ -63,6 +63,15 @@ function H = animate(stack, file, options)
 %     Width        (1,1) double [12]   Page width, in Units.
 %     Units        (1,1) string ["centimeters"]
 %     Resolution   (1,1) double [150]  Raster density for the frames.
+%     FrameFcn     function_handle [] Called as FrameFcn(ax, k) after
+%                                      GEO.MAP draws frame k and before
+%                                      the frame is rendered - the
+%                                      overlay hook that lets
+%                                      GEO.PARTICLES draw trails
+%                                      without growing an encoder of
+%                                      its own (D-039). Errors inside
+%                                      the callback are the caller's,
+%                                      raised undisguised.
 %     GeoArgs      (1,:) cell {}       Name-value pairs forwarded to
 %                                      GEO.MAP verbatim. geoMap's
 %                                      options are deliberately NOT
@@ -130,6 +139,7 @@ arguments
     options.Units (1, 1) string = "centimeters"
     options.Resolution (1, 1) double {mustBePositive} = 150
     options.GeoArgs (1, :) cell = {}
+    options.FrameFcn = []
 end
 
 T = numel(stack);
@@ -219,6 +229,9 @@ for k = 1:T
     end
     args = [{'Parent', ax, 'Basemap', bm}, titleArg, ga];
     geo.map(grids{k}, options.CRS, args{:});
+    if ~isempty(options.FrameFcn)
+        options.FrameFcn(ax, k);
+    end
     geo.internal.figurePage(fig, struct('Width', options.Width, ...
         'Height', [], 'Units', options.Units, 'BackgroundColor', []));
     RGB = print(fig, '-RGBImage', sprintf('-r%d', options.Resolution));

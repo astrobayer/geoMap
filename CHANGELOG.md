@@ -9,6 +9,22 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.610 — 2026-08-25
+
+**`geo.particles` — tracers through the one kernel (G.4b(ii), D-039).**
+Fixed-step RK4 in lon/lat with velocities read through
+`geo.internal.gridInterpolant` at every stage (the R-043 binding), so
+the flow a tracer feels is bitwise the field `geo.sample` reports.
+Death is explicit: NaN velocity — off a regional grid, in a gap, past
+a pole — kills the particle from that step on, a gap in the trail,
+never a silent freeze. Drawing delegates to `geo.animate`, which gains
+the `FrameFcn(ax, k)` overlay hook instead of particles growing an
+encoder. Certified against O19, the solid-body rotation about an
+equatorial axis: closure after one period within two DERIVED error
+terms (RK4's h^4 and the bilinear floor of the velocity grid), the
+convergence point asserting the RK4 slope until the floor takes over,
+and time-reversal retracing to the seed.
+
 ## 2.0.603 — 2026-08-24
 
 **`geo.overlayVectors` — arrows honest on every CRS (G.4b(i), D-038).**

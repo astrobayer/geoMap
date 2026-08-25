@@ -580,8 +580,12 @@ classdef TestB2_fields < GeoMapTestCase
             %   is exactly 200 steps of 1 day.
             R = 6371000;
             omega = 2 * pi / (200 * 86400);
-            lon = -180:stepDeg:(180 - stepDeg);
-            lat = (-90:stepDeg:90).';
+            % Cell-centre style on BOTH axes: geo.grid MEASURES the
+            % registration and refuses a lon that looks cell-centred
+            % beside a lat that includes both poles (run 32812170280,
+            % RegistrationAmbiguous - the constructor doing its job).
+            lon = (-180 + stepDeg/2):stepDeg:(180 - stepDeg/2);
+            lat = ((-90 + stepDeg/2):stepDeg:(90 - stepDeg/2)).';
             U = -omega * R * sind(lat) .* cosd(lon);
             V =  omega * R * sind(lon) .* ones(size(lat));
             G = geo.grid(lon, lat, hypot(U, V));
@@ -650,7 +654,11 @@ classdef TestB2_fields < GeoMapTestCase
                     NSteps = steps(i), TimeStep = 200 / steps(i));
                 err(i) = hypot(P.Lon(1, end) - 20, P.Lat(1, end) - 10);
             end
-            tc.verifyGreaterThan(err(1) / err(2), 6, ...
+            % > 3, not > 16: at 100 steps the bilinear floor already
+            % mixes into the RK4 term (both derived in the precision
+            % point), so the pure 16x is unreachable - but order 1
+            % would give 2x, and 3 separates the two cleanly.
+            tc.verifyGreaterThan(err(1) / err(2), 3, ...
                 "first halving should show RK4, got " + ...
                 join(string(err), ", "));
             tc.verifyLessThan(err(3) / err(4), 4, ...
@@ -705,12 +713,19 @@ classdef TestB2_fields < GeoMapTestCase
             R = 6371000;
             lon = -30:30;
             lat = (-20:20).';
-            U = 20 * ones(41, 61);           % m/s eastward everywhere
+            % 2 m/s at 1-day steps is 1.55 deg per step: seed 28
+            % walks off the 30-deg edge within a few steps, seed 0
+            % ends near 23 deg, alive. The first spelling used 10-day
+            % steps at 20 m/s - 155 deg per step - and the RK4
+            % midpoint left the window immediately, killing BOTH seeds
+            % at step 1 (run 32812170280): the AllDead refusal doing
+            % its job on a bad test, not a bad function.
+            U = 2 * ones(41, 61);            % m/s eastward everywhere
             V = zeros(41, 61);
             G = geo.grid(lon, lat, U);
             P = geo.particles(G, U = U, V = V, ...
                 SeedLon = [28 0], SeedLat = [0 0], ...
-                NSteps = 40, TimeStep = 10);
+                NSteps = 15, TimeStep = 1);
             tc.verifyEqual(P.NumAlive, 1);
             tc.verifyTrue(any(isnan(P.Lon(1, :))));
             k = find(isnan(P.Lon(1, :)), 1);

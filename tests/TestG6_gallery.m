@@ -1,11 +1,18 @@
 classdef TestG6_gallery < GeoMapTestCase
     %TESTG6_GALLERY  The rot guard for the acceptance gallery.
-    %   Gallery scripts age silently: the API moves on and nobody
-    %   renders. Two cheap representatives run here and assert only
-    %   that FILES APPEAR AND ARE NON-TRIVIAL - no pixel compare
-    %   (software OpenGL makes those brittle), just "the gallery
-    %   still runs" as a gate. Structural criteria per figure arrive
-    %   after the bridge-day verdicts, the PV pattern.
+    %
+    %   DESCRIPTION
+    %     Gallery scripts age silently: the API moves on and nobody
+    %     renders. Two cheap representatives run here and assert only
+    %     that FILES APPEAR AND ARE NON-TRIVIAL - no pixel compare
+    %     (software OpenGL makes those brittle), just "the gallery
+    %     still runs" as a gate. Structural criteria per figure
+    %     arrive after the bridge-day verdicts, the PV pattern.
+    %
+    %   See also G6_ALL, G6_SINAI, G6_SWARM.
+    %
+    %   -----------------------------------------------------------------
+    %   geoMap v2.0 | 25-Aug-2026 | Claude Fable 5 (Anthropic)
 
     methods (TestClassSetup)
         function galleryOnPath(tc)

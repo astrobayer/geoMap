@@ -3883,3 +3883,35 @@ was burst distortion, the R-046 pattern, twice more.
 3. Next per the confirmed order: PV-159 (inset placement + north
    arrow), then PV-158 (fill fringing at the cut), PV-162 (strip
    tile aspect), then G.5.
+
+## R-050 — Stage G, PV-159, 25-Aug-2026, **tier B (sandbox), CI verdict**
+
+**Scope.** D-041 as recorded: the inset's anchor.
+
+**Diagnosis.** The root was the ANCHOR, not the arithmetic: pinned in
+figure points, the inset was the one far-corner decoration that did
+not rescale when `print` rendered at page geometry — no resize event
+fires there — so on the D-036 export route it overflowed exactly as
+the E1 review image shows, and only there (on screen it sat
+correctly). The north arrow draws in data coordinates and rescales
+already; its grazing of the ellipse edge is cosmetic placement, left
+on the PV row for the G.6 survey. Colorbar and scalebar share the
+points anchor but sit origin-near, inside every render seen; if a
+review image ever shows them drifting, that is their own PV.
+
+**Repair.** The placement arithmetic STAYS in points — box, margins,
+collision solver, layout registry — and only the final anchor
+converts to normalized, exact because `figurePage` preserves the
+aspect. One regression point: anchor units, unit-square containment,
+and the normalized rect times the figure point size recovering the
+SQUARE the points arithmetic built.
+
+**Confirming run.** CI run 32850460841: **597 + 0 + 16 = 613, GREEN
+GATE on all seven**, audit 0 — on the FIRST suite execution: the
+pre-push signature reads (basemap makes its own figure; inset takes
+axes and crs) cost seconds and saved two repair cycles.
+
+**Binding items.**
+1. Bridge tier owed (O37): predict **613**.
+2. Next per the confirmed order: PV-158 (fill fringing at the branch
+   cut), PV-162 (strip tile aspect), then G.5.

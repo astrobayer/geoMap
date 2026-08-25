@@ -9,6 +9,19 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.613 — 2026-08-25
+
+**PV-159 repaired: the inset's anchor is normalized (D-041).** The
+root was the anchor, not the arithmetic: pinned in figure points, the
+inset was the one far-corner decoration that did NOT rescale when
+`print` rendered at page geometry — no resize event fires there — so
+on the export route it overflowed exactly as the review image shows,
+and only there. The placement arithmetic stays in points (box,
+margins, collision solver, registry); only the final anchor converts,
+which is exact because `figurePage` preserves the aspect. The north
+arrow draws in data coordinates and already rescales; its cosmetic
+grazing of the ellipse edge is noted on the PV row.
+
 ## 2.0.612 — 2026-08-25
 
 **PV-160 and PV-161 repaired at their one root — `overlayTrack`'s

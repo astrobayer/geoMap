@@ -9,6 +9,19 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.617 — 2026-08-25
+
+**G.5: the Scientific Colour Maps and the GMT palette verbs
+(D-045).** vik, roma and broc (Crameri, MIT) ship as vendored tables
+with their provenance and citation in the file header, loaded by a
+sibling of the CVD loader and reachable as plain colormap names. Two
+new verbs speak GMT: `colormaps("read", path)` parses a `.cpt` into
+its verbatim slice table plus a drawable colormap, and `("write", S,
+path)` re-emits the slices so file integers survive bitwise. O20
+confirmed against a published fixture (cmocean thermal.cpt, Thyng
+2016, vendored unmodified): control rows read back verbatim, and the
+round trip re-reads bitwise. figure_review/ joins .gitignore.
+
 ## 2.0.616 — 2026-08-25
 
 **PV-163 repaired: the parallel export carries the main process's

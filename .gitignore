@@ -37,3 +37,6 @@ test-results/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# D-037 review sets are run products, never sources
+figure_review/

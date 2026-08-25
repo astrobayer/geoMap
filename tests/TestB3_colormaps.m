@@ -317,4 +317,73 @@ classdef TestB3_colormaps < GeoMapTestCase
                 "truecolor with Shade / without [PREDICTED]");
         end
     end
+    % ==================================================================
+    %  G.5: Crameri names and the GMT cpt verbs (D-045, O20)
+    % ==================================================================
+    methods (Test, TestTags = {'contract'})
+
+        function theNewNamesAndVerbsRefuseWhatTheyMust(tc)
+            tc.verifyError(@() geo.internal.crameriColormap("magma"), ...
+                'geo:colormaps:UnknownCrameriName');
+            tc.verifyError(@() geo.colormaps("read", ...
+                "no_such_file.cpt"), 'geo:colormaps:FileNotFound');
+            tc.verifyError(@() geo.colormaps("write", ...
+                struct('Slices', zeros(2, 3)), tempname + ".cpt"), ...
+                'geo:colormaps:NotACptStruct');
+        end
+
+        function theCrameriTrioLoadsAtShippedResolution(tc)
+            for nm = ["vik" "roma" "broc"]
+                M = geo.colormaps("get", nm);
+                tc.verifySize(M, [256 3]);
+                tc.verifyTrue(all(M(:) >= 0 & M(:) <= 1), nm);
+            end
+        end
+    end
+
+    methods (Test, TestTags = {'reference'})
+
+        function o20CptControlValuesReadBack(tc)
+            % O20: a PUBLISHED GMT .cpt (cmocean thermal, Thyng 2016,
+            % vendored unmodified in tests/fixtures). Control rows
+            % quoted from the file itself:
+            %   first: 1 4 35 51 2 4 35 51
+            %   last : 256 232 250 91 257 232 250 91
+            % geoMapRoot() is the path idiom TestC1 uses; tc.fixture
+            % does not exist (read, not guessed).
+            S = geo.colormaps("read", fullfile(geoMapRoot(), ...
+                "tests", "fixtures", "o20_thermal.cpt"));
+            tc.verifyEqual(S.Slices(1, :), [1 4 35 51 2 4 35 51]);
+            tc.verifyEqual(S.Slices(end, :), ...
+                [256 232 250 91 257 232 250 91]);
+            tc.verifySize(S.Colormap, [size(S.Slices, 1) + 1, 3]);
+            tc.verifyEqual(S.ZLim, [1 257]);
+        end
+
+        function o20RoundTripReEmitsTheSlicesUnchanged(tc)
+            % The claim as registered: parsed and re-emitted
+            % UNCHANGED - values, bitwise; comment lines are not data.
+            S = geo.colormaps("read", fullfile(geoMapRoot(), ...
+                "tests", "fixtures", "o20_thermal.cpt"));
+            f = tempname + ".cpt";
+            tc.addTeardown(@() delete(f));
+            geo.colormaps("write", S, f);
+            S2 = geo.colormaps("read", f);
+            tc.verifyEqual(S2.Slices, S.Slices);
+        end
+    end
+
+    methods (Test, TestTags = {'robustness'})
+
+        function aMalformedCptIsRefusedByLineNumber(tc)
+            f = tempname + ".cpt";
+            fid = fopen(f, 'w');
+            fprintf(fid, '# header\n1 2 3\n');
+            fclose(fid);
+            tc.addTeardown(@() delete(f));
+            tc.verifyError(@() geo.colormaps("read", f), ...
+                'geo:colormaps:MalformedCpt');
+        end
+    end
+
 end

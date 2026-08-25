@@ -265,6 +265,15 @@ classdef TestIntegration < GeoMapTestCase
             d = string(tempname());
             mkdir(d);
             tc.addTeardown(@() rmdir(d, 's'));
+            % D-044 / PV-163: FORCE the main default to an aspect no
+            % worker shares, so the context-export is exercised on CI
+            % too - headless main equals headless worker there, and
+            % without this the defect this test caught on the bridge
+            % (0.145% Height difference, deterministic) is invisible.
+            oldDp = get(groot, 'DefaultFigurePosition');
+            tc.addTeardown(@() set(groot, ...
+                'DefaultFigurePosition', oldDp));
+            set(groot, 'DefaultFigurePosition', [80 80 900 500]);
             builders = {@() figure('Visible', 'off', 'Color', [1 0 0]), ...
                         @() figure('Visible', 'off', 'Color', [0 0 1])};
             files = fullfile(d, ["a.png" "b.png"]);

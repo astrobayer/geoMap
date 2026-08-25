@@ -9,6 +9,20 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.616 — 2026-08-25
+
+**PV-163 repaired: the parallel export carries the main process's
+figure context into the workers (D-044).** Each worker derived the
+page height from its own headless default figure proportion, so
+serial and parallel exports disagreed by 0.145% — deterministically,
+and only where a desktop session makes the two worlds differ: the
+bridge tier's textbook catch, structurally invisible to CI. The
+main DefaultFigurePosition now travels into each worker (set before
+the builder, restored by cleanup), so a worker-born figure inherits
+the same proportion it would have had serially — for builders with
+and without their own Position. The test forces distinct defaults so
+it bites on CI as well.
+
 ## 2.0.615 — 2026-08-25
 
 **PV-162 repaired: a degenerate automatic box is widened, not obeyed

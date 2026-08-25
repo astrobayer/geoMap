@@ -110,6 +110,25 @@ end
 % toolbox's one padding rule instead of writing a second one here.
 lonLim = dataLim(lon, 'longitude');
 latLim = dataLim(lat, 'latitude');
+% D-043 / PV-162: A DEGENERATE AUTOMATIC BOX IS WIDENED, NOT OBEYED.
+% A constant-latitude track (or a collinear point cloud) hands this
+% box a ~zero span on one side, and `axis equal` then collapses the
+% map to a sliver - correct geometry, unreadable picture. The shorter
+% side is raised to at least an EIGHTH of the longer, symmetric about
+% its own midpoint, before the one padding rule runs. An eighth is a
+% legibility floor, stated rather than measured, like the half-degree
+% the single-point case above uses. Explicit limits stay literal:
+% they never reach this branch.
+minFrac = 1 / 8;
+dLon = diff(lonLim);
+dLat = diff(latLim);
+if dLat < minFrac * dLon
+    grow = (minFrac * dLon - dLat) / 2;
+    latLim = latLim + [-grow grow];
+elseif dLon < minFrac * dLat
+    grow = (minFrac * dLat - dLon) / 2;
+    lonLim = lonLim + [-grow grow];
+end
 corners = [lonLim(1) latLim(1); lonLim(2) latLim(2)];
 R = geo.region(corners, Padding = fieldOr(own, 'Pad', 0.05));
 end

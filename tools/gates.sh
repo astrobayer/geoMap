@@ -26,6 +26,7 @@ run "3/6 ledger sync"             python3 tools/ledger_sync.py .
 # documents drift hardest in the sessions where MATLAB is unreachable -
 # which are exactly the sessions that never reach the MATLAB gate.
 run "4/6 oracle register"         python3 tools/oracle_sync.py .
+run "4b/6 version chain"          python3 tools/version_sync.py .
 run "5/6 mirror"                  bash -c "cd mirror && python3 -m geomap_mirror.gdal_oracle && python3 -m geomap_mirror.references && python3 check_reference_sync.py && python3 check_acceptance.py"
 
 echo; echo "=== 6/6 MATLAB suite ==="

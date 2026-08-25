@@ -252,6 +252,15 @@ else
     dir = [0 -1];
 end
 rect = geo.internal.avoidRectCollisions(rect, obstacles, dir, Bounds = box);
-set(H.Axes, 'Units', 'points', 'Position', rect);
+% THE ANCHOR IS NORMALIZED; THE ARITHMETIC STAYS IN POINTS (D-041,
+% PV-159). Pinned in points, the inset was the one far-corner
+% decoration that did NOT rescale when print rendered at page
+% geometry - no resize event fires there - and it overflowed exactly
+% as the review image shows. figurePage preserves the aspect, so the
+% normalized anchor is exact at every render size.
+figH = ancestor(axH, 'figure');
+figPts = hgconvertunits(figH, [0 0 1 1], 'normalized', 'points', figH);
+set(H.Axes, 'Units', 'normalized', ...
+    'Position', rect ./ figPts([3 4 3 4]));
 geo.internal.layout("setRect", axH, "inset", rect);
 end

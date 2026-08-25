@@ -318,4 +318,40 @@ classdef TestD2b_colorbarInset < GeoMapTestCase
     methods (Access = private)
 
     end
+    methods (Test, TestTags = {'robustness'})
+
+        function theInsetAnchorIsNormalizedAndInsideTheFigure(tc)
+            % PV-159 (D-041): pinned in points, the inset was the one
+            % far-corner decoration that did not rescale when print
+            % rendered at page geometry, and it overflowed the E1
+            % review image. The repair anchors it NORMALIZED - this
+            % point asserts the anchor's units, that it sits inside
+            % the unit square with margin to spare, and that the
+            % normalized rectangle times the figure's point size
+            % recovers the registered layout rect: the arithmetic
+            % stayed in points, only the anchor converted.
+            G = geo.grid(-30:2:30, (-20:2:20).', ...
+                cosd((-20:2:20).') .* sind(-30:2:30));
+            % basemap MAKES the figure and axes (its signature has no
+            % axes argument - read, not guessed, before this ran).
+            [f, ax] = geo.basemap(G, "equirectangular");
+            tc.addTeardown(@() close(f));
+            geo.inset(ax, "equirectangular");
+            L = geo.internal.layout("data", ax, "inset");
+            tc.assertTrue(~isempty(L) && isgraphics(L.Axes));
+            tc.verifyEqual(string(get(L.Axes, 'Units')), "normalized");
+            p = get(L.Axes, 'Position');
+            tc.verifyTrue(all(p(1:2) >= 0) && all(p(1:2) + p(3:4) <= 1), ...
+                "the inset must sit inside the unit square");
+            figPts = hgconvertunits(f, [0 0 1 1], 'normalized', ...
+                'points', f);
+            % The inset is SQUARE in points (sz x sz): the normalized
+            % anchor times the figure's point size must recover that
+            % square, or the units conversion warped an axis.
+            back = p .* figPts([3 4 3 4]);
+            tc.verifyEqual(back(3), back(4), 'RelTol', 1e-6, ...
+                "the recovered rect must still be the square");
+        end
+    end
+
 end

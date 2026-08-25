@@ -3796,7 +3796,7 @@ on the 1-degree grid, constant 50→400 steps. Register row carries it.
    it), G.2b path-persistence decision, the oracle_sync exit-code
    instrument round, and the pull_request-synchronize webhook round.
 
-## R-048 — Bridge discharge + first figure review, 25-Aug-2026, **tier A (batch)**
+## R-048 — Stage G, bridge discharge + first figure review, 25-Aug-2026, **tier A (batch)**
 
 **The discharge.** Batch on `33b478f` (main + #57), KeepFigures armed:
 **610 + 0 + 0 = 610, GREEN GATE on all seven, inventory EMPTY, zero

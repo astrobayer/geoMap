@@ -104,13 +104,20 @@ classdef GeoMapTestCase < matlab.unittest.TestCase
 
     methods (Static)
         function dir = armFigureCapture(dir)
-            %ARMFIGURECAPTURE  Install/clear the run-wide DeleteFcn (D-037).
+            %ARMFIGURECAPTURE  Install/clear the run-wide capture (D-037).
             %   Called with a folder to arm, with "" to disarm, with no
-            %   argument to query. A DEFAULT DeleteFcn catches every
-            %   figure at the moment it closes - addTeardown closers and
-            %   geo.animate's per-frame closers included - which is why
-            %   this is a hook and not a teardown snapshot: most drawing
-            %   tests close their own figures long before teardown.
+            %   argument to query. The hook is the DEFAULT
+            %   CLOSEREQUESTFCN, not the DeleteFcn the first spelling
+            %   used: MEASURED on 25-Aug, a figure inside its DeleteFcn
+            %   no longer renders - exportgraphics throws
+            %   FigureMayHaveBeenClosed and print returns a 1x1 - which
+            %   is why the first armed run captured an empty set with
+            %   every failure swallowed by design. CloseRequestFcn runs
+            %   BEFORE destruction on a fully live figure (measured:
+            %   full-size export, clean close), and the hook then owns
+            %   the closing. LIMIT, stated rather than hidden: a figure
+            %   destroyed by delete(fig) bypasses CloseRequestFcn and
+            %   is absent from the review set.
             persistent armed
             if isempty(armed), armed = ""; end
             if nargin == 0
@@ -120,11 +127,11 @@ classdef GeoMapTestCase < matlab.unittest.TestCase
             armed = string(dir);
             if strlength(armed) > 0
                 if ~isfolder(armed), mkdir(armed); end
-                set(groot, 'DefaultFigureDeleteFcn', ...
+                set(groot, 'DefaultFigureCloseRequestFcn', ...
                     @(f, ~) GeoMapTestCase.captureClosingFigure(f));
             else
-                set(groot, 'DefaultFigureDeleteFcn', ...
-                    get(groot, 'FactoryFigureDeleteFcn'));
+                set(groot, 'DefaultFigureCloseRequestFcn', ...
+                    get(groot, 'FactoryFigureCloseRequestFcn'));
             end
         end
 
@@ -137,25 +144,31 @@ classdef GeoMapTestCase < matlab.unittest.TestCase
         end
 
         function captureClosingFigure(f)
-            %CAPTURECLOSINGFIGURE  Export a figure as it dies (D-037).
-            %   Inside a DeleteFcn the handle is still valid and still
-            %   renders. Failures are swallowed DELIBERATELY: a review
-            %   instrument must never turn a passing suite red - a graph
-            %   that cannot export is simply absent from the review set,
-            %   and the suite's own gates keep judging behaviour.
+            %CAPTURECLOSINGFIGURE  Export a figure as it closes (D-037).
+            %   Runs as the CloseRequestFcn, so the figure is fully
+            %   live (the DeleteFcn spelling was refuted by
+            %   measurement - see armFigureCapture). The EXPORT is
+            %   swallowed deliberately: a review instrument must never
+            %   turn a passing suite red. The DELETE is not inside the
+            %   swallower, because closing is this hook's obligation
+            %   the moment it replaces closereq - a capture failure
+            %   must never leave an unclosable figure behind.
             try
                 d = GeoMapTestCase.armFigureCapture();
-                if strlength(d) == 0 || ~isgraphics(f)
-                    return
+                if strlength(d) > 0 && isgraphics(f)
+                    base = GeoMapTestCase.figureCaptureTest();
+                    k = 1;
+                    while isfile(fullfile(d, base + "__f" + k + ".png"))
+                        k = k + 1;
+                    end
+                    exportgraphics(f, ...
+                        fullfile(d, base + "__f" + k + ".png"), ...
+                        'Resolution', 100);
                 end
-                base = GeoMapTestCase.figureCaptureTest();
-                k = 1;
-                while isfile(fullfile(d, base + "__f" + k + ".png"))
-                    k = k + 1;
-                end
-                exportgraphics(f, fullfile(d, base + "__f" + k + ".png"), ...
-                    'Resolution', 100);
             catch
+            end
+            if isgraphics(f)
+                delete(f);
             end
         end
     end

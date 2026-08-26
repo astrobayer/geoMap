@@ -4114,3 +4114,29 @@ second clipped Basemap layer; a Vectors row in map.
    after merges), fig 3's fate, and one gallery figure with a real
    shAnalysis payload.
 3. The wishlist above feeds the Stage-H triage after the verdicts.
+
+## R-057 — The instrument round, 25-Aug-2026, **tier B (sandbox), CI verdict**
+
+**Scope.** D-048, honestly shrunk by reading before hardening.
+
+**Confirming run.** 32928420472, green: 622 = 606 + 0 + 16; the new
+version_sync gate ran in both gates.sh (4b/6) and ci.yml, self-test
+first, zero disagreements.
+
+**What dissolved, recorded per the reversal rule.** oracle_sync and
+ledger_sync ALREADY return 1 on findings (oracle with a self-test).
+The "exit-0 debt" was a misdiagnosis: the chains that ran past
+findings were my own grep patterns in && chains - grep FINDS the
+finding line, exits 0, the chain continues. Calling hygiene, not
+instruments, was the hole; corrected in-session.
+
+**What shipped.** tools/version_sync.py: Contents.m, CITATION.cff
+and the CHANGELOG top entry must agree - the seam where 2.0.603 and
+2.0.610 were silently lost (R-049). Fault injection plants a
+walked-ahead CHANGELOG in a scratch copy and demands fire (exit 2 on
+a silent gate) before the tree is judged.
+
+**Binding items.**
+1. Merge order: #66 first, then this (#67 shows only the delta).
+2. My own chains: never gate on grep of a finding line; gate on the
+   tool's exit code, which is already honest.

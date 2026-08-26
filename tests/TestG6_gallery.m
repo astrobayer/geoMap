@@ -14,6 +14,13 @@ classdef TestG6_gallery < GeoMapTestCase
     %   -----------------------------------------------------------------
     %   geoMap v2.0 | 25-Aug-2026 | Claude Fable 5 (Anthropic)
 
+    properties (Constant)
+        % A scenario suite: it renders gallery scripts, which are not
+        % catalogue functions - declared empty so the coverage gate
+        % can measure that claim instead of failing to find one.
+        CoveredFunctions = strings(1, 0)
+    end
+
     methods (TestClassSetup)
         function galleryOnPath(tc)
             p = fullfile(geoMapRoot(), "gallery");

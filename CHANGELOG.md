@@ -9,6 +9,15 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.618 — 2026-08-25
+
+**The G.6 gallery grows four families and a rot guard (D-047).**
+Vectors over a front, the particles-into-GIF animation, the
+Hovmoeller with its honest non-geo-axis question, and the
+basin-outline/basin-mean pair. TestG6_gallery renders two cheap
+representatives in CI and asserts the files appear and are
+non-trivial — the gallery can no longer rot silently.
+
 ## 2.0.617 — 2026-08-25
 
 **G.5: the Scientific Colour Maps and the GMT palette verbs

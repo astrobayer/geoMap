@@ -4079,3 +4079,38 @@ committed. Suite green on its first execution: 604 + 0 + 16 = 620
 3. Still owed: the instrument round (oracle_sync/ledger_sync exit-0
    + Contents-vs-CHANGELOG version gate), G.2b, the
    pull_request-synchronize webhook.
+
+## R-056 — Stage G.6 build, 25-Aug-2026, **tier B (sandbox), CI verdict**
+
+**Scope.** D-046 + D-047: the acceptance gallery, fourteen depiction
+families (STM-deck four, Swarm, Hawaii/ex02, splines/ex29,
+wiggles/ex09, insets/ex44, clipping/ex17, Tasman/ex27, Greenland
+five-panel, Sinai series, vectors, animate, Hovmoeller, basin), the
+g6_all runner, and the rot guard TestG6_gallery (+2 points).
+
+**Confirming run.** 32928418716, green: 606 + 0 + 16 = 622, exactly
+as predicted; GREEN GATE all seven; audit clean.
+
+**Findings from the build (each cured by reading, then asserted).**
+panel takes a struct ARRAY; panel's Colorbar speaks last/each/none;
+the spec carries per-tile Options, CRS and SharedCLim; series reads
+NUMERIC Time (its help line 93 - two rounds spent not reading it,
+via geo:series:NoTime then a datetime detour); a scenario suite
+declares CoveredFunctions EMPTY (TestIntegration's idiom) or the
+coverage gate rightly cannot measure it. Bridge-side (pre-MCP-loss):
+figs 1, 2, 4a, 4b rendered on the machine; fig 3's 288-tile run was
+cut by the MCP timeout and its status is unknown.
+
+**The wishlist (the round's second product).** Panel row/col span;
+between-row and embedded colourbar placement; track labels; wiggle
+amplitude legend; land-polygon fill; a political-borders element; a
+second clipped Basemap layer; a Vectors row in map.
+
+**Binding items.**
+1. G.6 is ◐ NOT ☑: built and CI-green, but the ACCEPTANCE is the
+   bridge day - g6_all() on the machine, every PNG read against its
+   reference - and it has not happened. MCP is down (tool absent).
+2. Bridge day also owes: the consolidated suite debt (predict 622
+   after merges), fig 3's fate, and one gallery figure with a real
+   shAnalysis payload.
+3. The wishlist above feeds the Stage-H triage after the verdicts.

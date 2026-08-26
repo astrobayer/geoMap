@@ -94,6 +94,8 @@ jobs:
         # MATLAB is not reachable, which are exactly the sessions that
         # never reach the MATLAB job.
         run: python3 tools/ledger_sync.py .
+      - name: Version chain (Contents, CITATION, CHANGELOG agree)
+        run: python3 tools/version_sync.py .
 
   # ------------------------------------------------------------------
   # The mirror, and the frozen numerical criteria.

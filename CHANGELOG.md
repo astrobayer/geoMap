@@ -9,6 +9,16 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.619 — 2026-08-25
+
+**The version-chain gate (D-048).** tools/version_sync.py compares
+Contents.m, CITATION.cff and the CHANGELOG's top entry — the exact
+seam where 2.0.603 and 2.0.610 were silently lost — with fault
+injection proving the gate fires before it is trusted; wired into
+gates.sh and CI. The planned exit-code hardening of the two sync
+gates dissolved on reading: they were already hard, and the
+misdiagnosis is recorded in D-048.
+
 ## 2.0.618 — 2026-08-25
 
 **The G.6 gallery grows four families and a rot guard (D-047).**

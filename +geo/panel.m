@@ -92,9 +92,16 @@ function H = panel(spec, options)
 %     rigorous.
 %
 %   ERRORS
-%     geo:panel:NoTiles      - an empty spec
-%     geo:panel:UnknownType  - a Type that is not one of the four
-%     geo:panel:LayoutTooSmall - a Layout with fewer cells than tiles
+%     Specification:
+%       geo:panel:NoTiles      - an empty spec
+%       geo:panel:UnknownType  - a Type that is not one of the four
+%       geo:panel:LayoutTooSmall - a Layout with fewer cells than tiles
+%     Colour scale:
+%       geo:panel:SharedBarNeedsOneScale - Colorbar = "shared" was asked
+%                                for while the map tiles carry different
+%                                colour limits. One bar cannot honestly
+%                                label two scales: set SharedCLim, or
+%                                use "each" so every tile states its own.
 %
 %   EXAMPLE
 %     spec = struct('Type', {"map","map","series"}, ...
@@ -176,9 +183,9 @@ if strlength(options.Title) > 0
     tl.Title.FontName = char(options.FontName);
 end
 if options.EqualHeights && any(isMap) && any(~isMap)
-    matchHeights(axList, isMap);
+    geo.internal.matchTileHeights(axList, isMap);
     geo.internal.layout("register", axList(find(~isMap, 1)), "panelheights", ...
-        @(~) matchHeights(axList, isMap));
+        @(~) geo.internal.matchTileHeights(axList, isMap));
 end
 
 % PV-164, panel half. Tiles are separate axes, so GEO.GRATICULE cannot
@@ -302,7 +309,7 @@ function out = fillTile(s, axH, cLim, bar, options)
 %FILLTILE  Hand the tile to the front that owns it, and nothing more.
 nv = tileOptions(s);
 nv = [nv, {'Parent'}, {axH}, {'FontName'}, {char(options.FontName)}, ...
-      {'FontSize'}, {tileFontSize(axH, options.FontSize)}];
+      {'FontSize'}, {geo.internal.tileTextScale(axH, options.FontSize)}];
 t = typeOf(s);
 if t == "series"
     out = geo.timeseries(s.Data, nv{:});
@@ -339,11 +346,10 @@ first = find(isMap, 1);
 if isempty(first) || ~isgraphics(axList(first))
     return
 end
-lims = zeros(0, 2);
-for k = 1:numel(axList)
-    if isMap(k) && isgraphics(axList(k))
-        lims(end + 1, :) = clim(axList(k)); %#ok<AGROW>
-    end
+live = find(isMap(:).' & isgraphics(axList(:)).');
+lims = zeros(numel(live), 2);
+for k = 1:numel(live)
+    lims(k, :) = clim(axList(live(k)));
 end
 if size(lims, 1) > 1 && any(any(abs(lims - lims(1, :)) > 0))
     error('geo:panel:SharedBarNeedsOneScale', ...
@@ -359,7 +365,7 @@ end
 % GMT frame. Those are not decoration; the subticks are how a reader
 % interpolates between labels. So the toolbox's bar is drawn and then
 % MOVED, and the layout is shortened by exactly the strip it occupies.
-fs = tileFontSize(axList(first), options.FontSize);
+fs = geo.internal.tileTextScale(axList(first), options.FontSize);
 strip = 0.16;                       % of figure height, bar plus label
 tl.OuterPosition = [0, strip, 1, 1 - strip];
 H = geo.colorbar(axList(first), Label = options.ColorbarLabel, ...
@@ -372,30 +378,6 @@ set(cb, 'Units', 'normalized', ...
     'Position', [0.08, 0.055, 0.84, 0.030]);
 end
 
-function fs = tileFontSize(axH, wanted)
-%TILEFONTSIZE  One derived size for everything a tile draws.
-%   PV-164. Dropping the size instead of deriving it let each front
-%   fall back to its OWN default, and geo.title's is larger - the tile
-%   captions then collided while the labels underneath were correctly
-%   small. A tile has one text scale, so it is computed once here, by
-%   the same rule geo.graticule uses on its own (0.026 of the axes
-%   height, floored at 6 pt for print, capped at 9 so a full-size
-%   figure is unchanged), and every front on that tile is given it.
-if ~isempty(wanted)
-    fs = wanted;
-    return
-end
-oldUnits = get(axH, 'Units');
-restore = onCleanup(@() set(axH, 'Units', oldUnits)); %#ok<NASGU>
-set(axH, 'Units', 'points');
-pos = get(axH, 'Position');
-if pos(4) <= 0
-    fs = 9;
-    return
-end
-fs = min(max(0.026 * pos(4), 6), 9);
-end
-
 function nv = tileOptions(s)
 %TILEOPTIONS  The caller's own options for this tile.
 nv = {};
@@ -405,58 +387,4 @@ if isfield(s, 'Options') && ~isempty(s.Options)
         nv = {nv};
     end
 end
-end
-
-function matchHeights(axList, isMap)
-%MATCHHEIGHTS  v1's mechanism, carried forward with its constraint.
-%   TILEDLAYOUT IGNORES Position on its children - the assignment warns
-%   and does nothing - so the series axes is reshaped instead, by giving
-%   it a plot-box aspect of [tileWidth, targetHeight, 1]. See this
-%   file's help; do not replace this with Position.
-drawnow;
-maps = axList(isMap);
-series = axList(~isMap);
-if isempty(maps) || isempty(series)
-    return
-end
-[midY, contentH] = mapGeometry(maps);
-for a = series(:).'
-    if ~isvalid(a), continue, end
-    tile = inPoints(a);
-    [dY, hit] = min(abs(midY - (tile(2) + tile(4) / 2)));
-    if dY > 0.5 * tile(4) || ~isfinite(contentH(hit)) || tile(3) <= 0
-        continue        % no map shares this row; leave it alone
-    end
-    target = min(contentH(hit), tile(4));
-    if target > 0
-        a.PlotBoxAspectRatioMode = 'manual';
-        a.PlotBoxAspectRatio = [tile(3), target, 1];
-    end
-end
-end
-
-function [midY, contentH] = mapGeometry(maps)
-%MAPGEOMETRY  Each map's tile centre and its PLOTTED height.
-%   GEO.INTERNAL.PLOTTEDBOX, not a local copy: v1 carried its own here,
-%   one of the five the duplicate-local check exists to prevent (F6).
-midY = nan(1, numel(maps));
-contentH = nan(1, numel(maps));
-for k = 1:numel(maps)
-    if ~isvalid(maps(k)), continue, end
-    tile = inPoints(maps(k));
-    box = geo.internal.plottedBox(maps(k));
-    midY(k) = tile(2) + tile(4) / 2;
-    contentH(k) = box(4);
-end
-end
-
-function p = inPoints(axH)
-%INPOINTS  The axes rectangle in points, read without putting anything back.
-%   PV-157 was AT ITS WORST here. Every tile of a panel is a child of
-%   the same TILEDLAYOUT, and this function read them in a loop: setting
-%   Units on the first one flushed a pending relayout, so that tile kept
-%   the old rectangle while the rest got the new one - 62.214 pt against
-%   52.679, on a 0.02 relative bound. The odd tile was always the first
-%   one READ, which reversing the loop order proved.
-p = geo.internal.axesRectPoints(axH);
 end

@@ -321,7 +321,7 @@ for k = 1:numel(lonTicks)
     [nx, ny] = outwardNormal(@(u) deal(u, lonEdgeLat), lonTicks(k), ...
         crs, px, py, lonLim, latLim);
     m = m + 1;
-    labels(m) = drawLabel(axH, px + gap * nx, py + gap * ny, ...
+    labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
         formatLon(lonTicks(k)), options);
 end
 for k = 1:numel(latTicks)
@@ -333,7 +333,7 @@ for k = 1:numel(latTicks)
     [nx, ny] = outwardNormal(@(u) deal(latEdgeLon, u), latTicks(k), ...
         crs, px, py, lonLim, latLim);
     m = m + 1;
-    labels(m) = drawLabel(axH, px + gap * nx, py + gap * ny, ...
+    labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
         formatLat(latTicks(k)), options);
 end
 labels = labels(1:m);
@@ -523,6 +523,30 @@ if ~any(ok)
 end
 cx = mean(x(ok));
 cy = mean(y(ok));
+end
+
+function h = placeOne(axH, px, py, nx, ny, gap, str, options)
+%PLACEONE  Draw a label and push it clear of the frame BY ITS OWN SIZE.
+%   PV-164, second finding, and the one the first repair missed. The
+%   gap is measured from the ANCHOR along the outward normal, but
+%   DRAWLABEL centres the text on that point, so half the rectangle
+%   extends back TOWARDS the boundary. On a straight edge that half is
+%   the text height and the gap floor covers it; on a SLANTED edge -
+%   and in a polar fan every edge is slanted - the rectangle is still
+%   axis-aligned while the boundary is not, so a corner reaches into
+%   the frame while the anchor is comfortably outside. Measured on one
+%   polar-stereographic tile: 9 of 10 labels overlapped a frame band.
+%
+%   The exact correction is the rectangle's SUPPORT along the normal,
+%   0.5 * (|nx| * width + |ny| * height), which places the near edge of
+%   the text at the gap rather than its centre. Width and height are
+%   read from the rendered object (R3), because the string, the font
+%   and the axes scale all change them.
+h = drawLabel(axH, px + gap * nx, py + gap * ny, str, options);
+e = get(h, 'Extent');
+support = 0.5 * (abs(nx) * e(3) + abs(ny) * e(4));
+set(h, 'Position', [px + (gap + support) * nx, ...
+                    py + (gap + support) * ny, 3]);
 end
 
 function h = drawLabel(axH, x, y, str, options)

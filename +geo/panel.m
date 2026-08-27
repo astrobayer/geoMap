@@ -168,16 +168,17 @@ if options.EqualHeights && any(isMap) && any(~isMap)
         @(~) matchHeights(axList, isMap));
 end
 
-% PV-164, panel half. GEO.GRATICULE resolves label collisions inside
-% ONE axes and cannot see further: the tiles are separate axes, so a
-% tile's rightmost label and its neighbour's leftmost land on the same
-% strip of figure and neither knows. Measured on a [1 3] polar panel:
-% 33 labels, 2 cross-tile collisions, both "75W" against "15W" - which
-% is exactly what the layout shows. The layout is this function's to
-% own (R1), so the sweep lives here, using the same rule graticule
-% uses: EARLIER WINS, later is deleted rather than slid, because a
-% moved label names the wrong meridian.
-dropCrossTileCollisions(axList);
+% PV-164, panel half. Tiles are separate axes, so GEO.GRATICULE - which
+% judges labels within one axes - cannot see that a tile's rightmost
+% label and its neighbour's leftmost share a strip of figure. Deleting
+% the loser was the first answer and it was wrong: which label goes
+% then depends on drawing order, and the reader silently loses a
+% meridian. When the tiles show the SAME extent in the SAME projection
+% the inner labels are not merely colliding, they are REDUNDANT - the
+% left column and the bottom row say everything. That is what shared
+% axes mean everywhere else (tiledlayout, matplotlib sharex, GMT), and
+% it removes the collision by construction rather than by deletion.
+shareOuterLabels(axList, tiles, [rows cols]);
 
 H = struct('Figure', figH, 'Layout', tl, 'Axes', axList, ...
     'Tiles', {tiles}, 'IsMap', isMap, 'CLim', cLim);
@@ -300,50 +301,79 @@ switch t
 end
 end
 
-function dropCrossTileCollisions(axList)
-%DROPCROSSTILECOLLISIONS  Delete a label overlapping one in another tile.
-%   Rectangles come from GEO.INTERNAL.TEXTRECTS, which measures in
-%   FIGURE points - the only frame in which two axes are comparable.
-%   Same-axes pairs are skipped: GEO.GRATICULE has already judged them
-%   and re-judging would delete a label it deliberately kept.
-labels = gobjects(1, 0);
-owner = gobjects(1, 0);
+function shareOuterLabels(axList, tiles, gridSize)
+%SHAREOUTERLABELS  Label the left column and bottom row only, when the
+%   tiles agree on what they show.
+%
+%   THE CONDITION IS CHECKED, NOT ASSUMED. Sharing an axis is a claim
+%   that the inner labels would have repeated the outer ones; if two
+%   tiles carry different extents or different projections that claim
+%   is false and every tile keeps its own labels, collisions and all -
+%   a wrong label is worse than a crowded one.
+if numel(axList) < 2 || any(~isgraphics(axList))
+    return
+end
+if ~tilesAgree(tiles)
+    return
+end
+nCol = gridSize(2);
 for a = 1:numel(axList)
-    if ~isgraphics(axList(a))
+    col = mod(a - 1, nCol) + 1;
+    row = ceil(a / nCol);
+    isLeft = col == 1;
+    isBottom = row == gridSize(1) || a + nCol > numel(axList);
+    if isLeft && isBottom
         continue
     end
-    % No findobj in +geo (project rule): walk the children.
     ch = get(axList(a), 'Children');
     if isempty(ch)
         continue
     end
     t = ch(arrayfun(@(h) isgraphics(h, 'text'), ch));
-    labels = [labels, reshape(t, 1, [])]; %#ok<AGROW>
-    owner = [owner, repmat(axList(a), 1, numel(t))]; %#ok<AGROW>
+    for k = 1:numel(t)
+        str = string(get(t(k), 'String'));
+        isLatLabel = endsWith(str, "N") || endsWith(str, "S") || str == "0" + char(176);
+        isLonLabel = endsWith(str, "E") || endsWith(str, "W") || str == "180" + char(176);
+        if (isLatLabel && ~isLeft) || (isLonLabel && ~isBottom)
+            set(t(k), 'Visible', 'off');
+        end
+    end
 end
-if numel(labels) < 2
+end
+
+function ok = tilesAgree(tiles)
+%TILESAGREE  Do all tiles show the same extent in the same projection?
+%   Hidden labels are only honest when the outer ones speak for the
+%   inner ones, which needs both to be true.
+ok = false;
+if isempty(tiles)
     return
 end
-R = geo.internal.textRects(labels);
-keep = true(1, numel(labels));
-for i = 1:numel(labels)
-    if ~keep(i)
-        continue
+ref = [];
+for k = 1:numel(tiles)
+    s = tiles(k);
+    if ~isfield(s, 'Data') || ~isstruct(s.Data) ...
+            || ~isfield(s.Data, 'Lon') || ~isfield(s.Data, 'Lat')
+        return
     end
-    for j = i + 1:numel(labels)
-        if ~keep(j) || isequal(owner(i), owner(j))
-            continue
+    here = [min(s.Data.Lon(:)), max(s.Data.Lon(:)), ...
+            min(s.Data.Lat(:)), max(s.Data.Lat(:))];
+    name = "";
+    if isfield(s, 'CRS') && ~isempty(s.CRS)
+        if isstruct(s.CRS) && isfield(s.CRS, 'Name')
+            name = s.CRS.Name + "|" + string(s.CRS.CenterLongitude);
+        else
+            name = string(s.CRS);
         end
-        ox = min(R(i, 1) + R(i, 3), R(j, 1) + R(j, 3)) ...
-            - max(R(i, 1), R(j, 1));
-        oy = min(R(i, 2) + R(i, 4), R(j, 2) + R(j, 4)) ...
-            - max(R(i, 2), R(j, 2));
-        if ox > 0 && oy > 0
-            delete(labels(j));
-            keep(j) = false;
-        end
+    end
+    row = [here, double(strlength(name)), sum(double(char(name)))];
+    if isempty(ref)
+        ref = row;
+    elseif ~isequal(ref, row)
+        return
     end
 end
+ok = true;
 end
 
 function nv = tileOptions(s)

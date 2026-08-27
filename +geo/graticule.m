@@ -172,8 +172,16 @@ end
     LonLimit = options.LonLimit, LatLimit = options.LatLimit, ...
     ErrorId = "geo:graticule:NoBasemap");
 
-lonTicks = resolveTicks(options.StepLon, lonLim, "StepLon");
-latTicks = resolveTicks(options.StepLat, latLim, "StepLat");
+% PV-164, the root. TargetCount was FIXED at 6, so a 523 pt map and a
+% 151 pt map were given the same number of labels - the second could
+% not hold them, they collided, and the collision pass DELETED some.
+% Deleting is a symptom fix: which label goes depends on drawing order,
+% not on cartography, and the reader loses a meridian for no stated
+% reason. The step is chosen from the space that exists instead, so the
+% labels that ARE drawn are evenly spaced and all of them survive.
+[nLonWant, nLatWant] = labelBudget(axH, options);
+lonTicks = resolveTicks(options.StepLon, lonLim, "StepLon", nLonWant);
+latTicks = resolveTicks(options.StepLat, latLim, "StepLat", nLatWant);
 
 prior = geo.internal.layout("data", axH, "graticule");
 if ~isempty(prior)
@@ -227,15 +235,49 @@ geo.internal.layout("setData", axH, "graticule", H);
 end
 
 % ======================================================================
-function ticks = resolveTicks(step, lim, what)
+function [nLon, nLat] = labelBudget(axH, options)
+%LABELBUDGET  How many labels the axes can hold, MEASURED (R3).
+%   A label needs its own width plus a gap before the next one starts.
+%   Both are read from a probe drawn in this axes with this font, not
+%   assumed from a character count, because the font, the string and
+%   the axes scale all move the answer. "180 W" is the widest label the
+%   formatters produce, so it sets the budget for every one of them.
+probe = text('Parent', axH, 'String', "180" + char(176) + "W", ...
+    'FontName', options.FontName, 'FontSize', options.FontSize, ...
+    'Units', 'points', 'Position', [0 0], 'Visible', 'off');
+cleanup = onCleanup(@() delete(probe));
+e = get(probe, 'Extent');
+oldUnits = get(axH, 'Units');
+restore = onCleanup(@() set(axH, 'Units', oldUnits)); %#ok<NASGU>
+set(axH, 'Units', 'points');
+pos = get(axH, 'Position');
+% 1.6 x the label pitch: the label itself plus a clear gap. Below that
+% two labels read as one word, which is what a 12 x 24 panel showed.
+nLon = floor(pos(3) / max(1.6 * e(3), eps));
+nLat = floor(pos(4) / max(2.4 * e(4), eps));
+% Never fewer than two - a map with one labelled meridian states less
+% than it must - and never more than the six the toolbox has always
+% used on a full-size figure, so large maps are unchanged.
+nLon = min(max(nLon, 2), 6);
+nLat = min(max(nLat, 2), 6);
+end
+
+function ticks = resolveTicks(step, lim, what, targetCount)
 %RESOLVETICKS  Multiples of the step inside the extent.
+arguments
+    step
+    lim (1,2) double
+    what (1,1) string
+    targetCount (1,1) double {mustBePositive} = 6
+end
 if isstring(step) || ischar(step)
     if string(step) ~= "auto"
         error('geo:graticule:BadStep', ...
             '%s must be a positive number or "auto"; got "%s".', ...
             what, string(step));
     end
-    ticks = geo.niceTicks(lim(1), lim(2), Mode = "graticule");
+    ticks = geo.niceTicks(lim(1), lim(2), Mode = "graticule", ...
+        TargetCount = targetCount);
     return
 end
 if ~isscalar(step) || ~isfinite(step) || step <= 0

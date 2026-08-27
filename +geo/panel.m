@@ -284,13 +284,8 @@ end
 function out = fillTile(s, axH, cLim, bar, options)
 %FILLTILE  Hand the tile to the front that owns it, and nothing more.
 nv = tileOptions(s);
-nv = [nv, {'Parent'}, {axH}, {'FontName'}, {char(options.FontName)}];
-% An EMPTY size means "nobody said", and only the label machinery
-% knows how to derive one - passing empty to a front that validates a
-% scalar (geo.title does) errors. So silence is simply not forwarded.
-if ~isempty(options.FontSize)
-    nv = [nv, {'FontSize'}, {options.FontSize}];
-end
+nv = [nv, {'Parent'}, {axH}, {'FontName'}, {char(options.FontName)}, ...
+      {'FontSize'}, {tileFontSize(axH, options.FontSize)}];
 t = typeOf(s);
 if t == "series"
     out = geo.timeseries(s.Data, nv{:});
@@ -309,6 +304,30 @@ switch t
     case "trackmap",  out = geo.trackmap(s.Data, crs, nv{:});
     otherwise,        out = geo.pointmap(s.Data, crs, nv{:});
 end
+end
+
+function fs = tileFontSize(axH, wanted)
+%TILEFONTSIZE  One derived size for everything a tile draws.
+%   PV-164. Dropping the size instead of deriving it let each front
+%   fall back to its OWN default, and geo.title's is larger - the tile
+%   captions then collided while the labels underneath were correctly
+%   small. A tile has one text scale, so it is computed once here, by
+%   the same rule geo.graticule uses on its own (0.026 of the axes
+%   height, floored at 6 pt for print, capped at 9 so a full-size
+%   figure is unchanged), and every front on that tile is given it.
+if ~isempty(wanted)
+    fs = wanted;
+    return
+end
+oldUnits = get(axH, 'Units');
+restore = onCleanup(@() set(axH, 'Units', oldUnits)); %#ok<NASGU>
+set(axH, 'Units', 'points');
+pos = get(axH, 'Position');
+if pos(4) <= 0
+    fs = 9;
+    return
+end
+fs = min(max(0.026 * pos(4), 6), 9);
 end
 
 function nv = tileOptions(s)

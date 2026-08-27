@@ -423,4 +423,49 @@ classdef TestD2_annotations < GeoMapTestCase
             km = sum(step.DistanceKm);
         end
     end
+    methods (Test, TestTags = {'robustness'})
+
+        function labelGapSurvivesASmallAxes(tc)
+            % PV-164. The gap was a fraction of the map DIAGONAL while
+            % the font is a size in POINTS, so it shrank with the axes
+            % and the text crossed into the frame. Measured on one
+            % machine, same call, two axes widths:
+            %
+            %   523 pt axes : gap 18.89 pt (1.40 x text height)
+            %   151 pt axes : gap  0.64 pt (0.05 x)   <- the defect
+            %
+            % After the repair the small axes reads 6.12 pt. The bound
+            % below is 3 pt: comfortably above the defect (0.64) and
+            % comfortably below the repair (6.12), so it fails on a
+            % regression without pinning a renderer-specific number.
+            f = figure('Visible', 'off', 'Position', [50 50 260 160]);
+            tc.addTeardown(@() close(f));
+            ax = axes('Parent', f);
+            crs = geo.crs("robinson");
+            G = geo.grid(-179:2:179, (-89:2:89).', ...
+                zeros(90, 180));
+            geo.basemap(G, crs, Parent = ax);
+            geo.graticule(ax, crs);
+            tx = findobj(ax, 'Type', 'text');
+            tc.assertNotEmpty(tx, "no labels were drawn at all");
+            set(ax, 'Units', 'points');
+            pos = get(ax, 'Position');
+            yl = ylim(ax);
+            xl = xlim(ax);
+            ppd = pos(4) / diff(yl);
+            best = inf;
+            gap = NaN;
+            for k = 1:numel(tx)
+                q = get(tx(k), 'Extent');
+                c = q(1) + q(3) / 2;
+                if abs(c - mean(xl)) < best && q(2) < yl(1)
+                    best = abs(c - mean(xl));
+                    gap = (yl(1) - (q(2) + q(4))) * ppd;
+                end
+            end
+            tc.verifyGreaterThan(gap, 3, ...
+                "the centre meridian label sits on the frame again");
+        end
+    end
+
 end

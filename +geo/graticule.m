@@ -358,10 +358,15 @@ if pos(4) <= 0 || diff(yl) <= 0
     gap = 0;
     return
 end
-dataPerPoint = diff(yl) / pos(4);
+% The map is fitted by ASPECT RATIO, so it does not fill the axes in
+% both directions: the effective scale is set by whichever direction
+% binds. Using the height alone under-reads it by 2.6x here (measured:
+% floor asked for 6.75 pt and delivered 2.60), which is why the first
+% version of this repair only closed 40% of the gap.
+xl = xlim(axH);
+dataPerPoint = max(diff(xl) / pos(3), diff(yl) / pos(4));
 % The frame band is 0.012 of the diagonal (geo.frame's own default);
 % a label must clear it, not sit on it.
-xl = xlim(axH);
 frameBand = 0.012 * hypot(diff(xl), diff(yl));
 gap = 0.75 * options.FontSize * dataPerPoint + frameBand;
 end

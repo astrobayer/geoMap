@@ -121,6 +121,10 @@ arguments
     spec struct
     options.Layout (1,2) double = [NaN NaN]
     options.ColorbarLabel (1,1) string = ""
+    % Both caps by default on a shared bar: it stands alone under the
+    % panel with no tile beside it to say where the scale runs out.
+    options.ColorbarArrows (1,1) string {mustBeMember( ...
+        options.ColorbarArrows, ["auto" "on" "off"])} = "on"
     options.TileSpacing (1,1) string = "compact"
     options.Padding (1,1) string = "compact"
     options.SharedCLim double = []
@@ -348,13 +352,24 @@ if size(lims, 1) > 1 && any(any(abs(lims - lims(1, :)) > 0))
          'use "each" so every tile states its own.'], ...
         size(unique(lims, 'rows'), 1));
 end
-cb = colorbar(axList(first));
-cb.Layout.Tile = 'south';
-if strlength(options.ColorbarLabel) > 0
-    cb.Label.String = char(options.ColorbarLabel);
-end
-cb.FontName = char(options.FontName);
-cb.FontSize = tileFontSize(axList(first), options.FontSize);
+% THROUGH GEO.COLORBAR, not MATLAB's. The first version of this called
+% colorbar() directly and anchored it with Layout.Tile - which spans
+% the panel correctly but throws away everything the toolbox's own bar
+% provides: the cap arrows, the subticks between labelled ticks, the
+% GMT frame. Those are not decoration; the subticks are how a reader
+% interpolates between labels. So the toolbox's bar is drawn and then
+% MOVED, and the layout is shortened by exactly the strip it occupies.
+fs = tileFontSize(axList(first), options.FontSize);
+strip = 0.16;                       % of figure height, bar plus label
+tl.OuterPosition = [0, strip, 1, 1 - strip];
+H = geo.colorbar(axList(first), Label = options.ColorbarLabel, ...
+    Length = 1, Arrows = options.ColorbarArrows, ...
+    FontName = options.FontName, FontSize = fs);
+cb = H.Axes;
+% Span the panel: the bar is the figure's, so it is placed in figure
+% units rather than left under whichever tile it was anchored to.
+set(cb, 'Units', 'normalized', ...
+    'Position', [0.08, 0.055, 0.84, 0.030]);
 end
 
 function fs = tileFontSize(axH, wanted)

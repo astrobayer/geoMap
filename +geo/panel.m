@@ -168,6 +168,17 @@ if options.EqualHeights && any(isMap) && any(~isMap)
         @(~) matchHeights(axList, isMap));
 end
 
+% PV-164, panel half. GEO.GRATICULE resolves label collisions inside
+% ONE axes and cannot see further: the tiles are separate axes, so a
+% tile's rightmost label and its neighbour's leftmost land on the same
+% strip of figure and neither knows. Measured on a [1 3] polar panel:
+% 33 labels, 2 cross-tile collisions, both "75W" against "15W" - which
+% is exactly what the layout shows. The layout is this function's to
+% own (R1), so the sweep lives here, using the same rule graticule
+% uses: EARLIER WINS, later is deleted rather than slid, because a
+% moved label names the wrong meridian.
+dropCrossTileCollisions(axList);
+
 H = struct('Figure', figH, 'Layout', tl, 'Axes', axList, ...
     'Tiles', {tiles}, 'IsMap', isMap, 'CLim', cLim);
 
@@ -286,6 +297,47 @@ switch t
     case "map",       out = geo.map(s.Data, crs, nv{:});
     case "trackmap",  out = geo.trackmap(s.Data, crs, nv{:});
     otherwise,        out = geo.pointmap(s.Data, crs, nv{:});
+end
+end
+
+function dropCrossTileCollisions(axList)
+%DROPCROSSTILECOLLISIONS  Delete a label overlapping one in another tile.
+%   Rectangles come from GEO.INTERNAL.TEXTRECTS, which measures in
+%   FIGURE points - the only frame in which two axes are comparable.
+%   Same-axes pairs are skipped: GEO.GRATICULE has already judged them
+%   and re-judging would delete a label it deliberately kept.
+labels = gobjects(1, 0);
+owner = gobjects(1, 0);
+for a = 1:numel(axList)
+    if ~isgraphics(axList(a))
+        continue
+    end
+    t = findobj(axList(a), 'Type', 'text');
+    labels = [labels, reshape(t, 1, [])]; %#ok<AGROW>
+    owner = [owner, repmat(axList(a), 1, numel(t))]; %#ok<AGROW>
+end
+if numel(labels) < 2
+    return
+end
+R = geo.internal.textRects(labels);
+keep = true(1, numel(labels));
+for i = 1:numel(labels)
+    if ~keep(i)
+        continue
+    end
+    for j = i + 1:numel(labels)
+        if ~keep(j) || isequal(owner(i), owner(j))
+            continue
+        end
+        ox = min(R(i, 1) + R(i, 3), R(j, 1) + R(j, 3)) ...
+            - max(R(i, 1), R(j, 1));
+        oy = min(R(i, 2) + R(i, 4), R(j, 2) + R(j, 4)) ...
+            - max(R(i, 2), R(j, 2));
+        if ox > 0 && oy > 0
+            delete(labels(j));
+            keep(j) = false;
+        end
+    end
 end
 end
 

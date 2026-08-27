@@ -338,7 +338,9 @@ else
 end
 if wantsFont
     if ~isfield(s, 'FontName'), s.FontName = options.FontName; end
-    if ~isfield(s, 'FontSize'), s.FontSize = options.FontSize; end
+    if ~isfield(s, 'FontSize') && ~isempty(options.FontSize)
+        s.FontSize = options.FontSize;   % empty stays unsaid
+    end
 end
 nv = namedargs2cell(s);
 end

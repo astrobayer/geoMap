@@ -284,8 +284,13 @@ end
 function out = fillTile(s, axH, cLim, bar, options)
 %FILLTILE  Hand the tile to the front that owns it, and nothing more.
 nv = tileOptions(s);
-nv = [nv, {'Parent'}, {axH}, {'FontName'}, {char(options.FontName)}, ...
-      {'FontSize'}, {options.FontSize}];
+nv = [nv, {'Parent'}, {axH}, {'FontName'}, {char(options.FontName)}];
+% An EMPTY size means "nobody said", and only the label machinery
+% knows how to derive one - passing empty to a front that validates a
+% scalar (geo.title does) errors. So silence is simply not forwarded.
+if ~isempty(options.FontSize)
+    nv = [nv, {'FontSize'}, {options.FontSize}];
+end
 t = typeOf(s);
 if t == "series"
     out = geo.timeseries(s.Data, nv{:});

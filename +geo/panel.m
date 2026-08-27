@@ -168,17 +168,19 @@ if options.EqualHeights && any(isMap) && any(~isMap)
         @(~) matchHeights(axList, isMap));
 end
 
-% PV-164, panel half. Tiles are separate axes, so GEO.GRATICULE - which
-% judges labels within one axes - cannot see that a tile's rightmost
-% label and its neighbour's leftmost share a strip of figure. Deleting
-% the loser was the first answer and it was wrong: which label goes
-% then depends on drawing order, and the reader silently loses a
-% meridian. When the tiles show the SAME extent in the SAME projection
-% the inner labels are not merely colliding, they are REDUNDANT - the
-% left column and the bottom row say everything. That is what shared
-% axes mean everywhere else (tiledlayout, matplotlib sharex, GMT), and
-% it removes the collision by construction rather than by deletion.
-shareOuterLabels(axList, tiles, [rows cols]);
+% PV-164, panel half. Tiles are separate axes, so GEO.GRATICULE cannot
+% see that one tile's rightmost label and its neighbour's leftmost
+% share a strip of figure. NOTHING IS DONE HERE, deliberately: the
+% collision was a symptom of a fixed label count (niceTicks'
+% TargetCount was 6 whatever the size), and with the density measured
+% from the axes instead, the same [1 3] polar panel that showed 33
+% labels and 2 collisions now draws 18 and none. A shared-outer-labels
+% pass was written for this spot and DELETED unshipped: it never fired
+% - the tile list is a cell and the check read it as a struct array -
+% and a mechanism that has not been shown to fire is worse than none,
+% because it looks like a guard. If a future panel collides despite
+% the density budget, that is the round to build it, with a fixture
+% that proves it fires.
 
 H = struct('Figure', figH, 'Layout', tl, 'Axes', axList, ...
     'Tiles', {tiles}, 'IsMap', isMap, 'CLim', cLim);
@@ -299,81 +301,6 @@ switch t
     case "trackmap",  out = geo.trackmap(s.Data, crs, nv{:});
     otherwise,        out = geo.pointmap(s.Data, crs, nv{:});
 end
-end
-
-function shareOuterLabels(axList, tiles, gridSize)
-%SHAREOUTERLABELS  Label the left column and bottom row only, when the
-%   tiles agree on what they show.
-%
-%   THE CONDITION IS CHECKED, NOT ASSUMED. Sharing an axis is a claim
-%   that the inner labels would have repeated the outer ones; if two
-%   tiles carry different extents or different projections that claim
-%   is false and every tile keeps its own labels, collisions and all -
-%   a wrong label is worse than a crowded one.
-if numel(axList) < 2 || any(~isgraphics(axList))
-    return
-end
-if ~tilesAgree(tiles)
-    return
-end
-nCol = gridSize(2);
-for a = 1:numel(axList)
-    col = mod(a - 1, nCol) + 1;
-    row = ceil(a / nCol);
-    isLeft = col == 1;
-    isBottom = row == gridSize(1) || a + nCol > numel(axList);
-    if isLeft && isBottom
-        continue
-    end
-    ch = get(axList(a), 'Children');
-    if isempty(ch)
-        continue
-    end
-    t = ch(arrayfun(@(h) isgraphics(h, 'text'), ch));
-    for k = 1:numel(t)
-        str = string(get(t(k), 'String'));
-        isLatLabel = endsWith(str, "N") || endsWith(str, "S") || str == "0" + char(176);
-        isLonLabel = endsWith(str, "E") || endsWith(str, "W") || str == "180" + char(176);
-        if (isLatLabel && ~isLeft) || (isLonLabel && ~isBottom)
-            set(t(k), 'Visible', 'off');
-        end
-    end
-end
-end
-
-function ok = tilesAgree(tiles)
-%TILESAGREE  Do all tiles show the same extent in the same projection?
-%   Hidden labels are only honest when the outer ones speak for the
-%   inner ones, which needs both to be true.
-ok = false;
-if isempty(tiles)
-    return
-end
-ref = [];
-for k = 1:numel(tiles)
-    s = tiles(k);
-    if ~isfield(s, 'Data') || ~isstruct(s.Data) ...
-            || ~isfield(s.Data, 'Lon') || ~isfield(s.Data, 'Lat')
-        return
-    end
-    here = [min(s.Data.Lon(:)), max(s.Data.Lon(:)), ...
-            min(s.Data.Lat(:)), max(s.Data.Lat(:))];
-    name = "";
-    if isfield(s, 'CRS') && ~isempty(s.CRS)
-        if isstruct(s.CRS) && isfield(s.CRS, 'Name')
-            name = s.CRS.Name + "|" + string(s.CRS.CenterLongitude);
-        else
-            name = string(s.CRS);
-        end
-    end
-    row = [here, double(strlength(name)), sum(double(char(name)))];
-    if isempty(ref)
-        ref = row;
-    elseif ~isequal(ref, row)
-        return
-    end
-end
-ok = true;
 end
 
 function nv = tileOptions(s)

@@ -290,14 +290,15 @@ classdef TestE4_panel < GeoMapTestCase
     methods (Test, TestTags = {'robustness'})
 
         function noLabelCollidesAcrossTiles(tc)
-            % PV-164, panel half. graticule judges labels inside ONE
-            % axes; a tile's rightmost label and its neighbour's
-            % leftmost land on the same strip of figure and neither
-            % knows. Measured on this [1 3] polar panel before the
-            % sweep: 33 labels, 2 collisions, both "75W" against
-            % "15W" - which is what the rendered panel showed. After:
-            % 31 labels, 0 collisions. Figure points, because that is
-            % the only frame in which two axes are comparable.
+            % PV-164, panel half. Measured on this exact panel: with
+            % niceTicks' TargetCount fixed at 6 it drew 33 labels and
+            % 2 cross-tile collisions, both "75W" against "15W" -
+            % which is what the rendered panel showed. With the label
+            % budget measured from the axes, 18 labels and none. This
+            % asserts the OUTCOME, so it stays honest whether the
+            % density budget, a future sharing pass, or something else
+            % keeps the promise. Figure points, because that is the
+            % only frame in which two axes are comparable.
             lon = -75:0.5:-10;
             lat = (58:0.25:84).';
             G = geo.grid(lon, lat, zeros(numel(lat), numel(lon)));

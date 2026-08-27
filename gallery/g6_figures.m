@@ -126,7 +126,10 @@ for m = 1:12
             Z = 120 * sind(2 * lat) .* cosd(2 * lon + ph) ...
                 + 60 * sind(3 * lon - ph) .* cosd(lat);
         end
-        spec(n) = struct('Data', geo.grid(lon, lat, Z)); %#ok<AGROW>
+        % 288 tiles must not each draw labelled axes: unreadable,
+        % and it is what made this figure take 24 minutes.
+        spec(n) = struct('Data', geo.grid(lon, lat, Z), ...
+            'Options', {{'Graticule', false, 'Frame', false}}); %#ok<AGROW>
     end
 end
 H = geo.panel(spec, Layout = [12 numel(years)], ...

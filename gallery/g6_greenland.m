@@ -49,13 +49,14 @@ cx = -42; cy = 72;
 body = exp(-(((LO - cx) / 20).^2 + ((LA - cy) / 9).^2));
 rim = max(exp(-(((LO - cx) / 25).^2 + ((LA - cy) / 11.5).^2)) - body, 0);
 lobes = sind(4 * LA + 2 * LO) .* rim;
-raw = -26 * rim .* (1 + 0.6 * lobes) + 3 * body;
+raw = -75 * rim .* (1 + 0.6 * lobes) + 6 * body;   % fills +-30
+                                                   % after blurring
 
 blur = @(Z, k) conv2(Z, ones(2 * k + 1) / (2 * k + 1)^2, 'same');
 % The fan-shaped graticule IS the reference's signature: every tile
 % is polar-stereographic, via the spec's own CRS field.
 mk = @(Z, ttl) struct('Data', geo.grid(lon, lat, Z), ...
-    'CRS', "polarstereographic", ...
+    'CRS', geo.crs("polarstereographic", CenterLongitude = -45), ...
     'Options', {{'Basemap', struct('Colormap', ...
         flipud(geo.colormaps("get", "vik")), 'Hillshade', "off"), ...
     'Coastline', true, 'Title', ttl}});

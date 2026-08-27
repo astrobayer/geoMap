@@ -71,13 +71,19 @@ for k = 1:n
     T(k) = geo.track(lo, la, Obs = obs);
 end
 
-H = geo.map(G, "mercator", ...
-    Basemap = struct('Colormap', [0.92 0.97 0.92], 'Hillshade', "off"), ...
-    Colorbar = false, Graticule = true, ...
-    Track = struct('T', T, 'Style', "bicolor", 'Scale', 0.004, ...
-        'LineWidth', 0.4), ...
-    Title = "Vertical deflections along altimeter tracks (synthetic)");
+% overlayTrack takes T (1,1) - ONE track per call (its help says so;
+% geo.timeseries iterates arrays, this sibling does not). So the
+% element route, and one call per track.
+[figH, axH] = geo.basemap(G, "mercator", ...
+    Colormap = [0.92 0.97 0.92], Hillshade = "off");
+crs = geo.crs("mercator");
+geo.graticule(axH, crs);
+for k = 1:numel(T)
+    geo.overlayTrack(axH, T(k), crs, Style = "bicolor", ...
+        Scale = 0.004, LineWidth = 0.4);
+end
+geo.frame(axH, crs);
+title(axH, "Vertical deflections along altimeter tracks (synthetic)");
 out = string(fullfile(od, "g6_wiggles.png"));
-geo.export(H.Figure, out, Width = 20, Resolution = 150, ...
-    CloseAfter = true);
+geo.export(figH, out, Width = 20, Resolution = 150, CloseAfter = true);
 end

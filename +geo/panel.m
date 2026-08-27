@@ -312,7 +312,12 @@ for a = 1:numel(axList)
     if ~isgraphics(axList(a))
         continue
     end
-    t = findobj(axList(a), 'Type', 'text');
+    % No findobj in +geo (project rule): walk the children.
+    ch = get(axList(a), 'Children');
+    if isempty(ch)
+        continue
+    end
+    t = ch(arrayfun(@(h) isgraphics(h, 'text'), ch));
     labels = [labels, reshape(t, 1, [])]; %#ok<AGROW>
     owner = [owner, repmat(axList(a), 1, numel(t))]; %#ok<AGROW>
 end

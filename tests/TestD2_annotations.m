@@ -425,46 +425,61 @@ classdef TestD2_annotations < GeoMapTestCase
     end
     methods (Test, TestTags = {'robustness'})
 
-        function labelGapSurvivesASmallAxes(tc)
-            % PV-164. The gap was a fraction of the map DIAGONAL while
-            % the font is a size in POINTS, so it shrank with the axes
-            % and the text crossed into the frame. Measured on one
-            % machine, same call, two axes widths:
+        function noLabelOverlapsTheFrame(tc)
+            % PV-164. THE CLAIM ITSELF, not a proxy for it. The first
+            % version of this test measured the gap of ONE label on the
+            % straight bottom edge and inferred the rest; the defect
+            % lived on SLANTED edges, where the axis-aligned rectangle
+            % reaches a corner into the frame while its anchor sits
+            % clear. Nine of ten labels on a polar tile overlapped and
+            % the proxy test stayed green.
             %
-            %   523 pt axes : gap 18.89 pt (1.40 x text height)
-            %   151 pt axes : gap  0.64 pt (0.05 x)   <- the defect
-            %
-            % After the repair the small axes reads 6.12 pt. The bound
-            % below is 3 pt: comfortably above the defect (0.64) and
-            % comfortably below the repair (6.12), so it fails on a
-            % regression without pinning a renderer-specific number.
-            f = figure('Visible', 'off', 'Position', [50 50 260 160]);
-            tc.addTeardown(@() close(f));
-            ax = axes('Parent', f);
-            crs = geo.crs("robinson");
-            G = geo.grid(-179:2:179, (-89:2:89).', ...
-                zeros(90, 180));
-            geo.basemap(G, crs, Parent = ax);
-            geo.graticule(ax, crs);
-            tx = findobj(ax, 'Type', 'text');
-            tc.assertNotEmpty(tx, "no labels were drawn at all");
-            set(ax, 'Units', 'points');
-            pos = get(ax, 'Position');
-            yl = ylim(ax);
-            xl = xlim(ax);
-            ppd = pos(4) / diff(yl);
-            best = inf;
-            gap = NaN;
-            for k = 1:numel(tx)
-                q = get(tx(k), 'Extent');
-                c = q(1) + q(3) / 2;
-                if abs(c - mean(xl)) < best && q(2) < yl(1)
-                    best = abs(c - mean(xl));
-                    gap = (yl(1) - (q(2) + q(4))) * ppd;
+            % Fault injection, run before this was trusted: with the
+            % support term removed, this reports 9 of 10 on the polar
+            % case - 80N, 75N, 70N, 65N, 60N, 15W, 30W, 60W, 75W - and
+            % 0 of 10 with it. Polygon containment, not bounding boxes:
+            % a curved frame segment's box is far larger than the band
+            % and reports two phantom hits on Robinson.
+            for name = ["robinson" "mercator" "polarstereographic"]
+                if name == "polarstereographic"
+                    crs = geo.crs(name, CenterLongitude = -45);
+                    lon = -75:0.5:-10;
+                    lat = (58:0.25:84).';
+                else
+                    crs = geo.crs(name);
+                    lon = -179:2:179;
+                    lat = (-85:2:85).';
                 end
+                f = figure('Visible', 'off', 'Position', [50 50 330 260]);
+                closer = onCleanup(@() close(f)); %#ok<NASGU>
+                ax = axes('Parent', f);
+                G = geo.grid(lon, lat, zeros(numel(lat), numel(lon)));
+                geo.basemap(G, crs, Parent = ax);
+                geo.graticule(ax, crs);
+                geo.frame(ax, crs);
+                tx = findobj(ax, 'Type', 'text');
+                pa = findobj(ax, 'Type', 'patch');
+                tc.assertNotEmpty(tx, "no labels drawn for " + name);
+                tc.assertNotEmpty(pa, "no frame drawn for " + name);
+                bad = strings(1, 0);
+                for k = 1:numel(tx)
+                    e = get(tx(k), 'Extent');
+                    cx = [e(1), e(1) + e(3), e(1) + e(3), e(1)];
+                    cy = [e(2), e(2), e(2) + e(4), e(2) + e(4)];
+                    for j = 1:numel(pa)
+                        X = get(pa(j), 'XData');
+                        Y = get(pa(j), 'YData');
+                        if any(inpolygon(cx, cy, X(:), Y(:))) || ...
+                                any(inpolygon(X(:), Y(:), cx, cy))
+                            bad(end + 1) = string(get(tx(k), 'String')); %#ok<AGROW>
+                            break
+                        end
+                    end
+                end
+                tc.verifyEmpty(bad, sprintf( ...
+                    "%s: %d label(s) overlap the frame: %s", ...
+                    name, numel(bad), join(bad, ", ")));
             end
-            tc.verifyGreaterThan(gap, 3, ...
-                "the centre meridian label sits on the frame again");
         end
     end
 

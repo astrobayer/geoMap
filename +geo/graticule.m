@@ -281,7 +281,21 @@ end
 function [labels, dropped, values, isLon] = placeLabels(axH, crs, lonTicks, latTicks, lonLim, latLim, ...
                               diag, options)
 %PLACELABELS  One label per tick, on the chosen edge, pushed outward.
-gap = options.LabelGap * diag;
+%   PV-164. The gap was PURELY a fraction of the map diagonal, which is
+%   a length in DATA units, while the font is a size in POINTS. Measured
+%   on this machine, one call, two axes sizes:
+%
+%       axes 523 x 341 pt : text 13.49 pt, gap 25.64 pt -> 1.90 x
+%       axes 151 x  98 pt : text 13.51 pt, gap  7.40 pt -> 0.55 x
+%
+%   The text does not shrink with the axes; the gap does. Below about
+%   one text height the label crosses the frame and lands INSIDE the
+%   map - which is what a 12 x 24 panel of tiles showed on every tile.
+%   So the fraction becomes a FLOOR expressed in points and converted
+%   back through the axes' own scale: large maps keep the behaviour
+%   they have (the fraction still wins there, as the numbers above
+%   show), small ones stop writing into their own frame.
+gap = max(options.LabelGap * diag, minimumGap(axH, options));
 if options.LonLabelEdge == "bottom"
     lonEdgeLat = latLim(1);
 else
@@ -328,6 +342,28 @@ isLon = [true(1, numel(lonTicks)), false(1, numel(latTicks))];
 [labels, dropped, keep] = resolveCollisions(labels, numel(lonTicks));
 values = values(keep);
 isLon = isLon(keep);
+end
+
+function gap = minimumGap(axH, options)
+%MINIMUMGAP  The smallest gap that keeps a label out of the frame,
+%   in DATA units, derived from the rendered text height rather than
+%   declared (R3). Half a text height clears the baseline, plus the
+%   frame's own band, plus a hair so the two never touch.
+oldUnits = get(axH, 'Units');
+cleanup = onCleanup(@() set(axH, 'Units', oldUnits));
+set(axH, 'Units', 'points');
+pos = get(axH, 'Position');
+yl = ylim(axH);
+if pos(4) <= 0 || diff(yl) <= 0
+    gap = 0;
+    return
+end
+dataPerPoint = diff(yl) / pos(4);
+% The frame band is 0.012 of the diagonal (geo.frame's own default);
+% a label must clear it, not sit on it.
+xl = xlim(axH);
+frameBand = 0.012 * hypot(diff(xl), diff(yl));
+gap = 0.75 * options.FontSize * dataPerPoint + frameBand;
 end
 
 function [labels, dropped, keep] = resolveCollisions(labels, nLon)

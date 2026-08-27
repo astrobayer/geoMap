@@ -120,10 +120,16 @@ function H = panel(spec, options)
 arguments
     spec struct
     options.Layout (1,2) double = [NaN NaN]
+    options.ColorbarLabel (1,1) string = ""
     options.TileSpacing (1,1) string = "compact"
     options.Padding (1,1) string = "compact"
     options.SharedCLim double = []
-    options.Colorbar (1,1) string {mustBeMember(options.Colorbar, ["last" "each" "none"])} = "last"
+    % "shared" was added in PV-166. "last" does NOT mean "one bar for
+    % the panel" - it means the last map TILE draws its own, which is
+    % why it sits under that one tile and takes its space. "shared"
+    % anchors a single bar to the LAYOUT instead, so it spans the panel.
+    options.Colorbar (1,1) string {mustBeMember(options.Colorbar, ...
+        ["last" "each" "none" "shared"])} = "last"
     options.LinkX (1,1) logical = true
     options.EqualHeights (1,1) logical = true
     options.Title (1,1) string = ""
@@ -185,8 +191,14 @@ end
 % the density budget, that is the round to build it, with a fixture
 % that proves it fires.
 
+sharedBar = gobjects(1, 0);
+if options.Colorbar == "shared"
+    sharedBar = drawSharedBar(tl, axList, isMap, options);
+end
+
 H = struct('Figure', figH, 'Layout', tl, 'Axes', axList, ...
-    'Tiles', {tiles}, 'IsMap', isMap, 'CLim', cLim);
+    'Tiles', {tiles}, 'IsMap', isMap, 'CLim', cLim, ...
+    'Colorbar', sharedBar);
 
 if strlength(options.Export) > 0
     nv = namedargs2cell(options.ExportOptions);
@@ -272,8 +284,9 @@ end
 function bar = barFor(k, n, isMap, options)
 %BARFOR  Which tiles get a colorbar, given the shared scale.
 switch options.Colorbar
-    case "each",  bar = isMap(k);
-    case "none",  bar = false;
+    case "each",   bar = isMap(k);
+    case "none",   bar = false;
+    case "shared", bar = false;   % drawn once, on the layout, later
     otherwise,    bar = isMap(k) && k == find(isMap, 1, 'last');
 end
 if ~isMap(k)
@@ -304,6 +317,44 @@ switch t
     case "trackmap",  out = geo.trackmap(s.Data, crs, nv{:});
     otherwise,        out = geo.pointmap(s.Data, crs, nv{:});
 end
+end
+
+function cb = drawSharedBar(tl, axList, isMap, options)
+%DRAWSHAREDBAR  One colour scale for the whole panel, spanning it.
+%   PV-166. A tile's own bar belongs to that tile: it takes the tile's
+%   space and stops at its width, which is what put a bar across the
+%   fifth map of a five-map panel. A panel-wide scale has to be
+%   anchored to the LAYOUT, which is what Layout.Tile = "south" does -
+%   the layout then reserves a strip for it and no tile pays.
+%
+%   The tiles must already share one scale for this to be honest;
+%   SharedCLim is what makes that true, so this is refused rather than
+%   drawn misleadingly when the maps disagree.
+cb = gobjects(1, 0);
+first = find(isMap, 1);
+if isempty(first) || ~isgraphics(axList(first))
+    return
+end
+lims = zeros(0, 2);
+for k = 1:numel(axList)
+    if isMap(k) && isgraphics(axList(k))
+        lims(end + 1, :) = clim(axList(k)); %#ok<AGROW>
+    end
+end
+if size(lims, 1) > 1 && any(any(abs(lims - lims(1, :)) > 0))
+    error('geo:panel:SharedBarNeedsOneScale', ...
+        ['Colorbar = "shared" draws ONE scale for the panel, but the ' ...
+         'tiles carry %d different colour limits. Set SharedCLim, or ' ...
+         'use "each" so every tile states its own.'], ...
+        size(unique(lims, 'rows'), 1));
+end
+cb = colorbar(axList(first));
+cb.Layout.Tile = 'south';
+if strlength(options.ColorbarLabel) > 0
+    cb.Label.String = char(options.ColorbarLabel);
+end
+cb.FontName = char(options.FontName);
+cb.FontSize = tileFontSize(axList(first), options.FontSize);
 end
 
 function fs = tileFontSize(axH, wanted)

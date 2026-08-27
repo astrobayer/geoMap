@@ -165,7 +165,10 @@ arguments
     options.LatLabelEdge (1,1) string {mustBeMember(options.LatLabelEdge, ["left" "right"])} = "left"
     options.LabelGap (1,1) double {mustBeNonnegative} = 0.034
     options.FontName (1,1) string = "Helvetica"
-    options.FontSize (1,1) double {mustBePositive} = 9
+    % EMPTY, not 9 (R5): an omission must be distinguishable from a
+    % choice. Empty means "derive from the axes"; any number the caller
+    % names is obeyed exactly, including 9.
+    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
 
 [crs, lonLim, latLim, base] = geo.internal.elementExtent(axH, crs, ...
@@ -179,6 +182,7 @@ end
 % not on cartography, and the reader loses a meridian for no stated
 % reason. The step is chosen from the space that exists instead, so the
 % labels that ARE drawn are evenly spaced and all of them survive.
+options.FontSize = resolveFontSize(axH, options.FontSize);
 [nLonWant, nLatWant] = labelBudget(axH, options);
 lonTicks = resolveTicks(options.StepLon, lonLim, "StepLon", nLonWant);
 latTicks = resolveTicks(options.StepLat, latLim, "StepLat", nLatWant);
@@ -235,6 +239,35 @@ geo.internal.layout("setData", axH, "graticule", H);
 end
 
 % ======================================================================
+function fs = resolveFontSize(axH, wanted)
+%RESOLVEFONTSIZE  A font in proportion to the map, unless told otherwise.
+%   PV-164, third finding. The size was a fixed 9 points whatever the
+%   axes, so the same label read as 2.6% of the map height on a full
+%   figure and 9.1% in a panel tile - measured, this machine, one call:
+%
+%       523 x 341 pt : 2.6%     232 x 152 pt : 5.9%     151 x 98 pt : 9.1%
+%
+%   2.6% is the proportion the toolbox has always shipped and looks
+%   right, so that ratio is kept and the size follows the axes. The
+%   floor is 6 pt: below that the label stops being readable at print
+%   resolution and a smaller number would trade one defect for a worse
+%   one. The ceiling keeps a very large figure from growing letters
+%   past what 9 pt gave, so nothing that looks right today changes.
+if ~isempty(wanted)
+    fs = wanted;      % the caller chose; obey exactly
+    return
+end
+oldUnits = get(axH, 'Units');
+restore = onCleanup(@() set(axH, 'Units', oldUnits)); %#ok<NASGU>
+set(axH, 'Units', 'points');
+pos = get(axH, 'Position');
+if pos(4) <= 0
+    fs = 9;
+    return
+end
+fs = min(max(0.026 * pos(4), 6), 9);
+end
+
 function [nLon, nLat] = labelBudget(axH, options)
 %LABELBUDGET  How many labels the axes can hold, MEASURED (R3).
 %   A label needs its own width plus a gap before the next one starts.

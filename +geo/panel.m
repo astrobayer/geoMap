@@ -128,7 +128,10 @@ arguments
     options.EqualHeights (1,1) logical = true
     options.Title (1,1) string = ""
     options.FontName (1,1) string = "Helvetica"
-    options.FontSize (1,1) double {mustBePositive} = 9
+    % EMPTY, not 9 (R5, PV-164): the fronts must not hand a hard
+    % size down, or geo.graticule can never size the labels to the
+    % axes. Empty travels as 'nothing was said'; a number is obeyed.
+    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
     options.Export (1,1) string = ""
     options.ExportOptions struct = struct()
 end

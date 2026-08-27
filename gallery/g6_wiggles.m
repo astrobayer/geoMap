@@ -78,9 +78,19 @@ end
     Colormap = [0.92 0.97 0.92], Hillshade = "off");
 crs = geo.crs("mercator");
 geo.graticule(axH, crs);
+% ONE scale for all tracks, which is the whole point of the figure -
+% and the API hands it over: draw the LARGEST-amplitude track with
+% "auto" (its peak then reaches ScaleFraction of the diagonal), read
+% H.Scale back, and give every other track that number. Scale is map
+% units per observation unit, so a guessed literal is meaningless.
+peak = arrayfun(@(t) max(abs(t.Obs), [], 'omitnan'), T);
+[~, lead] = max(peak);
+Hlead = geo.overlayTrack(axH, T(lead), crs, Style = "bicolor", ...
+    LineWidth = 0.4);
 for k = 1:numel(T)
+    if k == lead, continue, end
     geo.overlayTrack(axH, T(k), crs, Style = "bicolor", ...
-        Scale = 0.004, LineWidth = 0.4);
+        Scale = Hlead.Scale, LineWidth = 0.4);
 end
 geo.frame(axH, crs);
 title(axH, "Vertical deflections along altimeter tracks (synthetic)");

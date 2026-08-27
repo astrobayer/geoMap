@@ -92,16 +92,14 @@ function H = panel(spec, options)
 %     rigorous.
 %
 %   ERRORS
-%     Specification:
-%       geo:panel:NoTiles      - an empty spec
-%       geo:panel:UnknownType  - a Type that is not one of the four
-%       geo:panel:LayoutTooSmall - a Layout with fewer cells than tiles
-%     Colour scale:
-%       geo:panel:SharedBarNeedsOneScale - Colorbar = "shared" was asked
-%                                for while the map tiles carry different
-%                                colour limits. One bar cannot honestly
-%                                label two scales: set SharedCLim, or
-%                                use "each" so every tile states its own.
+%     geo:panel:NoTiles      - an empty spec
+%     geo:panel:UnknownType  - a Type that is not one of the four
+%     geo:panel:LayoutTooSmall - a Layout with fewer cells than tiles
+%     geo:panel:SharedBarNeedsOneScale - Colorbar = "shared" was asked for
+%                              while the map tiles carry different colour
+%                              limits. One bar cannot honestly label two
+%                              scales: set SharedCLim, or use "each" so
+%                              every tile states its own.
 %
 %   EXAMPLE
 %     spec = struct('Type', {"map","map","series"}, ...

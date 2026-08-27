@@ -287,4 +287,55 @@ classdef TestE4_panel < GeoMapTestCase
             end
         end
     end
+    methods (Test, TestTags = {'robustness'})
+
+        function noLabelCollidesAcrossTiles(tc)
+            % PV-164, panel half. graticule judges labels inside ONE
+            % axes; a tile's rightmost label and its neighbour's
+            % leftmost land on the same strip of figure and neither
+            % knows. Measured on this [1 3] polar panel before the
+            % sweep: 33 labels, 2 collisions, both "75W" against
+            % "15W" - which is what the rendered panel showed. After:
+            % 31 labels, 0 collisions. Figure points, because that is
+            % the only frame in which two axes are comparable.
+            lon = -75:0.5:-10;
+            lat = (58:0.25:84).';
+            G = geo.grid(lon, lat, zeros(numel(lat), numel(lon)));
+            crs = geo.crs("polarstereographic", CenterLongitude = -45);
+            spec = struct('Data', G, 'CRS', crs, ...
+                'Options', {{'Title', "a"}});
+            P = geo.panel([spec, spec, spec], Layout = [1 3], ...
+                Colorbar = "none");
+            tc.addTeardown(@() close(P.Figure));
+            labels = gobjects(1, 0);
+            owner = gobjects(1, 0);
+            for a = 1:numel(P.Axes)
+                ch = get(P.Axes(a), 'Children');
+                t = ch(arrayfun(@(h) isgraphics(h, 'text'), ch));
+                labels = [labels, reshape(t, 1, [])]; %#ok<AGROW>
+                owner = [owner, repmat(P.Axes(a), 1, numel(t))]; %#ok<AGROW>
+            end
+            tc.assertGreaterThan(numel(labels), 10, ...
+                "the panel drew almost no labels; premise not built");
+            R = geo.internal.textRects(labels);
+            bad = 0;
+            for i = 1:numel(labels)
+                for j = i + 1:numel(labels)
+                    if isequal(owner(i), owner(j))
+                        continue
+                    end
+                    ox = min(R(i, 1) + R(i, 3), R(j, 1) + R(j, 3)) ...
+                        - max(R(i, 1), R(j, 1));
+                    oy = min(R(i, 2) + R(i, 4), R(j, 2) + R(j, 4)) ...
+                        - max(R(i, 2), R(j, 2));
+                    if ox > 0 && oy > 0
+                        bad = bad + 1;
+                    end
+                end
+            end
+            tc.verifyEqual(bad, 0, sprintf( ...
+                "%d label pair(s) collide across tiles", bad));
+        end
+    end
+
 end

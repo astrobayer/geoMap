@@ -167,8 +167,21 @@ tl = tiledlayout(figH, rows, cols, ...
 cLim = sharedLimits(spec, isMap, options);
 tiles = cell(1, n);
 axList = gobjects(1, n);
+% EVERY TILE EXISTS BEFORE ANY TILE IS FILLED, AND THE GRID IS SETTLED
+% FIRST (PV-194). Filling inside the creation loop measured tile 1 while
+% tiles 2..n did not yet exist, so the rectangle a front derived its text
+% scale and label budget from was a TRANSIENT one - and a transient is a
+% function of the machine's default figure size and of relayout timing,
+% not of the layout. Measured on the [1 3] polar panel: the derived font
+% came back 9.00 pt, the CAP, where 0.026 x 168.1 pt of settled height is
+% 4.4 and floors at 6 - a 9 needs a 346 pt axes, which is the pre-layout
+% one. That is why the bridge drew 29 labels and hosted CI drew enough
+% more to collide, on identical sources.
 for k = 1:n
     axList(k) = nexttile(tl);
+end
+drawnow;
+for k = 1:n
     tiles{k} = fillTile(spec(k), axList(k), cLim, ...
         barFor(k, n, isMap, options), options);
 end

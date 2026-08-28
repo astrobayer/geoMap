@@ -4218,6 +4218,29 @@ static audit 0 findings. The four filters are the v1-tree-absent
 conditional in TestE1c_v1Options, unchanged from R-058. **PREDICTED
 620, EXECUTED 621** - see the findings.
 
+**CI verdict, 28-Aug, and it is the half that mattered.** Run
+33200613189 on `f84cf28`: GREEN GATE PASS, **609 + 0 + 16 = 625**,
+all seven conditions, 26 of 27 speed-tagged points ran. The suite
+size is the SAME 625 as the bridge; the twelve extra filters are the
+data-dependent `TestC1_io` set, the v1 tree and the parallel point -
+all conditional and expected on a hosted runner.
+`TestE4_panel/noLabelCollidesAcrossTiles` is absent from the skip
+list and there are zero failures, so it RAN and PASSED on hosted
+Linux, which it had never done in a fully green run since #68.
+`noMeridianLabelReachesPastItsOwnAnchor` ran there too - the
+separate confirmation that its premise builds on text metrics other
+than this machine's, which was the one risk in choosing the polar
+case for it.
+
+**V17 is discharged**, on the condition the row itself named and
+nothing less: 0 on BOTH tiers. It clears the D-049 deviation taken
+at #68, and no later row may cite D-049 for this point. Both earlier
+diagnoses were wrong and are recorded as superseded rather than
+deleted: the page (PV-195) and timing were each sound readings when
+made, and settling the grid moved the bridge's margin while leaving
+CI at exactly 2 pairs - which is what should have pointed at
+geometry a session earlier.
+
 **Pre-validation findings.** All measured on the bridge before the
 code was written, because the thing to establish was WHY the reverted
 attempt failed, not that it did.

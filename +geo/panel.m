@@ -363,11 +363,17 @@ lon = nan(numel(maps), 2);
 lat = nan(numel(maps), 2);
 for k = 1:numel(maps)
     G = maps(k).Data;
-    if ~isstruct(G) || ~isfield(G, 'lon') || ~isfield(G, 'lat')
+    % Lon/Lat, CAPITALISED - the field names GEO.GRID actually returns.
+    % Spelled lowercase first, which made isfield fail, which made this
+    % function answer "not shared" for every panel and the suppression
+    % never fire. It cost one bridge measurement to see, and nothing
+    % else would have: the wrong answer here is the SAFE one, so the
+    % panel drew exactly as it always had.
+    if ~isstruct(G) || ~isfield(G, 'Lon') || ~isfield(G, 'Lat')
         return
     end
-    lon(k, :) = [min(G.lon(:)), max(G.lon(:))];
-    lat(k, :) = [min(G.lat(:)), max(G.lat(:))];
+    lon(k, :) = [min(G.Lon(:)), max(G.Lon(:))];
+    lat(k, :) = [min(G.Lat(:)), max(G.Lat(:))];
 end
 shared.Lon = all(isfinite(lon), 'all') && all(abs(lon - lon(1, :)) < 1e-9, 'all');
 shared.Lat = all(isfinite(lat), 'all') && all(abs(lat - lat(1, :)) < 1e-9, 'all');

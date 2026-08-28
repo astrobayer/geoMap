@@ -490,6 +490,94 @@ classdef TestD2_annotations < GeoMapTestCase
                 end
             end
         end
+
+        function noMeridianLabelReachesPastItsOwnAnchor(tc)
+            % PV-198, and the invariant that ends V17 rather than a
+            % tolerance that hides it. A label CENTRED on its tick
+            % hangs half its width past the edge of its own map, and
+            % in a panel that half points straight at the neighbouring
+            % tile's first label across the seam: hosted CI measured
+            % '15W'(tile 1) against '75W'(tile 2) overlapping by
+            % 1.22 pt and the next pair by 0.48 pt, both HORIZONTAL.
+            %
+            % ANCHOR-RELATIVE, NOT XLIM-RELATIVE, because the obvious
+            % form is unachievable and was tried: the westernmost
+            % anchor sits 0.030047 data units OUTSIDE XLim, so no
+            % alignment can put its glyphs inside it and the assertion
+            % could only ever have been loosened. What the seam needs
+            % is that the glyphs reach no further out than the anchor
+            % they belong to.
+            %
+            % THE PREMISE IS BUILT ON THE POLAR CASE ON PURPOSE. In
+            % the panel that shows V17, this machine justifies
+            % NOTHING - its labels are narrow enough to fit - which is
+            % the same reason the collision has never reproduced here.
+            % The westernmost meridian of a polar fan anchors AT the
+            % map's left extreme, so its centred block hangs half its
+            % width past that anchor whatever the font measures, and
+            % the premise cannot quietly fail to build on a machine
+            % whose text metrics differ.
+            worst = -inf;
+            for name = ["equirectangular" "robinson" "polarstereographic"]
+                if name == "polarstereographic"
+                    crs = geo.crs(name, CenterLongitude = -45);
+                    lon = -75:0.5:-10;
+                    lat = (58:0.25:84).';
+                else
+                    crs = geo.crs(name);
+                    lon = -179:2:179;
+                    lat = (-85:2:85).';
+                end
+                f = figure('Visible', 'off', 'Position', [50 50 330 260]);
+                closer = onCleanup(@() close(f)); %#ok<NASGU>
+                ax = axes('Parent', f);
+                G = geo.grid(lon, lat, zeros(numel(lat), numel(lon)));
+                geo.basemap(G, crs, Parent = ax);
+                H = geo.graticule(ax, crs);
+                geo.frame(ax, crs);
+                xl = get(ax, 'XLim');
+                meridians = find(H.LabelIsMeridian);
+                tc.assertNotEmpty(meridians, ...
+                    "no meridian label survived on " + name);
+                justified = 0;
+                bad = strings(1, 0);
+                for k = meridians
+                    e = get(H.Labels(k), 'Extent');
+                    p = get(H.Labels(k), 'Position');
+                    if get(H.Labels(k), 'HorizontalAlignment') ~= "center"
+                        justified = justified + 1;
+                    end
+                    % The reach past its OWN anchor, on whichever side
+                    % it overhangs; negative when the block is clear.
+                    over = max((e(1) + e(3)) - max(xl(2), p(1)), ...
+                               min(xl(1), p(1)) - e(1));
+                    if over > 0
+                        bad(end + 1) = string(get(H.Labels(k), 'String')) ...
+                            + " by " + string(over); %#ok<AGROW>
+                    end
+                    worst = max(worst, over);
+                end
+                if isempty(bad)
+                    tc.verifyEmpty(bad);
+                else
+                    tc.verifyEmpty(bad, sprintf( ...
+                        "%s: %d meridian label(s) reach past their own " + ...
+                        "anchor: %s", name, numel(bad), join(bad, ", ")));
+                end
+                if name == "polarstereographic"
+                    tc.assertGreaterThan(justified, 0, "nothing was " + ...
+                        "justified on " + name + "; the premise this " + ...
+                        "point rests on is not built");
+                end
+            end
+            % EXACTLY ZERO, and measured rather than allowed: a
+            % justified block's edge IS its anchor, so the residual is
+            % not the rounding of two different numbers. Read
+            % +0.000e+00 on the polar case and -2.2e-01 on the global
+            % ones, on the bridge, 28-Aug.
+            tc.verifyAndRecord(worst, 0, ...
+                "meridian label reach past its own anchor", "data units");
+        end
     end
 
 end

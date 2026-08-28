@@ -48,6 +48,19 @@ function H = graticule(axH, crs, options)
 %     pushed outward along the normal to the local boundary direction,
 %     obtained from a central difference of GEO.PROJECT along the edge.
 %
+%     AN END LABEL IS JUSTIFIED INWARD RATHER THAN CENTRED, which is
+%     what an ordinary MATLAB ruler does and what GMT's -B does. A
+%     label centred on its tick hangs half its width past the edge of
+%     its own map; in a panel that half points straight at the
+%     neighbouring tile's first label across the seam, and two such
+%     pairs overlapped by 1.22 pt and 0.48 pt on a three-tile row
+%     (PV-198). A label that would overhang therefore ends AT its own
+%     anchor instead of straddling it, and the outward push is re-read
+%     for the ALIGNMENT chosen, so the text keeps the same clearance
+%     from the frame either way - the step whose absence turned one
+%     red point into two. Only a label that would ACTUALLY overhang is
+%     touched, so a map without the defect is unchanged to the bit.
+%
 %     WHY GEO.UNPROJECT IS NOT IN THE PLACEMENT PATH. The handover
 %     suggested placing labels through it. It is used in the TESTS
 %     instead, to check that the anchor of the label reading "60E" really
@@ -144,6 +157,13 @@ function H = graticule(axH, crs, options)
 %     projection whose meridians converge to a point, labels at that edge
 %     will crowd; put them on the equator instead by setting LatLimit,
 %     or turn them off and place your own.
+%
+%     An end label is JUSTIFIED inward, not clamped. Where the anchor
+%     itself falls outside the map's horizontal span - which it does
+%     by 0.030047 data units at one measured corner - the label
+%     follows it out. The guarantee is that the glyphs reach no
+%     further than the anchor they name, not that they sit inside
+%     XLim; the second is not achievable and was tried.
 %
 %   See also GEO.BASEMAP, GEO.FRAME, GEO.NICETICKS, GEO.UNPROJECT.
 %
@@ -371,6 +391,11 @@ function [labels, dropped, values, isLon] = placeLabels(axH, crs, lonTicks, latT
 %   they have (the fraction still wins there, as the numbers above
 %   show), small ones stop writing into their own frame.
 gap = max(options.LabelGap * diag, minimumGap(axH, options));
+
+% PV-198. The bound the meridian labels are justified against, read
+% ONCE and before any of them is drawn, so all of them are justified
+% against the same span and no second reading of it exists (R1).
+lonSpan = xlim(axH);
 if options.LonLabelEdge == "bottom"
     lonEdgeLat = latLim(1);
 else
@@ -397,7 +422,7 @@ for k = 1:numel(lonTicks)
         crs, px, py, lonLim, latLim);
     m = m + 1;
     labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
-        formatLon(lonTicks(k)), options);
+        formatLon(lonTicks(k)), options, lonSpan);
 end
 for k = 1:numel(latTicks)
     [px, py] = anchorOnEdge(latEdgeLon, latTicks(k), crs, ...
@@ -409,7 +434,7 @@ for k = 1:numel(latTicks)
         crs, px, py, lonLim, latLim);
     m = m + 1;
     labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
-        formatLat(latTicks(k)), options);
+        formatLat(latTicks(k)), options, []);
 end
 labels = labels(1:m);
 values = [lonTicks(:); latTicks(:)].';
@@ -600,8 +625,8 @@ cx = mean(x(ok));
 cy = mean(y(ok));
 end
 
-function h = placeOne(axH, px, py, nx, ny, gap, str, options)
-%PLACEONE  Draw a label and push it clear of the frame BY ITS OWN SIZE.
+function h = placeOne(axH, px, py, nx, ny, gap, str, options, justifySpan)
+%PLACEONE  Draw a label, justify it inward, push it clear of the frame.
 %   PV-164, second finding, and the one the first repair missed. The
 %   gap is measured from the ANCHOR along the outward normal, but
 %   DRAWLABEL centres the text on that point, so half the rectangle
@@ -613,15 +638,76 @@ function h = placeOne(axH, px, py, nx, ny, gap, str, options)
 %   polar-stereographic tile: 9 of 10 labels overlapped a frame band.
 %
 %   The exact correction is the rectangle's SUPPORT along the normal,
-%   0.5 * (|nx| * width + |ny| * height), which places the near edge of
-%   the text at the gap rather than its centre. Width and height are
-%   read from the rendered object (R3), because the string, the font
-%   and the axes scale all change them.
+%   which places the near edge of the text at the gap rather than its
+%   centre. Width and height are read from the rendered object (R3),
+%   because the string, the font and the axes scale all change them.
+%
+%   PV-198. JUSTIFYSPAN is the horizontal span this label's glyphs may
+%   not reach past, or EMPTY for a label that has no such bound. Empty
+%   rather than a flag beside a span, so an omission is distinguishable
+%   from a choice (R5): a parallel's label sits outside the map's span
+%   BY DESIGN - that is what its gap is for - and giving it a bound
+%   would push it back onto the frame it was just pushed off.
+%
+%   THE ANCHOR IS THE BOUND, NOT THE SPAN, because the span is not
+%   always reachable. Measured on the panel case: the westernmost
+%   anchor sits 0.030047 data units OUTSIDE XLim, so no alignment can
+%   put its glyphs inside it and an invariant demanding that is
+%   unachievable. What IS achievable, and is what the seam needs, is
+%   that the glyphs reach no further out than the anchor they name.
+%
+%   AND THE SUPPORT IS RE-READ FOR THE ALIGNMENT CHOSEN, which is the
+%   step the first attempt at this missed. Justifying moves the block
+%   to one side of the anchor, so on a slanted edge its reach BACK
+%   along the normal grows from |nx|*w/2 to |nx|*w and it lands on the
+%   frame it was clear of. Measured on the polar tile, 75W: clearance
+%   0.0259729 centred against 0.0129272 justified without this step -
+%   3.94 pt of a 7.84 pt gap given away, which is how the first
+%   attempt turned one red point into two. NORMALSUPPORT takes the
+%   alignment, so the near edge sits at the gap whichever side of the
+%   anchor the glyphs occupy.
 h = drawLabel(axH, px + gap * nx, py + gap * ny, str, options);
 e = get(h, 'Extent');
-support = 0.5 * (abs(nx) * e(3) + abs(ny) * e(4));
+w = e(3);
+align = "center";
+if ~isempty(justifySpan)
+    % Decided on the CENTRED placement - where this label would have
+    % gone - and applied to the final one. A block wider than the map
+    % overhangs both ends; the right is taken and the left then
+    % overhangs by decision rather than silently.
+    cx = px + (gap + normalSupport(align, nx, ny, w, e(4))) * nx;
+    if cx + 0.5 * w > max(justifySpan(2), cx)
+        align = "right";
+    elseif cx - 0.5 * w < min(justifySpan(1), cx)
+        align = "left";
+    end
+    set(h, 'HorizontalAlignment', char(align));
+end
+support = normalSupport(align, nx, ny, w, e(4));
 set(h, 'Position', [px + (gap + support) * nx, ...
                     py + (gap + support) * ny, 3]);
+end
+
+function s = normalSupport(align, nx, ny, w, ht)
+%NORMALSUPPORT  How far the glyph block reaches back along the normal.
+%   The support of the block in the direction -N, which is what
+%   PLACEONE adds to the gap so the NEAR edge of the text sits AT the
+%   gap. The block spans dx in [-w/2, w/2] centred, [0, w]
+%   left-justified and [-w, 0] right-justified, and dy in [-ht/2,
+%   ht/2] for the middle vertical alignment DRAWLABEL sets; the
+%   support is the largest -(dx*nx + dy*ny) over that rectangle, which
+%   separates into the two terms below. The centred case is
+%   0.5*(|nx|*w + |ny|*ht) - the expression this replaced - so a label
+%   that is not justified keeps its position to the bit.
+switch align
+    case "left"
+        s = w * max(-nx, 0);
+    case "right"
+        s = w * max(nx, 0);
+    otherwise
+        s = 0.5 * abs(nx) * w;
+end
+s = s + 0.5 * abs(ny) * ht;
 end
 
 function h = drawLabel(axH, x, y, str, options)

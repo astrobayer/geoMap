@@ -4206,3 +4206,110 @@ subticks and drops the label on the tick row.
    latitude; hillshade default overrides colour (Ambient 0.85 helps);
    timeseries labels a single series "1"; coastline 110m too coarse
    for regional windows; panel wants row/column headers.
+
+## R-059 — PV-198, the seam overhang, 28-Aug-2026, **tier A (bridge live), CI outstanding**
+
+**Confirming run.** `preflight()` in a DETACHED `matlab -batch` on the
+bridge (win64, R2026a), 454.6 s wall. GREEN GATE PASS, all seven
+conditions: **621 + 0 + 4 = 625**, reconciled three ways (suite size,
+per-class sum, pass+skip), manifest verified, warning inventory clean,
+27 of 27 speed-tagged points ran, figure census 0 leaking methods,
+static audit 0 findings. The four filters are the v1-tree-absent
+conditional in TestE1c_v1Options, unchanged from R-058. **PREDICTED
+620, EXECUTED 621** - see the findings.
+
+**Pre-validation findings.** All measured on the bridge before the
+code was written, because the thing to establish was WHY the reverted
+attempt failed, not that it did.
+
+1. **The mechanism of that second failure, derived and then
+   measured.** PLACEONE pushes a label out by `gap + support`, where
+   `support = 0.5*(|nx|*w + |ny|*h)` is the support of a CENTRED
+   rectangle along the outward normal. Re-justifying moves the block
+   to one side of the anchor, so its reach BACK along the normal
+   grows from `|nx|*w/2` to `|nx|*w`. Polar tile 330x260, label 75W:
+   clearance **0.0259729** centred, **0.0129272** justified without
+   the correction, **0.0255536** with it - 3.94 pt of a 7.84 pt gap
+   given away. That is the CI-only frame overlap, quantified on the
+   machine that cannot reproduce it.
+2. **On a straight edge nx = 0**, so the correction is identically
+   zero and the V17 panel geometry is bit-identical to the version
+   hosted CI passed. The round therefore keeps the half that worked
+   and repairs only the half that did not.
+3. **The invariant is ANCHOR-RELATIVE.** XLim-relative is not
+   achievable and was tried: the westernmost anchor sits 0.030047
+   data units OUTSIDE XLim.
+4. **`geo.frame` widens XLim by 8.2% AFTER the labels are placed**
+   (0.615686 -> 0.665952 on the polar case), so a text's data-unit
+   width grows 8.16% after the fact. Limits only ever move outward,
+   so the invariant survives it - but it is why a probe reading
+   Extent post-frame disagrees with the placement arithmetic by
+   ~1.6%. PRE-EXISTING, not this round, and possibly worth a row.
+5. **In the V17 panel, this machine justifies NOTHING.** 0 of the
+   panel's meridian labels overhang here, which is the same reason
+   the collision has never reproduced on the bridge. A regression
+   point built on the panel would have been VACUOUS here and
+   meaningful only on CI. It is built on the polar single map
+   instead, where the westernmost meridian anchors AT the map's left
+   extreme, so its centred block hangs half its width past that
+   anchor whatever the font measures - decision margin 0.500 of the
+   label's own width, the maximum available, so text metrics cannot
+   unbuild the premise.
+
+**Findings from the run.**
+
+1. **The prediction missed by one, and the cause is not this
+   change.** It adds exactly one point: TestD2_annotations reads 24
+   before and 25 after, confirmed independently by the
+   fault-injection run reading 24 + 1. So `main` stands at **620
+   passed against a literal of 2.0.619**. `tools/version_sync.py`
+   compares Contents.m, CITATION.cff and the CHANGELOG's top entry
+   TO EACH OTHER and never to a run, so a chain that is internally
+   consistent and collectively behind the evidence is invisible to
+   it. The literal moves 619 -> **621** here, absorbing the drift.
+   Whether that blind spot earns a ledger row is Matthias's: ids
+   PV-199 through PV-205 are already taken on open branches.
+2. **The audit caught the help edit in 13 s**, before any push:
+   `documentationSync - geo.graticule's help has changed since its
+   page was built`. Four of seven red runs on one branch last
+   session were findings of exactly this class.
+
+**Numbers measured this round.**
+
+| what | value |
+|---|---|
+| 75W clearance, centred (`main`) | 0.0259729 |
+| 75W clearance, justified, no support correction | 0.0129272 |
+| 75W clearance, justified, with it | 0.0255536 |
+| gap, polar tile 330x260 | 7.84 pt; 302 pt per data unit; axes 201.1 x 182.8 pt |
+| westernmost anchor outside XLim | 0.030047 data units |
+| worst reach past own anchor: equirect / robinson / mercator | -2.228e-01 / -1.173e+00 / -2.839e-01 |
+| worst reach past own anchor: polarstereographic | +0.000e+00 |
+| the same on the centred tree (fault injection) | +0.02531, label 75W |
+| meridian labels justified in the [1 3] polar panel, this machine | 0 |
+| XLim widening by `geo.frame`, polar case | 0.615686 -> 0.665952 (+8.2%) |
+
+**Fault injection.** `git stash push -- +geo/graticule.m` put main's
+centred placement under the new point, which reported
+*polarstereographic: 1 meridian label(s) reach past their own anchor:
+75W by 0.02531* and was silent on the restored tree. The measured
+0.02531 is the same overhang the hand probe read, from an instrument
+that did not exist when the probe ran. THE VERIFY WAS MOVED BEFORE
+THE PREMISE ASSERT in the same cycle: the first ordering aborted on
+the premise and never named the label, which is a diagnostic that
+tells the next reader the wrong thing.
+
+**Binding items a later stage could be wrong for not reading.**
+
+1. **V17 does not discharge here.** Its condition is 0 on BOTH tiers
+   and this machine has always read 0. Only CI supplies the half
+   that matters.
+2. **PV-198 now has a row in two places** - here and on the
+   unmerged #71, with different status. Reconcile at that rebase;
+   do not merge both.
+3. A full `preflight()` needs a DETACHED `matlab -batch` and
+   polling: 454.6 s against the bridge's four-minute reply limit. A
+   full run inside one MCP call returns nothing and looks exactly
+   like a crashed bridge.
+4. **The patch component is the passed count. Measure it; do not
+   increment it.** Incrementing is what let 619 stand against 620.

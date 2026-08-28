@@ -9,6 +9,33 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.621 — 2026-08-28
+
+**PV-198: an end label is justified inward, and the outward push is
+re-read for the alignment (V17's real subject).** A label centred on
+its tick hangs half its width past the edge of its own map, and in a
+panel that half points at the neighbouring tile's first label across
+the seam - the 1.22 pt and 0.48 pt pairs hosted CI has been reporting
+since #68. The first attempt at this justified the label and stopped
+there, which halved its clearance from the frame on every slanted
+edge: measured on the polar tile, 0.0259729 centred against 0.0129272
+justified, 3.94 pt of a 7.84 pt gap given away, and one red point
+became two. GEO.GRATICULE now re-reads the block's support along the
+outward normal for the alignment it chose, so the near edge sits at
+the gap whichever side of the anchor the glyphs occupy; on a straight
+edge the correction is identically zero, so the V17 geometry is
+bit-identical to the version CI passed. The invariant is
+ANCHOR-RELATIVE - the westernmost anchor sits 0.030047 data units
+outside XLim, so the obvious form is unachievable.
+
+The patch component moves 619 -> 621, not 619 -> 620: the green gate
+on the bridge reads **621 + 0 + 4 = 625** and `main` therefore stood
+at 620 passed against a literal of 619. tools/version_sync.py compares
+Contents.m, CITATION.cff and this file TO EACH OTHER and never to a
+run, so a chain that is internally consistent and collectively one
+behind the evidence is invisible to it. Found by a missed prediction,
+which is the only instrument that was looking.
+
 ## 2.0.619 — 2026-08-25
 
 **The version-chain gate (D-048).** tools/version_sync.py compares

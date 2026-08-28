@@ -373,6 +373,8 @@ classdef TestE4_panel < GeoMapTestCase
             tc.assertGreaterThan(numel(labels), 10, ...
                 "the panel drew almost no labels; premise not built");
             R = geo.internal.textRects(labels);
+            detail = strings(1, 0);
+            tileOf = @(k) find(arrayfun(@(a) isequal(owner(k), a), P.Axes), 1);
             bad = 0;
             for i = 1:numel(labels)
                 for j = i + 1:numel(labels)
@@ -385,11 +387,25 @@ classdef TestE4_panel < GeoMapTestCase
                         - max(R(i, 2), R(j, 2));
                     if ox > 0 && oy > 0
                         bad = bad + 1;
+                        % NAME THE PAIR AND MEASURE THE OVERLAP. A count
+                        % alone sent four sessions guessing at which
+                        % class of label was colliding - latitude against
+                        % longitude, or longitude against longitude at a
+                        % tile seam - and the two answers want different
+                        % repairs. This is reproducible on hosted CI and
+                        % on no machine here, so the log IS the
+                        % instrument and it has to say what it saw.
+                        detail(end + 1) = sprintf( ...
+                            "'%s'(tile %d) vs '%s'(tile %d) by %.2f x %.2f pt", ...
+                            string(get(labels(i), 'String')), tileOf(i), ...
+                            string(get(labels(j), 'String')), tileOf(j), ...
+                            ox, oy); %#ok<AGROW>
                     end
                 end
             end
             tc.verifyEqual(bad, 0, sprintf( ...
-                "%d label pair(s) collide across tiles", bad));
+                "%d label pair(s) collide across tiles:\n  %s", ...
+                bad, strjoin(detail, "\n  ")));
         end
     end
 

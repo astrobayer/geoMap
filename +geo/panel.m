@@ -95,6 +95,11 @@ function H = panel(spec, options)
 %     geo:panel:NoTiles      - an empty spec
 %     geo:panel:UnknownType  - a Type that is not one of the four
 %     geo:panel:LayoutTooSmall - a Layout with fewer cells than tiles
+%     geo:panel:SharedBarNeedsOneScale - Colorbar = "shared" was asked for
+%                              while the map tiles carry different colour
+%                              limits. One bar cannot honestly label two
+%                              scales: set SharedCLim, or use "each" so
+%                              every tile states its own.
 %
 %   EXAMPLE
 %     spec = struct('Type', {"map","map","series"}, ...
@@ -120,15 +125,28 @@ function H = panel(spec, options)
 arguments
     spec struct
     options.Layout (1,2) double = [NaN NaN]
+    options.ColorbarLabel (1,1) string = ""
+    % Both caps by default on a shared bar: it stands alone under the
+    % panel with no tile beside it to say where the scale runs out.
+    options.ColorbarArrows (1,1) string {mustBeMember( ...
+        options.ColorbarArrows, ["auto" "on" "off"])} = "on"
     options.TileSpacing (1,1) string = "compact"
     options.Padding (1,1) string = "compact"
     options.SharedCLim double = []
-    options.Colorbar (1,1) string {mustBeMember(options.Colorbar, ["last" "each" "none"])} = "last"
+    % "shared" was added in PV-166. "last" does NOT mean "one bar for
+    % the panel" - it means the last map TILE draws its own, which is
+    % why it sits under that one tile and takes its space. "shared"
+    % anchors a single bar to the LAYOUT instead, so it spans the panel.
+    options.Colorbar (1,1) string {mustBeMember(options.Colorbar, ...
+        ["last" "each" "none" "shared"])} = "last"
     options.LinkX (1,1) logical = true
     options.EqualHeights (1,1) logical = true
     options.Title (1,1) string = ""
     options.FontName (1,1) string = "Helvetica"
-    options.FontSize (1,1) double {mustBePositive} = 9
+    % EMPTY, not 9 (R5, PV-164): the fronts must not hand a hard
+    % size down, or geo.graticule can never size the labels to the
+    % axes. Empty travels as 'nothing was said'; a number is obeyed.
+    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
     options.Export (1,1) string = ""
     options.ExportOptions struct = struct()
 end
@@ -149,8 +167,21 @@ tl = tiledlayout(figH, rows, cols, ...
 cLim = sharedLimits(spec, isMap, options);
 tiles = cell(1, n);
 axList = gobjects(1, n);
+% EVERY TILE EXISTS BEFORE ANY TILE IS FILLED, AND THE GRID IS SETTLED
+% FIRST (PV-194). Filling inside the creation loop measured tile 1 while
+% tiles 2..n did not yet exist, so the rectangle a front derived its text
+% scale and label budget from was a TRANSIENT one - and a transient is a
+% function of the machine's default figure size and of relayout timing,
+% not of the layout. Measured on the [1 3] polar panel: the derived font
+% came back 9.00 pt, the CAP, where 0.026 x 168.1 pt of settled height is
+% 4.4 and floors at 6 - a 9 needs a 346 pt axes, which is the pre-layout
+% one. That is why the bridge drew 29 labels and hosted CI drew enough
+% more to collide, on identical sources.
 for k = 1:n
     axList(k) = nexttile(tl);
+end
+drawnow;
+for k = 1:n
     tiles{k} = fillTile(spec(k), axList(k), cLim, ...
         barFor(k, n, isMap, options), options);
 end
@@ -163,13 +194,33 @@ if strlength(options.Title) > 0
     tl.Title.FontName = char(options.FontName);
 end
 if options.EqualHeights && any(isMap) && any(~isMap)
-    matchHeights(axList, isMap);
+    geo.internal.matchTileHeights(axList, isMap);
     geo.internal.layout("register", axList(find(~isMap, 1)), "panelheights", ...
-        @(~) matchHeights(axList, isMap));
+        @(~) geo.internal.matchTileHeights(axList, isMap));
+end
+
+% PV-164, panel half. Tiles are separate axes, so GEO.GRATICULE cannot
+% see that one tile's rightmost label and its neighbour's leftmost
+% share a strip of figure. NOTHING IS DONE HERE, deliberately: the
+% collision was a symptom of a fixed label count (niceTicks'
+% TargetCount was 6 whatever the size), and with the density measured
+% from the axes instead, the same [1 3] polar panel that showed 33
+% labels and 2 collisions now draws 18 and none. A shared-outer-labels
+% pass was written for this spot and DELETED unshipped: it never fired
+% - the tile list is a cell and the check read it as a struct array -
+% and a mechanism that has not been shown to fire is worse than none,
+% because it looks like a guard. If a future panel collides despite
+% the density budget, that is the round to build it, with a fixture
+% that proves it fires.
+
+sharedBar = gobjects(1, 0);
+if options.Colorbar == "shared"
+    sharedBar = geo.internal.panelSharedBar(tl, axList, isMap, options);
 end
 
 H = struct('Figure', figH, 'Layout', tl, 'Axes', axList, ...
-    'Tiles', {tiles}, 'IsMap', isMap, 'CLim', cLim);
+    'Tiles', {tiles}, 'IsMap', isMap, 'CLim', cLim, ...
+    'Colorbar', sharedBar);
 
 if strlength(options.Export) > 0
     nv = namedargs2cell(options.ExportOptions);
@@ -255,8 +306,9 @@ end
 function bar = barFor(k, n, isMap, options)
 %BARFOR  Which tiles get a colorbar, given the shared scale.
 switch options.Colorbar
-    case "each",  bar = isMap(k);
-    case "none",  bar = false;
+    case "each",   bar = isMap(k);
+    case "none",   bar = false;
+    case "shared", bar = false;   % drawn once, on the layout, later
     otherwise,    bar = isMap(k) && k == find(isMap, 1, 'last');
 end
 if ~isMap(k)
@@ -268,7 +320,7 @@ function out = fillTile(s, axH, cLim, bar, options)
 %FILLTILE  Hand the tile to the front that owns it, and nothing more.
 nv = tileOptions(s);
 nv = [nv, {'Parent'}, {axH}, {'FontName'}, {char(options.FontName)}, ...
-      {'FontSize'}, {options.FontSize}];
+      {'FontSize'}, {geo.internal.tileTextScale(axH, options.FontSize)}];
 t = typeOf(s);
 if t == "series"
     out = geo.timeseries(s.Data, nv{:});
@@ -298,58 +350,4 @@ if isfield(s, 'Options') && ~isempty(s.Options)
         nv = {nv};
     end
 end
-end
-
-function matchHeights(axList, isMap)
-%MATCHHEIGHTS  v1's mechanism, carried forward with its constraint.
-%   TILEDLAYOUT IGNORES Position on its children - the assignment warns
-%   and does nothing - so the series axes is reshaped instead, by giving
-%   it a plot-box aspect of [tileWidth, targetHeight, 1]. See this
-%   file's help; do not replace this with Position.
-drawnow;
-maps = axList(isMap);
-series = axList(~isMap);
-if isempty(maps) || isempty(series)
-    return
-end
-[midY, contentH] = mapGeometry(maps);
-for a = series(:).'
-    if ~isvalid(a), continue, end
-    tile = inPoints(a);
-    [dY, hit] = min(abs(midY - (tile(2) + tile(4) / 2)));
-    if dY > 0.5 * tile(4) || ~isfinite(contentH(hit)) || tile(3) <= 0
-        continue        % no map shares this row; leave it alone
-    end
-    target = min(contentH(hit), tile(4));
-    if target > 0
-        a.PlotBoxAspectRatioMode = 'manual';
-        a.PlotBoxAspectRatio = [tile(3), target, 1];
-    end
-end
-end
-
-function [midY, contentH] = mapGeometry(maps)
-%MAPGEOMETRY  Each map's tile centre and its PLOTTED height.
-%   GEO.INTERNAL.PLOTTEDBOX, not a local copy: v1 carried its own here,
-%   one of the five the duplicate-local check exists to prevent (F6).
-midY = nan(1, numel(maps));
-contentH = nan(1, numel(maps));
-for k = 1:numel(maps)
-    if ~isvalid(maps(k)), continue, end
-    tile = inPoints(maps(k));
-    box = geo.internal.plottedBox(maps(k));
-    midY(k) = tile(2) + tile(4) / 2;
-    contentH(k) = box(4);
-end
-end
-
-function p = inPoints(axH)
-%INPOINTS  The axes rectangle in points, read without putting anything back.
-%   PV-157 was AT ITS WORST here. Every tile of a panel is a child of
-%   the same TILEDLAYOUT, and this function read them in a loop: setting
-%   Units on the first one flushed a pending relayout, so that tile kept
-%   the old rectangle while the rest got the new one - 62.214 pt against
-%   52.679, on a 0.02 relative bound. The odd tile was always the first
-%   one READ, which reversing the loop order proved.
-p = geo.internal.axesRectPoints(axH);
 end

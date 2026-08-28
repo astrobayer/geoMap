@@ -4140,3 +4140,69 @@ a silent gate) before the tree is judged.
 1. Merge order: #66 first, then this (#67 shows only the delta).
 2. My own chains: never gate on grep of a finding line; gate on the
    tool's exit code, which is already honest.
+
+## R-058 — G.6 verdicts, 27-Aug-2026, **tier A (bridge live) + CI**
+
+**Tier A discharged.** GREEN GATE PASS, 618 + 0 + 4 = 622 on the
+machine, all seven conditions. First attempt failed the manifest
+condition at zero test failures: MANIFEST.txt is gitignored, is a
+local Tier-B transfer artifact, and described a pre-G.5 tree. **CI
+regenerates it before verifying and is structurally blind to that
+drift.** Rule that was nowhere written: run makeManifest after every
+checkout.
+
+**Gallery repairs (mine).** Greenland upright (CenterLongitude -45;
+the default is 0 and Greenland sits at -42); matrix stops drawing 288
+labelled graticules, 1430 s -> 214 s and readable; wiggles via the
+element route, leader track sets Scale for all (Scale is map units
+per observation unit, not degrees); splines tiles carry their CRS;
+overlayPoints speaks MarkerSize, not Size; a comment inside a
+continuation chain ENDS it.
+
+**PV-164, four findings, each measured before and after.**
+1. Gap was a fraction of the map diagonal (data units), font is
+   points: 523 pt axes 1.90x text height, 151 pt axes 0.05x. Floor
+   derived in points.
+2. The floor delivered 2.60 of 6.75 pt asked: the map is fitted by
+   aspect ratio, so scale comes from the binding direction.
+3. drawLabel CENTRES text on the anchor, so half the rectangle
+   extends back to the boundary; on slanted edges a corner enters the
+   frame. 9 of 10 labels overlapped on a polar tile. Correction is
+   the rectangle's support along the normal.
+4. THE ROOT: niceTicks' TargetCount was FIXED at 6, so a 151 pt map
+   got as many labels as a 523 pt one. Budget now measured from axes
+   width and a rendered probe. Same [1 3] polar panel: 33 labels and
+   2 cross-tile collisions -> 18 and none.
+5. Font was fixed at 9 pt: 2.6% of map height full-size, 9.1% in a
+   tile. Now derived at 2.6%, floor 6 pt, cap 9 pt, R5 empty default
+   so an explicit 9 is obeyed. map and panel were handing a hard 9
+   down, which would have made the repair unreachable; a tile has ONE
+   text scale, derived once and given to every front on it.
+
+**Rejected and removed, unshipped.** A delete-the-loser collision
+sweep (which label goes depended on drawing order) and a
+shared-outer-labels pass that NEVER FIRED (tile list is a cell, the
+check read it as a struct array). A guard not shown to fire is worse
+than none.
+
+**PV-166 partial.** "last" never meant one bar for the panel: the
+last map TILE draws its own, which is why it crossed the fifth map.
+"shared" anchors one bar and spans the panel, refusing to draw when
+tiles carry different colour limits. INCOMPLETE: routing it through
+geo.colorbar and then MOVING the axes loses the cap arrows and
+subticks and drops the label on the tick row.
+
+**Binding items.**
+1. geo.colorbar needs to be TOLD where to live (explicit position or
+   layout anchor). Drawing at one anchor and moving afterwards
+   destroys its own geometry - caps, subticks, label.
+2. Then: figure size doubled and clamped to groot ScreenSize, in
+   geo.internal.figurePage, the one authority for page size.
+3. Then PV-165: no authority over the longitude range. Two symptoms,
+   one root - a dateline window (lon 160..200) is silently wrapped to
+   [-180,180] and drawn as a whole world, and geo.grid accepts a year
+   axis (2003..2025) as longitude without refusing or reporting.
+4. Open from the reading: overlayVectors does not scale with
+   latitude; hillshade default overrides colour (Ambient 0.85 helps);
+   timeseries labels a single series "1"; coastline 110m too coarse
+   for regional windows; panel wants row/column headers.

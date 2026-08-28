@@ -40,6 +40,37 @@ function H = colorbar(axH, options)
 %     was some. With Arrows = "auto" a cap appears on an end only where
 %     data really lies beyond it.
 %
+%     THE BAR IS PLACED WHERE IT IS BUILT, AND NEVER MOVED AFTERWARDS
+%     (PV-166). The bar's axes carries XLim = [0 Width] and
+%     YLim = [0 Height] equal to its own size IN POINTS, so a data unit
+%     in here IS a point and every band below is stacked in real units.
+%     Setting that axes' Position afterwards keeps the limits and
+%     rescales the lot: measured on the five-map panel, a bar moved to
+%     a normalized strip came out at 3.3010 points per unit across and
+%     0.5178 down, so a 12-point strip rendered 6.21, a 5-point tick
+%     2.59, a 3-point subtick 1.55, and the caption - whose FONT does
+%     not shrink with the axes - landed 2.27 points inside the tick
+%     numbers. ANCHOR exists so a caller with its own layout can say
+%     WHERE the bar goes and HOW LONG it is, and get a bar that is
+%     built there. It may not say how THICK: that is derived from
+%     measured font metrics, and a caller who could override it would
+%     reintroduce the squash through a documented door.
+%
+%     AN END CAP IS RESERVED FOR, NOT HUNG OUTSIDE (PV-166, second
+%     finding). The caps are drawn a cap-length beyond each end of the
+%     bar; the axes used to be exactly the bar's own box, so both
+%     triangles fell outside XLim and MATLAB clipped them. Arrows = "on"
+%     created two patches and put no ink on the paper - measured in the
+%     exported raster: zero pixels of the cap's own fill colour in
+%     either cap rectangle, against 210 in the control sample taken
+%     inside the strip. The two tests that guarded this counted HANDLES
+%     and passed throughout. The box now includes the cap length at each
+%     end that will actually grow one, so what the layout reserves is
+%     what the bar draws. Switching the clip off was the other candidate
+%     and was rejected: the bar would then paint outside the rectangle
+%     the layout reserved for it, and in a panel that rectangle's
+%     neighbour is another map.
+%
 %     THE LAYOUT IS DERIVED FROM THE CONTENT, not from a flat constant.
 %     v1's half colorbar reserved 34 points below the bar and drew the
 %     tick numbers and the axis label into overlapping bands - about 14
@@ -54,6 +85,14 @@ function H = colorbar(axH, options)
 %   OPTIONS
 %     Style      "gmt"     "gmt" | "native" | "half" | "dual".
 %     Location   "southoutside"  Also north/east/westoutside.
+%     Anchor     []        Axes the bar is placed against, and whose
+%                          union it spans. Empty means AXH itself, which
+%                          is the ordinary single-map case. A caller with
+%                          its own layout - GEO.PANEL - passes every map
+%                          axes, and the bar is BUILT spanning them
+%                          instead of being drawn small and moved. Naming
+%                          an anchor also says the caller owns the page,
+%                          so the bar will not grow the figure to fit.
 %     Label      ""
 %     LabelSide  "far"     "far" | "near" - which side of the bar the
 %                          label sits on. NOT "left"/"right": on a
@@ -81,6 +120,19 @@ function H = colorbar(axH, options)
 %          Caps      (1,:) Patch  0, 1 or 2 of them
 %          CLim      (1,2) double
 %          Style     (1,1) string
+%          Reserved  (1,4) double  The bar's whole box in figure points,
+%                    everything it draws included - caps, numbers,
+%                    caption. A caller laying out around the bar shortens
+%                    its own container by THIS, measured, rather than by
+%                    a fraction it guessed. NaN for Style = "native",
+%                    where MATLAB owns the rectangle.
+%          Clearance (1,1) double  The room the bar needs on its side of
+%                    the anchor box, in points: gap, label overhang, the
+%                    bar's own extent and the page margin. A container
+%                    that must make space for the bar shortens itself by
+%                    THIS. Reserved(4) alone is not it - it omits the
+%                    overhang the bar has to clear, and shortening by it
+%                    puts the bar back into the clamp.
 %          All       (1,:)
 %
 %   ACCURACY
@@ -110,12 +162,14 @@ function H = colorbar(axH, options)
 %   See also GEO.BASEMAP, GEO.COLORMAPS, GEO.INTERNAL.LAYOUT.
 %
 %   ---------------------------------------------------------------------
-%   geoMap v2.0 | 16-Aug-2026 | Claude Opus 5 (Anthropic)
+%   geoMap v2.0 | 27-Aug-2026 | Claude Opus 5 (Anthropic)
 
 arguments
     axH (1,1) matlab.graphics.axis.Axes
     options.Style (1,1) string {mustBeMember(options.Style, ["gmt" "native" "half" "dual"])} = "gmt"
     options.Location (1,1) string = "southoutside"
+    options.Anchor (1,:) matlab.graphics.axis.Axes = ...
+        matlab.graphics.axis.Axes.empty(1, 0)
     options.Label (1,1) string = ""
     options.LabelSide (1,1) string {mustBeMember(options.LabelSide, ["far" "near"])} = "far"
     options.Arrows (1,1) string {mustBeMember(options.Arrows, ["auto" "on" "off"])} = "auto"
@@ -196,7 +250,8 @@ if ~isnan(options.DiscreteLevels)
     cb.Ticks = linspace(cLim(1), cLim(2), round(options.DiscreteLevels) + 1);
 end
 H = struct('Axes', cb, 'Strip', gobjects(1, 0), 'Ticks', gobjects(1, 0), ...
-    'Labels', gobjects(1, 0), 'Caps', gobjects(1, 0), 'All', cb);
+    'Labels', gobjects(1, 0), 'Caps', gobjects(1, 0), ...
+    'Reserved', nan(1, 4), 'Clearance', NaN, 'Deficit', NaN, 'All', cb);
 end
 
 function H = drawBar(axH, cLim, cmap, options)
@@ -229,7 +284,8 @@ if options.Style == "dual" && options.SecondLabel ~= ""
 end
 
 H = struct('Axes', cbAx, 'Strip', strip, 'Ticks', ticks, ...
-    'Labels', labels, 'Caps', caps, ...
+    'Labels', labels, 'Caps', caps, 'Reserved', geom.Position, ...
+    'Clearance', geom.Clearance, 'Deficit', geom.Deficit, ...
     'All', [cbAx, strip, box, ticks, labels, caps, extra]);
 end
 
@@ -238,11 +294,7 @@ function geom = layoutOf(axH, options, allowGrow)
 %   v1 reserved a flat 34 points below the bar and then drew tick numbers
 %   and the axis label into overlapping bands. Here each row of content
 %   contributes its own height and they are stacked.
-box = geo.internal.plottedBox(axH);
-% PV-152: the plotted box is the MAP, and the graticule's labels sit
-% outside it. Anchoring to the box alone put this bar's tick numbers
-% through the longitude label row on the toolbox's own showcase call.
-over = geo.internal.labelOverhang(axH);
+[box, over] = anchorRect(axH, options);
 isHoriz = any(options.Location == ["southoutside" "northoutside"]);
 % MEASURED, NOT DERIVED (R3, and the third time this rule has been
 % paid for in one round). FontSize * 1.4 is an ESTIMATE of a line's
@@ -272,28 +324,107 @@ else
 end
 across = options.Thickness + numberBand + labelBand + secondBand;
 
+% RESERVE THE CAPS (PV-166). A cap is drawn CAPLEN beyond its end of the
+% bar, so the box has to be that much longer or MATLAB clips it away -
+% which is what it had been doing since this function was written. Only
+% an end that will actually grow a cap is paid for, so a bar with
+% Arrows = "off", and a bar whose data stops inside its limits, keep the
+% box they had.
+capLen = 10;
+[capLo, capHi] = capsWanted(axH, options);
+padLo = capLen * capLo;
+padHi = capLen * capHi;
+
 geom = struct('IsHoriz', isHoriz, 'TickLen', tickLen, 'TickGap', tickGap, ...
     'LineH', lineH, 'Thickness', options.Thickness, ...
     'NumberBand', numberBand, 'SecondBand', secondBand, ...
-    'BarLength', barLen);
+    'BarLength', barLen, 'CapLen', capLen, 'CapLo', capLo, 'CapHi', capHi);
 
 % The bar sits at the far edge of its own box, leaving the near side for
 % the numbers and label; "dual" leaves a matching band on the other side.
 if isHoriz
-    geom.Width = barLen;
+    geom.Width = padLo + barLen + padHi;
     geom.Height = across;
-    geom.BarX = [0 barLen];
+    geom.BarX = [padLo, padLo + barLen];
     geom.BarY = [numberBand + labelBand, numberBand + labelBand + options.Thickness];
 else
     geom.Width = across;
-    geom.Height = barLen;
+    geom.Height = padLo + barLen + padHi;
     geom.BarX = [numberBand + labelBand, numberBand + labelBand + options.Thickness];
-    geom.BarY = [0 barLen];
+    geom.BarY = [padLo, padLo + barLen];
 end
-[geom.Position, wantedY] = anchorBox(box, over, geom, options);
-if allowGrow
+[geom.Position, posRaw, geom.Clearance, geom.Deficit] = ...
+    anchorBox(box, over, geom, options);
+wantedY = posRaw(2);
+% A CALLER THAT NAMED AN ANCHOR OWNS THE PAGE. Growing someone else's
+% figure underneath their layout is worse than the overlap, which is the
+% judgement MAKEROOM already makes about a tiled parent; an explicit
+% anchor is the same statement said out loud.
+if allowGrow && isempty(options.Anchor)
     geom = makeRoom(axH, geom, wantedY, options);
 end
+end
+
+function [box, over] = anchorRect(axH, options)
+%ANCHORRECT  The rectangle this bar is placed against, in figure points.
+%   PV-152: the plotted box is the MAP, and the graticule's labels sit
+%   outside it. Anchoring to the box alone put this bar's tick numbers
+%   through the longitude label row on the toolbox's own showcase call.
+%
+%   PV-166: with an ANCHOR of several axes the box is their UNION and the
+%   overhang is the worst of theirs, so a panel-wide bar spans the maps
+%   and clears the lowest label row among them. The union of one axes is
+%   that axes, so the ordinary path is the same arithmetic and not a
+%   second branch.
+src = options.Anchor;
+if isempty(src)
+    src = axH;
+end
+src = src(isgraphics(src));
+if isempty(src)
+    src = axH;
+end
+n = numel(src);
+boxes = zeros(n, 4);
+overs = zeros(n, 4);
+for k = 1:n
+    boxes(k, :) = geo.internal.plottedBox(src(k));
+    overs(k, :) = geo.internal.labelOverhang(src(k));
+end
+x0 = min(boxes(:, 1));
+y0 = min(boxes(:, 2));
+x1 = max(boxes(:, 1) + boxes(:, 3));
+y1 = max(boxes(:, 2) + boxes(:, 4));
+box = [x0, y0, x1 - x0, y1 - y0];
+over = max(overs, [], 1);
+end
+
+function [lo, hi] = capsWanted(axH, options)
+%CAPSWANTED  Which ends grow a cap - asked BEFORE the box is sized.
+%   DRAWCAPS asks the same question when it draws, and asks it here, so
+%   the rectangle the layout reserves and the triangles that get drawn
+%   cannot disagree. They did: the box was sized without consulting this
+%   and the caps fell outside it.
+%
+%   The answer is GEO.BASEMAP's - it computed the limits and it has the
+%   field - so it is read from the layout registry rather than recovered
+%   from the drawn surface. Nothing searches for anything.
+lo = false;
+hi = false;
+if options.Arrows == "off"
+    return
+end
+if options.Arrows == "on"
+    lo = true;
+    hi = true;
+    return
+end
+base = geo.internal.layout("data", axH, "basemap");
+if isempty(base)
+    return
+end
+lo = base.HasUnder;
+hi = base.HasOver;
 end
 
 function geom = makeRoom(axH, geom, wantedY, options)
@@ -388,26 +519,46 @@ e = get(probe, 'Extent');
 h = e(4);
 end
 
-function [pos, wantedY] = anchorBox(box, over, geom, options)
+function [pos, posRaw, clearance, deficit] = anchorBox(box, over, geom, options)
 %ANCHORBOX  Where the bar's axes goes, in figure points.
 %   OVER is how far the graticule's labels reach past BOX on each side,
 %   [left right bottom top]. Only the side this bar is going gets it: a
 %   southoutside bar must clear the bottom label row and has no reason to
 %   move sideways because a latitude label sticks out on the left.
+%
+%   CLEARANCE IS THE THIRD RETURN BECAUSE A CALLER LAYING OUT AROUND THE
+%   BAR MUST NOT RE-DERIVE IT (PV-166). It is the room the bar needs on
+%   its side of the anchor box: the gap, the label overhang it has to
+%   clear, its own extent and the page margin. GEO.PANEL's first attempt
+%   shortened its layout by GEOM.POSITION(4) plus a gap of its own, which
+%   left out the overhang, and the clamp below then put the bar back at
+%   the margin - the very defect this function documents. The constants
+%   live here, once, and travel to the caller as a number.
 gap = 8;
+margin = 2;
+%   THE BAR IS CENTRED, NOT THE BOX. With a cap reserved at one end and
+%   not the other the two are not the same rectangle, and it is the
+%   coloured strip a reader sees as the thing that should line up with
+%   the map. Where both ends are padded equally - every symmetric case,
+%   which is most of them - this is the same arithmetic as before.
+if geom.IsHoriz
+    alongMid = mean(geom.BarX);
+else
+    alongMid = mean(geom.BarY);
+end
 switch options.Location
     case "southoutside"
-        pos = [box(1) + (box(3) - geom.Width) / 2, ...
+        pos = [box(1) + box(3) / 2 - alongMid, ...
                box(2) - gap - over(3) - geom.Height, geom.Width, geom.Height];
     case "northoutside"
-        pos = [box(1) + (box(3) - geom.Width) / 2, ...
+        pos = [box(1) + box(3) / 2 - alongMid, ...
                box(2) + box(4) + gap + over(4), geom.Width, geom.Height];
     case "westoutside"
         pos = [box(1) - gap - over(1) - geom.Width, ...
-               box(2) + (box(4) - geom.Height) / 2, geom.Width, geom.Height];
+               box(2) + box(4) / 2 - alongMid, geom.Width, geom.Height];
     otherwise
         pos = [box(1) + box(3) + gap + over(2), ...
-               box(2) + (box(4) - geom.Height) / 2, geom.Width, geom.Height];
+               box(2) + box(4) / 2 - alongMid, geom.Width, geom.Height];
 end
 % KEEP IT ON THE FIGURE - AND THIS CLAMP IS A KNOWN DEFECT, PV-153.
 % When the bar does not fit below the map, this silently overrides the
@@ -425,19 +576,42 @@ end
 % scoped change with its own round rather than a line added here under
 % time pressure. Until then the clamp stays, named, with its measurement,
 % instead of looking like ordinary defensive code.
-wantedY = pos(2);                       % BEFORE the clamp, for MAKEROOM
-pos(1) = max(pos(1), 2);
-pos(2) = max(pos(2), 2);
+posRaw = pos;                           % BEFORE the clamp, for MAKEROOM
+switch options.Location
+    case "southoutside"
+        clearance = box(2) - posRaw(2) + margin;
+    case "northoutside"
+        clearance = posRaw(2) + geom.Height - (box(2) + box(4)) + margin;
+    case "westoutside"
+        clearance = box(1) - posRaw(1) + margin;
+    otherwise
+        clearance = posRaw(1) + geom.Width - (box(1) + box(3)) + margin;
+end
+% DEFICIT IS HOW FAR THE CLAMP HAD TO MOVE THE BAR, and it is reported
+% rather than swallowed. A caller making room for the bar cannot get the
+% amount right in one pass: the room it makes changes the tiles, the
+% tiles redraw their graticule, and the label overhang the bar must
+% clear changes with them. Measured on the five-map panel, the overhang
+% was 7.89 points when the bar was built and 18.53 after the page grew,
+% so a single pass under-reserved by 10.64 and the clamp silently ate
+% it. With the deficit reported, the caller can make room again until
+% this is zero, and "zero" is a measurement rather than a hope.
+deficit = max([0, margin - posRaw(1), margin - posRaw(2)]);
+pos(1) = max(pos(1), margin);
+pos(2) = max(pos(2), margin);
 end
 
 function s = drawStrip(cbAx, geom, cmap)
 %DRAWSTRIP  The colour ramp: ONE surface, not one patch per colour.
 n = size(cmap, 1);
 rgb = reshape(cmap, [1 n 3]);
-edges = linspace(0, geom.BarLength, n + 1);
+% The edges run between the bar's OWN ends, which are no longer the
+% axes' edges: a reserved cap sits outside them (PV-166).
 if geom.IsHoriz
+    edges = linspace(geom.BarX(1), geom.BarX(2), n + 1);
     [X, Y] = meshgrid(edges, geom.BarY);
 else
+    edges = linspace(geom.BarY(1), geom.BarY(2), n + 1);
     [Y, X] = meshgrid(edges, geom.BarX);
     rgb = permute(rgb, [2 1 3]);
 end
@@ -541,12 +715,14 @@ end
 
 function [x, y] = along(geom, p, crossA, crossB) %#ok<INUSD>
 %ALONG  A point at distance P along the bar, at cross-coordinate CROSSA.
+%   P is measured from the bar's own start, which is BarX(1)/BarY(1) and
+%   not the axes origin: PV-166 reserved a cap length in front of it.
 if geom.IsHoriz
-    x = p;
+    x = geom.BarX(1) + p;
     y = crossA;
 else
     x = crossA;
-    y = p;
+    y = geom.BarY(1) + p;
 end
 end
 
@@ -581,7 +757,7 @@ if geom.IsHoriz
         y = geom.BarY(2) + off;
         va = 'bottom';
     end
-    h = text('Parent', cbAx, 'Position', [geom.BarLength / 2, y, 0], ...
+    h = text('Parent', cbAx, 'Position', [mean(geom.BarX), y, 0], ...
         'String', str, 'HorizontalAlignment', 'center', ...
         'VerticalAlignment', va, 'FontName', options.FontName, ...
         'FontSize', options.FontSize, 'Clipping', 'off');
@@ -593,7 +769,7 @@ else
         x = geom.BarX(2) + off;
         va = 'top';
     end
-    h = text('Parent', cbAx, 'Position', [x, geom.BarLength / 2, 0], ...
+    h = text('Parent', cbAx, 'Position', [x, mean(geom.BarY), 0], ...
         'String', str, 'HorizontalAlignment', 'center', ...
         'VerticalAlignment', va, 'Rotation', 90, ...
         'FontName', options.FontName, 'FontSize', options.FontSize, ...
@@ -609,42 +785,30 @@ function caps = drawCaps(cbAx, axH, geom, cmap, cLim, options)
 %   colour. A bar with nothing out of range grew two arrowheads
 %   announcing that there was some.
 caps = gobjects(1, 0);
-if options.Arrows == "off"
+% ONE ANSWER, ASKED ONCE. LAYOUTOF already asked CAPSWANTED to size the
+% box; asking it again here rather than re-deriving the condition is what
+% keeps the reserved rectangle and the drawn triangles in agreement.
+[lo, hi] = capsWanted(axH, options);
+if ~lo && ~hi
     return
 end
-[lo, hi] = outOfRange(axH, options);
-capLen = 10;
-mid = mean(geom.BarY);
-if ~geom.IsHoriz
+if geom.IsHoriz
+    mid = mean(geom.BarY);
+    barLo = geom.BarX(1);
+    barHi = geom.BarX(2);
+else
     mid = mean(geom.BarX);
+    barLo = geom.BarY(1);
+    barHi = geom.BarY(2);
 end
 if lo
-    caps(end + 1) = capPatch(cbAx, geom, 0, -capLen, mid, cmap(1, :));
+    caps(end + 1) = capPatch(cbAx, geom, barLo, -geom.CapLen, mid, ...
+        cmap(1, :));
 end
 if hi
-    caps(end + 1) = capPatch(cbAx, geom, geom.BarLength, capLen, mid, ...
+    caps(end + 1) = capPatch(cbAx, geom, barHi, geom.CapLen, mid, ...
         cmap(end, :));
 end
-end
-
-function [lo, hi] = outOfRange(axH, options)
-%OUTOFRANGE  Does the data actually continue past either end?
-%   The answer is GEO.BASEMAP's - it computed the limits and it has the
-%   field - so it is read from the layout registry rather than recovered
-%   from the drawn surface. Nothing searches for anything.
-if options.Arrows == "on"
-    lo = true;
-    hi = true;
-    return
-end
-lo = false;
-hi = false;
-base = geo.internal.layout("data", axH, "basemap");
-if isempty(base)
-    return
-end
-lo = base.HasUnder;
-hi = base.HasOver;
 end
 
 function h = capPatch(cbAx, geom, atP, len, mid, colour)
@@ -671,6 +835,21 @@ H = geo.internal.layout("data", axH, "colorbar");
 if isempty(H) || ~isgraphics(H.Axes) || options.Style == "native"
     return
 end
+% An anchor the caller has since deleted is not an error here - a bar
+% whose panel is being torn down should stop moving, not raise from a
+% resize callback where nobody can catch it. ANCHORRECT falls back to
+% AXH, and if that is gone too there is nothing to anchor against.
+if ~isgraphics(axH)
+    return
+end
 geom = layoutOf(axH, options, false);
 set(H.Axes, 'Units', 'points', 'Position', geom.Position);
+% The registry carries the CURRENT geometry, not the geometry the bar
+% had when it was first drawn. A caller that makes room for the bar and
+% then asks whether it is still clamped reads these two fields, and a
+% stale answer would end its loop on the wrong pass.
+H.Reserved = geom.Position;
+H.Clearance = geom.Clearance;
+H.Deficit = geom.Deficit;
+geo.internal.layout("setData", axH, "colorbar", H);
 end

@@ -423,4 +423,73 @@ classdef TestD2_annotations < GeoMapTestCase
             km = sum(step.DistanceKm);
         end
     end
+    methods (Test, TestTags = {'robustness'})
+
+        function noLabelOverlapsTheFrame(tc)
+            % PV-164. THE CLAIM ITSELF, not a proxy for it. The first
+            % version of this test measured the gap of ONE label on the
+            % straight bottom edge and inferred the rest; the defect
+            % lived on SLANTED edges, where the axis-aligned rectangle
+            % reaches a corner into the frame while its anchor sits
+            % clear. Nine of ten labels on a polar tile overlapped and
+            % the proxy test stayed green.
+            %
+            % Fault injection, run before this was trusted: with the
+            % support term removed, this reports 9 of 10 on the polar
+            % case - 80N, 75N, 70N, 65N, 60N, 15W, 30W, 60W, 75W - and
+            % 0 of 10 with it. Polygon containment, not bounding boxes:
+            % a curved frame segment's box is far larger than the band
+            % and reports two phantom hits on Robinson.
+            for name = ["robinson" "mercator" "polarstereographic"]
+                if name == "polarstereographic"
+                    crs = geo.crs(name, CenterLongitude = -45);
+                    lon = -75:0.5:-10;
+                    lat = (58:0.25:84).';
+                else
+                    crs = geo.crs(name);
+                    lon = -179:2:179;
+                    lat = (-85:2:85).';
+                end
+                f = figure('Visible', 'off', 'Position', [50 50 330 260]);
+                closer = onCleanup(@() close(f)); %#ok<NASGU>
+                ax = axes('Parent', f);
+                G = geo.grid(lon, lat, zeros(numel(lat), numel(lon)));
+                geo.basemap(G, crs, Parent = ax);
+                geo.graticule(ax, crs);
+                geo.frame(ax, crs);
+                tx = findobj(ax, 'Type', 'text');
+                pa = findobj(ax, 'Type', 'patch');
+                tc.assertNotEmpty(tx, "no labels drawn for " + name);
+                tc.assertNotEmpty(pa, "no frame drawn for " + name);
+                bad = strings(1, 0);
+                for k = 1:numel(tx)
+                    e = get(tx(k), 'Extent');
+                    cx = [e(1), e(1) + e(3), e(1) + e(3), e(1)];
+                    cy = [e(2), e(2), e(2) + e(4), e(2) + e(4)];
+                    for j = 1:numel(pa)
+                        X = get(pa(j), 'XData');
+                        Y = get(pa(j), 'YData');
+                        if any(inpolygon(cx, cy, X(:), Y(:))) || ...
+                                any(inpolygon(X(:), Y(:), cx, cy))
+                            bad(end + 1) = string(get(tx(k), 'String')); %#ok<AGROW>
+                            break
+                        end
+                    end
+                end
+                % JOIN OF AN EMPTY STRING ARRAY IS <missing>, and
+                % sprintf("%s", <missing>) ERRORS - so this diagnostic
+                % threw in exactly the case where the verification would
+                % have PASSED, and the test could only ever report an
+                % error. Build the list only when there is one.
+                if isempty(bad)
+                    tc.verifyEmpty(bad);
+                else
+                    tc.verifyEmpty(bad, sprintf( ...
+                        "%s: %d label(s) overlap the frame: %s", ...
+                        name, numel(bad), join(bad, ", ")));
+                end
+            end
+        end
+    end
+
 end

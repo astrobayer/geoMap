@@ -165,15 +165,27 @@ arguments
     options.LatLabelEdge (1,1) string {mustBeMember(options.LatLabelEdge, ["left" "right"])} = "left"
     options.LabelGap (1,1) double {mustBeNonnegative} = 0.034
     options.FontName (1,1) string = "Helvetica"
-    options.FontSize (1,1) double {mustBePositive} = 9
+    % EMPTY, not 9 (R5): an omission must be distinguishable from a
+    % choice. Empty means "derive from the axes"; any number the caller
+    % names is obeyed exactly, including 9.
+    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
 
 [crs, lonLim, latLim, base] = geo.internal.elementExtent(axH, crs, ...
     LonLimit = options.LonLimit, LatLimit = options.LatLimit, ...
     ErrorId = "geo:graticule:NoBasemap");
 
-lonTicks = resolveTicks(options.StepLon, lonLim, "StepLon");
-latTicks = resolveTicks(options.StepLat, latLim, "StepLat");
+% PV-164, the root. TargetCount was FIXED at 6, so a 523 pt map and a
+% 151 pt map were given the same number of labels - the second could
+% not hold them, they collided, and the collision pass DELETED some.
+% Deleting is a symptom fix: which label goes depends on drawing order,
+% not on cartography, and the reader loses a meridian for no stated
+% reason. The step is chosen from the space that exists instead, so the
+% labels that ARE drawn are evenly spaced and all of them survive.
+options.FontSize = resolveFontSize(axH, options.FontSize);
+[nLonWant, nLatWant] = labelBudget(axH, options);
+lonTicks = resolveTicks(options.StepLon, lonLim, "StepLon", nLonWant);
+latTicks = resolveTicks(options.StepLat, latLim, "StepLat", nLatWant);
 
 prior = geo.internal.layout("data", axH, "graticule");
 if ~isempty(prior)
@@ -227,15 +239,78 @@ geo.internal.layout("setData", axH, "graticule", H);
 end
 
 % ======================================================================
-function ticks = resolveTicks(step, lim, what)
+function fs = resolveFontSize(axH, wanted)
+%RESOLVEFONTSIZE  A font in proportion to the map, unless told otherwise.
+%   PV-164, third finding. The size was a fixed 9 points whatever the
+%   axes, so the same label read as 2.6% of the map height on a full
+%   figure and 9.1% in a panel tile - measured, this machine, one call:
+%
+%       523 x 341 pt : 2.6%     232 x 152 pt : 5.9%     151 x 98 pt : 9.1%
+%
+%   2.6% is the proportion the toolbox has always shipped and looks
+%   right, so that ratio is kept and the size follows the axes. The
+%   floor is 6 pt: below that the label stops being readable at print
+%   resolution and a smaller number would trade one defect for a worse
+%   one. The ceiling keeps a very large figure from growing letters
+%   past what 9 pt gave, so nothing that looks right today changes.
+if ~isempty(wanted)
+    fs = wanted;      % the caller chose; obey exactly
+    return
+end
+oldUnits = get(axH, 'Units');
+restore = onCleanup(@() set(axH, 'Units', oldUnits)); %#ok<NASGU>
+set(axH, 'Units', 'points');
+pos = get(axH, 'Position');
+if pos(4) <= 0
+    fs = 9;
+    return
+end
+fs = min(max(0.026 * pos(4), 6), 9);
+end
+
+function [nLon, nLat] = labelBudget(axH, options)
+%LABELBUDGET  How many labels the axes can hold, MEASURED (R3).
+%   A label needs its own width plus a gap before the next one starts.
+%   Both are read from a probe drawn in this axes with this font, not
+%   assumed from a character count, because the font, the string and
+%   the axes scale all move the answer. "180 W" is the widest label the
+%   formatters produce, so it sets the budget for every one of them.
+probe = text('Parent', axH, 'String', "180" + char(176) + "W", ...
+    'FontName', options.FontName, 'FontSize', options.FontSize, ...
+    'Units', 'points', 'Position', [0 0], 'Visible', 'off');
+cleanup = onCleanup(@() delete(probe));
+e = get(probe, 'Extent');
+oldUnits = get(axH, 'Units');
+restore = onCleanup(@() set(axH, 'Units', oldUnits)); %#ok<NASGU>
+set(axH, 'Units', 'points');
+pos = get(axH, 'Position');
+% 1.6 x the label pitch: the label itself plus a clear gap. Below that
+% two labels read as one word, which is what a 12 x 24 panel showed.
+nLon = floor(pos(3) / max(1.6 * e(3), eps));
+nLat = floor(pos(4) / max(2.4 * e(4), eps));
+% Never fewer than two - a map with one labelled meridian states less
+% than it must - and never more than the six the toolbox has always
+% used on a full-size figure, so large maps are unchanged.
+nLon = min(max(nLon, 2), 6);
+nLat = min(max(nLat, 2), 6);
+end
+
+function ticks = resolveTicks(step, lim, what, targetCount)
 %RESOLVETICKS  Multiples of the step inside the extent.
+arguments
+    step
+    lim (1,2) double
+    what (1,1) string
+    targetCount (1,1) double {mustBePositive} = 6
+end
 if isstring(step) || ischar(step)
     if string(step) ~= "auto"
         error('geo:graticule:BadStep', ...
             '%s must be a positive number or "auto"; got "%s".', ...
             what, string(step));
     end
-    ticks = geo.niceTicks(lim(1), lim(2), Mode = "graticule");
+    ticks = geo.niceTicks(lim(1), lim(2), Mode = "graticule", ...
+        TargetCount = targetCount);
     return
 end
 if ~isscalar(step) || ~isfinite(step) || step <= 0
@@ -281,7 +356,21 @@ end
 function [labels, dropped, values, isLon] = placeLabels(axH, crs, lonTicks, latTicks, lonLim, latLim, ...
                               diag, options)
 %PLACELABELS  One label per tick, on the chosen edge, pushed outward.
-gap = options.LabelGap * diag;
+%   PV-164. The gap was PURELY a fraction of the map diagonal, which is
+%   a length in DATA units, while the font is a size in POINTS. Measured
+%   on this machine, one call, two axes sizes:
+%
+%       axes 523 x 341 pt : text 13.49 pt, gap 25.64 pt -> 1.90 x
+%       axes 151 x  98 pt : text 13.51 pt, gap  7.40 pt -> 0.55 x
+%
+%   The text does not shrink with the axes; the gap does. Below about
+%   one text height the label crosses the frame and lands INSIDE the
+%   map - which is what a 12 x 24 panel of tiles showed on every tile.
+%   So the fraction becomes a FLOOR expressed in points and converted
+%   back through the axes' own scale: large maps keep the behaviour
+%   they have (the fraction still wins there, as the numbers above
+%   show), small ones stop writing into their own frame.
+gap = max(options.LabelGap * diag, minimumGap(axH, options));
 if options.LonLabelEdge == "bottom"
     lonEdgeLat = latLim(1);
 else
@@ -307,7 +396,7 @@ for k = 1:numel(lonTicks)
     [nx, ny] = outwardNormal(@(u) deal(u, lonEdgeLat), lonTicks(k), ...
         crs, px, py, lonLim, latLim);
     m = m + 1;
-    labels(m) = drawLabel(axH, px + gap * nx, py + gap * ny, ...
+    labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
         formatLon(lonTicks(k)), options);
 end
 for k = 1:numel(latTicks)
@@ -319,7 +408,7 @@ for k = 1:numel(latTicks)
     [nx, ny] = outwardNormal(@(u) deal(latEdgeLon, u), latTicks(k), ...
         crs, px, py, lonLim, latLim);
     m = m + 1;
-    labels(m) = drawLabel(axH, px + gap * nx, py + gap * ny, ...
+    labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
         formatLat(latTicks(k)), options);
 end
 labels = labels(1:m);
@@ -328,6 +417,33 @@ isLon = [true(1, numel(lonTicks)), false(1, numel(latTicks))];
 [labels, dropped, keep] = resolveCollisions(labels, numel(lonTicks));
 values = values(keep);
 isLon = isLon(keep);
+end
+
+function gap = minimumGap(axH, options)
+%MINIMUMGAP  The smallest gap that keeps a label out of the frame,
+%   in DATA units, derived from the rendered text height rather than
+%   declared (R3). Half a text height clears the baseline, plus the
+%   frame's own band, plus a hair so the two never touch.
+oldUnits = get(axH, 'Units');
+cleanup = onCleanup(@() set(axH, 'Units', oldUnits));
+set(axH, 'Units', 'points');
+pos = get(axH, 'Position');
+yl = ylim(axH);
+if pos(4) <= 0 || diff(yl) <= 0
+    gap = 0;
+    return
+end
+% The map is fitted by ASPECT RATIO, so it does not fill the axes in
+% both directions: the effective scale is set by whichever direction
+% binds. Using the height alone under-reads it by 2.6x here (measured:
+% floor asked for 6.75 pt and delivered 2.60), which is why the first
+% version of this repair only closed 40% of the gap.
+xl = xlim(axH);
+dataPerPoint = max(diff(xl) / pos(3), diff(yl) / pos(4));
+% The frame band is 0.012 of the diagonal (geo.frame's own default);
+% a label must clear it, not sit on it.
+frameBand = 0.012 * hypot(diff(xl), diff(yl));
+gap = 0.75 * options.FontSize * dataPerPoint + frameBand;
 end
 
 function [labels, dropped, keep] = resolveCollisions(labels, nLon)
@@ -482,6 +598,30 @@ if ~any(ok)
 end
 cx = mean(x(ok));
 cy = mean(y(ok));
+end
+
+function h = placeOne(axH, px, py, nx, ny, gap, str, options)
+%PLACEONE  Draw a label and push it clear of the frame BY ITS OWN SIZE.
+%   PV-164, second finding, and the one the first repair missed. The
+%   gap is measured from the ANCHOR along the outward normal, but
+%   DRAWLABEL centres the text on that point, so half the rectangle
+%   extends back TOWARDS the boundary. On a straight edge that half is
+%   the text height and the gap floor covers it; on a SLANTED edge -
+%   and in a polar fan every edge is slanted - the rectangle is still
+%   axis-aligned while the boundary is not, so a corner reaches into
+%   the frame while the anchor is comfortably outside. Measured on one
+%   polar-stereographic tile: 9 of 10 labels overlapped a frame band.
+%
+%   The exact correction is the rectangle's SUPPORT along the normal,
+%   0.5 * (|nx| * width + |ny| * height), which places the near edge of
+%   the text at the gap rather than its centre. Width and height are
+%   read from the rendered object (R3), because the string, the font
+%   and the axes scale all change them.
+h = drawLabel(axH, px + gap * nx, py + gap * ny, str, options);
+e = get(h, 'Extent');
+support = 0.5 * (abs(nx) * e(3) + abs(ny) * e(4));
+set(h, 'Position', [px + (gap + support) * nx, ...
+                    py + (gap + support) * ny, 3]);
 end
 
 function h = drawLabel(axH, x, y, str, options)

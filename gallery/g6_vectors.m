@@ -54,7 +54,8 @@ crs = geo.crs("robinson");
 geo.coastline(axH, crs);
 geo.graticule(axH, crs);
 geo.overlayVectors(axH, G, crs, U = dZdx, V = dZdy, ...
-    Stride = [6 6], Scale = 2.2);
+    Stride = [6 6], Scale = 0.6);   % 2.2 shot arrows across the
+                                    % high latitudes (PV-167)
 geo.colorbar(axH, Label = "EWH anomaly  [cm]");
 out = string(fullfile(od, "g6_vectors.png"));
 geo.export(figH, out, Width = 16, Resolution = 150, CloseAfter = true);

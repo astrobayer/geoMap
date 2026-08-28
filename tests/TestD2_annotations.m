@@ -476,9 +476,18 @@ classdef TestD2_annotations < GeoMapTestCase
                         end
                     end
                 end
-                tc.verifyEmpty(bad, sprintf( ...
-                    "%s: %d label(s) overlap the frame: %s", ...
-                    name, numel(bad), join(bad, ", ")));
+                % JOIN OF AN EMPTY STRING ARRAY IS <missing>, and
+                % sprintf("%s", <missing>) ERRORS - so this diagnostic
+                % threw in exactly the case where the verification would
+                % have PASSED, and the test could only ever report an
+                % error. Build the list only when there is one.
+                if isempty(bad)
+                    tc.verifyEmpty(bad);
+                else
+                    tc.verifyEmpty(bad, sprintf( ...
+                        "%s: %d label(s) overlap the frame: %s", ...
+                        name, numel(bad), join(bad, ", ")));
+                end
             end
         end
     end

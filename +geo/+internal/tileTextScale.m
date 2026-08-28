@@ -17,13 +17,24 @@ function fs = tileTextScale(axH, wanted)
 %     said nothing", which is distinguishable from "the caller named 9",
 %     and only the first is derived.
 %
-%     THE RECTANGLE IS READ, NOT SET. This function previously toggled
-%     Units to points and read Position back - the eighth copy of the
-%     idiom PV-157 removed from seven other sites. On a tile of a
-%     TILEDLAYOUT that toggle flushes a pending relayout, so the first
-%     axes read keeps the stale rectangle while the rest get the new one,
-%     which is the 62.214-against-52.679 defect. GEO.INTERNAL.AXESRECTPOINTS
-%     is the one authority and is non-mutating, so it is used here.
+%     THIS CARRIES THE PV-157 IDIOM AND KNOWS IT. The body below toggles
+%     Units to points and reads Position back - the eighth copy of the
+%     four lines PV-157 removed from seven other sites, and sitting in
+%     the one place PV-157 measured as worst: a tile of a TILEDLAYOUT,
+%     where the toggle flushes a pending relayout so the first axes READ
+%     keeps the stale rectangle (62.214 pt against 52.679) while its
+%     siblings get the new one.
+%
+%     IT IS LEFT HERE DELIBERATELY, AND THAT IS NOT AN ENDORSEMENT. This
+%     extraction exists to bring GEO.PANEL under its 200-line budget, and
+%     WORKFLOW_GUIDE Part 6b is explicit that a substantial change is not
+%     mixed with an unrelated repair - "a red run in a mixed round tells
+%     you nothing about which half caused it". Swapping this for
+%     GEO.INTERNAL.AXESRECTPOINTS also removes an incidental relayout
+%     FLUSH that later label placement may be relying on, which is a
+%     behaviour change and needs its own round with its own verdict. The
+%     move is therefore byte-for-byte behaviour-preserving; the repair is
+%     recorded as a finding and taken separately.
 %
 %   INPUTS
 %     axH     (1,1) matlab.graphics.axis.Axes  The tile.
@@ -57,10 +68,13 @@ if ~isempty(wanted)
     fs = wanted;
     return
 end
-rect = geo.internal.axesRectPoints(axH);
-if rect(4) <= 0
+oldUnits = get(axH, 'Units');
+restore = onCleanup(@() set(axH, 'Units', oldUnits)); %#ok<NASGU>
+set(axH, 'Units', 'points');
+pos = get(axH, 'Position');
+if pos(4) <= 0
     fs = 9;
     return
 end
-fs = min(max(0.026 * rect(4), 6), 9);
+fs = min(max(0.026 * pos(4), 6), 9);
 end

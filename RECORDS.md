@@ -4207,7 +4207,7 @@ subticks and drops the label on the tick row.
    timeseries labels a single series "1"; coastline 110m too coarse
    for regional windows; panel wants row/column headers.
 
-## R-059 — PV-198, the seam overhang, 28-Aug-2026, **tier A (bridge live), CI outstanding**
+## R-059 — Stage G, PV-198 the seam overhang, 28-Aug-2026, **tier A (bridge live), CI outstanding**
 
 **Confirming run.** `preflight()` in a DETACHED `matlab -batch` on the
 bridge (win64, R2026a), 454.6 s wall. GREEN GATE PASS, all seven
@@ -4273,6 +4273,14 @@ attempt failed, not that it did.
    `documentationSync - geo.graticule's help has changed since its
    page was built`. Four of seven red runs on one branch last
    session were findings of exactly this class.
+3. **CI's `ledger_sync` refused this record's first heading**, which
+   read `## R-059 — PV-198, the seam overhang, ...` after R-058's
+   style. `RE_RECORD` requires `## R-0nn — Stage <X>`, so the entry
+   was invisible while the PV-198 row citing it was not, and rule 5
+   fired: *Part 1.2 cites R-059, which has no entry in RECORDS.md.*
+   **This IS PV-196**, met from the other side: the heading form in
+   Appendix D is not decoration, and a record that deviates from it
+   holds evidence no gate can see. R-058 still does.
 
 **Numbers measured this round.**
 

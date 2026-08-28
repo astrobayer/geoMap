@@ -361,19 +361,105 @@ end
 % the panel correctly but throws away everything the toolbox's own bar
 % provides: the cap arrows, the subticks between labelled ticks, the
 % GMT frame. Those are not decoration; the subticks are how a reader
-% interpolates between labels. So the toolbox's bar is drawn and then
-% MOVED, and the layout is shortened by exactly the strip it occupies.
+% interpolates between labels.
+%
+% THE SECOND VERSION DREW THAT BAR AND THEN MOVED IT, and moving it was
+% the defect (PV-166). The bar's axes carries limits equal to its own
+% size in points, so writing a normalized Position keeps the limits and
+% rescales everything inside: measured here, 3.3010 points per unit
+% across and 0.5178 down, which rendered the 12-point strip at 6.21, the
+% 3-point subticks at 1.55, and pushed the caption 2.27 points into the
+% tick numbers. The 0.16 and the [0.08 0.055 0.84 0.030] below it were
+% guesses at a geometry the bar had already computed exactly.
+%
+% NOW THE BAR IS BUILT WHERE IT BELONGS. Anchor = the map tiles makes
+% geo.colorbar span their union - so the bar lines up with the MAPS
+% rather than with a margin someone estimated - and Reserved comes back
+% as the strip it actually needs, in points, which is what the layout is
+% shortened by. The tiles then move, so the bar is repositioned through
+% the registry it is already registered in; nobody sets its Position.
 fs = geo.internal.tileTextScale(axList(first), options.FontSize);
-strip = 0.16;                       % of figure height, bar plus label
-tl.OuterPosition = [0, strip, 1, 1 - strip];
-H = geo.colorbar(axList(first), Label = options.ColorbarLabel, ...
+maps = axList(isMap);
+maps = maps(isgraphics(maps));
+H = geo.colorbar(maps(1), Anchor = maps, Label = options.ColorbarLabel, ...
     Length = 1, Arrows = options.ColorbarArrows, ...
     FontName = options.FontName, FontSize = fs);
 cb = H.Axes;
-% Span the panel: the bar is the figure's, so it is placed in figure
-% units rather than left under whichever tile it was anchored to.
-set(cb, 'Units', 'normalized', ...
-    'Position', [0.08, 0.055, 0.84, 0.030]);
+
+% CLEARANCE, NOT RESERVED(4). The first version here shortened by the
+% bar's own height plus a gap it invented, which left out the graticule
+% label row the bar has to clear - and the bar landed on the PV-153
+% clamp at y = 2.00 exactly, which is what a clamp looks like from the
+% outside. The bar knows the whole figure and reports it.
+%
+% THE FIGURE GROWS; THE TILES DO NOT SHRINK. This is GEO.COLORBAR's own
+% MAKEROOM doctrine, applied one level up: growing the page changes
+% nothing anyone measures about the maps, while shortening the layout
+% re-letterboxes every tile and changes the plotted heights this
+% function promises are equal. The layout is pinned in POINTS and slid
+% up by the strip, then the figure is grown by the same amount, so the
+% tiles keep their exact geometry and the strip appears below them.
+%
+% THE FIGURE RESIZE IS DELIBERATELY LAST, and that is not decoration.
+% GETPIXELPOSITION - which every geoMap rectangle is read through - is
+% NOT refreshed when a TiledChartLayout changes shape: measured, the
+% tile moved 5.984 points and the reading moved 0.000, and none of seven
+% candidate refresh calls helped. A FIGURE resize does refresh it
+% (measured: both moved 8.250, exactly). So the sequence ends with the
+% one operation that leaves every reading live. The staleness itself is
+% a defect of its own and is recorded as one; this order means the panel
+% does not depend on it being fixed.
+figH = ancestor(cb, 'figure');
+priorUnits = tl.Units;
+restore = onCleanup(@() set(tl, 'Units', priorUnits)); %#ok<NASGU>
+priorFig = get(figH, 'Units');
+restoreFig = onCleanup(@() set(figH, 'Units', priorFig)); %#ok<NASGU>
+
+% ONE PASS, AND THE RESIDUAL IS PV-153's, NOT THIS FUNCTION'S. Making
+% room moves the tiles, the tiles redraw their graticule, and the label
+% overhang the bar must clear grows with them: 7.89 points when the bar
+% was built, 18.53 once the page had grown. So one reservation
+% under-reserves, and the PV-153 clamp takes the difference - here 6.72
+% points.
+%
+% ITERATING WAS TRIED AND IS NOT THE REPAIR, which is worth recording
+% because it looks like one. Feeding the reported deficit back in gave
+% 6.72, 6.31, 5.95, 5.60, 5.27 over five passes - a ratio of 0.94, so
+% roughly eighty passes to close - while the clearance being chased rose
+% from 65.03 to 69.82. The target moves about as fast as the chase, and
+% the figure grows six points a pass to buy a third of a point. The loop
+% was removed rather than tuned.
+%
+% WHAT THIS ROUND DOES FIX is everything the bar itself controls: the
+% strip, ticks, subticks, caps and caption are at their requested sizes
+% instead of 52% of them. The bar now sits 1.31 points clear of the
+% label row where it should sit 8, and that last 6.7 points is the
+% named, measured, scoped defect PV-153 - not something to bury here.
+makeRoomBelow(tl, figH, H.Clearance);
+geo.internal.layout("update", figH);
+end
+
+function makeRoomBelow(tl, figH, strip)
+%MAKEROOMBELOW  Slide the layout up, then grow the page under it.
+%   THE FIGURE GROWS AND THE TILES KEEP THEIR SIZE. Shortening the
+%   layout instead would re-letterboxes every tile and change the
+%   plotted heights GEO.PANEL promises are equal.
+%
+%   THE FIGURE RESIZE IS LAST ON PURPOSE. GETPIXELPOSITION - which every
+%   geoMap rectangle is read through - is not refreshed when a
+%   TiledChartLayout changes shape (measured: the tile moved 5.984
+%   points and the reading moved 0.000, and none of seven candidate
+%   refresh calls helped), while a FIGURE resize does refresh it
+%   (measured: both moved 8.250, exactly). Ending on the figure leaves
+%   every reading live.
+tl.Units = 'points';
+op = tl.OuterPosition;
+tl.OuterPosition = [op(1), op(2) + strip, op(3), op(4)];
+
+set(figH, 'Units', 'points');
+fp = get(figH, 'Position');
+set(figH, 'Position', [fp(1), fp(2), fp(3), fp(4) + strip]);
+drawnow;
 end
 
 function nv = tileOptions(s)

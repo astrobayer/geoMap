@@ -69,6 +69,24 @@ function ok = preflight(options)
 %     which is the class of defect PV-194 and PV-197 belong to, and it is
 %     not a substitute for the hosted run.
 %
+%     A FULL RUN DOES NOT FIT IN ONE MATLAB MCP CALL. Measured 28-Aug:
+%     PREFLIGHT() with the whole suite exceeds the bridge's four-minute
+%     reply limit and the call returns nothing, which reads exactly like
+%     a crashed bridge and costs four minutes to learn. The suite alone
+%     is ~5.9 min on a hosted runner and is not faster here. From a
+%     bridge session use one of the two shapes that DO fit, both timed
+%     on the same machine:
+%
+%       preflight(Suite = false)                   audit only,   13.4 s
+%       preflight(Audit = false, Suites = [...])   two suites,    8.7 s
+%
+%     For a full local run, drive it from a shell instead, where nothing
+%     is waiting on a reply:
+%
+%       matlab -batch "addpath(pwd); geoMapSetup; exit(~preflight())"
+%
+%     which is what tools/gates.sh already does for its MATLAB half.
+%
 %   See also GEOMAPAUDIT, RUNGEOMAPTESTS.
 %
 %   ---------------------------------------------------------------------

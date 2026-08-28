@@ -289,6 +289,60 @@ classdef TestE4_panel < GeoMapTestCase
     end
     methods (Test, TestTags = {'robustness'})
 
+        function interiorTilesDropTheSharedAxis(tc)
+            % PV-171. THE FEATURE WAS INERT AND LOOKED PRESENT. sharedAxes
+            % tested isfield(G,'lon') where geo.grid returns Lon, so it
+            % answered "not shared" for every panel and the suppression
+            % never fired - and because that is the SAFE answer, nothing
+            % raised, nothing failed differently, and the panel drew
+            % exactly as it had before the code existed. One bridge
+            % measurement found it; no assertion here would have, because
+            % none counted labels PER TILE.
+            %
+            % Measured on this panel: 27 labels before, 17 after, and the
+            % minimum cross-tile margin 33.177 -> 77.734 points.
+            lon = -75:0.5:-10;
+            lat = (58:0.25:84).';
+            G = geo.grid(lon, lat, zeros(numel(lat), numel(lon)));
+            crs = geo.crs("polarstereographic", CenterLongitude = -45);
+            spec = struct('Data', G, 'CRS', crs, 'Options', {{'Title', "a"}});
+            P = geo.panel([spec, spec, spec], Layout = [1 3], ...
+                Colorbar = "none");
+            tc.addTeardown(@() close(P.Figure));
+            n = zeros(1, numel(P.Axes));
+            for a = 1:numel(P.Axes)
+                ch = get(P.Axes(a), 'Children');
+                n(a) = nnz(arrayfun(@(h) isgraphics(h, 'text'), ch));
+            end
+            tc.verifyGreaterThan(n(1), n(2), ...
+                "the leftmost tile must keep the latitude labels its " + ...
+                "neighbours drop");
+            tc.verifyEqual(n(2), n(3), ...
+                "two interior tiles of one row must agree");
+        end
+
+        function differentRegionsKeepTheirOwnLabels(tc)
+            % PV-171, the other half, and the one that matters more. A
+            % panel of DIFFERENT regions must not share labels: deleting
+            % an interior tile's axis there would ship an unlabelled map
+            % in a paper. geo.panel MEASURES whether the limits agree
+            % (R3) rather than assuming a panel implies a shared axis.
+            crs = geo.crs("polarstereographic", CenterLongitude = -45);
+            mk = @(l0, l1) geo.grid(l0:0.5:l1, (58:0.25:84).', ...
+                zeros(numel(58:0.25:84), numel(l0:0.5:l1)));
+            a = struct('Data', mk(-75, -10), 'CRS', crs, 'Options', {{}});
+            b = struct('Data', mk(-60,   5), 'CRS', crs, 'Options', {{}});
+            P = geo.panel([a, b], Layout = [1 2], Colorbar = "none");
+            tc.addTeardown(@() close(P.Figure));
+            n = zeros(1, 2);
+            for k = 1:2
+                ch = get(P.Axes(k), 'Children');
+                n(k) = nnz(arrayfun(@(h) isgraphics(h, 'text'), ch));
+            end
+            tc.verifyGreaterThan(n(2), 0, ...
+                "a tile covering different longitudes keeps its own labels");
+        end
+
         function noLabelCollidesAcrossTiles(tc)
             % PV-164, panel half. Measured on this exact panel: with
             % niceTicks' TargetCount fixed at 6 it drew 33 labels and

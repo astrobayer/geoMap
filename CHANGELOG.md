@@ -9,6 +9,42 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.635 — 2026-08-29
+
+**PV-167: an arrow whose tip crossed the antimeridian was drawn across
+the whole map, and the row's own explanation of it was wrong.**
+
+The row said `geo.overlayVectors` *does not scale with latitude*. It has
+divided by `cos(lat)` since its first commit, and that factor is what
+makes a diagonal arrow's ground bearing correct — removing it, which is
+the repair the wording implies, would have been a regression. On
+equirectangular the drawn length already matched the projection's own
+parallel scale `k` to four decimals at every latitude from 0 to 80.
+
+**The defect is at the seam.** `dLon = s/cos(lat)` reaches 34.6 deg at
+80N for the gallery's own settings; `geo.project` wraps its input, so a
+tip past 180 comes back at -178 and the arrow is drawn straight across
+the map. Measured on Robinson, constant eastward field, at 60N: **34 of
+35 arrows exactly right at 0.14195, and one, based at lon 170, at
+4.11661 — twenty-nine times too long.** The wrapped count follows dLon
+and so latitude — 0 at 40N, 1 at 60N and 70N, 3 at 80N — which is what
+made an inflated mean read as *the high latitudes are stretched*. The
+base longitude was already wrapped before the extent test; the tip never
+was.
+
+**The tip is now the tangent, not a chord.** A short step is taken along
+the same offset and its projected image scaled back up, so the probe
+cannot cross the seam whatever `dLon` is, and the result is the
+projection's own tangent. Bit-identical wherever the projection is
+locally linear — secant over tangent measured 1.000 at every latitude on
+Robinson — so every arrow that was already right stays right,
+recertified against `geo.scaleFactors`.
+
+Two regression points guard the two halves and **fail differently**,
+which is the evidence they are not one test: on the old code
+`noArrowWrapsAroundTheMap` reads 29.000000000000014 while
+`anArrowIsDrawnAtTheProjectionsOwnScale` passes.
+
 ## 2.0.633 — 2026-08-29
 
 **PV-185b: a standard parallel is REFUSED where it is not read, instead

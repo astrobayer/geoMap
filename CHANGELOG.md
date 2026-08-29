@@ -9,6 +9,44 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.631 — 2026-08-29
+
+**D-058: the version literal is now checked against the EVIDENCE, and
+`geo.version` is the single point of access.** `tools/version_sync.py`
+compares Contents.m, CITATION.cff and this file TO EACH OTHER and never
+to a run, so a chain that is internally consistent and collectively
+behind the evidence was invisible to it — which is how 2.0.619 stood
+against 620 through a green gate, found only by a missed prediction.
+The green gate gains an eighth condition, `version chain`, asserted in
+the one instrument that knows both numbers.
+
+**The patch component is the DECLARED point count, not the passed one.**
+Passed is machine-dependent: the same tree reads 627 on the bridge and
+615 on hosted CI, and even the bridge's number moves when
+`GEOMAP_V1_ROOT` is set, so a passed-count rule cannot be asserted on
+two tiers at once. Suite size is identical on both. **This required a
+one-time rebase, 2.0.624 to 2.0.631**, which is the drift being paid
+off rather than a jump.
+
+`geo.version` returns Major, Minor and Patch as NUMBERS beside the
+composed string, so the gate never splits text to recover a component —
+the defect that cost a sibling project an entire test report. It holds
+no literal of its own and derives from `Contents.m`, located relative to
+its own file: `geoMapRoot` lives in `tests/` and library code may not
+call up into the harness (PV-115's shape), and `ver("geoMap")` resolves
+by folder name, which CI checks out as `geomapper`. Nothing is cached,
+deliberately — a version bump is an ordinary mid-round edit, and a
+memoised value would make the gate read a stale number and blame the
+suite.
+
+**Two findings from the round.** An UNTRACKED duplicate of
+`tests/EXEMPTIONS.md` sat at the repository root, byte-identical, and
+silently absorbed the first attempt at the exemption rows while every
+instrument read the tracked one; it is deleted. And the new gate block
+took `rungeoMapTests` to 417 lines — the condition was extracted to its
+own local function rather than taking the 400-line rule's justification
+escape hatch, because a guard is not a fix.
+
 ## 2.0.624 — 2026-08-29
 
 **PV-203: the layout stopped following the page, and three reported

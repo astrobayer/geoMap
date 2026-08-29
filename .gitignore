@@ -40,3 +40,10 @@ Desktop.ini
 
 # D-037 review sets are run products, never sources
 figure_review/
+
+# Gallery renders are run products of gallery/g6_*.m, never sources.
+# Untracked is not the same as ignored: a `git add -A` in this session
+# swept 22 PNGs and a GIF into a commit that had to be reset, and the
+# repository is PUBLIC, so a build product landing here is a decision
+# nobody took. Regenerate with g6_all().
+gallery/out/

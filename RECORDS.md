@@ -4115,7 +4115,7 @@ second clipped Basemap layer; a Vectors row in map.
    shAnalysis payload.
 3. The wishlist above feeds the Stage-H triage after the verdicts.
 
-## R-057 — The instrument round, 25-Aug-2026, **tier B (sandbox), CI verdict**
+## R-057 — Stage G, the instrument round, 25-Aug-2026, **tier B (sandbox), CI verdict**
 
 **Scope.** D-048, honestly shrunk by reading before hardening.
 
@@ -4141,7 +4141,7 @@ a silent gate) before the tree is judged.
 2. My own chains: never gate on grep of a finding line; gate on the
    tool's exit code, which is already honest.
 
-## R-058 — G.6 verdicts, 27-Aug-2026, **tier A (bridge live) + CI**
+## R-058 — Stage G, G.6 verdicts, 27-Aug-2026, **tier A (bridge live) + CI**
 
 **Tier A discharged.** GREEN GATE PASS, 618 + 0 + 4 = 622 on the
 machine, all seven conditions. First attempt failed the manifest

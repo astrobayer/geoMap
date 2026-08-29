@@ -32,7 +32,7 @@ classdef TestContentsConsistency < GeoMapTestCase
 %   geoMap v2.0 | 20-Aug-2026 | Claude Opus 5 (Anthropic)
 
     properties (Constant)
-        CoveredFunctions = string.empty(1, 0)
+        CoveredFunctions = "geo.version"
     end
 
     methods (Access = private)
@@ -120,6 +120,63 @@ classdef TestContentsConsistency < GeoMapTestCase
                 regexp(L, '^%\s+geo\.[\w.]+\s+-\s', 'once')));
             tc.verifyGreaterThan(min(rows), min(headings), ...
                 'every entry must sit under a heading');
+        end
+
+        function theVersionArrivesAsFieldsAndNotAsAString(tc)
+            % D-058. The gate compares PATCH, a number, with the
+            % declared point count. If this returned only a string the
+            % first thing every caller would do is split it, which is
+            % the defect that cost a sibling project an entire test
+            % report - so the contract asserted here is that the parts
+            % arrive AS PARTS.
+            v = geo.version();
+            tc.verifyTrue(isstruct(v) && isscalar(v));
+            tc.verifyEqual(sort(string(fieldnames(v)).'), ...
+                sort(["Major" "Minor" "Patch" "Date" "String" "File"]));
+            for f = ["Major" "Minor" "Patch"]
+                tc.verifyClass(v.(f), 'double', f + " must be a number");
+                tc.verifyTrue(isscalar(v.(f)) && mod(v.(f), 1) == 0);
+            end
+            tc.verifyClass(v.Date, 'string');
+            tc.verifyClass(v.String, 'string');
+            % The composed form is DERIVED from the parts, not parsed
+            % beside them: one authority, two presentations.
+            tc.verifyEqual(v.String, ...
+                string(v.Major) + "." + string(v.Minor) + "." + string(v.Patch));
+            % Metadata travels with the answer (R2): a surprising
+            % version names the file it came from.
+            tc.verifyTrue(isfile(v.File));
+            tc.verifyTrue(endsWith(v.File, "Contents.m"));
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic'})
+
+        function twoReadsOfOneAuthorityAgree(tc)
+            % Idempotence, and it is not idle: this function REFUSES to
+            % memoise, so the second call re-reads and re-parses the
+            % file. Two calls disagreeing would mean the parse depends
+            % on something other than the file.
+            a = geo.version();
+            b = geo.version();
+            tc.verifyEqual(b, a);
+        end
+    end
+
+    methods (Test, TestTags = {'robustness'})
+
+        function itFindsItsAuthorityFromAnyWorkingDirectory(tc)
+            % PV-115's shape, guarded before it can happen again: a
+            % reader that composes its path from the harness or from
+            % PWD works in every test and fails in an installed
+            % toolbox. GEO.VERSION derives from its OWN location, so
+            % the answer must not move when the caller does.
+            here = pwd;
+            restore = onCleanup(@() cd(here)); %#ok<NASGU>
+            expected = geo.version();
+            cd(tempdir);
+            tc.verifyEqual(geo.version(), expected, ...
+                "the version changed with the working directory");
         end
     end
 end

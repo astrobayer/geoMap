@@ -1,5 +1,5 @@
 % geoMap — cartographic visualisation in base MATLAB
-% Version 2.0.624 29-Aug-2026
+% Version 2.0.631 29-Aug-2026
 %
 %   THIS FILE IS THE VERSION AUTHORITY.
 %
@@ -38,6 +38,7 @@
 %     geo.points           - Validated scattered point set, with optional size and labels.
 %     geo.imageGrid        - A true-colour raster on a geographic axes pair.
 %     geo.dataFolder       - The one place this toolbox looks for data.
+%     geo.version          - The toolbox version, from its one authority, as FIELDS.
 %     geo.region           - Resolve an area of interest into a padded box and outline.
 %
 %   L2 — numerics, no graphics

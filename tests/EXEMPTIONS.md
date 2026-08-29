@@ -179,6 +179,10 @@ pre-approved before the function exists and the claim can be checked.
 | geo.dataFolder | precision | It carries no numerical claim; a path is not a quantity whose precision can be round-tripped. |
 | geo.dataFolder | vectorisation | There is one data folder. A batched form would be a list of settings, which is the second-authority defect this function exists to prevent. |
 | geo.dataFolder | speed | A `getpref` read is far below the millisecond floor, where `VALIDATION_GUIDE` Part 4 says you are timing the timer rather than the function. Budgeting it would report the harness. |
+| geo.version | reference | The authority it reads is a file in THIS repository. There is no outside toolkit that can say what geoMap's own version is, which is the case `VALIDATION_GUIDE` Part 2 names as legitimately exempt. Its correctness against the EVIDENCE is a green-gate condition (D-058), not a reference test. |
+| geo.version | precision | It reports text it did not compute. The three components are exact digit-run conversions; there is no numerical claim to bound. |
+| geo.version | vectorisation | A toolbox has one version. A batched form would be a list of versions, which is the second authority this function exists to prevent. |
+| geo.version | speed | One small file read, far below the millisecond floor where `VALIDATION_GUIDE` Part 4 says you are timing the timer. Its only hot caller is a gate that runs once. |
 | geoMapRepeatRate | reference | The rate it reports is a property of THIS machine and THIS suite; no outside authority holds it. Its one numerical claim — the Wilson interval — is checked against the published value under `precision`, which is where the authority actually applies. |
 | geoMapRepeatRate | speed | It is a harness whose cost IS N runs of the suite it wraps. A budget would measure the suite, not the wrapper, and `VALIDATION_GUIDE` Part 4 forbids a ratio whose two sides do not do the same work. |
 | geoMapRepeatRate | vectorisation | It has no batched form: running N times IS the batch, and that is the argument, not the shape of the call. |

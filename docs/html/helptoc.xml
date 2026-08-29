@@ -10,6 +10,7 @@
     <tocitem target="geo_points.html">geo.points</tocitem>
     <tocitem target="geo_imageGrid.html">geo.imageGrid</tocitem>
     <tocitem target="geo_dataFolder.html">geo.dataFolder</tocitem>
+    <tocitem target="geo_version.html">geo.version</tocitem>
     <tocitem target="geo_region.html">geo.region</tocitem>
   </tocitem>
   <tocitem target="index.html">L2 — numerics, no graphics

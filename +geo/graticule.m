@@ -82,8 +82,10 @@ function H = graticule(axH, crs, options)
 %     LineStyle   (1,1) string  "--"
 %     LineWidth   (1,1) double  0.5
 %     Labels      (1,1) logical true
-%     LonLabelEdge (1,1) string "bottom"  "bottom" | "top".
-%     LatLabelEdge (1,1) string "left"    "left" | "right".
+%     LonLabelEdge (1,1) string "bottom"  "bottom", "top", "both" or
+%                                        "none" - PV-171.
+%     LatLabelEdge (1,1) string "left"    "left", "right", "both" or
+%                                        "none" - PV-171.
 %     LabelGap    (1,1) double  0.034   Fraction of the map diagonal.
 %                                       Matches v1's default, which was
 %                                       FrameThickness 0.012 + 0.022.
@@ -181,8 +183,8 @@ arguments
     options.LineStyle (1,1) string = "--"
     options.LineWidth (1,1) double {mustBePositive} = 0.5
     options.Labels (1,1) logical = true
-    options.LonLabelEdge (1,1) string {mustBeMember(options.LonLabelEdge, ["bottom" "top"])} = "bottom"
-    options.LatLabelEdge (1,1) string {mustBeMember(options.LatLabelEdge, ["left" "right"])} = "left"
+    options.LonLabelEdge (1,1) string {mustBeMember(options.LonLabelEdge, ["bottom" "top" "both" "none"])} = "bottom"
+    options.LatLabelEdge (1,1) string {mustBeMember(options.LatLabelEdge, ["left" "right" "both" "none"])} = "left"
     options.LabelGap (1,1) double {mustBeNonnegative} = 0.034
     options.FontName (1,1) string = "Helvetica"
     % EMPTY, not 9 (R5): an omission must be distinguishable from a
@@ -396,52 +398,97 @@ gap = max(options.LabelGap * diag, minimumGap(axH, options));
 % ONCE and before any of them is drawn, so all of them are justified
 % against the same span and no second reading of it exists (R1).
 lonSpan = xlim(axH);
-if options.LonLabelEdge == "bottom"
-    lonEdgeLat = latLim(1);
-else
-    lonEdgeLat = latLim(2);
-end
-if options.LatLabelEdge == "left"
-    latEdgeLon = lonLim(1);
-else
-    latEdgeLon = lonLim(2);
-end
 
-labels = gobjects(1, numel(lonTicks) + numel(latTicks));
+% PV-171. EACH AXIS NOW ANNOTATES A LIST OF EDGES, not one. GMT's -B
+% takes any subset of WSEN, and the shape that was here - exactly one
+% edge per axis, never both, never none - is what a panel could not
+% express: every interior tile repeated the latitude labels its
+% neighbour already carried, and on hosted CI two of those pairs
+% overlapped across the tile boundary (V17).
+%
+% SPELLED PER AXIS RATHER THAN AS A WSEN STRING, deliberately. A single
+% LabelEdges = "WS" beside these two options would be a second authority
+% for one fact, and replacing them outright is a breaking rename for no
+% gain - bottom/top/both/none crossed with left/right/both/none already
+% reaches all sixteen combinations WSEN can spell.
+lonEdges = edgeList(options.LonLabelEdge, ["bottom" "top"]);
+latEdges = edgeList(options.LatLabelEdge, ["left" "right"]);
+
+nSlots = numel(lonEdges) * numel(lonTicks) + numel(latEdges) * numel(latTicks);
+labels = gobjects(1, nSlots);
+values = nan(1, nSlots);
+isLon = false(1, nSlots);
 m = 0;
-for k = 1:numel(lonTicks)
-    % Anchor: where this meridian meets the edge. Direction: along the
-    % PARALLEL at that edge, because the label is pushed off the boundary
-    % it sits on, not along the line it names.
-    [px, py] = anchorOnEdge(lonTicks(k), lonEdgeLat, crs, ...
-        [lonTicks(k) lonTicks(k)], [latLim(1) latLim(2)], options.LonLabelEdge);
-    if ~isfinite(px)
-        continue
+mLon = 0;
+for e = lonEdges
+    if e == "bottom"
+        lonEdgeLat = latLim(1);
+    else
+        lonEdgeLat = latLim(2);
     end
-    [nx, ny] = outwardNormal(@(u) deal(u, lonEdgeLat), lonTicks(k), ...
-        crs, px, py, lonLim, latLim);
-    m = m + 1;
-    labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
-        formatLon(lonTicks(k)), options, lonSpan);
+    for k = 1:numel(lonTicks)
+        % Anchor: where this meridian meets the edge. Direction: along
+        % the PARALLEL at that edge, because the label is pushed off the
+        % boundary it sits on, not along the line it names.
+        [px, py] = anchorOnEdge(lonTicks(k), lonEdgeLat, crs, ...
+            [lonTicks(k) lonTicks(k)], [latLim(1) latLim(2)], e);
+        if ~isfinite(px)
+            continue
+        end
+        [nx, ny] = outwardNormal(@(u) deal(u, lonEdgeLat), lonTicks(k), ...
+            crs, px, py, lonLim, latLim);
+        m = m + 1;
+        mLon = mLon + 1;
+        labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
+            formatLon(lonTicks(k)), options, lonSpan);
+        values(m) = lonTicks(k);
+        isLon(m) = true;
+    end
 end
-for k = 1:numel(latTicks)
-    [px, py] = anchorOnEdge(latEdgeLon, latTicks(k), crs, ...
-        [lonLim(1) lonLim(2)], [latTicks(k) latTicks(k)], options.LatLabelEdge);
-    if ~isfinite(px)
-        continue
+for e = latEdges
+    if e == "left"
+        latEdgeLon = lonLim(1);
+    else
+        latEdgeLon = lonLim(2);
     end
-    [nx, ny] = outwardNormal(@(u) deal(latEdgeLon, u), latTicks(k), ...
-        crs, px, py, lonLim, latLim);
-    m = m + 1;
-    labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
-        formatLat(latTicks(k)), options, []);
+    for k = 1:numel(latTicks)
+        [px, py] = anchorOnEdge(latEdgeLon, latTicks(k), crs, ...
+            [lonLim(1) lonLim(2)], [latTicks(k) latTicks(k)], e);
+        if ~isfinite(px)
+            continue
+        end
+        [nx, ny] = outwardNormal(@(u) deal(latEdgeLon, u), latTicks(k), ...
+            crs, px, py, lonLim, latLim);
+        m = m + 1;
+        labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
+            formatLat(latTicks(k)), options, []);
+        values(m) = latTicks(k);
+        isLon(m) = false;
+    end
 end
 labels = labels(1:m);
-values = [lonTicks(:); latTicks(:)].';
-isLon = [true(1, numel(lonTicks)), false(1, numel(latTicks))];
-[labels, dropped, keep] = resolveCollisions(labels, numel(lonTicks));
+values = values(1:m);
+isLon = isLon(1:m);
+% mLon, NOT numel(lonTicks): a tick can fail to project and a tick can
+% now appear on two edges, so the split index must be COUNTED as the
+% labels are placed rather than inferred from the tick vector.
+[labels, dropped, keep] = resolveCollisions(labels, mLon);
 values = values(keep);
 isLon = isLon(keep);
+end
+
+function edges = edgeList(choice, pair)
+%EDGELIST  The concrete edges an axis annotates, from its option.
+%   "none" returns EMPTY, which is a list the loops below handle without
+%   a special case - the alternative was a guard at every use site.
+switch choice
+    case "none"
+        edges = strings(1, 0);
+    case "both"
+        edges = pair;
+    otherwise
+        edges = choice;
+end
 end
 
 function gap = minimumGap(axH, options)

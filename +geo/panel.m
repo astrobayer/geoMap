@@ -181,9 +181,12 @@ for k = 1:n
     axList(k) = nexttile(tl);
 end
 drawnow;
+shared = sharedAxes(spec, isMap);
 for k = 1:n
+    r = ceil(k / cols);
+    place = struct('Row', r, 'Col', k - (r - 1) * cols, 'Rows', rows, 'Cols', cols);
     tiles{k} = fillTile(spec(k), axList(k), cLim, ...
-        barFor(k, n, isMap, options), options);
+        barFor(k, n, isMap, options), options, place, shared);
 end
 
 if options.LinkX && nnz(~isMap) > 1
@@ -316,9 +319,12 @@ if ~isMap(k)
 end
 end
 
-function out = fillTile(s, axH, cLim, bar, options)
+function out = fillTile(s, axH, cLim, bar, options, place, shared)
 %FILLTILE  Hand the tile to the front that owns it, and nothing more.
 nv = tileOptions(s);
+if typeOf(s) ~= "series"
+    nv = geo.internal.outerTileLabels(nv, place, shared);
+end
 nv = [nv, {'Parent'}, {axH}, {'FontName'}, {char(options.FontName)}, ...
       {'FontSize'}, {geo.internal.tileTextScale(axH, options.FontSize)}];
 t = typeOf(s);
@@ -339,6 +345,38 @@ switch t
     case "trackmap",  out = geo.trackmap(s.Data, crs, nv{:});
     otherwise,        out = geo.pointmap(s.Data, crs, nv{:});
 end
+end
+
+function shared = sharedAxes(spec, isMap)
+%SHAREDAXES  Do all the map tiles cover the same longitudes? Latitudes?
+%   MEASURED, never assumed (R3). Suppressing an interior tile's labels
+%   is right only when its neighbour says the same thing; a panel of four
+%   different regions needs four sets, and deleting three would ship
+%   unlabelled maps. An absent or unreadable limit counts as NOT shared,
+%   so the answer a missing measurement gives is the safe one.
+shared = struct('Lon', false, 'Lat', false);
+maps = spec(isMap);
+if numel(maps) < 2
+    return
+end
+lon = nan(numel(maps), 2);
+lat = nan(numel(maps), 2);
+for k = 1:numel(maps)
+    G = maps(k).Data;
+    % Lon/Lat, CAPITALISED - the field names GEO.GRID actually returns.
+    % Spelled lowercase first, which made isfield fail, which made this
+    % function answer "not shared" for every panel and the suppression
+    % never fire. It cost one bridge measurement to see, and nothing
+    % else would have: the wrong answer here is the SAFE one, so the
+    % panel drew exactly as it always had.
+    if ~isstruct(G) || ~isfield(G, 'Lon') || ~isfield(G, 'Lat')
+        return
+    end
+    lon(k, :) = [min(G.Lon(:)), max(G.Lon(:))];
+    lat(k, :) = [min(G.Lat(:)), max(G.Lat(:))];
+end
+shared.Lon = all(isfinite(lon), 'all') && all(abs(lon - lon(1, :)) < 1e-9, 'all');
+shared.Lat = all(isfinite(lat), 'all') && all(abs(lat - lat(1, :)) < 1e-9, 'all');
 end
 
 function nv = tileOptions(s)

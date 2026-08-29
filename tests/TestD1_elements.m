@@ -1143,6 +1143,48 @@ classdef TestD1_elements < GeoMapTestCase
             tc.verifyTrue(all(isfinite(H.Line.XData(~isnan(H.Line.XData)))));
         end
 
+        function aSplitWindowSaysSoAndNamesTheCentreThatFixesIt(tc)
+            % PV-165, first symptom. A grid written 160 .. 200 is a
+            % 40-degree strip across the dateline. ROLLTOCENTRE wraps
+            % about the CRS centre and SORTS, so its eastern half lands
+            % at -175 .. -160, moves to the far left, and the axis comes
+            % out spanning 355 degrees - the whole world with a hole in
+            % it, in place of the strip that was asked for, in silence.
+            % R4's forbidden fourth outcome.
+            %
+            % SUPPRESSED WITH THE SHARED HELPER, which restores LASTWARN
+            % as well as the state: a disabled warning still sets it, so
+            % the identifier can be OBSERVED here without reaching the
+            % runner's inventory. Asserting the result alone would be
+            % the unobserved-warning trap.
+            tc.suppressWarning("geo:basemap:WindowSplit");
+            G = geo.grid(160:5:200, (-20:5:20).', zeros(9, 9));
+            f = tc.figureFor(); ax = axes('Parent', f);
+            lastwarn('');
+            geo.basemap(G, geo.crs("equirectangular"), Parent = ax);
+            [msg, id] = lastwarn;
+            tc.verifyEqual(string(id), "geo:basemap:WindowSplit");
+            % A DIAGNOSTIC THAT DOES NOT NAME THE FIX IS A REPORT, NOT A
+            % REPAIR. 180 and not -180: wrapLongitude's window is
+            % half-open and would name the meridian nobody types.
+            tc.verifyTrue(contains(msg, "CenterLongitude = 180"), ...
+                "the warning did not name the centre: " + msg);
+            % AND THE ADVICE MUST WORK. This is the half that makes the
+            % message worth its identifier: following it draws the strip
+            % that was asked for, and says nothing.
+            f2 = tc.figureFor(); ax2 = axes('Parent', f2);
+            crs2 = geo.crs("equirectangular", CenterLongitude = 180);
+            lastwarn('');
+            geo.basemap(G, crs2, Parent = ax2);
+            [~, id2] = lastwarn;
+            tc.verifyNotEqual(string(id2), "geo:basemap:WindowSplit");
+            xl = get(ax2, 'XLim');
+            [loA, ~] = geo.unproject(xl(1), 0, crs2);
+            [loB, ~] = geo.unproject(xl(2), 0, crs2);
+            tc.verifyEqual(loB - loA, 40, 'AbsTol', 1, ...
+                "the advised centre did not draw the 40 degree strip");
+        end
+
         function noArrowWrapsAroundTheMap(tc)
             % PV-167, and the row's own reading of it was wrong, which
             % is why this asserts the invariant rather than a number.

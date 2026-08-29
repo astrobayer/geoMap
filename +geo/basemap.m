@@ -163,7 +163,16 @@ function [figH, axH, H] = basemap(G, crs, options)
 %                                         the map is one flat colour
 %     geo:basemap:MaskCoversNothing     - the mask is false everywhere,
 %                                         so it had no effect at all
-%
+%     geo:basemap:WindowSplit           - the grid's longitude window is
+%                                         contiguous but the CRS centre
+%                                         splits it at the antimeridian,
+%                                         so most of the world is drawn
+%                                         in place of the strip asked
+%                                         for. The message names the
+%                                         CenterLongitude that draws it
+%                                         correctly. It warns rather
+%                                         than refuses because the world
+%                                         view is legitimate to want
 %   EXAMPLE
 %     G = geo.readGrid("data/etopo_10min_surface.mat", Units = "m");
 %     [f, ax, H] = geo.basemap(G, geo.crs("robinson"), ...
@@ -527,6 +536,33 @@ function [lon, lat, Z, topo] = rollToCentre(G, lon0)
 %   one window - the permutation comes back as 1:n.
 lonW = geo.wrapLongitude(G.Lon, lon0);
 [lon, ord] = sort(lonW(:).');
+
+% PV-165. THE ROLL CAN SPLIT A WINDOW THAT WAS CONTIGUOUS, and until now
+% it did so in silence. A grid written 160 .. 200 is a 40-degree strip
+% across the dateline; wrapped about lon0 = 0 its eastern half lands at
+% -175 .. -160, sorting carries it to the far left, and the axis comes
+% out spanning 355 degrees - the whole world, with a hole in it, in
+% place of the strip that was asked for. R4's forbidden fourth outcome.
+%
+% THE TEST IS EXACT AND NEEDS NO THRESHOLD: compare the window's own
+% span with the rolled one. A global grid is unchanged (360 either way)
+% and a regional grid inside one window is unchanged (the permutation is
+% 1:n), so only a genuinely split window can grow.
+%
+% IT WARNS RATHER THAN REFUSES because the world view is a legitimate
+% thing to want, and it names the centre that would draw the strip -
+% which the toolbox can already do, and nothing said so.
+spanOwn = max(G.Lon) - min(G.Lon);
+if max(lon) - min(lon) > spanOwn + 1e-9
+    suggested = centreToSuggest(min(G.Lon), max(G.Lon));
+    warning('geo:basemap:WindowSplit', ...
+        ['The grid spans %g .. %g, a window of %g degrees, but the ' ...
+         'projection is centred on %g, so the window is split at the ' ...
+         'antimeridian and drawn as %g degrees of the world. Set ' ...
+         'CenterLongitude = %g on the CRS to draw it as the strip it ' ...
+         'is.'], min(G.Lon), max(G.Lon), spanOwn, lon0, ...
+         max(lon) - min(lon), suggested);
+end
 lat = G.Lat;
 Z = G.Z(:, ord);
 topo = G.Topo;
@@ -698,4 +734,20 @@ if diff(xr) <= 0, xr = xr(1) + [-0.5 0.5]; end
 if diff(yr) <= 0, yr = yr(1) + [-0.5 0.5]; end
 xlim(axH, xr);
 ylim(axH, yr);
+end
+
+% ----------------------------------------------------------------------
+function c = centreToSuggest(lo, hi)
+%CENTRETOSUGGEST  The window's own centre, in the form a caller types.
+%   GEO.WRAPLONGITUDE's window is HALF-OPEN, so wrapping the centre of
+%   160 .. 200 returns -180 where every reader expects 180. The two are
+%   the same meridian and either works, but a diagnostic that names the
+%   one nobody would write is a worse diagnostic (R3: the message is a
+%   claim about the world too). This closes at +180 instead.
+c = mean([lo, hi]);
+if c > 180
+    c = c - 360;
+elseif c <= -180
+    c = c + 360;
+end
 end

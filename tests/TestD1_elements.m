@@ -1142,6 +1142,89 @@ classdef TestD1_elements < GeoMapTestCase
             tc.verifyEqual(H.NumDrawn, 9 * 11);
             tc.verifyTrue(all(isfinite(H.Line.XData(~isnan(H.Line.XData)))));
         end
+
+        function noArrowWrapsAroundTheMap(tc)
+            % PV-167, and the row's own reading of it was wrong, which
+            % is why this asserts the invariant rather than a number.
+            % The row said arrows are 'about 2.2x too long across the
+            % high latitudes'. Measured on Robinson with the gallery's
+            % own settings: at 60N, 34 of 35 arrows were EXACTLY right
+            % at 0.14195 and ONE, based at lon 170, read 4.11661 -
+            % twenty-nine times too long, because its tip at lon 182
+            % was wrapped by GEO.PROJECT to -178 and drawn straight
+            % across the map. The inflated MEAN is what was seen. The
+            % count follows dLon and so latitude - 0 wrapped at 40N, 1
+            % at 60N, 3 at 80N - which is what made it read as a
+            % high-latitude stretch.
+            %
+            % ONE PARALLEL, EQUAL MAGNITUDES, EQUAL LENGTHS. Across
+            % latitudes the length legitimately follows the
+            % projection's scale, so there is no single right value to
+            % assert; along ONE parallel there is nothing left to vary
+            % but longitude, and a wrapped arrow is the only thing that
+            % can make two of them differ.
+            f = tc.figureFor(); ax = axes('Parent', f);
+            lon = -170:5:170;
+            lat = (-80:5:80).';
+            U = ones(numel(lat), numel(lon));
+            V = zeros(size(U));
+            G = geo.grid(lon, lat, U);
+            crs = geo.crs("robinson");
+            geo.basemap(G, crs, Parent = ax);
+            H = geo.overlayVectors(ax, G, crs, U = U, V = V, ...
+                Stride = [2 2], Scale = 0.6);
+            X = reshape(H.Line.XData, 3, []);
+            Y = reshape(H.Line.YData, 3, []);
+            [~, baseLat] = geo.unproject(X(1, :), Y(1, :), crs);
+            len = hypot(X(2, :) - X(1, :), Y(2, :) - Y(1, :));
+            worst = 1;
+            for band = [0 40 60 70 80]
+                m = abs(baseLat - band) < 2.5;
+                tc.assertGreaterThan(sum(m), 3, ...
+                    "no arrows on the " + band + " parallel to compare");
+                worst = max(worst, max(len(m)) / median(len(m)));
+            end
+            % EXACT: these arrows differ in nothing but longitude, so
+            % the ratio is 1 by construction and any excess is a
+            % wrapped tip. Read 29.0 before the repair, 1.0000 after.
+            tc.verifyAndRecord(worst, 1 + 1e-9, ...
+                "longest over median arrow on one parallel", "-");
+        end
+
+        function anArrowIsDrawnAtTheProjectionsOwnScale(tc)
+            % The other half of PV-167, and the half that was already
+            % right: a ground vector must appear at the local scale the
+            % projection reports, or the arrow field says something the
+            % map does not. GEO.SCALEFACTORS is the authority and this
+            % is what certifies the tangent construction did not change
+            % the answer where the old one was correct.
+            f = tc.figureFor(); ax = axes('Parent', f);
+            lon = -60:5:60;
+            lat = (0:5:80).';
+            U = ones(numel(lat), numel(lon));
+            V = zeros(size(U));
+            G = geo.grid(lon, lat, U);
+            crs = geo.crs("equirectangular");
+            geo.basemap(G, crs, Parent = ax);
+            H = geo.overlayVectors(ax, G, crs, U = U, V = V, Stride = [2 2]);
+            X = reshape(H.Line.XData, 3, []);
+            Y = reshape(H.Line.YData, 3, []);
+            [~, baseLat] = geo.unproject(X(1, :), Y(1, :), crs);
+            dx = X(2, :) - X(1, :);
+            atEquator = mean(dx(abs(baseLat) < 2.5));
+            worst = 0;
+            for band = [20 40 60 80]
+                m = abs(baseLat - band) < 2.5;
+                S = geo.scaleFactors(0, band, crs);
+                worst = max(worst, abs(mean(dx(m)) / atEquator / S.k - 1));
+            end
+            % 1e-6 bounds the difference between a mean over 13 arrows
+            % and a scale factor evaluated at one point on the same
+            % parallel, which is the only term left; read 0 to five
+            % decimals on the bridge.
+            tc.verifyAndRecord(worst, 1e-6, ...
+                "arrow length against the projection's own k", "-");
+        end
     end
 end
 

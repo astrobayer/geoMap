@@ -172,9 +172,59 @@ if ~any(keep(:))
          'silently would hide that.']);
 end
 
-[x0, y0] = geo.project(LON(keep).', LAT(keep).', crs);
-[x1, y1] = geo.project(LON(keep).' + dLon(keep).', ...
-    LAT(keep).' + dLat(keep).', crs);
+lon0 = LON(keep).';
+lat0 = LAT(keep).';
+dlon = dLon(keep).';
+dlat = dLat(keep).';
+[x0, y0] = geo.project(lon0, lat0, crs);
+
+% PV-167. THE TIP IS THE TANGENT, NOT A SECANT ACROSS THE OFFSET.
+% Projecting LON + dLon directly drew the chord between two points that
+% can be tens of degrees apart, because dLon carries a 1/cos(lat) factor
+% and reaches 34.6 deg at 80N for the gallery's own settings. Two things
+% follow, and only the second was visible.
+%
+% THE SEAM. GEO.PROJECT wraps its input, so a tip past 180 comes back at
+% -178 and the arrow is drawn straight across the map. Measured on
+% Robinson, a constant eastward field: at 60N, 34 of 35 arrows were
+% exactly right at 0.14195 and ONE, based at lon 170, read 4.11661 -
+% twenty-nine times too long. The count follows dLon and therefore
+% latitude: 0 wrapped arrows at 40N, 1 at 60N and 70N, 3 at 80N, which
+% is what made it read as 'the high latitudes are stretched'. The BASE
+% longitude was already wrapped before the extent test; the tip never
+% was.
+%
+% THE CURVATURE. Over a long offset the chord is not the local
+% direction. Measured, that half is currently worth nothing - secant
+% over tangent is 1.000 at every latitude on Robinson, because its x is
+% linear in longitude - but it is worth nothing only for THIS
+% projection, and a construction that happens to be exact is not the
+% same as one that is.
+%
+% Both go away by taking a SHORT step along the same offset and scaling
+% its projected image back up. H is a fraction of the offset, so the
+% probe point is a fraction of a degree away whatever dLon is: it cannot
+% cross the seam, and the difference quotient is the projection's own
+% tangent. Where the projection is locally linear this reproduces the
+% old tip to the bit, which is why every arrow that was right stays
+% right - certified against GEO.SCALEFACTORS at 1e-5.
+h = 1e-4;
+[xh, yh] = geo.project(lon0 + h * dlon, lat0 + h * dlat, crs);
+
+% A node at the very edge of the domain can have its FORWARD probe fall
+% outside it. Step backwards instead and reflect: the tangent is the
+% same line either way, and a one-sided difference at a boundary is the
+% standard remedy.
+bad = ~isfinite(xh) | ~isfinite(yh);
+if any(bad)
+    [xb, yb] = geo.project(lon0(bad) - h * dlon(bad), ...
+        lat0(bad) - h * dlat(bad), crs);
+    xh(bad) = 2 * x0(bad) - xb;
+    yh(bad) = 2 * y0(bad) - yb;
+end
+
+x1 = x0 + (xh - x0) / h;
+y1 = y0 + (yh - y0) / h;
 
 n = numel(x0);
 X = [x0; x1; nan(1, n)];

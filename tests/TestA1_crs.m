@@ -75,6 +75,47 @@ classdef TestA1_crs < GeoMapTestCase
                 'geo:crs:BadStandardParallel');
         end
 
+        function aParallelIsRefusedWhereItIsNotRead(tc)
+            % PV-185b. StandardParallel was validated, STORED and then
+            % read by exactly three sites - the two conics and the polar
+            % case - so it was accepted for the other thirteen
+            % projections and had no effect. R4's forbidden fourth
+            % outcome: degrading silently. The caller who asks for a
+            % standard parallel is asking to fix the 1/cos(phi) stretch,
+            % about 2.9x at 70N, and got a Plate Carree with their
+            % intention filed beside it.
+            for name = ["equirectangular" "mercator" "mollweide" "robinson"]
+                tc.verifyError(@() geo.crs(name, StandardParallel = 45), ...
+                    'geo:crs:ParallelNotUsed', ...
+                    "a parallel was accepted by " + name);
+            end
+            % polarstereographic reads the FIRST and has no second: a
+            % second parallel is what makes a cone secant, and there is
+            % no cone here.
+            tc.verifyError(@() geo.crs("polarstereographic", ...
+                StandardParallel2 = 10), 'geo:crs:ParallelNotUsed');
+            % ... and the ones that DO read it are untouched.
+            tc.verifyEqual(geo.crs("polarstereographic", ...
+                StandardParallel = 71).StandardParallel, 71);
+            tc.verifyEqual(geo.crs("albers", StandardParallel = 29.5, ...
+                StandardParallel2 = 45.5).StandardParallel2, 45.5);
+        end
+
+        function theRefusalNamesTheOptionAndNotItsRange(tc)
+            % Diagnosis order, and it is the point of putting this check
+            % FIRST. 95 is beyond a pole, but for a projection that
+            % would never have read the number, saying so names the
+            % wrong problem and sends the caller to fix the VALUE when
+            % the fault is the OPTION. R3: a diagnostic is a claim about
+            % the world too.
+            tc.verifyError(@() geo.crs("equirectangular", ...
+                StandardParallel = 95), 'geo:crs:ParallelNotUsed');
+            % For a conic, which does read it, the range check is the
+            % right complaint and still fires.
+            tc.verifyError(@() geo.crs("albers", StandardParallel = 95), ...
+                'geo:crs:BadStandardParallel');
+        end
+
         function aPolarParallelInTheWrongHemisphereIsRejected(tc)
             % Almost always a dropped minus sign rather than an intention.
             tc.verifyError(@() geo.crs("polarstereographic", ...

@@ -9,6 +9,35 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.633 — 2026-08-29
+
+**PV-185b: a standard parallel is REFUSED where it is not read, instead
+of being stored and ignored.** `geo.crs` validated `StandardParallel`,
+recorded it in the struct, and exactly three sites ever read it — the
+two conics and the polar case — so
+`geo.crs("equirectangular", StandardParallel = 45)` was accepted,
+filed, and had no effect whatever. That is R4's forbidden fourth
+outcome, degrading silently, and R5's exact failure mode: the caller's
+intention sat in the struct beside a result that ignored it.
+
+The cost is not hypothetical. A caller asking for a standard parallel is
+asking to fix the 1/cos(phi) stretch — about **2.9x at 70N**, which is
+the Greenland window — and received a Plate Carrée with their parameter
+stored next to it. `geo:crs:ParallelNotUsed` now says so.
+
+**Refusing is not honouring, and the other half of PV-185 stays open.**
+`equirectangular` could take the parallel, as GMT's `-Jq` does, and one
+day should; until then the honest answer is to say the option cannot be
+met, because an ignored option and an applied one are indistinguishable
+in the result.
+
+**The check runs BEFORE the range check, deliberately.** Telling a
+caller that 95 is beyond a pole, for a projection that would never have
+read the number, names the wrong problem and sends them to fix the value
+when the fault is the option. `theRefusalNamesTheOptionAndNotItsRange`
+asserts that ordering from both sides: `ParallelNotUsed` for
+equirectangular, `BadStandardParallel` for a conic, same value.
+
 ## 2.0.631 — 2026-08-29
 
 **D-058: the version literal is now checked against the EVIDENCE, and

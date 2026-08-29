@@ -165,12 +165,45 @@ function makeRoomBelow(tl, figH, strip)
 %   refresh calls helped), while a FIGURE resize does refresh it
 %   (measured: both moved 8.250, exactly). Ending on the figure leaves
 %   every reading live.
+%
+%   AND THE LAYOUT IS PUT BACK ON A FRACTION OF THE PAGE. Leaving its
+%   Units in points PINS it to an absolute rectangle, so it stops
+%   following the figure: measured on the five-tile Greenland panel, the
+%   page ended 1045.5 x 630 pt with the layout still 771 x 454.5 - a
+%   fraction of [0 0.08 0.74 0.72], which is 26% of the width dead on
+%   the right and 20% dead at the top. That one defect produced all
+%   three reported symptoms: the overall title looked gone because it
+%   sits at the top of a layout that had stopped reaching the top of the
+%   page; the gap under the bottom tiles was the layout floating above a
+%   bar anchored to the figure; and the bar's label was clipped because
+%   the bar had nothing but the page edge beneath it.
+opFrac0 = normalisedOuter(tl);
 tl.Units = 'points';
 op = tl.OuterPosition;
 tl.OuterPosition = [op(1), op(2) + strip, op(3), op(4)];
 
 set(figH, 'Units', 'points');
 fp = get(figH, 'Position');
-set(figH, 'Position', [fp(1), fp(2), fp(3), fp(4) + strip]);
+newH = fp(4) + strip;
+set(figH, 'Position', [fp(1), fp(2), fp(3), newH]);
 drawnow;
+
+% The strip as a fraction of the page it now sits on, and the layout's
+% ORIGINAL fractional box scaled into what is left above it.
+f = strip / newH;
+tl.Units = 'normalized';
+tl.OuterPosition = [opFrac0(1), f + opFrac0(2) * (1 - f), ...
+                    opFrac0(3), opFrac0(4) * (1 - f)];
+end
+
+% ======================================================================
+function op = normalisedOuter(tl)
+%NORMALISEDOUTER  The layout's box as a FRACTION, whatever its Units are.
+%   Read before anything is moved, so the restore above has the shape the
+%   caller actually gave the layout rather than assuming it filled the
+%   page.
+old = tl.Units;
+restore = onCleanup(@() set(tl, 'Units', old)); %#ok<NASGU>
+tl.Units = 'normalized';
+op = tl.OuterPosition;
 end

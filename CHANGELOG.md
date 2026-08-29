@@ -9,6 +9,44 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.637 — 2026-08-29
+
+**PV-165: the longitude range gets an authority — a split window says so,
+and a year axis is refused.** Two symptoms, one missing thing: nothing
+owned the question *is this a longitude range, and in which convention?*
+
+**The dateline window.** `rollToCentre` wraps about the CRS centre and
+SORTS, so a grid written 160 .. 200 — a 40-degree strip — has its eastern
+half land at -175 .. -160, move to the far left, and come out as an axis
+spanning **355 degrees**: the whole world with a hole in it, drawn in
+silence. R4's forbidden fourth outcome. The detection is exact and needs
+no threshold — compare the window's own span with the rolled one, since a
+global grid is unchanged at 360 either way and a regional grid inside one
+window has permutation 1:n. `geo:basemap:WindowSplit` now names the
+`CenterLongitude` that draws the strip, which the toolbox could already
+do and nothing said so. It **warns rather than refuses**: the world view
+is a legitimate thing to want.
+
+**The year axis.** `geo.grid` accepted 2003 .. 2025 as longitude — span
+22, so the one-turn check passed — and said nothing (R3: the property was
+inferred from the argument's NAME rather than measured from the values).
+The new bound is **derived, not chosen**: a window may start anywhere in
+[-360, 360] and span at most one turn, so nothing legally written leaves
+[-360, 720]. `grid.m`'s own trap 1 forbids a ±180 bound, and the shifted
+window -276 .. 84 it names as legal is asserted still to pass.
+
+**The advice is asserted to work, not merely to be printed.** Following
+the named centre draws the 40-degree strip and is silent — a diagnostic
+that names a fix which does not fix it is worse than none.
+
+**Found while doing it, and recorded on PV-192 rather than repaired
+here:** `docs/html/geo_splitTracks.html` already ships the corrupted
+sentence *"fewer than two samples remain after applying Region
+WARNINGS"* — a section heading absorbed into the preceding entry, in the
+manual, today. This round nearly shipped a second instance and caught it
+only by reading the artefact diff, which is the one instrument that sees
+it.
+
 ## 2.0.635 — 2026-08-29
 
 **PV-167: an arrow whose tip crossed the antimeridian was drawn across

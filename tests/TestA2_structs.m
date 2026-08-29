@@ -40,6 +40,24 @@ classdef TestA2_structs < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+
+        function aYearAxisIsNotALongitude(tc)
+            % PV-165, second symptom. geo.grid accepted 2003 .. 2025 as
+            % a longitude vector - span 22, so the one-turn check passed
+            % - and said nothing. R3: the property was inferred from the
+            % ARGUMENT'S NAME rather than measured from the values.
+            %
+            % THE BOUND IS DERIVED, not chosen. A longitude window may
+            % start anywhere in [-360, 360] and span at most one turn,
+            % so nothing legally written leaves [-360, 720].
+            tc.verifyError(@() geo.grid(2003:2025, (-20:5:20).', ...
+                zeros(9, 23)), 'geo:grid:AxisNotAngular');
+            % ... and the shifted window the help promises is UNTOUCHED.
+            % grid.m's own comment names -276 .. 84 as legal, and a
+            % bound that broke it would trade one defect for another.
+            g = geo.grid(-276:12:84, (-20:5:20).', zeros(9, 31));
+            tc.verifyEqual([min(g.Lon) max(g.Lon)], [-276 84]);
+        end
         function aProjectedGridIsRefusedRatherThanDrawnBlank(tc)
             % Audit finding A-3. Measured on CI before this guard: a
             % NetCDF whose x and y are projected METRES was read straight

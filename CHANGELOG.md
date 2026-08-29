@@ -9,6 +9,32 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.623 — 2026-08-29
+
+**PV-171: a graticule may annotate any subset of WSEN, and a panel's
+interior tiles stop repeating their neighbour's labels.**
+`LonLabelEdge` and `LatLabelEdge` each take a LIST now -
+bottom/top/both/none crossed with left/right/both/none reaches all
+sixteen combinations GMT's `-B` can spell - and they stay two options
+rather than one WSEN string, because a single `LabelEdges` spelling
+both would be a second authority for one fact.
+`geo.internal.outerTileLabels` decides which edges a tile annotates
+from its position in the layout, so only the outer ones carry an axis.
+A capitalisation defect went with it: `geo.grid` returns `Lon`/`Lat`,
+the suppression tested for lowercase, and the whole feature was inert
+while looking present - the wrong answer was the SAFE one, so nothing
+failed differently.
+
+Measured on the bridge, the [1 3] polar panel, this tree against
+`main`: **33 text objects and 42.044 pt** minimum cross-tile
+separation becomes **23 and 49.953 pt**. The number matters less than
+the CLASS: on `main` the binding pair is `15W`(tile 1) against
+`60N`(tile 2) - a meridian label against its neighbour's PARALLEL
+label, which is the class this row deletes outright. Afterwards the
+binding pair is meridian against meridian, which PV-198 already
+governs. The two rows are orthogonal, as the work order said, and
+neither is the other's fix.
+
 ## 2.0.621 — 2026-08-28
 
 **PV-198: an end label is justified inward, and the outward push is

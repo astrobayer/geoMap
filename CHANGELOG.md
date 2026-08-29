@@ -9,6 +9,36 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.624 — 2026-08-29
+
+**PV-203: the layout stopped following the page, and three reported
+symptoms were one defect.** `makeRoomBelow` set the tiled layout's
+`Units` to points, slid it up, grew the figure beneath it - and left
+the units in points. From that moment the layout is an ABSOLUTE
+rectangle on a page that has just changed size. The overall title
+looked GONE because it sits at the top of a layout that had stopped
+reaching the top of the page; the gap under the bottom tiles was the
+layout floating above a bar anchored to the figure; and the bar's
+label clipped because the bar had nothing beneath it but the page
+edge. The layout is now restored as a FRACTION of the page it ends up
+on, scaled from the box it actually had rather than an assumed
+`[0 0 1 1]`, and the figure resize stays last for the
+`getpixelposition` reason the original comment measures.
+
+**Re-measured against `main` after #71 and #72 rather than inherited.**
+The original reading was taken on a base neither had landed on and no
+longer describes the tree: the width half is already gone on `main`,
+and what survives is the height. `main` puts the layout's top edge at
+**1.0863 - 54.4 pt above a 630 pt page**; after, it is
+`[0 0.0795 1 0.9205]`, top edge exactly **1.0000**.
+
+`TestE4_panel/theSharedBarLeavesTheLayoutOnThePage` is the regression
+point the original fix shipped without. It asserts the PAGE and not
+the numbers - the box a correct layout takes moves with the tiles, the
+bar and the fonts, while *a layout may not extend past its figure*
+does not - and it was fault-injected in the same round: 1.086258085279643
+against `main`, silent here.
+
 ## 2.0.623 — 2026-08-29
 
 **PV-171: a graticule may annotate any subset of WSEN, and a panel's

@@ -289,6 +289,50 @@ classdef TestE4_panel < GeoMapTestCase
     end
     methods (Test, TestTags = {'robustness'})
 
+        function theSharedBarLeavesTheLayoutOnThePage(tc)
+            % PV-203. MAKEROOMBELOW slid the layout up in POINTS and
+            % then grew the figure under it, so the layout kept an
+            % ABSOLUTE rectangle while the page changed size and it
+            % stopped following it. Measured on the five-tile Greenland
+            % shape against main: the layout's OuterPosition ran to a
+            % top edge of 1.0863, which is 54.4 pt ABOVE the page on a
+            % 630 pt figure - and the overall title sits at the top of
+            % that layout, which is why it was reported as GONE rather
+            % than as clipped. The gap under the bottom tiles and the
+            % clipped bar label are the same one fact seen from below.
+            %
+            % THE ASSERTION IS ON THE PAGE, not on the numbers, because
+            % the box a correct layout takes depends on the tiles, the
+            % bar and the fonts, and every one of those moves. What
+            % cannot move is that a layout may not extend past the
+            % figure it is drawn on.
+            spec = struct('Type', {"map", "map", "map", "map", "map"}, ...
+                'Data', {tc.field(50), tc.field(30), tc.field(40), ...
+                         tc.field(20), tc.field(35)});
+            P = tc.keep(geo.panel(spec, Layout = [2 3], ...
+                Colorbar = "shared", ColorbarLabel = "trend", ...
+                Title = "five solutions"));
+            drawnow
+            tl = findobj(P.Figure, 'Type', 'tiledlayout');
+            tc.assertNotEmpty(tl, "the panel built no tiledlayout");
+            u = get(tl, 'Units');
+            restore = onCleanup(@() set(tl, 'Units', u)); %#ok<NASGU>
+            set(tl, 'Units', 'normalized');
+            op = get(tl, 'OuterPosition');
+            % 4*eps of 1: the top edge is y + h, formed from one
+            % expression whose exact value is 1 when the layout filled
+            % the page before the strip was taken, so the only residual
+            % available is the rounding of that sum. It is NOT a
+            % geometric allowance - a real overshoot measured 0.0863,
+            % thirteen orders of magnitude clear of this bound.
+            tc.verifyAndRecord(op(2) + op(4), 1 + 4 * eps, ...
+                "shared-bar layout top edge, fraction of the page", "-");
+            tc.verifyAndRecord(op(1) + op(3), 1 + 4 * eps, ...
+                "shared-bar layout right edge, fraction of the page", "-");
+            tc.verifyGreaterThanOrEqual(op(2), -4 * eps, ...
+                "the layout starts below the bottom of the page");
+        end
+
         function interiorTilesDropTheSharedAxis(tc)
             % PV-171. THE FEATURE WAS INERT AND LOOKED PRESENT. sharedAxes
             % tested isfield(G,'lon') where geo.grid returns Lon, so it

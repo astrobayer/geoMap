@@ -321,6 +321,58 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'metamorphic'})
 
+        function aReversedTrackDrawsTheSameRibbonOnTheSameSide(tc)
+            % PV-200 / D-054, and it needs no oracle at all: the same
+            % data traversed the other way is the same data. The normal
+            % is LEFT-HANDED, so before this the positive side followed
+            % the DIRECTION OF TRAVEL - and the ascending and descending
+            % arcs of one orbit run opposite ways, so an identical
+            % positive anomaly pointed east on one and west on the
+            % other. A reader comparing two crossing arcs saw an
+            % asymmetry that was not in the data.
+            %
+            % TWO AXES, NOT ONE. Drawn into a single axes the second
+            % overlay replaces the first and the comparison is an object
+            % against itself - which passes whatever the code does. That
+            % premise is built explicitly here because it silently
+            % failed to build the first time it was written.
+            lon = linspace(-20, 20, 60);
+            lat = linspace(-70, 70, 60);
+            obs = sin(linspace(0, 4 * pi, 60));
+            fwd = geo.track(lon, lat, Obs = obs);
+            rev = geo.track(fliplr(lon), fliplr(lat), Obs = fliplr(obs));
+            [A, B] = tc.ribbonPair(fwd, rev, 90);
+            tc.assertEqual(size(A), size(B), ...
+                "the two ribbons have different vertex counts, so the " + ...
+                "premise for comparing them is not built");
+            % EXACT: the same points in the same places, so the only
+            % residual available is none at all. Read 0 on the bridge,
+            % against 1.115 with the flip turned off.
+            tc.verifyAndRecord(max(max(abs(A - B))), 0, ...
+                "forward against reversed ribbon vertices", "map units");
+        end
+
+        function anEmptyPositiveAzimuthRestoresTheTraverseNormal(tc)
+            % The escape hatch is part of the contract: this is a
+            % BREAKING change, and a caller who wants the old
+            % traverse-relative side must be able to ask for it.
+            %
+            % It is also what makes the invariant above falsifiable
+            % without editing the library - with EMPTY the two ribbons
+            % MUST disagree, so the point above cannot pass vacuously
+            % on a build where the flip silently did nothing.
+            lon = linspace(-20, 20, 60);
+            lat = linspace(-70, 70, 60);
+            obs = sin(linspace(0, 4 * pi, 60));
+            fwd = geo.track(lon, lat, Obs = obs);
+            rev = geo.track(fliplr(lon), fliplr(lat), Obs = fliplr(obs));
+            [A, B] = tc.ribbonPair(fwd, rev, []);
+            tc.assertEqual(size(A), size(B));
+            tc.verifyGreaterThan(max(max(abs(A - B))), 1e-6, ...
+                "with no preferred azimuth the reversed track must " + ...
+                "draw on the other side, and it did not");
+        end
+
         function drawOrderDoesNotChangeTheResult(tc)
             T = tc.demoTrack();
             P = tc.demoPoints();
@@ -392,6 +444,33 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
             lat = 20 * cosd(lon / 3);
             P = geo.points(lon, lat, Obs = sind(lon / 2), ...
                 SizeData = abs(sind(lon / 2)) * 8 + 1);
+        end
+    end
+
+    methods (Access = private)
+
+        function [A, B] = ribbonPair(tc, fwd, rev, azimuth)
+            %RIBBONPAIR  Both ribbons' vertices, each on its OWN axes.
+            %   One axes would let the second overlay replace the first
+            %   and the caller would compare an object with itself.
+            G = geo.grid(-40:5:40, (-80:5:80).', zeros(33, 17));
+            crs = geo.crs("equirectangular");
+            A = tc.oneRibbon(G, crs, fwd, azimuth);
+            B = tc.oneRibbon(G, crs, rev, azimuth);
+        end
+
+        function V = oneRibbon(tc, G, crs, T, azimuth)
+            %ONERIBBON  The ribbon's vertices, sorted so order cannot
+            %   stand in for position - a reversed track visits the same
+            %   places in the opposite order and must still match.
+            f = tc.figureFor();
+            ax = axes('Parent', f);
+            geo.basemap(G, crs, Parent = ax);
+            geo.overlayTrack(ax, T, crs, PositiveAzimuth = azimuth);
+            p = findobj(ax, 'Type', 'patch');
+            X = get(p, 'XData');
+            Y = get(p, 'YData');
+            V = sortrows([X(:) Y(:)]);
         end
     end
 end

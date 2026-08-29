@@ -47,6 +47,23 @@ function H = overlayTrack(axH, T, crs, options)
 %     the track AS DRAWN. A normal computed in lon/lat and then projected
 %     would lean, by an amount that varies across the map.
 %
+%     THE POSITIVE SIDE IS FIXED TO THE FRAME, NOT TO THE TRAVERSE, and
+%     this CHANGED in 2.0.639 (D-054). The normal is left-handed, so
+%     which side a positive anomaly stands on used to follow the
+%     DIRECTION OF TRAVEL. Sound for one run, and wrong for this
+%     toolbox's own subject: the ascending and descending arcs of one
+%     orbit run opposite ways, so an identical positive anomaly pointed
+%     east on one and west on the other, and a reader comparing two
+%     crossing arcs saw an asymmetry that was not in the data.
+%
+%     PositiveAzimuth adopts GMT's -A rule - normals are flipped into
+%     the -90/+90 degree window centred on it - and it is ON by
+%     default, at 90, because a near-polar ground track runs roughly
+%     north-south so its normal is roughly east-west. Pass EMPTY for
+%     the old traverse-relative behaviour; that is also what makes the
+%     invariant testable from both sides, since the same track reversed
+%     end to end must draw the same ribbon and with EMPTY it does not.
+%
 %   INPUTS
 %     axH  (1,1) matlab.graphics.axis.Axes  An axes with a basemap.
 %     T    (1,1) struct  A GEO.TRACK. Its Obs field is what is drawn;
@@ -66,6 +83,12 @@ function H = overlayTrack(axH, T, crs, options)
 %     Baseline       true        Draw the undeviated path underneath.
 %     BaselineColor  [0.2 0.2 0.2]
 %     LineWidth      1.2
+%     PositiveAzimuth  90        Degrees clockwise from north. Normals
+%                                are flipped into the -90/+90 window
+%                                centred on it, so positive gravitates
+%                                one way across the map however the
+%                                platform was heading (GMT's -A). EMPTY
+%                                restores the traverse-relative normal.
 %     MarkerSize     24          Points squared, for "markers".
 %
 %   OUTPUTS
@@ -129,6 +152,7 @@ arguments
     options.BicolorColors (2,3) double {mustBeInRange(options.BicolorColors, 0, 1)} = [0 0.35 0.7; 0.75 0.1 0.1]
     options.Baseline (1,1) logical = true
     options.BaselineColor (1,3) double {mustBeInRange(options.BaselineColor, 0, 1)} = [0.2 0.2 0.2]
+    options.PositiveAzimuth {mustBeScalarOrEmpty, mustBeReal, mustBeFinite} = 90
     options.LineWidth (1,1) double {mustBePositive} = 1.2
     options.MarkerSize (1,1) double {mustBePositive} = 24
 end
@@ -332,7 +356,7 @@ switch options.Style
             'FaceColor', 'none', 'EdgeColor', 'interp', ...
             'LineWidth', options.LineWidth, 'FaceLighting', 'none');
     case "bicolor"
-        [nx, ny, jump] = unitNormals(x, y);
+        [nx, ny, jump] = unitNormals(x, y, options.PositiveAzimuth);
         amp = obs * scale;
         amp(inv) = 0;              % D-040: the band ENDS at the frame
         objs(end + 1) = ribbon(axH, x, y, nx, ny, max(amp, 0), z, ...
@@ -340,7 +364,7 @@ switch options.Style
         objs(end + 1) = ribbon(axH, x, y, nx, ny, min(amp, 0), z, ...
             jump, options.BicolorColors(1, :), []);
     otherwise
-        [nx, ny, jump] = unitNormals(x, y);
+        [nx, ny, jump] = unitNormals(x, y, options.PositiveAzimuth);
         rgb = reshape(geo.colormaps("truecolor", obs, cmap, CLim = cLim), [], 3);
         amp = obs * scale;
         amp(inv) = 0;              % D-040: the band ENDS at the frame
@@ -349,7 +373,7 @@ switch options.Style
 end
 end
 
-function [nx, ny, jump] = unitNormals(x, y)
+function [nx, ny, jump] = unitNormals(x, y, azimuth)
 %UNITNORMALS  Left-hand normal from centred differences, IN PROJECTED
 %   SPACE - but never ACROSS a jump (D-040). A boundary exit and its
 %   re-entry land in one run with nothing between them, and a centred
@@ -376,6 +400,33 @@ len = hypot(tx, ty);
 len(len == 0) = 1;                      % a repeated point has no direction
 nx = -ty ./ len;
 ny = tx ./ len;
+
+% PV-200 / D-054. THE TRAVERSE NORMAL IS LEFT-HANDED, so which side the
+% positive anomaly stands on is a function of the DIRECTION OF TRAVEL.
+% Sound for one run; wrong for this toolbox's own subject, because the
+% ascending and descending arcs of one orbit run opposite ways and an
+% identical positive anomaly then points east on one and west on the
+% other. A reader comparing two crossing arcs sees an asymmetry that is
+% not in the data.
+%
+% GMT fixes the FRAME rather than the traverse: -A sets a preferred
+% positive azimuth and the normals are flipped into the -90/+90 window
+% centred on it. That is one dot product - outside the window means the
+% projection onto the preferred direction is negative - and it makes
+% positive gravitate one way across a whole map however the platform was
+% heading.
+%
+% EMPTY MEANS NO PREFERENCE, and restores the traverse-relative normal
+% for a caller who wants it. The default is 90 (east) because a
+% near-polar ground track runs roughly north-south, so its normal is
+% roughly east-west and east is the side a reader expects positive on.
+if ~isempty(azimuth)
+    px = sind(azimuth);
+    py = cosd(azimuth);
+    wrongSide = (nx * px + ny * py) < 0;
+    nx(wrongSide) = -nx(wrongSide);
+    ny(wrongSide) = -ny(wrongSide);
+end
 end
 
 function h = ribbon(axH, x, y, nx, ny, amp, z, jump, faceColour, rgb)

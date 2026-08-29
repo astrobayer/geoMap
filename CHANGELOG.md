@@ -9,6 +9,39 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.639 — 2026-08-29
+
+**PV-200 / D-054: the positive side of a wiggle is fixed to the FRAME,
+not to the traverse. This is a breaking change.**
+
+`unitNormals` takes a left-hand normal, so which side a positive anomaly
+stood on followed the DIRECTION OF TRAVEL. Sound for a single run, and
+wrong for this toolbox's own subject: the ascending and descending arcs
+of one orbit run opposite ways, so an identical positive anomaly pointed
+east on one and west on the other, and a reader comparing two crossing
+arcs saw an asymmetry that was not in the data.
+
+Normals are now flipped into the -90/+90 degree window centred on
+`PositiveAzimuth` — GMT's `-A` rule, one dot product once the normal
+exists. The default is **90 (east)**: a near-polar ground track runs
+roughly north-south, so its normal is roughly east-west.
+
+**`PositiveAzimuth = []` restores the old traverse-relative normal.** A
+breaking change needs an escape hatch, and this one does double duty —
+it makes the invariant falsifiable without editing the library, because
+with EMPTY the two ribbons *must* disagree. Measured: forward against
+reversed, 236 vertices each, **max difference exactly 0** with the flip
+and **1.115 without it**.
+
+The metamorphic point needs no oracle — the same data traversed the
+other way is the same data — and its premise is built explicitly,
+because it silently failed to build the first time: drawn into ONE axes
+the second overlay replaces the first and the comparison is an object
+against itself, which passes whatever the code does.
+
+`-I`, overriding the normal outright with a fixed direction, is not done
+and remains the row's second half.
+
 ## 2.0.637 — 2026-08-29
 
 **PV-165: the longitude range gets an authority — a split window says so,

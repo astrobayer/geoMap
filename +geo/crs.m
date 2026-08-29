@@ -114,6 +114,10 @@ function c = crs(name, options)
 %       geo:crs:MissingParallel      - a conic without StandardParallel
 %       geo:crs:DegenerateConic      - |cone constant| < 1e-12, i.e. the
 %                                      cone has opened into a plane
+%     Parameter applicability:
+%       geo:crs:ParallelNotUsed      - StandardParallel or
+%                                      StandardParallel2 given to a
+%                                      projection that does not read it
 %     Domain parameters:
 %       geo:crs:BadStandardParallel  - a standard parallel outside
 %                                      (-90, 90), where cos or tan is
@@ -163,6 +167,46 @@ cls = classOf(name);
 % --- standard parallels ---------------------------------------------
 sp1 = options.StandardParallel;
 sp2 = options.StandardParallel2;
+% --- an option that cannot be honoured is REFUSED, not stored --------
+% PV-185b. StandardParallel was validated here, recorded in the struct
+% and read by exactly three sites - the two conics and the polar case -
+% so geo.crs("equirectangular", StandardParallel = 45) was accepted,
+% stored, and had no effect whatever. That is R4's forbidden fourth
+% outcome, degrading silently, and R5's exact failure mode: the caller's
+% intention sat in the struct next to a result that ignored it.
+%
+% The cost is not hypothetical. A caller asking for a standard parallel
+% is asking to fix the 1/cos(phi) stretch - about 2.9x at 70N, which is
+% the Greenland window - and got a Plate Carree with their parameter
+% filed beside it.
+%
+% REFUSING IS NOT HONOURING, and the other half of PV-185 stays open:
+% equirectangular COULD take the parallel, as GMT's -Jq does, and one
+% day should. Until then saying so is the honest answer, because an
+% ignored option and an applied one are indistinguishable in the result.
+%
+% THIS RUNS BEFORE THE RANGE CHECK on purpose. Telling a caller that 95
+% is beyond a pole, when the projection would not have used the number
+% at all, names the wrong problem and sends them to fix the value
+% instead of the option.
+readsParallel = (cls == "conic") || (name == "polarstereographic");
+if ~isnan(sp1) && ~readsParallel
+    error('geo:crs:ParallelNotUsed', ...
+        ['StandardParallel = %g was given for %s, which does not read ' ...
+         'it: only the conics and polarstereographic do. It is refused ' ...
+         'rather than stored and ignored, because an option that had ' ...
+         'no effect is indistinguishable in the result from one that ' ...
+         'worked. Drop it, or choose a projection that has a standard ' ...
+         'parallel.'], sp1, name);
+end
+if ~isnan(sp2) && cls ~= "conic"
+    error('geo:crs:ParallelNotUsed', ...
+        ['StandardParallel2 = %g was given for %s. Only a conic has a ' ...
+         'second standard parallel - it is what makes the cone secant ' ...
+         'rather than tangent - so there is nothing here for it to ' ...
+         'mean.'], sp2, name);
+end
+
 for p = [sp1 sp2]
     if ~isnan(p) && abs(p) >= 90
         error('geo:crs:BadStandardParallel', ...

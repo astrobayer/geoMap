@@ -40,22 +40,19 @@ classdef TestStage0_instruments < GeoMapTestCase
             % outside this session, or the option has created the
             % surprise it was meant to remove.
             %
-            % OBSERVED, NOT ASSUMED. The claim is checked against the
-            % file SAVEPATH would write, not against the absence of an
-            % error.
-            p = fullfile(userpath, 'pathdef.m');
-            existed = isfile(p);
-            before = "";
-            if existed
-                before = string(fileread(p));
-            end
+            % OBSERVE THE SAVED PATH ITSELF, not the file it lives in.
+            % The first version of this asked USERPATH where SAVEPATH
+            % would write - and a headless runner has no personal
+            % folder, so it raised
+            % MATLAB:mpath:UnableToLocatePersonalFolder and the warning
+            % inventory failed the gate on CI while the bridge stayed
+            % green. PATHDEF returns the saved path as a string and asks
+            % the environment nothing, so the claim is the same and the
+            % probe costs no identifier.
+            before = pathdef();
             geoMapSetup();
-            tc.verifyEqual(isfile(p), existed, ...
-                "the default call created or removed a saved path");
-            if existed
-                tc.verifyEqual(string(fileread(p)), before, ...
-                    "the default call rewrote the saved path");
-            end
+            tc.verifyEqual(pathdef(), before, ...
+                "the default call rewrote the saved path");
         end
 
         function saveIsALogicalAndNothingElse(tc)

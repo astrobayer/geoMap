@@ -65,6 +65,15 @@ function c = crs(name, options)
 %     StandardParallel   (1,1) double  [NaN]       Degrees; conics and
 %                                                  polar stereographic.
 %     StandardParallel2  (1,1) double  [NaN]       Degrees; conics. NaN
+%     Horizon          []       Angular radius of the map, degrees, for
+%                               the azimuthal family and
+%                               transversemercator - GMT's third -JF
+%                               field. EMPTY takes the table's default,
+%                               which sits short of the singularity on
+%                               cosmetic grounds (84 of 90 for
+%                               gnomonic, 154 of 180 for stereographic).
+%                               A value at or past the singularity is
+%                               REFUSED rather than clamped.
 %                                                  means the tangent case.
 %     Radius             (1,1) double  [6371.0072] km, authalic (D-001).
 %
@@ -114,6 +123,11 @@ function c = crs(name, options)
 %       geo:crs:MissingParallel      - a conic without StandardParallel
 %       geo:crs:DegenerateConic      - |cone constant| < 1e-12, i.e. the
 %                                      cone has opened into a plane
+%     Horizon:
+%       geo:crs:HorizonNotUsed          - Horizon given to a projection
+%                                         with no angular horizon
+%       geo:crs:HorizonBeyondSingularity - Horizon at or past where the
+%                                          projection diverges
 %     Parameter applicability:
 %       geo:crs:ParallelNotUsed      - StandardParallel or
 %                                      StandardParallel2 given to a
@@ -152,6 +166,11 @@ arguments
         {mustBeMember(options.Hemisphere, ["north" "south"])} = "north"
     options.StandardParallel (1,1) double {mustBeReal} = NaN
     options.StandardParallel2 (1,1) double {mustBeReal} = NaN
+    % PV-182. EMPTY, not the table's value, so an omission stays
+    % distinguishable from a caller who named the same number (R5).
+    % The table supplies it when nothing was said; a caller who says
+    % something is obeyed or refused, never quietly clamped.
+    options.Horizon {mustBeScalarOrEmpty, mustBeReal, mustBePositive} = []
     options.Radius (1,1) double {mustBeReal, mustBePositive} = 6371.0072
 end
 
@@ -276,7 +295,7 @@ c = struct( ...
     'ConeConstant', n, ...
     'Class', cls, ...
     'IsWholeWorld', isWholeWorld(name), ...
-    'Domain', domainOf(name, options.Hemisphere, n));
+    'Domain', domainOf(name, options.Hemisphere, n, options.Horizon));
 end
 
 % ======================================================================
@@ -317,7 +336,7 @@ tf = any(name == ["equirectangular" "robinson" "mollweide" "hammer" ...
                   "winkeltripel" "sinusoidal"]);
 end
 
-function d = domainOf(name, hemisphere, coneN)
+function d = domainOf(name, hemisphere, coneN, horizon)
 %DOMAINOF  The single authority for every projection limit (F12).
 %
 %   The four clip values are v1's, in degrees, rounded inward from the
@@ -402,6 +421,38 @@ switch name
         % to clip and adding one would remove map for no reason.
         singular = 90;
         latLim = farPoleClip(coneN > 0);
+end
+
+% PV-182. THE HORIZON IS THE CALLER'S IF THEY NAMED ONE. GMT makes it a
+% projection parameter - -JF-120/35/60/12c is a gnomonic centred at
+% 120W/35N with a SIXTY-degree horizon - and this table used to be the
+% only voice on the subject, so a regional azimuthal map had to be
+% framed by a lon/lat rectangle, which is a different shape from the
+% circular horizon the projection actually has.
+%
+% REFUSED, NOT CLAMPED, beyond the singularity. The defaults sit short
+% of it on cosmetic grounds - 154 against 180, 84 against 90 - and a
+% caller who asks for more is asking for something the mathematics does
+% not have, which R4 says to reject rather than silently satisfy with a
+% different number. A projection with no horizon at all is refused for
+% a different reason: there is nothing for the value to mean.
+if ~isempty(horizon)
+    if isnan(maxDist)
+        error('geo:crs:HorizonNotUsed', ...
+            ['Horizon = %g was given for %s, which has no angular ' ...
+             'horizon: it is not an azimuthal projection and clips ' ...
+             'by latitude or not at all. Only the azimuthal family ' ...
+             'and transversemercator read it.'], horizon, name);
+    end
+    if ~isnan(singular) && horizon >= singular
+        error('geo:crs:HorizonBeyondSingularity', ...
+            ['Horizon = %g is at or beyond %s''s singularity at %g ' ...
+             'degrees, where the projection diverges. The default ' ...
+             '%g sits short of it on cosmetic grounds; a larger ' ...
+             'horizon is a choice, but this one is not available.'], ...
+            horizon, name, singular, maxDist);
+    end
+    maxDist = horizon;
 end
 
 d = struct( ...

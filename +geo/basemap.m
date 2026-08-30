@@ -79,6 +79,21 @@ function [figH, axH, H] = basemap(G, crs, options)
 %     Azimuth         (1,1) double  315     Light direction, deg cw of N.
 %     Elevation       (1,1) double  45      Light height above horizon.
 %     Ambient         (1,1) double  0.35    Shade floor.
+%     ZFactor         (1,1)         "auto"  Vertical exaggeration
+%                                            handed to GEO.HILLSHADE.
+%                                            PV-190a: it was reachable
+%                                            on GEO.HILLSHADE and
+%                                            nowhere else, so the
+%                                            remedy that function's own
+%                                            LIMITATIONS prescribes -
+%                                            *give ZFactor explicitly*
+%                                            so two grids share one -
+%                                            could not be taken through
+%                                            any map path. "auto"
+%                                            derives it per grid, which
+%                                            is why adjacent tiles of
+%                                            one panel shaded the same
+%                                            terrain differently.
 %     NaNColor        (1,3) double  [1 1 1] Axes background.
 %     Mask            logical       []      True where MaskColor applies.
 %     MaskMethod      (1,1) string  "explicit"  "explicit" | "threshold"
@@ -210,6 +225,7 @@ arguments
     options.Azimuth (1,1) double = 315
     options.Elevation (1,1) double = 45
     options.Ambient (1,1) double {mustBeInRange(options.Ambient, 0, 1)} = 0.35
+    options.ZFactor = "auto"
     options.NaNColor (1,3) double {mustBeInRange(options.NaNColor, 0, 1)} = [1 1 1]
     options.Mask = []
     options.MaskMethod (1,1) string {mustBeMember(options.MaskMethod, ["explicit" "threshold" "polygon"])} = "explicit"
@@ -698,7 +714,8 @@ if isempty(source)
 end
 shade = geo.hillshade(lon, lat, source, ...
     Azimuth = options.Azimuth, Elevation = options.Elevation, ...
-    Ambient = options.Ambient, Multi = options.Hillshade == "multi");
+    Ambient = options.Ambient, ZFactor = options.ZFactor, ...
+    Multi = options.Hillshade == "multi");
 end
 
 function [figH, axH, created] = resolveAxes(parent, nanColor)

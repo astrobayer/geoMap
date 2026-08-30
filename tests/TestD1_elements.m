@@ -57,6 +57,35 @@ classdef TestD1_elements < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function theBasemapForwardsZFactorToTheShading(tc)
+            % PV-190a. GEO.HILLSHADE's own LIMITATIONS prescribed a
+            % remedy - *two grids shaded side by side will not share a
+            % factor unless ZFactor is given explicitly* - that no map
+            % path could take: GEO.BASEMAP forwarded Azimuth,
+            % Elevation, Ambient and Multi, and not ZFactor. So through
+            % every public route the factor was always "auto", derived
+            % per grid, and adjacent tiles of one GEO.PANEL shaded the
+            % same terrain differently with nothing warning.
+            %
+            % ACCEPTED IS NOT FORWARDED, which is the whole point: an
+            % option validated and then dropped is the defect PV-185b
+            % removed from GEO.CRS. Two shadings that differ ONLY in
+            % ZFactor must differ in the picture.
+            G = geo.grid(-20:1:20, (-20:1:20).', peaks(41));
+            crs = geo.crs("equirectangular");
+            f1 = tc.figureFor(); ax1 = axes('Parent', f1);
+            geo.basemap(G, crs, Parent = ax1, Hillshade = "single", ...
+                ZFactor = 1);
+            f2 = tc.figureFor(); ax2 = axes('Parent', f2);
+            geo.basemap(G, crs, Parent = ax2, Hillshade = "single", ...
+                ZFactor = 20);
+            c1 = get(findobj(ax1, 'Type', 'surface'), 'CData');
+            c2 = get(findobj(ax2, 'Type', 'surface'), 'CData');
+            tc.assertEqual(size(c1), size(c2));
+            tc.verifyGreaterThan(max(abs(c1(:) - c2(:))), 1e-6, ...
+                "ZFactor was accepted and then dropped");
+        end
+
         function theAnchorGrammarRefusesACodeItDoesNotKnow(tc)
             % PV-168. Nine two-letter codes, GMT's own, and nothing
             % else. A compass word is the plausible wrong call, because

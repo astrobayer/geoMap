@@ -75,6 +75,44 @@ classdef TestA1_crs < GeoMapTestCase
                 'geo:crs:BadStandardParallel');
         end
 
+        function theHorizonIsTheCallersWhenTheyNameOne(tc)
+            % PV-182. The azimuthal horizon was a hardcoded table and
+            % nothing in the arguments block could move it, so a
+            % REGIONAL azimuthal map had to be framed by a lon/lat
+            % rectangle - a different shape from the circular horizon
+            % the projection actually has. GMT makes it a projection
+            % parameter: -JF-120/35/60/12c is a gnomonic with a SIXTY
+            % degree horizon.
+            tc.verifyEqual(geo.crs("gnomonic").Domain.MaxAngularDistanceDeg, 84);
+            tc.verifyEqual(geo.crs("gnomonic", ...
+                Horizon = 60).Domain.MaxAngularDistanceDeg, 60);
+            % And it must REACH the projection, not just the struct:
+            % a point 60 degrees out is inside the default and outside
+            % a 40 degree horizon.
+            [xa, ~] = geo.project(0, 60, geo.crs("gnomonic"));
+            [xb, ~] = geo.project(0, 60, geo.crs("gnomonic", Horizon = 40));
+            tc.verifyTrue(isfinite(xa), "the default horizon clipped too soon");
+            tc.verifyTrue(isnan(xb), "the caller's horizon was not applied");
+        end
+
+        function aHorizonPastTheSingularityIsRefusedNotClamped(tc)
+            % R4. The defaults sit SHORT of the singularity on cosmetic
+            % grounds - 84 of 90, 154 of 180 - so a caller asking for
+            % more is asking for something the mathematics does not
+            % have. Clamping would hand back a different number without
+            % saying so, which is the silently-ignored option this
+            % project refuses elsewhere (PV-185b).
+            tc.verifyError(@() geo.crs("gnomonic", Horizon = 90), ...
+                'geo:crs:HorizonBeyondSingularity');
+            tc.verifyError(@() geo.crs("stereographic", Horizon = 180), ...
+                'geo:crs:HorizonBeyondSingularity');
+            % A projection with no horizon at all fails differently,
+            % because the fault is different: there is nothing for the
+            % value to mean.
+            tc.verifyError(@() geo.crs("equirectangular", Horizon = 60), ...
+                'geo:crs:HorizonNotUsed');
+        end
+
         function aParallelIsRefusedWhereItIsNotRead(tc)
             % PV-185b. StandardParallel was validated, STORED and then
             % read by exactly three sites - the two conics and the polar

@@ -1,5 +1,5 @@
 % geoMap — cartographic visualisation in base MATLAB
-% Version 2.0.652 30-Aug-2026
+% Version 2.0.653 30-Aug-2026
 %
 %   THIS FILE IS THE VERSION AUTHORITY.
 %
@@ -70,6 +70,7 @@
 %     geo.scalebar         - A bar whose length is the distance it claims.
 %     geo.northarrow       - A north arrow pointing where north actually is.
 %     geo.colorbar         - One colour scale, in four styles.
+%     geo.nativeColorbar   - MATLAB's own colour bar, with this toolbox's fonts.
 %     geo.inset            - A locator globe showing where the map is.
 %     geo.title            - A map title, placed above the map and known to the layout.
 %     geo.overlayPolygons  - A value per polygon: mascons, basins, tiles.

@@ -9,6 +9,42 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.653 — 2026-08-30
+
+**D-061: MATLAB's own colour bar becomes `geo.nativeColorbar`.**
+`geo.colorbar`'s `Style = "native"` is REMOVED — a breaking change.
+
+`Style` was one option name asking two questions: `gmt`, `half` and
+`dual` are LAYOUTS of this toolbox's bar, while `native` chose a
+different RENDERER. The consequences were not cosmetic. Half of
+`geo.colorbar`'s documented return went empty or NaN under it — `Strip`,
+`Ticks`, `Reserved`, `Clearance`, `Deficit` — so its output was not one
+type and `geo.panel`'s make-room loop could not run against it; the
+resize path had to except it by name; and once PV-168's placement
+grammar arrived it could honour none of it, so the option would have
+been granted only where it happened to coincide with the request. That
+is the silently-ignored option PV-185b had just removed from `geo.crs`.
+
+**Split, not deleted.** A MATLAB-rendered bar is worth keeping: it is
+the reference a reader compares against and it inherits whatever
+MathWorks does to colorbars next. It simply stops constraining a
+contract it was never able to meet. `geo.nativeColorbar` has its own
+contract with no empty fields and no NaNs, and is deliberately NOT
+registered with the layout manager — MATLAB positions and repositions
+that bar itself, which is the whole reason to want it.
+
+**This supersedes D-060 the same day it was taken**, and D-060 was right
+about what it decided: the custom bar is the one that should win. What
+changed is that the question stopped existing — split apart, the two
+bars can never disagree, so there is no fallback to specify. Both are
+recorded; the superseded one is not deleted.
+
+The old point asserted only that a `ColorBar` came back — a class, true
+whatever the function did with it. The new one asserts the contract:
+the label, the location, and that `CLim` is read from the AXES rather
+than chosen (R2), plus that `Style = "native"` is now refused rather
+than ignored.
+
 ## 2.0.652 — 2026-08-30
 
 **PV-168, first caller: `geo.colorbar` places through the shared grammar.**

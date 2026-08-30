@@ -9,6 +9,46 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.644 — 2026-08-30
+
+**D-057: `geoMapSetup(Save = true)` writes the path so it survives a
+restart.** Raised by `shAnalysis`'s acceptance notes. Session-only was
+rejected because the surprise is silent: a user who set the toolbox up
+once reasonably expects it to still be there, and discovers otherwise
+through an unrelated failure.
+
+**Off by default, and that is the whole design.** Saving changes the
+MACHINE, not the session, and a setup function that reconfigures a
+machine without being asked would create the surprise this option exists
+to remove. The default is asserted against the file `savepath` would
+write, not against the absence of an error.
+
+**`savepath` reports through a return code**, which R4 forbids passing
+on: a status is useful only if the caller checks it, and nobody does. It
+is translated once at the boundary — MISRA D.4.7's discharge — so a
+failure to save raises `geo:setup:PathNotSaved` naming the unwritable
+`pathdef.m` and what to do about it, rather than returning a zero
+somebody ignored and a path that quietly did not survive.
+
+**The saving branch is not exercised by the suite, and the help says so.**
+A test that ran it would rewrite the path of the machine measuring it,
+which `VALIDATION_GUIDE` Part 10 forbids; one that saved and restored
+would still leave the machine reconfigured if it died in between.
+Covering it needs a writable-pathdef capability probe and a restore
+helper, which is more machinery than one option is worth until something
+depends on it.
+
+`geoMapSetup` also joins the coverage register for the first time, with
+its four impossible categories exempted and reasons a sceptic can argue
+with.
+
+**D-059: one open code pull request at a time.** Recorded after four
+distinct stacking failures in a single session — a PR born conflicted
+and never given a CI run, one retargeted mid-flight, one refused with
+`422 base invalid`, and one **closed automatically** when its base branch
+was deleted on merge, which made untouched content look rejected and
+nearly landed it through the next PR in the stack.
+
 ## 2.0.641 — 2026-08-29
 
 **PV-192: group headings reach the page, and `WARNINGS` is a section.**

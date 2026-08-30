@@ -1,9 +1,10 @@
-function folders = geoMapSetup()
+function folders = geoMapSetup(options)
 %GEOMAPSETUP  Put every geoMap folder on the path, from one list.
 %
 %   SYNTAX
 %     GEOMAPSETUP()
 %     folders = GEOMAPSETUP()
+%     folders = GEOMAPSETUP(Save = true)
 %
 %   DESCRIPTION
 %     Adds the toolbox, its tests, its tools, its records and its
@@ -23,6 +24,14 @@ function folders = geoMapSetup()
 %     are then resolved from THIS FILE's location, so the result does
 %     not depend on the working directory afterwards.
 %
+%   OPTIONS
+%     Save   false   Write the path with SAVEPATH so it survives a
+%                    MATLAB restart. OFF by default: saving is a change
+%                    to the MACHINE, not to the session, and a function
+%                    that reconfigures a machine without being asked is
+%                    the surprise this option exists to remove, not to
+%                    create.
+%
 %   INPUTS
 %     (none)
 %
@@ -35,20 +44,44 @@ function folders = geoMapSetup()
 %   ERRORS
 %     geo:setup:MissingFolder - a folder the project needs is absent,
 %                               which means this is not a geoMap tree
+%     geo:setup:PathNotSaved  - Save was asked for and SAVEPATH
+%                               refused, usually because pathdef.m
+%                               is not writable by this user
 %
 %   EXAMPLE
 %     addpath(pwd);
 %     geoMapSetup;
 %
 %   LIMITATIONS
-%     It adds folders; it does not remove them, and it does not save the
-%     path. A session that wants the toolbox permanently should use
-%     MATLAB's own Add-On installation instead.
+%     It adds folders and does not remove them. It saves the path only
+%     when asked (D-057); a session that wants the toolbox permanently
+%     without thinking about the path should use MATLAB's own Add-On
+%     installation, which manages it and makes an explicit SAVEPATH a
+%     second authority.
+%
+%     THE SAVING BRANCH IS NOT EXERCISED BY THE SUITE, deliberately. A
+%     test that ran it would rewrite the path of the machine measuring
+%     it, which `VALIDATION_GUIDE` Part 10 forbids, and a test that
+%     saved and restored would still leave the machine reconfigured if
+%     it died in between. What IS covered is that the default does not
+%     save, and that the refusal is translated rather than returned as
+%     a status. Covering the branch itself needs a writable-pathdef
+%     capability probe and a restore helper, which is more machinery
+%     than one option is worth until something depends on it.
 %
 %   See also RUNGEOMAPTESTS, GEOMAPAUDIT, BUILD_HELP.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 20-Aug-2026 | Claude Opus 5 (Anthropic)
+
+arguments
+    % LOGICAL, and false. R5's idiom does not apply here: there is no
+    % value this function could have assumed, because saving and not
+    % saving are both complete answers and only the caller knows which
+    % they meant. What R5 does demand is that the quiet one is the one
+    % that changes nothing outside the session.
+    options.Save (1,1) logical = false
+end
 
 root = string(fileparts(mfilename('fullpath')));
 names = geoMapSetup_developerFolders();
@@ -64,6 +97,24 @@ for n = names
     folders(end + 1) = p;                                   %#ok<AGROW>
 end
 addpath(folders{:});
+
+if options.Save
+    % D-057. SAVEPATH REPORTS THROUGH A RETURN CODE, which R4 forbids
+    % this project from passing on: a status is useful only if the
+    % caller checks it, and in practice nobody does. It is translated
+    % here, once, at the boundary - the same discharge MISRA D.4.7 asks
+    % for - so a failure to save is an error with nothing returned
+    % rather than a zero somebody ignored and a path that quietly did
+    % not survive the restart.
+    if savepath ~= 0
+        error('geo:setup:PathNotSaved', ...
+            ['The folders are on the path for this session, but ' ...
+             'SAVEPATH could not write them: %s is not writable by ' ...
+             'this user. Run MATLAB as an administrator, or set ' ...
+             'USERPATH to a folder you own, or drop Save and call ' ...
+             'geoMapSetup from startup.m instead.'], which('pathdef'));
+    end
+end
 end
 
 % ======================================================================

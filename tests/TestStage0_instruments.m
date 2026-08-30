@@ -22,13 +22,52 @@ classdef TestStage0_instruments < GeoMapTestCase
     properties (Constant)
         CoveredFunctions = ["geoMapRepeatRate" ...
                             "GeoMapTestCase" "geoMapTestRecord" ...
-                            "verifyManifest" "geo.internal.sha256OfText"]
+                            "verifyManifest" "geo.internal.sha256OfText" ...
+                            "geoMapSetup"]
     end
 
     % ==================================================================
     % The ratio statistic
     % ==================================================================
     methods (Test, TestTags = {'contract'})
+
+        function theSaveOptionIsOffByDefault(tc)
+            % D-057. GEOMAPSETUP may now write the path so it survives a
+            % restart - and that is a change to the MACHINE, not to the
+            % session. `VALIDATION_GUIDE` Part 10 is about tests that
+            % reconfigure what they measure, and the same reasoning
+            % applies to the library: the quiet call must change nothing
+            % outside this session, or the option has created the
+            % surprise it was meant to remove.
+            %
+            % OBSERVED, NOT ASSUMED. The claim is checked against the
+            % file SAVEPATH would write, not against the absence of an
+            % error.
+            p = fullfile(userpath, 'pathdef.m');
+            existed = isfile(p);
+            before = "";
+            if existed
+                before = string(fileread(p));
+            end
+            geoMapSetup();
+            tc.verifyEqual(isfile(p), existed, ...
+                "the default call created or removed a saved path");
+            if existed
+                tc.verifyEqual(string(fileread(p)), before, ...
+                    "the default call rewrote the saved path");
+            end
+        end
+
+        function saveIsALogicalAndNothingElse(tc)
+            % A string "yes" is the plausible wrong call, and it must
+            % fail in the ARGUMENTS block before anything is added to
+            % the path - so a caller who mistypes gets a rejection
+            % rather than a session that half happened.
+            tc.verifyError(@() geoMapSetup(Save = "yes"), ...
+                'MATLAB:validation:UnableToConvert');
+            tc.verifyError(@() geoMapSetup(Save = [true false]), ...
+                'MATLAB:validation:IncompatibleSize');
+        end
 
         function repeatRateRefusesAnEmptySelector(tc)
             % An empty match is a TYPO, not a rate of zero. Reporting 0%
@@ -50,6 +89,22 @@ classdef TestStage0_instruments < GeoMapTestCase
                 ["Name" "Runs" "Failures" "Rate" "CI95Low" "CI95High"]);
             tc.verifyTrue(all(R.Runs == 2));
             tc.verifyTrue(all(R.CI95Low <= R.Rate & R.Rate <= R.CI95High));
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic'})
+
+        function settingUpTwiceGivesTheSameFolders(tc)
+            % The path is a SET, so a second call must add nothing and
+            % report the same list. It is the cheapest guard against a
+            % setup that grows the path a little on every call - which
+            % is invisible in one session and absurd by the tenth.
+            a = geoMapSetup();
+            n0 = numel(strsplit(path, pathsep));
+            b = geoMapSetup();
+            n1 = numel(strsplit(path, pathsep));
+            tc.verifyEqual(b, a);
+            tc.verifyEqual(n1, n0, "the second call lengthened the path");
         end
     end
 

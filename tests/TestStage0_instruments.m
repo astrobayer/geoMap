@@ -49,6 +49,22 @@ classdef TestStage0_instruments < GeoMapTestCase
             % green. PATHDEF returns the saved path as a string and asks
             % the environment nothing, so the claim is the same and the
             % probe costs no identifier.
+            % OBSERVE THE SAVED PATH, and SUPPRESS THE PROBE'S OWN
+            % WARNING. Two attempts failed here and both failed only on
+            % CI, which is the point of having two tiers: USERPATH warns
+            % on a runner with no personal folder, and PATHDEF turns out
+            % to warn for the SAME reason, because the saved path itself
+            % contains $documents/MATLAB and reading it resolves that
+            % folder. The bridge has one, so neither shows here.
+            %
+            % MATLAB:mpath:UnableToLocatePersonalFolder is a statement
+            % about the MACHINE, not about geoMap, and this test
+            % provokes it deliberately by asking where the saved path
+            % is. Part 5's remedy applies unchanged: turn the identifier
+            % off for the duration through the shared helper, which
+            % restores the state and LASTWARN together, so the runner's
+            % inventory stays a statement about this toolbox.
+            tc.suppressWarning("MATLAB:mpath:UnableToLocatePersonalFolder");
             before = pathdef();
             geoMapSetup();
             tc.verifyEqual(pathdef(), before, ...

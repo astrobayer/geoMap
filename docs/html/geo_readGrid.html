@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>geo.readGrid - geoMap</title>
-<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}p.errgroup{font-weight:600;margin:1em 0 .2em;color:#222}dl.errors{margin-top:.2em}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
 <nav><a href="index.html">geoMap</a></nav>
 <h1>geo.readGrid</h1>
 <p class="h1line">Read a raster, or a window of one, into a validated GEO.GRID.</p>
@@ -35,18 +35,24 @@
 <div class="accuracy"><p>No arithmetic beyond reading: values arrive as stored, and the only transformations are orientation, which GEO.GRID canonicalises, and the longitude offset applied to the far side of an antimeridian window, which is an exact multiple of 360 and therefore exact in binary floating point below 2^43 degrees. Any scale_factor and add_offset attributes are applied by MATLAB's own NCREAD, not re-implemented here. A subset is bit-identical to the same cells of a full read; that is a metamorphic test, not a hope.</p>
 </div>
 <h2>Errors</h2>
+<p class="errgroup">Source:</p>
 <dl class="errors"><dt><code>geo:readGrid:FileNotFound</code></dt><dd>no such file</dd>
 <dt><code>geo:readGrid:NotReadable</code></dt><dd>the file is there and NCINFO refused it. The underlying error is attached as a CAUSE, so a corrupt file, an unsupported filter and a permissions failure stay distinguishable (A-4)</dd>
 <dt><code>geo:readGrid:UnknownFormat</code></dt><dd>extension not recognised</dd>
 <dt><code>geo:readGrid:VariableNotFound</code></dt><dd>no candidate matched; the message lists what was tried and what the file holds</dd>
-<dt><code>geo:readGrid:NoAxes</code></dt><dd>the file has data but no recognisable coordinate vectors Selection:</dd>
-<dt><code>geo:readGrid:RegionOutsideFile</code></dt><dd>the region selects no cell; the message gives both coverages</dd>
-<dt><code>geo:readGrid:AxisOverrideWithRegion</code></dt><dd>Lon or Lat was given together with Region, which would renumber the axis of a window and mean nothing Image registration (D-031):</dd>
-<dt><code>geo:readGrid:NoRegistration</code></dt><dd>an image with neither GeoTIFF tags nor a world file beside it; the message lists the names that were tried</dd>
+<dt><code>geo:readGrid:NoAxes</code></dt><dd>the file has data but no recognisable coordinate vectors</dd></dl>
+<p class="errgroup">Selection:</p>
+<dl class="errors"><dt><code>geo:readGrid:RegionOutsideFile</code></dt><dd>the region selects no cell; the message gives both coverages</dd>
+<dt><code>geo:readGrid:AxisOverrideWithRegion</code></dt><dd>Lon or Lat was given together with Region, which would renumber the axis of a window and mean nothing</dd></dl>
+<p class="errgroup">Image registration (D-031):</p>
+<dl class="errors"><dt><code>geo:readGrid:NoRegistration</code></dt><dd>an image with neither GeoTIFF tags nor a world file beside it; the message lists the names that were tried</dd>
 <dt><code>geo:readGrid:RotatedRegistration</code></dt><dd>the world file carries rotation/shear terms; a geoMap axes pair is axis-aligned, and resampling is processing (D-025)</dd>
-<dt><code>geo:readGrid:ProjectedCRS</code></dt><dd>the GeoTIFF declares a projected model (GTModelType = 1); geoMap consumes geographic axes only Image content (D-032):</dd>
-<dt><code>geo:readGrid:LossyImage</code></dt><dd>colour deeper than 8 bits per sample, or a sample layout that uint8 RGB(A) would truncate; the message names depth and layout</dd>
-<dt><code>geo:readGrid:OptionNotForImage</code></dt><dd>Variable with any image, or Units with a colour image; both describe data a picture does not carry A bad Region specification is rejected by GEO.REGION, which raises its own identifiers rather than duplicated ones here. That includes the antimeridian box written the wrong way round.</dd></dl>
+<dt><code>geo:readGrid:ProjectedCRS</code></dt><dd>the GeoTIFF declares a projected model (GTModelType = 1); geoMap consumes geographic axes only</dd></dl>
+<p class="errgroup">Image content (D-032):</p>
+<dl class="errors"><dt><code>geo:readGrid:LossyImage</code></dt><dd>colour deeper than 8 bits per sample, or a sample layout that uint8 RGB(A) would truncate; the message names depth and layout</dd>
+<dt><code>geo:readGrid:OptionNotForImage</code></dt><dd>Variable with any image, or Units with a colour image; both describe data a picture does not carry</dd></dl>
+<p>A bad Region specification is rejected by GEO.REGION, which raises its own identifiers rather than duplicated ones here. That includes the antimeridian box written the wrong way round.</p>
+
 <h2>Example</h2>
 <pre class="example">G = geo.readGrid(<span class="str">&quot;ewh_trend.nc&quot;</span>, Units = <span class="str">&quot;cm/yr&quot;</span>);
 <span class="cmt">% Europe out of a global relief model, without reading the globe</span>

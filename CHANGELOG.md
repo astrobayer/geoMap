@@ -9,6 +9,44 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.652 — 2026-08-30
+
+**PV-168, first caller: `geo.colorbar` places through the shared grammar.**
+The four-case placement switch is one call to
+`geo.internal.anchorRect` with a reference code and an offset. The
+offset carries the two terms the grammar cannot know: `alongMid`, the
+centre of the STRIP, which is not the centre of the item because labels
+and a title sit in the same rectangle; and `over`, the graticule's label
+overhang, which is a property of the map rather than of either
+rectangle.
+
+**Arithmetically identical, measured on all four locations, clamp
+included — max difference exactly 0.**
+
+A local function named `anchorRect` already existed here, returning the
+rectangle the bar is placed AGAINST. Two meanings for one word is the
+collision R1 and the naming grammar both forbid, so it is now
+`targetBox`. PV-153's clamp and its deficit reporting are untouched:
+that row has its own round.
+
+**Two findings, recorded and not worked.**
+
+**PV-207: an identical figure does not build to identical geometry
+within one session.** The same script run three times returned plotted
+widths 406.8750, 406.8750 and **416.1750** — a 9.3 pt jump, 2.3% of the
+map, with nothing changed, and between the SECOND and THIRD build rather
+than the first. It nearly caused a false diagnosis here: the first A/B
+measured the new code cold and the old code warm, showed up to 26.7 pt
+of difference, and looked exactly like a regression. Three runs of
+unchanged code gave the base rate and it vanished.
+
+**PV-208: `geo.internal.textRects` raises
+`MATLAB:gui:array:InvalidArrayShape`** from a Surface it cannot build,
+reached through the graticule's collision pass on a 700x460 figure. It
+fires nowhere in the current suite, which is why the gate is green — but
+the warning inventory would fail on it, so it is a live identifier
+waiting for the first test that happens to reach it.
+
 ## 2.0.651 — 2026-08-30
 
 **PV-168: one placement grammar, built as an authority before any caller

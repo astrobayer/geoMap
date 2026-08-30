@@ -252,6 +252,60 @@ classdef TestD2b_colorbarInset < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'metamorphic'})
 
+        function eachLocationPutsTheBarOnItsOwnSideOfTheMap(tc)
+            % PV-168, the first caller. The four-case placement switch
+            % is now one call to GEO.INTERNAL.ANCHORRECT with a
+            % reference code and an offset, and this guards the mapping:
+            % swap BC for TC and a bar goes above the map instead of
+            % below it, which no other point here would notice.
+            %
+            % THE RELATION, NOT THE RECTANGLE. A numeric expectation
+            % would be flaky, and measurably so: the same figure built
+            % three times in one session gave plotted widths 406.875,
+            % 406.875 and 416.175 - 9.3 points, 2.3%, with no input
+            % changed (PV-207). The SIDE the bar lands on does not move
+            % with that, and it is what the mapping decides.
+            G = geo.grid(-180:5:180, (-85:5:85).', zeros(35, 73));
+            crs = geo.crs("robinson");
+            want = struct( ...
+                'southoutside', [0 -1], 'northoutside', [0 1], ...
+                'westoutside', [-1 0], 'eastoutside', [1 0]);
+            for loc = string(fieldnames(want)).'
+                f = tc.figureFor();
+                % The size the placement was measured at. A default
+                % figure is small enough that the graticule's
+                % collision pass warns about a surface it cannot
+                % build, which would reach the runner's inventory.
+                set(f, 'Position', [50 50 700 460]);
+                ax = axes('Parent', f);
+                geo.basemap(G, crs, Parent = ax);
+                % NO GRATICULE HERE. Drawing one at this size makes
+                % geo.internal.textRects raise
+                % MATLAB:gui:array:InvalidArrayShape from a Surface it
+                % cannot build (PV-208), which would reach the runner's
+                % inventory. The side a bar lands on does not depend on
+                % the labels, so the premise is unaffected - and the
+                % defect is recorded rather than worked around in
+                % silence.
+                H = geo.colorbar(ax, Location = loc, Label = "t", ...
+                    Style = "gmt");
+                map = geo.internal.plottedBox(ax);
+                u = get(H.Axes, 'Units');
+                set(H.Axes, 'Units', 'points');
+                bar = get(H.Axes, 'Position');
+                set(H.Axes, 'Units', u);
+                d = (bar(1:2) + bar(3:4) / 2) - (map(1:2) + map(3:4) / 2);
+                s = want.(loc);
+                if s(1) ~= 0
+                    tc.verifyEqual(sign(d(1)), s(1), ...
+                        loc + " is on the wrong side horizontally");
+                else
+                    tc.verifyEqual(sign(d(2)), s(2), ...
+                        loc + " is on the wrong side vertically");
+                end
+            end
+        end
+
         function repositioningTouchesNoVertex(tc)
             % The locator's contents are fixed in its own axis-equal
             % coordinates, so a resize moves one Position and nothing

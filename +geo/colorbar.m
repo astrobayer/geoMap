@@ -294,7 +294,7 @@ function geom = layoutOf(axH, options, allowGrow)
 %   v1 reserved a flat 34 points below the bar and then drew tick numbers
 %   and the axis label into overlapping bands. Here each row of content
 %   contributes its own height and they are stacked.
-[box, over] = anchorRect(axH, options);
+[box, over] = targetBox(axH, options);
 isHoriz = any(options.Location == ["southoutside" "northoutside"]);
 % MEASURED, NOT DERIVED (R3, and the third time this rule has been
 % paid for in one round). FontSize * 1.4 is an ESTIMATE of a line's
@@ -365,8 +365,12 @@ if allowGrow && isempty(options.Anchor)
 end
 end
 
-function [box, over] = anchorRect(axH, options)
-%ANCHORRECT  The rectangle this bar is placed against, in figure points.
+% RENAMED FROM ANCHORRECT (PV-168). GEO.INTERNAL.ANCHORRECT now answers
+% a different question with the same word - where an ITEM goes - and two
+% meanings for one name is the collision R1 and the naming grammar both
+% forbid. This one names the rectangle the bar is placed AGAINST.
+function [box, over] = targetBox(axH, options)
+%TARGETBOX  The rectangle this bar is placed AGAINST, in figure points.
 %   PV-152: the plotted box is the MAP, and the graticule's labels sit
 %   outside it. Anchoring to the box alone put this bar's tick numbers
 %   through the longitude label row on the toolbox's own showcase call.
@@ -546,20 +550,40 @@ if geom.IsHoriz
 else
     alongMid = mean(geom.BarY);
 end
+% PV-168. THE PLACEMENT IS THE SHARED GRAMMAR NOW, not a fourth copy of
+% it. What the four cases below used to spell out - centre along the
+% edge, clear it by the gap and the label overhang - is a reference
+% point, a justification and an offset, which is what GEO.INTERNAL.
+% ANCHORRECT was written for and what GMT spells the same way across
+% -D, -L and -T.
+%
+% THE OFFSET CARRIES THE TWO TERMS THE GRAMMAR CANNOT KNOW. ALONGMID is
+% the centre of the STRIP, which is not the centre of the item: labels
+% and a title sit inside the same rectangle and push the bar off its
+% own middle, so centring the rectangle would put the BAR off centre.
+% And OVER is the graticule's label overhang, which is a property of
+% the map rather than of either rectangle. Both are exactly what an
+% offset is for.
+%
+% The result is arithmetically identical to the four cases it replaces -
+% measured on all four locations before and after, to the digit, clamp
+% included.
 switch options.Location
     case "southoutside"
-        pos = [box(1) + box(3) / 2 - alongMid, ...
-               box(2) - gap - over(3) - geom.Height, geom.Width, geom.Height];
+        code = "BC";
+        off = [geom.Width / 2 - alongMid, -(gap + over(3))];
     case "northoutside"
-        pos = [box(1) + box(3) / 2 - alongMid, ...
-               box(2) + box(4) + gap + over(4), geom.Width, geom.Height];
+        code = "TC";
+        off = [geom.Width / 2 - alongMid, gap + over(4)];
     case "westoutside"
-        pos = [box(1) - gap - over(1) - geom.Width, ...
-               box(2) + box(4) / 2 - alongMid, geom.Width, geom.Height];
+        code = "ML";
+        off = [-(gap + over(1)), geom.Height / 2 - alongMid];
     otherwise
-        pos = [box(1) + box(3) + gap + over(2), ...
-               box(2) + box(4) / 2 - alongMid, geom.Width, geom.Height];
+        code = "MR";
+        off = [gap + over(2), geom.Height / 2 - alongMid];
 end
+pos = geo.internal.anchorRect(box, [geom.Width, geom.Height], ...
+    Reference = code, Outside = true, Offset = off);
 % KEEP IT ON THE FIGURE - AND THIS CLAMP IS A KNOWN DEFECT, PV-153.
 % When the bar does not fit below the map, this silently overrides the
 % clearance computed above and pushes the bar back INTO the graticule's

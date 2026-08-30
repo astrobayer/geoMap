@@ -7,9 +7,22 @@ function rect = avoidRectCollisions(rect, obstacles, moveDir, options)
 %
 %   DESCRIPTION
 %     Moves RECT along MOVEDIR until it no longer overlaps any of
-%     OBSTACLES, then clamps it into BOUNDS if one is given. Used to keep
-%     a scale bar off a north arrow, a north arrow off the frame, and
-%     both off a colorbar.
+%     OBSTACLES, then clamps it into BOUNDS if one is given.
+%
+%     WHO ACTUALLY CALLS IT, because this block used to say otherwise
+%     (PV-169a). It read *used to keep a scale bar off a north arrow, a
+%     north arrow off the frame, and both off a colorbar* - three uses
+%     the tree does not have. The callers are GEO.OVERLAYPOINTS, for
+%     point labels, and GEO.INSET. GEO.SCALEBAR and GEO.NORTHARROW
+%     contain no obstacle pass at all, so placing both at the same
+%     corner draws them through each other; that is the OTHER half of
+%     PV-169 and it waits on PV-168's rect authority, so that a second
+%     obstacle register is not built beside the first.
+%
+%     A help block claiming behaviour the code does not have is the
+%     documented-equals-actual contract broken in the one direction
+%     nothing checks: the audit's identifierAgreement reads
+%     IDENTIFIERS, not prose.
 %
 %     PORTED FROM v1 DELIBERATELY UNCHANGED. Its geometry was reviewed
 %     during the v1 audit and found correct, and it is the only piece of

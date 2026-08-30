@@ -103,8 +103,23 @@ function H = frame(axH, crs, options)
 %     The ribbon variant drops any segment whose sub-samples do not all
 %     project, rather than drawing a partial one. On a projection whose
 %     boundary leaves the domain mid-segment that shows as a gap in the
-%     band. v1 did the same; drawing half a ribbon would need a clip this
-%     toolbox does not have, and a wrong half is worse than a gap.
+%     band.
+%
+%     THE REASON THIS WAS ACCEPTABLE HAS EXPIRED (PV-180a). It read
+%     *drawing half a ribbon would need a clip this toolbox does not
+%     have, and a wrong half is worse than a gap*. The toolbox has had
+%     that clip since PV-136: GEO.INTERNAL.CLIPTOBOUNDARY exists and
+%     its own help describes the identical symptom it was built to
+%     remove. So the gap is no longer a limit of what can be drawn -
+%     it is work not yet done, which is a different statement and is
+%     the one a reader is owed.
+%
+%     D-055 decided the ribbon STAYS and gets finished: GMT refuses a
+%     fancy frame wherever projected x and y do not parallel longitude
+%     and latitude, but the band here indexes by graticule interval, so
+%     it reads as a SCALE along a meridian boundary - which a plain
+%     frame does not give. Drawing the partial segment through the clip
+%     is PV-180b.
 %
 %   See also GEO.BASEMAP, GEO.GRATICULE, GEO.INTERNAL.LAYOUT.
 %

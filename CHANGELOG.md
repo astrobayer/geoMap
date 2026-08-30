@@ -9,6 +9,31 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.656 — 2026-08-30
+
+**PV-182: the azimuthal horizon is the caller's when they name one.** It
+was a hardcoded table and nothing in the `arguments` block could move
+it, so a regional azimuthal map had to be framed by a lon/lat rectangle
+— a different shape from the circular horizon the projection actually
+has. GMT makes it a projection parameter; `Horizon` now does too,
+defaulting EMPTY so the table speaks only when the caller does not.
+**Refused, not clamped**, at or past the singularity, with two
+identifiers because the faults differ: one where a horizon exists and
+the value is impossible, one where the projection has none at all.
+
+**PV-190a: `geo.basemap` forwards `ZFactor`.** `geo.hillshade`'s
+LIMITATIONS prescribed a remedy no map path could take — the factor was
+always automatic, derived per grid, so adjacent tiles of one panel
+shaded the same terrain differently with nothing warning. One addition
+opened every public route at once, because `geo.map` and `geo.panel`
+forward a `Basemap` name/value set rather than a fixed list. Measured:
+the same terrain at two resolutions shades to 0.7213 against 0.7250
+automatically, and to exactly equal values when `ZFactor` is given.
+
+Both regressions assert the option REACHES its consumer rather than
+merely being accepted — an option validated and then dropped is the
+defect PV-185b removed from `geo.crs`.
+
 ## 2.0.653 — 2026-08-30
 
 **D-061: MATLAB's own colour bar becomes `geo.nativeColorbar`.**

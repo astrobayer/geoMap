@@ -9,6 +9,37 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.651 — 2026-08-30
+
+**PV-168: one placement grammar, built as an authority before any caller
+uses it.** Five embellishments carried THREE vocabularies and no offset:
+`geo.colorbar` took four outside-only locations, `geo.scalebar`,
+`geo.northarrow` and `geo.inset` the eight compass points inside-only,
+`geo.title` none at all — and each re-derived the arithmetic from its own
+option name, in nine separate `contains` tests across three files. A bar
+could not be placed INSIDE a map, which is where an azimuthal or polar
+frame leaves the corners empty and where GMT routinely puts it, and
+nothing could be nudged off its anchor at all.
+
+`geo.internal.anchorRect` places one rectangle against another in figure
+points, with GMT's grammar: a reference point, a justification saying
+which point of the item lands on it, and an offset. **Inside and outside
+are one line, not a second vocabulary** — `Outside` changes only the
+DEFAULT justification, to the opposite code, and nothing else in the
+arithmetic knows which case it is in. The offset is a plain translation,
+positive right and up: GMT's own direction depends on the reference code,
+which reads well in a command line and badly in a function.
+
+**No caller is converted.** The row prescribed this scope for itself —
+the authority and its fault injection first, callers one at a time after
+— and PV-166's remainder was handed over first so nothing was
+pre-empted.
+
+Seven points, and they discriminate: fault-injected by making `Outside` a
+no-op, 8 of the 9 outside placements fail while `MC` does not, because
+its opposite is itself, and the metamorphic and robustness points stay
+silent.
+
 ## 2.0.644 — 2026-08-30
 
 **D-057: `geoMapSetup(Save = true)` writes the path so it survives a

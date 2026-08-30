@@ -50,11 +50,41 @@ classdef TestD1_elements < GeoMapTestCase
                             "geo.internal.mapBoundary" ...
                             "geo.internal.clipToBoundary" ...
                             "geo.internal.avoidRectCollisions" ...
+                            "geo.internal.anchorRect" ...
                             "geo.overlayVectors"]
     end
 
     % ==================================================================
     methods (Test, TestTags = {'contract'})
+
+        function theAnchorGrammarRefusesACodeItDoesNotKnow(tc)
+            % PV-168. Nine two-letter codes, GMT's own, and nothing
+            % else. A compass word is the plausible wrong call, because
+            % three of the five embellishments this replaces took
+            % exactly that - and it must fail in the ARGUMENTS block
+            % rather than resolve to a default corner, which is how a
+            % typo becomes a figure nobody questions.
+            box = [100 80 300 200];
+            tc.verifyError(@() geo.internal.anchorRect(box, [10 10], ...
+                Reference = "southwest"), ...
+                'MATLAB:validators:mustBeMember');
+            tc.verifyError(@() geo.internal.anchorRect(box, [10 10], ...
+                Justify = "middle"), ...
+                'MATLAB:validators:mustBeMember');
+            tc.verifyError(@() geo.internal.anchorRect([1 2 3], [10 10]), ...
+                'MATLAB:validation:IncompatibleSize');
+        end
+
+        function theSizeIsCarriedThroughUntouched(tc)
+            % It decides WHERE, never how big. A function that also
+            % resized would be the second authority for an item's
+            % extent, and the item is the only thing that knows it.
+            box = [100 80 300 200];
+            for code = ["TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"]
+                r = geo.internal.anchorRect(box, [37 11], Reference = code);
+                tc.verifyEqual(r(3:4), [37 11], "size changed at " + code);
+            end
+        end
 
         function anImageBackdropDrawsWithoutAColourScale(tc)
             % G.1b. The whole point of the separate kind: an image must
@@ -672,6 +702,35 @@ classdef TestD1_elements < GeoMapTestCase
 
     % ==================================================================
     methods (Test, TestTags = {'precision'})
+
+        function everyCodeLandsWhereItSays(tc)
+            % The whole contract as a TABLE, computed by hand from the
+            % box rather than from the function: box x 100..400,
+            % y 80..280, item 60 x 12. A generated expectation would
+            % re-derive the arithmetic under test and prove nothing.
+            box = [100 80 300 200];
+            sz = [60 12];
+            %          code    inside origin      outside origin
+            cases = [ "TL"   100  268           40   280
+                      "TC"   220  268          220   280
+                      "TR"   340  268          400   280
+                      "ML"   100  174           40   174
+                      "MC"   220  174          220   174
+                      "MR"   340  174          400   174
+                      "BL"   100   80           40    68
+                      "BC"   220   80          220    68
+                      "BR"   340   80          400    68 ];
+            for k = 1:size(cases, 1)
+                code = cases(k, 1);
+                in = geo.internal.anchorRect(box, sz, Reference = code);
+                out = geo.internal.anchorRect(box, sz, Reference = code, ...
+                    Outside = true);
+                tc.verifyEqual(in(1:2), double([cases(k, 2) cases(k, 3)]), ...
+                    "inside " + code);
+                tc.verifyEqual(out(1:2), double([cases(k, 4) cases(k, 5)]), ...
+                    "outside " + code);
+            end
+        end
         function theCutMeetsTheFrameRatherThanStoppingShortOfIt(tc)
             % The failure mode of the one-line repair, asserted against.
             % Dropping the outside vertex leaves the line short of the
@@ -695,6 +754,27 @@ classdef TestD1_elements < GeoMapTestCase
     end
 
     methods (Test, TestTags = {'robustness'})
+
+        function aZeroSizedItemIsAPoint(tc)
+            % Allowed on purpose: a caller that measures its content
+            % AFTER placing it - which every text-bearing embellishment
+            % does - has to ask where it would go before it has a size.
+            box = [100 80 300 200];
+            r = geo.internal.anchorRect(box, [0 0], Reference = "TR");
+            tc.verifyEqual(r, [400 280 0 0]);
+        end
+
+        function anItemWiderThanItsBoxStillPlacesFromTheNamedCorner(tc)
+            % It overhangs, and that is the honest answer rather than a
+            % clamp: the caller asked for that corner, and silently
+            % moving the item would hide a size problem the caller can
+            % see and this function cannot.
+            box = [100 80 300 200];
+            r = geo.internal.anchorRect(box, [500 12], Reference = "BL");
+            tc.verifyEqual(r(1), 100, "the named edge did not hold");
+            tc.verifyGreaterThan(r(1) + r(3), box(1) + box(3), ...
+                "an oversized item was silently clamped");
+        end
 
         function noTwoLabelsOverlapInAFinishedMap(tc)
             % PV-152. The check that did not exist, on the call that
@@ -891,6 +971,39 @@ classdef TestD1_elements < GeoMapTestCase
 
     % ==================================================================
     methods (Test, TestTags = {'metamorphic'})
+
+        function movingTheBoxMovesTheItemWithIt(tc)
+            % Translation equivariance, and it is the property that
+            % makes this safe to call on a map that has just been
+            % resized: the answer depends on the box, never on where
+            % the box happens to sit on the page.
+            sz = [60 12];
+            d = [37 -19];
+            for code = ["TL" "MC" "BR" "MR"]
+                a = geo.internal.anchorRect([100 80 300 200], sz, ...
+                    Reference = code);
+                b = geo.internal.anchorRect([100 80 300 200] + [d 0 0], ...
+                    sz, Reference = code);
+                tc.verifyEqual(b(1:2), a(1:2) + d, "at " + code);
+            end
+        end
+
+        function theOffsetIsAdditiveAndAlwaysMeansTheSameDirection(tc)
+            % GMT's own offset direction depends on the reference code.
+            % That reads well in a command line and badly in a
+            % function, so here [0 6] is six points UP from every
+            % corner - which is exactly what this asserts, at corners
+            % whose GMT sense would point opposite ways.
+            box = [100 80 300 200];
+            sz = [60 12];
+            off = [5 6];
+            for code = ["TL" "TR" "BL" "BR" "MC"]
+                a = geo.internal.anchorRect(box, sz, Reference = code);
+                b = geo.internal.anchorRect(box, sz, Reference = code, ...
+                    Offset = off);
+                tc.verifyEqual(b(1:2), a(1:2) + off, "at " + code);
+            end
+        end
 
         function theFrameBandSurvivesApproachingThePole(tc)
             % PV-135, metamorphic. The defect showed exactly in the

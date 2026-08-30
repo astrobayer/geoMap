@@ -231,6 +231,14 @@ parts(end+1) = argTable("Outputs", ["Output" "Type" "Description"], outRows);
 parts(end+1) = block("Accuracy", "<div class=""accuracy"">" + ...
     paragraphs(joinLines(S, "ACCURACY")) + "</div>");
 parts(end+1) = block("Errors", errorList(joinLines(S, "ERRORS")));
+% PV-192. WARNINGS IS A SECTION, not a stray heading inside ERRORS.
+% Two files carry one and neither the splitter nor the renderer knew the
+% name, so the whole block was captured as part of ERRORS and its
+% heading swallowed into the entry above it - which is how
+% geo_splitTracks came to ship *fewer than two samples remain after
+% applying Region WARNINGS*. It renders through ERRORLIST because the
+% shape is identical: identifiers with explanations, groupable by cause.
+parts(end+1) = block("Warnings", errorList(joinLines(S, "WARNINGS")));
 parts(end+1) = block("Example", exHtml);
 parts(end+1) = block("Limitations", paragraphs(joinLines(S, "LIMITATIONS")));
 parts(end+1) = block("See also", seeHtml);
@@ -263,7 +271,7 @@ end
 function S = sections(L)
 %SECTIONS  Split the help at its fixed headers (handover 2.8.1).
 known = ["SYNTAX" "DESCRIPTION" "INPUTS" "OPTIONS" "OUTPUTS" ...
-         "ACCURACY" "ERRORS" "EXAMPLE" "LIMITATIONS" "See also"];
+         "ACCURACY" "ERRORS" "WARNINGS" "EXAMPLE" "LIMITATIONS" "See also"];
 S = struct('First', "", 'Names', strings(1, 0), 'Bodies', {{}});
 if isempty(L)
     return
@@ -381,29 +389,135 @@ end
 % Blocks
 % ======================================================================
 function html = errorList(txt)
-%ERRORLIST  Identifiers as terms, their explanations as definitions.
+%ERRORLIST  Identifiers as terms, their explanations as definitions,
+%   AND THEIR GROUP HEADINGS AS HEADINGS (PV-192).
+%
+%   What this replaced had one bucket for everything that was not an
+%   identifier line: append it to the previous entry, or drop it if there
+%   was no previous entry. Both are wrong and neither said so.
+%   `geo.hillshade`'s *Input geometry:* vanished because it came first;
+%   `geo.splitTracks`' *WARNINGS* was swallowed into the entry above it
+%   and shipped as the sentence *fewer than two samples remain after
+%   applying Region WARNINGS*. 52 group headings across the package were
+%   in one of those two states, so DOCUMENTATION_GUIDE Part 1's *group by
+%   cause* was asked for everywhere and delivered nowhere.
+%
+%   THE THREE KINDS ARE SEPARATED BY INDENT, MEASURED FROM THE BLOCK
+%   ITSELF rather than assumed: an entry carries an identifier and a
+%   dash; anything indented at least as deep as the entries continues the
+%   one above it; anything shallower is a heading or free prose. The
+%   entry column is taken from the entries actually present, because a
+%   fixed column would be a second authority for the template's layout.
+%
+%   A HEADING IS A SHALLOW RUN THAT ENDS IN A COLON AND IS FOLLOWED BY AN
+%   ENTRY. Both halves are needed. `geo.wrapLongitude` opens its block
+%   with eight lines of prose and then a heading that WRAPS onto a second
+%   line, so the colon test has to be applied to the run and not to the
+%   line; and a paragraph that merely ends in a colon with nothing under
+%   it is prose, not a heading for an empty group.
 if strlength(txt) == 0
     html = "";
     return
 end
 L = string(splitlines(txt));
-items = strings(1, 0);
+pat = '^(\s+)(\S+:\S+)\s*-\s*(.*)$';
+
+% The entry column, from the entries there are.
+ind = nan(1, numel(L));
 for k = 1:numel(L)
-    m = regexp(L(k), '^\s+(\S+:\S+)\s*-\s*(.*)$', 'tokens', 'once');
-    if isempty(m)
-        if ~isempty(items) && strlength(strtrim(L(k))) > 0
-            items(end) = items(end) + " " + esc(strtrim(L(k)));
-        end
-        continue
+    m = regexp(L(k), pat, 'tokens', 'once');
+    if ~isempty(m)
+        ind(k) = strlength(m{1});
     end
-    items(end + 1) = "<dt><code>" + esc(string(m{1})) + "</code></dt><dd>" + ...
-        esc(strtrim(string(m{2})));                        %#ok<AGROW>
 end
-if isempty(items)
+if all(isnan(ind))
     html = paragraphs(txt);
     return
 end
-html = "<dl class=""errors"">" + strjoin(items + "</dd>", newline) + "</dl>";
+entryCol = min(ind, [], 'omitnan');
+
+chunks = strings(1, 0);
+items = strings(1, 0);
+pend = strings(1, 0);
+for k = 1:numel(L)
+    raw = L(k);
+    txtK = strtrim(raw);
+    m = regexp(raw, pat, 'tokens', 'once');
+    if ~isempty(m)
+        % A heading only counts as one when an entry follows it.
+        if ~isempty(pend)
+            [chunks, items] = flushPending(chunks, items, pend, true);
+            pend = strings(1, 0);
+        end
+        items(end + 1) = "<dt><code>" + esc(string(m{2})) + "</code></dt><dd>" + ...
+            esc(strtrim(string(m{3})));                    %#ok<AGROW>
+        continue
+    end
+    if strlength(txtK) == 0
+        if ~isempty(pend)
+            [chunks, items] = flushPending(chunks, items, pend, false);
+            pend = strings(1, 0);
+        end
+        continue
+    end
+    lead = strlength(regexp(raw, '^\s*', 'match', 'once'));
+    if lead >= entryCol && ~isempty(items)
+        items(end) = items(end) + " " + esc(txtK);     % a wrapped description
+    else
+        pend(end + 1) = txtK;                            %#ok<AGROW>
+    end
+end
+if ~isempty(pend)
+    [chunks, items] = flushPending(chunks, items, pend, false);
+end
+chunks = closeList(chunks, items);
+html = strjoin(chunks(strlength(chunks) > 0), newline);
+end
+
+function [chunks, items] = flushPending(chunks, items, pend, entryFollows)
+%FLUSHPENDING  Emit a shallow run as a heading or as prose.
+%   A heading closes the list above it, because the entries under it
+%   belong to a new group and an HTML definition list cannot be reopened
+%   in the middle.
+% A HEADING MAY BE PRECEDED BY PROSE WITH NO BLANK LINE BETWEEN THEM.
+% geo.region ends a paragraph and starts *Identity:* on the next line,
+% so the run holds both; geo.wrapLongitude's heading WRAPS, so the run
+% holds one heading over two lines. A sentence that has ended is what
+% separates them: split after the last line closing with a full stop,
+% and what follows is the heading. When no line closes, the whole run
+% is the heading, which is the wrapped case.
+joined = strjoin(pend, " ");
+lead = strings(1, 0);
+if entryFollows && endsWith(joined, ":")
+    cut = find(endsWith(pend, "."), 1, 'last');
+    if ~isempty(cut) && cut < numel(pend)
+        lead = pend(1:cut);
+        pend = pend(cut + 1:end);
+        joined = strjoin(pend, " ");
+    end
+end
+if ~isempty(lead)
+    chunks = closeList(chunks, items);
+    items = strings(1, 0);
+    chunks(end + 1) = "<p>" + esc(strjoin(lead, " ")) + "</p>";
+end
+if entryFollows && endsWith(joined, ":")
+    chunks = closeList(chunks, items);
+    items = strings(1, 0);
+    chunks(end + 1) = "<p class=""errgroup"">" + esc(joined) + "</p>";
+else
+    chunks = closeList(chunks, items);
+    items = strings(1, 0);
+    chunks(end + 1) = "<p>" + esc(joined) + "</p>";
+end
+end
+
+function chunks = closeList(chunks, items)
+%CLOSELIST  Wrap the entries gathered so far, if there are any.
+if ~isempty(items)
+    chunks(end + 1) = "<dl class=""errors"">" + ...
+        strjoin(items + "</dd>", newline) + "</dl>";
+end
 end
 
 function [html, bad] = exampleBlock(S, name)
@@ -668,7 +782,7 @@ s = join([ ...
     "pre.syntax{background:#fbfbfb}"
     ".accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}"
     ".warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}"
-    "dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}"
+    "p.errgroup{font-weight:600;margin:1em 0 .2em;color:#222}dl.errors{margin-top:.2em}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}"
     ".kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}"
     ".broken{background:#fdd}"
     "ul.index{columns:2;list-style:none;padding-left:0}"

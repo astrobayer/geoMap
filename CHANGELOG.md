@@ -9,6 +9,41 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.641 — 2026-08-29
+
+**PV-192: group headings reach the page, and `WARNINGS` is a section.**
+The renderer had one bucket for any line that was not an identifier:
+append it to the entry above, or drop it when there was none. Fault
+injection against the old generator measured the real scope — **52 of 52
+group headings across the package failed to reach their page**, so
+`DOCUMENTATION_GUIDE` Part 1's *group by cause* was asked for everywhere
+and delivered nowhere — and **four corrupted sentences were already
+shipped**, not the one the row named: `geo_basemap`, `geo_readCoastline`,
+`geo_scalebar` and `geo_splitTracks` each ended a description with the
+word WARNINGS.
+
+**The root was that `WARNINGS` was not a section the splitter knew**, so
+the whole block was captured as part of ERRORS and its heading swallowed
+by the entry above it. It is a section now, rendered through the same
+list because the shape is identical.
+
+Three kinds are separated by INDENT, measured from the block itself
+rather than assumed: an entry carries an identifier and a dash, anything
+at least as deep continues the entry above it, anything shallower is a
+heading or free prose. A heading is a shallow run ending in a colon with
+an entry under it — both halves are needed, because `geo.wrapLongitude`'s
+heading WRAPS onto a second line, and `geo.region` runs a paragraph
+straight into `Identity:` with no blank line, so the run is split after
+the last line closing with a full stop.
+
+**Two points, and they fail differently.** The round trip reads headings
+from the SOURCE and requires each one in the BUILT page — 52 failures on
+the old generator. The absorption guard needs no rule shared with the
+generator at all: a description may not end in a section name — 4
+failures. Nothing could see either before, because `documentationSync`
+compares a HASH, which proves the page matches the help it was built
+from and says nothing about whether the rendering is right.
+
 ## 2.0.639 — 2026-08-29
 
 **PV-200 / D-054: the positive side of a wiggle is fixed to the FRAME,

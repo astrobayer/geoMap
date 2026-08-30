@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>geo.crs - geoMap</title>
-<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}p.errgroup{font-weight:600;margin:1em 0 .2em;color:#222}dl.errors{margin-top:.2em}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
 <nav><a href="index.html">geoMap</a></nav>
 <h1>geo.crs</h1>
 <p class="h1line">Validated projection spec with a queryable domain.</p>
@@ -33,12 +33,17 @@
 <div class="accuracy"><p>Cone constants, oracle O4 (pyproj/PROJ) and O3 (analytic), values from mirror/geomap_mirror/out/reference_values.json: LCC 33/45 n = 0.6304776973 (spherical). NOT 0.6304962, which is the ELLIPSOIDAL Clarke-1866 value for a model geoMap does not use - finding PV-011, and the purest example in this project of a real number from the wrong world. Albers 29.5/45.5 recorded in the same file. Degeneracy is EXACT, not approximate (mirror, finding PV-039): p1 = -p2 gives n identically 0 for both conics, at every pair measured. LCC returns negative zero; -0 == 0 in MATLAB, so the guard below reads |n| and is insensitive to the sign.</p>
 </div>
 <h2>Errors</h2>
-<dl class="errors"><dt><code>geo:crs:UnknownProjection</code></dt><dd>name is not one of the sixteen Conic parameters:</dd>
-<dt><code>geo:crs:MissingParallel</code></dt><dd>a conic without StandardParallel</dd>
-<dt><code>geo:crs:DegenerateConic</code></dt><dd>|cone constant| &lt; 1e-12, i.e. the cone has opened into a plane Parameter applicability:</dd>
-<dt><code>geo:crs:ParallelNotUsed</code></dt><dd>StandardParallel or StandardParallel2 given to a projection that does not read it Domain parameters:</dd>
-<dt><code>geo:crs:BadStandardParallel</code></dt><dd>a standard parallel outside (-90, 90), where cos or tan is singular</dd>
+<p class="errgroup">Projection identity:</p>
+<dl class="errors"><dt><code>geo:crs:UnknownProjection</code></dt><dd>name is not one of the sixteen</dd></dl>
+<p class="errgroup">Conic parameters:</p>
+<dl class="errors"><dt><code>geo:crs:MissingParallel</code></dt><dd>a conic without StandardParallel</dd>
+<dt><code>geo:crs:DegenerateConic</code></dt><dd>|cone constant| &lt; 1e-12, i.e. the cone has opened into a plane</dd></dl>
+<p class="errgroup">Parameter applicability:</p>
+<dl class="errors"><dt><code>geo:crs:ParallelNotUsed</code></dt><dd>StandardParallel or StandardParallel2 given to a projection that does not read it</dd></dl>
+<p class="errgroup">Domain parameters:</p>
+<dl class="errors"><dt><code>geo:crs:BadStandardParallel</code></dt><dd>a standard parallel outside (-90, 90), where cos or tan is singular</dd>
 <dt><code>geo:crs:PolarParallelSign</code></dt><dd>polar stereographic standard parallel in the wrong hemisphere</dd></dl>
+
 <h2>Example</h2>
 <pre class="example">c = geo.crs(<span class="str">&quot;mollweide&quot;</span>, CenterLongitude = 0);
 c = geo.crs(<span class="str">&quot;lambertconformal&quot;</span>, CenterLongitude = -96, ...

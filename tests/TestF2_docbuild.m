@@ -52,6 +52,50 @@ classdef TestF2_docbuild < GeoMapTestCase
             tc.addTeardown(@() rmdir(d, 's'));
             rep = build_help(OutDir = d);
         end
+
+        function heads = headingsIn(~, src)
+            %HEADINGSIN  The group headings in one file's ERRORS and
+            %   WARNINGS blocks: a shallow run ending in a colon with an
+            %   entry under it. The colon is judged on the RUN, because
+            %   geo.wrapLongitude's heading wraps onto a second line.
+            L = string(readlines(src));
+            heads = strings(1, 0);
+            starts = find(strtrim(L) == "%   ERRORS" | ...
+                strtrim(L) == "%   WARNINGS");
+            for a = starts(:).'
+                nxt = find(~cellfun(@isempty, ...
+                    regexp(L, '^%   [A-Z]', 'once')));
+                nxt = nxt(nxt > a);
+                if isempty(nxt), b = numel(L); else, b = nxt(1) - 1; end
+                pend = strings(1, 0);
+                for k = a + 1:b
+                    body = extractAfter(L(k), 1);
+                    t = strtrim(body);
+                    isEntry = ~isempty(regexp(body, ...
+                        '^\s+\S+:\S+\s*-\s*', 'once'));
+                    if isEntry
+                        if ~isempty(pend)
+                            cut = find(endsWith(pend, "."), 1, 'last');
+                            if ~isempty(cut) && cut < numel(pend)
+                                pend = pend(cut + 1:end);
+                            end
+                            run = strjoin(pend, " ");
+                            if endsWith(run, ":")
+                                heads(end + 1) = run; %#ok<AGROW>
+                            end
+                            pend = strings(1, 0);
+                        end
+                    elseif strlength(t) == 0
+                        pend = strings(1, 0);
+                    else
+                        lead = strlength(regexp(body, '^\s*', 'match', 'once'));
+                        if lead < 7
+                            pend(end + 1) = t; %#ok<AGROW>
+                        end
+                    end
+                end
+            end
+        end
     end
 
     methods (Static, Access = private)
@@ -123,6 +167,93 @@ classdef TestF2_docbuild < GeoMapTestCase
             tc.verifyAndRecord(1 - rep.Completeness, 0, ...
                 "documented arguments missing from the rendered pages", ...
                 "fraction");
+        end
+
+        function everyGroupHeadingSurvivesIntoTheArtefact(tc)
+            % PV-192. The renderer had ONE bucket for anything that was
+            % not an identifier line: append it to the entry above, or
+            % drop it when there was no entry above. Where a heading came
+            % first it VANISHED - geo.hillshade's *Input geometry:* was
+            % absent from its page entirely. Where it followed an entry
+            % it was ABSORBED, and geo_splitTracks shipped the sentence
+            % *fewer than two samples remain after applying Region
+            % WARNINGS*. 52 headings across the package were in one of
+            % those two states, so the guide's *group by cause* was
+            % asked for everywhere and delivered nowhere.
+            %
+            % NOTHING COULD SEE IT. documentationSync compares a HASH, so
+            % it proves the page matches the help it was built from and
+            % says nothing about whether the rendering is right. This is
+            % the round trip that was missing: read the headings out of
+            % the SOURCE, then require each one in the BUILT page.
+            %
+            % It shares the source-side rule with the generator, which is
+            % a real limitation and is why the next point exists: that
+            % one needs no shared rule at all.
+            [~, d] = tc.buildToScratch();
+            files = dir(fullfile(geoMapRoot(), "+geo", "*.m"));
+            checked = 0;
+            missing = strings(1, 0);
+            for fn = string({files.name})
+                short = extractBefore(fn, strlength(fn) - 1);
+                src = fullfile(geoMapRoot(), "+geo", fn);
+                if ~isfile(src)
+                    continue
+                end
+                heads = tc.headingsIn(src);
+                if isempty(heads)
+                    continue
+                end
+                page = fullfile(d, "geo_" + short + ".html");
+                tc.assertTrue(isfile(page), "no page for " + short);
+                html = string(fileread(page));
+                for h = heads
+                    checked = checked + 1;
+                    if ~contains(html, "errgroup"">" + h + "</p>")
+                        missing(end + 1) = short + " / " + h; %#ok<AGROW>
+                    end
+                end
+            end
+            % The premise: there ARE headings to check. A rule that
+            % matched nothing would pass in silence, which is the
+            % failure this row is about.
+            tc.assertGreaterThan(checked, 40, ...
+                "fewer headings found than the package carries; the " + ...
+                "premise for this check is not built");
+            tc.verifyEmpty(missing, sprintf( ...
+                "%d of %d group heading(s) did not reach the page: %s", ...
+                numel(missing), checked, strjoin(["(none)" missing], ", ")));
+        end
+
+        function noEntryAbsorbedTheHeadingBelowIt(tc)
+            % The other half of PV-192, and it needs NO rule shared with
+            % the generator: whatever a description says, it cannot end
+            % with a section name. That is the signature absorption
+            % leaves - geo_splitTracks' *...after applying Region
+            % WARNINGS* - and it is checkable from the artefact alone.
+            [~, d] = tc.buildToScratch();
+            pages = dir(fullfile(d, "*.html"));
+            sections = ["SYNTAX" "DESCRIPTION" "INPUTS" "OPTIONS" ...
+                "OUTPUTS" "ACCURACY" "ERRORS" "WARNINGS" "EXAMPLE" ...
+                "LIMITATIONS"];
+            bad = strings(1, 0);
+            for p = string({pages.name})
+                html = string(fileread(fullfile(d, p)));
+                dd = regexp(html, '<dd>(.*?)</dd>', 'tokens');
+                for k = 1:numel(dd)
+                    body = strtrim(string(dd{k}{1}));
+                    for s = sections
+                        if endsWith(body, s)
+                            bad(end + 1) = p + ": ..." + ...
+                                extractAfter(body, max(0, strlength(body) - 48)); %#ok<AGROW>
+                        end
+                    end
+                end
+            end
+            tc.verifyEmpty(bad, sprintf( ...
+                "%d description(s) end in a section name, which is what " + ...
+                "an absorbed heading looks like: %s", numel(bad), ...
+                strjoin(["(none)" bad], " | ")));
         end
 
         function thereAreNoBrokenCrossReferences(tc)

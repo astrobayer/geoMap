@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>geo.grid - geoMap</title>
-<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}p.errgroup{font-weight:600;margin:1em 0 .2em;color:#222}dl.errors{margin-top:.2em}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
 <nav><a href="index.html">geoMap</a></nav>
 <h1>geo.grid</h1>
 <p class="h1line">Validated lon/lat grid, checked once so nothing re-checks it.</p>
@@ -30,15 +30,21 @@
 <div class="accuracy"><p>No numerical claim of its own: this function validates and records, it does not compute. LonStep and LatStep are medians of the differences rather than (last-first)/(n-1), so a grid with one duplicated or slightly irregular coordinate still reports the step its neighbours agree on rather than a smeared average.</p>
 </div>
 <h2>Errors</h2>
+<p class="errgroup">Input geometry:</p>
 <dl class="errors"><dt><code>geo:grid:SizeMismatch</code></dt><dd>size(Z) is not [numel(lat) numel(lon)]</dd>
 <dt><code>geo:grid:TopoSizeMismatch</code></dt><dd>Topo is not the same size as Z</dd>
-<dt><code>geo:grid:NotAVector</code></dt><dd>lon or lat is not a vector Coordinate validity:</dd>
-<dt><code>geo:grid:NonMonotonic</code></dt><dd>a coordinate vector is not strictly monotone</dd>
-<dt><code>geo:grid:NaNCoordinate</code></dt><dd>NaN or Inf in a coordinate vector. Angular axes:</dd>
-<dt><code>geo:grid:AxisNotAngular</code></dt><dd>a latitude outside [-90 90], or a longitude span of more than one turn. Usually a projected grid read as a geographic one (A-3). Bridge payload (D-033):</dd>
-<dt><code>geo:grid:GeocentricLatitude</code></dt><dd>the shAnalysis payload declares LatType = &quot;geocentric&quot;; geoMap's coastlines are geodetic, and the mismatch is refused rather than drawn. Ask toGrid for geodetic, which is its default Registration:</dd>
-<dt><code>geo:grid:RegistrationAmbiguous</code></dt><dd>longitude and latitude infer different registrations. One grid cannot be both; pass Registration explicitly to say which is meant. NaN is the gap convention for DATA; a gap in an axis is not a gap, it is an unanswerable question about where the neighbouring cells are</dd>
+<dt><code>geo:grid:NotAVector</code></dt><dd>lon or lat is not a vector</dd></dl>
+<p class="errgroup">Coordinate validity:</p>
+<dl class="errors"><dt><code>geo:grid:NonMonotonic</code></dt><dd>a coordinate vector is not strictly monotone</dd>
+<dt><code>geo:grid:NaNCoordinate</code></dt><dd>NaN or Inf in a coordinate vector.</dd></dl>
+<p class="errgroup">Angular axes:</p>
+<dl class="errors"><dt><code>geo:grid:AxisNotAngular</code></dt><dd>a latitude outside [-90 90], or a longitude span of more than one turn. Usually a projected grid read as a geographic one (A-3).</dd></dl>
+<p class="errgroup">Bridge payload (D-033):</p>
+<dl class="errors"><dt><code>geo:grid:GeocentricLatitude</code></dt><dd>the shAnalysis payload declares LatType = &quot;geocentric&quot;; geoMap's coastlines are geodetic, and the mismatch is refused rather than drawn. Ask toGrid for geodetic, which is its default</dd></dl>
+<p class="errgroup">Registration:</p>
+<dl class="errors"><dt><code>geo:grid:RegistrationAmbiguous</code></dt><dd>longitude and latitude infer different registrations. One grid cannot be both; pass Registration explicitly to say which is meant. NaN is the gap convention for DATA; a gap in an axis is not a gap, it is an unanswerable question about where the neighbouring cells are</dd>
 <dt><code>geo:grid:TooFewPoints</code></dt><dd>fewer than two points on an axis</dd></dl>
+
 <h2>Example</h2>
 <pre class="example">G = geo.grid(-179.5:179.5, (-89.5:89.5)', rand(180, 360), ...
              Units = <span class="str">&quot;cm/yr&quot;</span>, Source = <span class="str">&quot;JPL RL06 mascon&quot;</span>);

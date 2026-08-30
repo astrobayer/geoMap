@@ -32,7 +32,7 @@ classdef TestD2b_colorbarInset < GeoMapTestCase
 %   geoMap v2.0 | 16-Aug-2026 | Claude Opus 5 (Anthropic)
 
     properties (Constant)
-        CoveredFunctions = ["geo.colorbar" "geo.inset" ...
+        CoveredFunctions = ["geo.colorbar" "geo.inset" "geo.nativeColorbar" ...
                             "geo.internal.plottedBox"]
     end
 
@@ -110,11 +110,50 @@ classdef TestD2b_colorbarInset < GeoMapTestCase
                 'A redraw must replace, not accumulate.');
         end
 
-        function theNativeStyleIsMatlabsOwn(tc)
+        function theNativeBarIsItsOwnFunctionWithItsOwnContract(tc)
+            % D-061. This was Style = "native" on GEO.COLORBAR, and the
+            % old point asserted only that a ColorBar came back - a
+            % CLASS, which was true whatever the function did with it.
+            %
+            % The split is what makes a real assertion possible: this
+            % bar's contract has no empty fields and no NaNs, where
+            % under the old option HALF of GEO.COLORBAR's documented
+            % return went empty or NaN and its output was not one type.
             ax = tc.mapAxes();
-            H = geo.colorbar(ax, Style = "native", Label = "m");
-            tc.verifyClass(H.Axes, 'matlab.graphics.illustration.ColorBar');
-            tc.verifyEqual(string(H.Axes.Label.String), "m");
+            H = geo.nativeColorbar(ax, Label = "m", ...
+                Location = "eastoutside");
+            tc.verifyClass(H.Bar, 'matlab.graphics.illustration.ColorBar');
+            tc.verifyEqual(string(H.Bar.Label.String), "m");
+            tc.verifyEqual(H.Location, "eastoutside");
+            % R2: the answer carries where it came from, and it is the
+            % AXES' limits rather than a number this function chose.
+            tc.verifyEqual(H.CLim, get(ax, 'CLim'));
+            % And the option it no longer has is REFUSED rather than
+            % ignored - the defect PV-185b removed from geo.crs.
+            tc.verifyError(@() geo.colorbar(ax, Style = "native"), ...
+                'MATLAB:validators:mustBeMember');
+        end
+
+        function theNativeBarsDiscreteLevelsLandOnBlockBoundaries(tc)
+            % The ONE arithmetic this function does, and it was
+            % unasserted until the version gate made the gap visible:
+            % the round that split it out replaced a test rather than
+            % adding one, so the declared count did not move while the
+            % literal did. The gate refused it, which is what it is for.
+            %
+            % N blocks have N+1 boundaries, and the ticks belong ON
+            % them - a tick in the middle of a block names a colour that
+            % spans a range, which is the reading a discrete scale
+            % exists to prevent.
+            ax = tc.mapAxes();
+            H = geo.nativeColorbar(ax, DiscreteLevels = 5);
+            want = linspace(H.CLim(1), H.CLim(2), 6);
+            tc.verifyEqual(H.Bar.Ticks, want, 'AbsTol', 1e-12);
+            % And NaN leaves MATLAB's own choice alone rather than
+            % substituting a guess for it.
+            ax2 = tc.mapAxes();
+            H2 = geo.nativeColorbar(ax2);
+            tc.verifyNotEmpty(H2.Bar.Ticks);
         end
 
         function discreteLevelsPutTicksOnBlockBoundaries(tc)

@@ -42,6 +42,7 @@
     <tocitem target="geo_scalebar.html">geo.scalebar</tocitem>
     <tocitem target="geo_northarrow.html">geo.northarrow</tocitem>
     <tocitem target="geo_colorbar.html">geo.colorbar</tocitem>
+    <tocitem target="geo_nativeColorbar.html">geo.nativeColorbar</tocitem>
     <tocitem target="geo_inset.html">geo.inset</tocitem>
     <tocitem target="geo_title.html">geo.title</tocitem>
     <tocitem target="geo_overlayPolygons.html">geo.overlayPolygons</tocitem>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>geo.nativeColorbar - geoMap</title>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}p.errgroup{font-weight:600;margin:1em 0 .2em;color:#222}dl.errors{margin-top:.2em}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<nav><a href="index.html">geoMap</a></nav>
+<h1>geo.nativeColorbar</h1>
+<p class="h1line">MATLAB's own colour bar, with this toolbox's fonts.</p>
+<h2>Syntax</h2>
+<pre class="syntax">     H = GEO.NATIVECOLORBAR(ax)
+     H = GEO.NATIVECOLORBAR(ax, Location = &quot;eastoutside&quot;, Label = &quot;m&quot;)
+</pre>
+<h2>Description</h2>
+<p>Draws MATLAB's own COLORBAR on a map axes and applies the toolbox's label, font and discrete-level settings to it. Nothing else: the bar is MATLAB's object, positioned by MATLAB, and every property MATLAB documents for it applies unchanged.</p>
+<p>WHY IT IS ITS OWN FUNCTION AND NOT A STYLE (D-061). It used to be GEO.COLORBAR's Style = &quot;native&quot;, and that was one option name asking two questions: &quot;gmt&quot;, &quot;half&quot; and &quot;dual&quot; are LAYOUTS of the toolbox's own bar, while &quot;native&quot; chose a different RENDERER. The consequences were not cosmetic. Half of GEO.COLORBAR's documented return went empty or NaN under it - Strip, Ticks, Reserved, Clearance, Deficit - so its output was not one type and GEO.PANEL's make-room loop could not run against it; the resize path had to except it by name; and once the placement grammar arrived (PV-168) it could honour none of it, so the option would have been granted only when it happened to coincide with what was asked for. That is the silently-ignored option this project refuses elsewhere (PV-185b).</p>
+<p>SPLIT RATHER THAN DELETED, because a MATLAB-rendered bar is worth keeping: it is the reference a reader compares against, it inherits whatever MathWorks does to colorbars next, and it costs nothing here now that it constrains no other contract.</p>
+<p>IT IS NOT REGISTERED WITH THE LAYOUT MANAGER, deliberately. MATLAB positions this bar itself and repositions it on resize, which is the whole reason to want it; registering it would put two managers on one object.</p>
+
+<h2>Inputs</h2>
+<table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>axH</code></td><td>(1,1) matlab.graphics.axis.Axes</td><td>An axes with a basemap. Its CLim and colormap are what the bar reports - this function sets neither.</td></tr></table>
+<h2>Options</h2>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>Location</code></td><td>&quot;southoutside&quot;</td><td>Also north/east/westoutside. MATLAB's own four; the toolbox's placement grammar does not apply here, which is the point of the split.</td></tr>
+<tr><td><code>Label</code></td><td>&quot;&quot;</td><td>Text along the bar.</td></tr>
+<tr><td><code>DiscreteLevels</code></td><td>NaN</td><td>Put ticks on the boundaries of N equal blocks instead of MATLAB's automatic ones. NaN leaves them alone.</td></tr>
+<tr><td><code>FontName</code></td><td></td><td>&quot;Helvetica&quot;</td></tr>
+<tr><td><code>FontSize</code></td><td></td><td>9</td></tr></table>
+<h2>Outputs</h2>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Fields: Bar       (1,1) ColorBar  MATLAB's object. Location  (1,1) string    As applied. CLim      (1,2) double    The limits it reports, read from AXH (R2: the answer carries where it came from).</td></tr></table>
+<h2>Accuracy</h2>
+<div class="accuracy"><p>Not applicable: it sets properties on a MATLAB object and computes no geometry of its own. Where DiscreteLevels is given, the tick positions are LINSPACE over CLim, exact to floating point.</p>
+</div>
+<h2>Errors</h2>
+<p class="errgroup">Input geometry:</p>
+<dl class="errors"><dt><code>MATLAB:validators:mustBeMember</code></dt><dd>Location is not one of MATLAB's four</dd></dl>
+
+<h2>Example</h2>
+<pre class="example">G = geo.grid(-180:2:180, (-80:2:80).', zeros(81, 181));
+ax = axes();
+geo.basemap(G, geo.crs(<span class="str">&quot;robinson&quot;</span>), Parent = ax);
+H = geo.nativeColorbar(ax, Label = <span class="str">&quot;m&quot;</span>);</pre>
+<h2>Limitations</h2>
+<p>THIS BAR AND GEO.COLORBAR'S ARE TWO DIFFERENT OBJECTS. Calling both on one axes leaves both drawn: this one is not registered with the layout manager, so GEO.COLORBAR cannot find it to replace it, and it would not want to - they are different bars with different owners. Use one.</p>
+<p>It has no caps, no subticks, no dual scale and no anchor: those are GEO.COLORBAR's, and asking for them here would rebuild it.</p>
+
+<h2>See also</h2>
+<p><a href="geo_colorbar.html"><code>geo.colorbar</code></a>, <a href="geo_basemap.html"><code>geo.basemap</code></a></p>
+<footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
+</body></html>
+<!-- helpsha256: 43aec62a7c53ba600eb6c9fd9fcd7371931fd94ec3eb4860a162baae658fcc84 -->

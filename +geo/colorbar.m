@@ -83,7 +83,8 @@ function H = colorbar(axH, options)
 %     axH  (1,1) matlab.graphics.axis.Axes  An axes with a basemap.
 %
 %   OPTIONS
-%     Style      "gmt"     "gmt" | "native" | "half" | "dual".
+%     Style      "gmt"     "gmt" | "half" | "dual". For MATLAB's own
+%                          bar see GEO.NATIVECOLORBAR (D-061).
 %     Location   "southoutside"  Also north/east/westoutside.
 %     Anchor     []        Axes the bar is placed against, and whose
 %                          union it spans. Empty means AXH itself, which
@@ -113,9 +114,9 @@ function H = colorbar(axH, options)
 %
 %   OUTPUTS
 %     H  (1,1) struct  Fields:
-%          Axes      the colorbar's own axes, or the native ColorBar
-%          Strip     (1,1) Surface, or empty for "native"
-%          Ticks     (1,1) Line, NaN-separated; empty for "native"
+%          Axes      the colorbar's own axes
+%          Strip     (1,1) Surface
+%          Ticks     (1,1) Line, NaN-separated
 %          Labels    (1,:) Text
 %          Caps      (1,:) Patch  0, 1 or 2 of them
 %          CLim      (1,2) double
@@ -124,8 +125,7 @@ function H = colorbar(axH, options)
 %                    everything it draws included - caps, numbers,
 %                    caption. A caller laying out around the bar shortens
 %                    its own container by THIS, measured, rather than by
-%                    a fraction it guessed. NaN for Style = "native",
-%                    where MATLAB owns the rectangle.
+%                    a fraction it guessed.
 %          Clearance (1,1) double  The room the bar needs on its side of
 %                    the anchor box, in points: gap, label overhang, the
 %                    bar's own extent and the page margin. A container
@@ -159,14 +159,15 @@ function H = colorbar(axH, options)
 %     they were a documented option that did nothing. Rejecting them is
 %     the smaller lie.
 %
-%   See also GEO.BASEMAP, GEO.COLORMAPS, GEO.INTERNAL.LAYOUT.
+%   See also GEO.NATIVECOLORBAR, GEO.BASEMAP, GEO.COLORMAPS,
+%   GEO.INTERNAL.LAYOUT.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 27-Aug-2026 | Claude Opus 5 (Anthropic)
 
 arguments
     axH (1,1) matlab.graphics.axis.Axes
-    options.Style (1,1) string {mustBeMember(options.Style, ["gmt" "native" "half" "dual"])} = "gmt"
+    options.Style (1,1) string {mustBeMember(options.Style, ["gmt" "half" "dual"])} = "gmt"
     options.Location (1,1) string = "southoutside"
     options.Anchor (1,:) matlab.graphics.axis.Axes = ...
         matlab.graphics.axis.Axes.empty(1, 0)
@@ -204,11 +205,7 @@ if ~isempty(prior)
     delete(prior.All(isgraphics(prior.All)));
 end
 
-if options.Style == "native"
-    H = drawNative(axH, cLim, options);
-else
-    H = drawBar(axH, cLim, cmap, options);
-end
+H = drawBar(axH, cLim, cmap, options);
 H.CLim = cLim;
 H.Style = options.Style;
 
@@ -238,20 +235,6 @@ end
 if ~isnan(options.DiscreteLevels)
     cmap = geo.colormaps("discretize", cmap, options.DiscreteLevels);
 end
-end
-
-function H = drawNative(axH, cLim, options)
-%DRAWNATIVE  MATLAB's own colorbar, with the ticks we asked for.
-cb = colorbar(axH, char(options.Location));
-cb.Label.String = options.Label;
-cb.FontName = options.FontName;
-cb.FontSize = options.FontSize;
-if ~isnan(options.DiscreteLevels)
-    cb.Ticks = linspace(cLim(1), cLim(2), round(options.DiscreteLevels) + 1);
-end
-H = struct('Axes', cb, 'Strip', gobjects(1, 0), 'Ticks', gobjects(1, 0), ...
-    'Labels', gobjects(1, 0), 'Caps', gobjects(1, 0), ...
-    'Reserved', nan(1, 4), 'Clearance', NaN, 'Deficit', NaN, 'All', cb);
 end
 
 function H = drawBar(axH, cLim, cmap, options)
@@ -856,7 +839,7 @@ function reposition(axH, options)
 %   and rebuilt every handle on every resize, which is why the handles it
 %   returned were stale by the time anybody used them.
 H = geo.internal.layout("data", axH, "colorbar");
-if isempty(H) || ~isgraphics(H.Axes) || options.Style == "native"
+if isempty(H) || ~isgraphics(H.Axes)
     return
 end
 % An anchor the caller has since deleted is not an error here - a bar

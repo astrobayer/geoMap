@@ -560,6 +560,12 @@
       },
       "note": "no GMT in the sandbox or on CI: the published formula is the oracle (analytic), O8 is gdaldem and has no -N"
     },
+    "hillshade_shared_normalisation_pv190b": {
+      "per_tile_seam_step": 0.10178333577961024,
+      "shared_equals_whole_field_max_abs": 0.0,
+      "sigma_east_over_west": 2.066912214494893,
+      "per_tile_seam_is_visible": true
+    },
     "stage_a_declared_domains": {
       "stereographic": {
         "v1_literal_cosc": -0.9,

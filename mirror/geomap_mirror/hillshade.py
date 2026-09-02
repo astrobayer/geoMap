@@ -266,6 +266,61 @@ def check_normalisation(amp=0.6, ambient=0.35):
                     "oracle (analytic), O8 is gdaldem and has no -N"}
 
 
+def check_shared_normalisation(amp=0.6):
+    """PV-190b, pre-validated: the seam a panel gets when every tile
+    normalises with its OWN offset and sigma, against none when the
+    statistics are computed once for the whole panel.
+
+    The heavy-tailed field is split into two tiles with the escarpment
+    entirely in the east one. Per-tile normalisation then sees a subdued
+    west tile and a steep east tile and stretches each to its own [-amp,
+    amp], so the same gradient value lands at different tones either side
+    of the seam. Shared statistics are, by construction, the whole-field
+    normalisation restricted to each tile - which is the design PV-190b
+    asks for and the reason NormalizeOffset and NormalizeSigma exist on
+    the MATLAB side.
+    """
+    rng = np.random.default_rng(7)
+    lat = np.linspace(40.0, 60.0, 121)
+    lon = np.linspace(-10.0, 20.0, 181)
+    LON, LAT = np.meshgrid(lon, lat)
+    z = 120.0 * np.sin(LON / 3.0) * np.cos(LAT / 4.0)
+    z += 2500.0 * np.exp(-((LON - 12.0) ** 2 / 0.4 + (LAT - 50.0) ** 2 / 0.4))
+    z += rng.normal(0.0, 3.0, z.shape)
+    r_m = K.AUTHALIC_RADIUS_KM * 1000.0
+    dx = (r_m * np.cos(lat * D2R) * (np.median(np.diff(lon)) * D2R))[:, None]
+    dy = r_m * np.median(np.diff(lat)) * D2R
+    gx, gy = horn_gradients(z, dx, dy)
+    gd = directional_derivative(gx, gy, 315.0)
+    seam = 90                                   # west = [:, :seam], east = [:, seam:]
+    west, east = gd[:, :seam], gd[:, seam:]
+
+    # Per tile: each derives its own offset and sigma.
+    own_w = normalize_gradient(west, "laplace", amp)
+    own_e = normalize_gradient(east, "laplace", amp)
+    # Shared: offset and sigma from the WHOLE field, handed to both tiles.
+    o = float(gd.mean())
+    sg = float(np.mean(np.abs(gd - o)))
+    sh_w = normalize_gradient(west, "laplace", amp, o, sg)
+    sh_e = normalize_gradient(east, "laplace", amp, o, sg)
+    whole = normalize_gradient(gd, "laplace", amp)
+
+    out = {
+        # the artefact: the same cells, normalised per tile vs shared,
+        # summarised by the tone step across the seam
+        "per_tile_seam_step": float(abs(np.median(own_w[:, -1] - sh_w[:, -1])
+                                        - np.median(own_e[:, 0] - sh_e[:, 0]))),
+        # shared statistics ARE the whole-field normalisation, restricted
+        "shared_equals_whole_field_max_abs": float(max(
+            np.max(np.abs(sh_w - whole[:, :seam])), np.max(np.abs(sh_e - whole[:, seam:])))),
+        # and the per-tile sigmas differ by the relief the tiles hold
+        "sigma_east_over_west": float(np.mean(np.abs(east - east.mean()))
+                                      / np.mean(np.abs(west - west.mean()))),
+    }
+    out["per_tile_seam_is_visible"] = bool(out["per_tile_seam_step"] > 0.05 * amp)
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Measurements
 # ---------------------------------------------------------------------------
@@ -377,6 +432,7 @@ def measure():
         "hillshade_metric_ratio_lat60_over_lat0": check_metric_ratio(),
         "hillshade_vs_O8_gdal": check_against_gdal(),
         "hillshade_normalisation_pv189": check_normalisation(),
+        "hillshade_shared_normalisation_pv190b": check_shared_normalisation(),
     }
 
 

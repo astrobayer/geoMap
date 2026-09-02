@@ -126,6 +126,147 @@ def hillshade(lon, lat, topo, azimuth=315.0, elevation=45.0, ambient=0.35,
 
 
 # ---------------------------------------------------------------------------
+# PV-189: GMT's gradient normalisations, pre-validated here first
+# ---------------------------------------------------------------------------
+def directional_derivative(gx, gy, azimuth):
+    """GMT's `grdgradient -A`: the slope along the illumination azimuth.
+
+    Positive where the surface rises TOWARDS the light, so a lit face reads
+    bright. GMT has no Lambertian at all: this quantity, normalised, IS the
+    intensity `grdimage -I` uses. That is the pipeline PV-189 adopts, and
+    the reason (b) - compressing the magnitude inside the Lambertian - was
+    not built: nothing published defines it, so nothing could certify it.
+    """
+    a = azimuth * D2R
+    return -(gx * np.sin(a) + gy * np.cos(a))
+
+
+def normalize_gradient(g, kind="laplace", amp=1.0, offset=None, sigma=None):
+    """`-Ne` (Laplace, sigma from the L1 norm) and `-Nt` (Cauchy, sigma from
+    the L2 norm), exactly as GMT's grdgradient documents them.
+
+    Both are odd about the offset and bounded by +/-amp, which is what makes
+    them a cure for a heavy tail: a handful of steep cells can no longer
+    carry the whole contrast, because the map saturates. The offset defaults
+    to the mean of g, the scale to the corresponding norm of (g - offset),
+    which are GMT's own defaults - a caller who fixes them across tiles is
+    PV-190b's business, and the arguments are here so it can.
+    """
+    g = np.asarray(g, dtype=float)
+    o = float(np.mean(g)) if offset is None else float(offset)
+    d = g - o
+    if kind == "laplace":
+        s = float(np.mean(np.abs(d))) if sigma is None else float(sigma)
+        return amp * np.sign(d) * (1.0 - np.exp(-np.sqrt(2.0) * np.abs(d) / s))
+    if kind == "cauchy":
+        s = float(np.sqrt(np.mean(d ** 2))) if sigma is None else float(sigma)
+        return (2.0 * amp / np.pi) * np.arctan(d / s)
+    raise ValueError(f"unknown normalisation {kind!r}")
+
+
+def normalized_shade(gn, amp=1.0, ambient=0.35):
+    """Intensity in [-amp, amp] to shade in [ambient, 1], mid-tone at zero.
+
+    The ambient floor is kept so the two paths share a contract: a caller
+    switching Normalize on does not also change the darkest tone available.
+    """
+    return ambient + (1.0 - ambient) * (0.5 + 0.5 * gn / amp)
+
+
+def _tone_use(shade, ambient=0.35, bins=16):
+    """How much of the tonal range a shade field actually occupies."""
+    h, _ = np.histogram(shade, bins=bins, range=(ambient, 1.0))
+    p = h / h.sum()
+    entropy = float(-(p[p > 0] * np.log2(p[p > 0])).sum())
+    return {"largest_bin_fraction": float(p.max()),
+            "tone_entropy_bits": entropy,
+            "tone_entropy_max_bits": float(np.log2(bins))}
+
+
+def check_normalisation(amp=0.6, ambient=0.35):
+    """The formulas' invariants, and the measurement PV-189 is about.
+
+    INVARIANTS (analytic, machine precision): both normalisations are zero
+    at the offset, odd about it, bounded by +/-amp, and monotone. These are
+    what a wrong sign or a swapped norm cannot pass.
+
+    THE MEASUREMENT: a subdued field with one steep feature - the shape of a
+    topography backdrop under a regional GRACE field. The claim in the row
+    is that the raw Lambertian puts nearly all of such a field in ONE tone,
+    and the numbers are recorded so the MATLAB implementation can be held
+    to them rather than to a description.
+    """
+    # Invariants on a symmetric synthetic sample.
+    g = np.linspace(-5.0, 5.0, 1001)
+    inv = {}
+    for kind in ("laplace", "cauchy"):
+        gn = normalize_gradient(g, kind, amp, offset=0.0, sigma=1.0)
+        inv[kind] = {
+            "zero_at_offset": float(abs(normalize_gradient(np.array([0.0]), kind, amp, 0.0, 1.0)[0])),
+            "odd_max_abs": float(np.max(np.abs(gn + gn[::-1]))),
+            "bounded_by_amp": bool(np.all(np.abs(gn) < amp)),
+            "monotone": bool(np.all(np.diff(gn) > 0)),
+            "value_at_one_sigma": float(normalize_gradient(np.array([1.0]), kind, amp, 0.0, 1.0)[0]),
+        }
+    # Closed forms at one sigma, for the MATLAB precision points to cite.
+    inv["laplace"]["value_at_one_sigma_expected"] = float(amp * (1 - np.exp(-np.sqrt(2))))
+    inv["cauchy"]["value_at_one_sigma_expected"] = float(2 * amp / np.pi * np.arctan(1.0))
+
+    # The heavy-tailed field.
+    rng = np.random.default_rng(7)
+    lat = np.linspace(40.0, 60.0, 121)
+    lon = np.linspace(-10.0, 20.0, 181)
+    LON, LAT = np.meshgrid(lon, lat)
+    z = 120.0 * np.sin(LON / 3.0) * np.cos(LAT / 4.0)
+    z += 2500.0 * np.exp(-((LON - 5.0) ** 2 / 0.4 + (LAT - 50.0) ** 2 / 0.4))
+    z += rng.normal(0.0, 3.0, z.shape)
+    r_m = K.AUTHALIC_RADIUS_KM * 1000.0
+    dlon = np.median(np.diff(lon)) * D2R
+    dlat = np.median(np.diff(lat)) * D2R
+    dx = (r_m * np.cos(lat * D2R) * dlon)[:, None]
+    dy = r_m * dlat
+    gx, gy = horn_gradients(z, dx, dy)
+    az, el = 315.0, 45.0
+    slope, aspect = slope_aspect(gx, gy)
+    lamb = lambert_shade(slope, aspect, az, el, ambient)
+    gd = directional_derivative(gx, gy, az)
+    tone = {
+        "lambertian": _tone_use(lamb, ambient),
+        "laplace": _tone_use(normalized_shade(normalize_gradient(gd, "laplace", amp), amp, ambient), ambient),
+        "cauchy": _tone_use(normalized_shade(normalize_gradient(gd, "cauchy", amp), amp, ambient), ambient),
+    }
+    # THE NORM CHOICE, PINNED. Every invariant above survives a swapped norm
+    # - odd, bounded, monotone and the one-sigma value are all evaluated at
+    # sigma = 1 - and the first fault injection was caught only by a tone
+    # bound with a 5% margin. So the sigma the code ACTUALLY used on this
+    # field is read back by inverting the formula at every interior cell,
+    # and compared with the norm it should have used. On this field L2 is
+    # 4.8x L1, so a swap cannot pass a 1e-9 relative tolerance.
+    d = gd - gd.mean()
+    l1 = float(np.mean(np.abs(d)))
+    l2 = float(np.sqrt(np.mean(d ** 2)))
+    tone["sigma_default_laplace_L1"] = l1
+    tone["sigma_default_cauchy_L2"] = l2
+    tone["sigma_L2_over_L1"] = l2 / l1
+    gn_e = normalize_gradient(gd, "laplace", amp)
+    gn_t = normalize_gradient(gd, "cauchy", amp)
+    ok_e = (np.abs(gn_e) > 0.05 * amp) & (np.abs(gn_e) < 0.95 * amp)
+    ok_t = (np.abs(gn_t) > 0.05 * amp) & (np.abs(gn_t) < 0.95 * amp)
+    s_e = -np.sqrt(2.0) * np.abs(d[ok_e]) / np.log(1.0 - np.abs(gn_e[ok_e]) / amp)
+    s_t = d[ok_t] / np.tan(gn_t[ok_t] * np.pi / (2.0 * amp))
+    tone["laplace_uses_its_own_norm_residual"] = float(abs(np.median(s_e) - l1) / l1)
+    tone["cauchy_uses_its_own_norm_residual"] = float(abs(np.median(s_t) - l2) / l2)
+    # The claim itself, as a boolean the acceptance file can freeze: the
+    # normalised field uses MORE of the tonal range than the raw one.
+    tone["laplace_more_tones_than_lambertian"] = bool(
+        tone["laplace"]["tone_entropy_bits"] > tone["lambertian"]["tone_entropy_bits"])
+    return {"amp": amp, "ambient": ambient, "invariants": inv,
+            "tone_use_heavy_tailed_field": tone,
+            "note": "no GMT in the sandbox or on CI: the published formula is the "
+                    "oracle (analytic), O8 is gdaldem and has no -N"}
+
+
+# ---------------------------------------------------------------------------
 # Measurements
 # ---------------------------------------------------------------------------
 def check_flat_terrain(elevation=45.0, ambient=0.35):
@@ -235,6 +376,7 @@ def measure():
         "hillshade_flat_terrain": check_flat_terrain(),
         "hillshade_metric_ratio_lat60_over_lat0": check_metric_ratio(),
         "hillshade_vs_O8_gdal": check_against_gdal(),
+        "hillshade_normalisation_pv189": check_normalisation(),
     }
 
 

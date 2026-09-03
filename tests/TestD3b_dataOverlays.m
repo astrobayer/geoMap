@@ -58,6 +58,41 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
             tc.verifyEqual(H2.Scale, want / 2, 'RelTol', 1e-9);
         end
 
+        function aPaperUnitAmplitudeSurvivesAResize(tc)
+            % PV-201's other half. 500 nT to the centimetre must still be
+            % 500 nT to the centimetre after the figure changes size:
+            % the map units per observation unit scale WITH the axes, in
+            % proportion, so the ribbon's height on paper does not. The
+            % axes is widened by exactly 2x and the overlay's Scale in
+            % map units must follow the data-per-point exactly - asserted
+            % as the RATIO, against the ratio the axes actually reports,
+            % not against the number 2, since a figure's inner width is
+            % not its outer one.
+            ax = tc.mapAxes();
+            f = ancestor(ax, 'figure');
+            T = tc.demoTrack();
+            H1 = geo.overlayTrack(ax, T, Style = "bicolor", Scale = "500cm");
+            p1 = geo.internal.axesRectPoints(ax);
+            dpp1 = diff(xlim(ax)) / p1(3);
+            pos = get(f, 'Position');
+            set(f, 'Position', [pos(1) pos(2) 2 * pos(3) pos(4)]);
+            geo.internal.layout("update", f);
+            H2 = geo.internal.layout("data", ax, "track");
+            p2 = geo.internal.axesRectPoints(ax);
+            dpp2 = diff(xlim(ax)) / p2(3);
+            tc.assertNotEqual(dpp2, dpp1, "the resize did not change the axes");
+            tc.verifyEqual(H2.Scale / H1.Scale, dpp2 / dpp1, 'RelTol', 1e-9, ...
+                "the paper height did not survive the resize");
+            % And a numeric Scale is left alone: nothing to preserve.
+            ax3 = tc.mapAxes();
+            f3 = ancestor(ax3, 'figure');
+            H3 = geo.overlayTrack(ax3, T, Style = "bicolor", Scale = 0.01);
+            set(f3, 'Position', get(f3, 'Position') .* [1 1 2 1]);
+            geo.internal.layout("update", f3);
+            H4 = geo.internal.layout("data", ax3, "track");
+            tc.verifyEqual(H4.Scale, H3.Scale);
+        end
+
         function aScaleStringWithoutAPaperUnitIsRefused(tc)
             % A number in quotes is neither spelling: the refusal names
             % both so the caller picks one, and a unit this overlay does

@@ -34,6 +34,18 @@ rather than resolved by picking one.
 
 Written in Tier B; the docs cycle ran on CI.
 
+**PV-209 (same version — no test points): the audit gains `optionsRendered`.**
+An OPTIONS row whose name is followed by one space is absorbed into the
+row above, and two instruments were blind to it by construction: the
+hash proves the page matches the help it was built from, and the
+builder's completeness counts rendered against parsed, so an option that
+never parsed is missing from both sides. The new check reads the other
+end — every `options.Name` in the first `arguments` block must be a row
+in the built page — with the absorbed rendering itself as its fixture.
+Two instances in two days, by the person who filed the row, were the
+argument that a rule would never do; this is the mechanism.
+
+
 ## 2.0.660 — 2026-09-03
 
 **PV-189: gradient normalisation, opt-in, GMT's pipeline.** `geo.hillshade`

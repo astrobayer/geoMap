@@ -193,7 +193,8 @@ n = ["forbiddenFunctions" "shadowedBuiltins" "arrayGrowth" ...
      "barePrinting" "identifierAgreement" "helpTemplate" ...
      "functionLength" "positionalArity" "duplicateLocalFunctions" ...
      "versionAgreement" "contractExemption" "codeAnalyzer" ...
-     "orchestrationPurity" "documentationSync" "packageClosure"];
+     "orchestrationPurity" "documentationSync" "packageClosure" ...
+     "optionsRendered"];
 end
 
 function f = runCheck(name, files, root)
@@ -212,6 +213,7 @@ switch name
     case "codeAnalyzer",            f = checkCodeAnalyzer(files);
     case "orchestrationPurity",     f = checkPurity(files);
     case "documentationSync",       f = checkDocSync(root);
+    case "optionsRendered",         f = checkOptionsRendered(root);
     case "packageClosure",          f = checkPackageClosure(files, root);
 end
 end
@@ -509,6 +511,81 @@ for k = 1:numel(rows)
             name); %#ok<AGROW>
     end
 end
+end
+
+function f = checkOptionsRendered(root)
+%CHECKOPTIONSRENDERED  Every option in the ARGUMENTS block is a row on
+%   the page (PV-209).
+%   A ROW CAN BE ABSORBED WITHOUT ANY OTHER INSTRUMENT NOTICING. The
+%   builder recognises an OPTIONS row as a name followed by two or more
+%   spaces; a name wider than its column, written with one, is taken as
+%   a continuation of the row above and its text lands INSIDE the
+%   previous option's cell. CHECKDOCSYNC compares a hash, so it proves
+%   the page matches the help it was built from and nothing about the
+%   rendering; the builder's own completeness figure counts rendered
+%   against PARSED, so an option that never parsed is missing from both
+%   sides and 445/445 stays perfect while the option vanishes. Two
+%   instances in two days, by the person who filed the row.
+%
+%   THIS READS THE OTHER END. The ARGUMENTS block is the one place an
+%   option must exist to work at all, so it is the list the page is
+%   held to: every options.Name there must be a row here. It is the
+%   DOCUMENTATION_GUIDE's own rule - count completeness in the built
+%   artefact, not in the pipeline that feeds it - applied to the one
+%   thing the pipeline cannot see.
+%
+%   The absence of the manual is not a finding, for the same reason as
+%   in CHECKDOCSYNC: a fresh clone has no pages to be wrong.
+f = emptyFinding();
+htmlDir = fullfile(root, "docs", "html");
+if ~isfolder(htmlDir) || isempty(dir(fullfile(htmlDir, "geo_*.html")))
+    return
+end
+cp = fullfile(root, "Contents.m");
+if ~isfile(cp), return, end
+L = string(splitlines(fileread(cp)));
+rows = regexp(L, '^%\s+(geo\.[\w.]+)\s+-\s', 'tokens', 'once');
+rows = rows(~cellfun(@isempty, rows));
+for k = 1:numel(rows)
+    name = string(rows{k}{1});
+    page = fullfile(htmlDir, replace(name, ".", "_") + ".html");
+    src = sourceOf(root, name);
+    if ~isfile(page) || ~isfile(src), continue, end   % docSync's finding
+    html = string(fileread(page));
+    for opt = optionsDeclaredIn(src)
+        if isempty(regexp(html, "<td><code>" + opt + "</code></td>", 'once'))
+            f(end+1) = finding("optionsRendered", ...
+                string(extractAfter(src, string(root) + filesep)), 0, ...
+                ['%s declares the option %s in its arguments block, and ' ...
+                 'the built page has no row for it. A help line whose ' ...
+                 'name is followed by ONE space is absorbed into the row ' ...
+                 'above (PV-209): put two spaces after the name and run ' ...
+                 'docbuild/build_help.'], name, opt); %#ok<AGROW>
+        end
+    end
+end
+end
+
+function p = sourceOf(root, name)
+%SOURCEOF  The file a catalogued name lives in, from the ROOT and not
+%   from the path, so a fixture tree is read as itself.
+parts = split(name, ".");
+parts(1:end - 1) = "+" + parts(1:end - 1);
+p = fullfile(root, parts{:}) + ".m";
+end
+
+function names = optionsDeclaredIn(src)
+%OPTIONSDECLAREDIN  options.Name entries of the FIRST arguments block -
+%   the public function's, not a local function's.
+names = strings(1, 0);
+L = string(splitlines(fileread(src)));
+a = find(strtrim(L) == "arguments", 1);
+if isempty(a), return, end
+b = find(strtrim(L(a + 1:end)) == "end", 1) + a;
+m = regexp(L(a + 1:b - 1), '^\s*options\.(\w+)', 'tokens', 'once');
+m = m(~cellfun(@isempty, m));
+names = string(cellfun(@(c) c{1}, m, 'UniformOutput', false)).';
+names = names(strlength(names) > 0);
 end
 
 function h = currentHelpHash(name)

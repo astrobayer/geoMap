@@ -79,6 +79,44 @@ classdef TestD2_annotations < GeoMapTestCase
             end
         end
 
+        function eachCompassWordPutsTheArrowInItsOwnCorner(tc)
+            % PV-168, third caller. The glyph's centre is H.Anchor, and
+            % the eight words must put it on the named side of the map
+            % centre - the guard against a swapped code that no bearing
+            % test would notice.
+            want = struct('southwest', [-1 -1], 'south', [0 -1], ...
+                'southeast', [1 -1], 'west', [-1 0], 'east', [1 0], ...
+                'northwest', [-1 1], 'north', [0 1], 'northeast', [1 1]);
+            for loc = string(fieldnames(want)).'
+                ax = tc.mapAxes();
+                H = geo.northarrow(ax, Location = loc);
+                d = H.Anchor - [mean(xlim(ax)), mean(ylim(ax))];
+                s = want.(loc);
+                if s(1) ~= 0, tc.verifyEqual(sign(d(1)), s(1), loc); end
+                if s(2) ~= 0, tc.verifyEqual(sign(d(2)), s(2), loc); end
+            end
+        end
+
+        function anArrowOffsetIsAnExactTranslationOfItsCentre(tc)
+            % Unlike the scale bar, the glyph's size does not depend on
+            % where it sits, so here an Offset IS an exact translation of
+            % the centre: twelve points right and up, through the axes,
+            % to 1e-9 of a data unit. And two statements of one fact are
+            % refused.
+            ax = tc.mapAxes();
+            H0 = geo.northarrow(ax, Reference = "BL");
+            ax2 = tc.mapAxes();
+            H1 = geo.northarrow(ax2, Reference = "BL", Offset = [12 12]);
+            pos = geo.internal.axesRectPoints(ax2);
+            dpp = diff(xlim(ax2)) / pos(3);
+            tc.verifyEqual(H1.Anchor - H0.Anchor, [12 12] * dpp, 'AbsTol', 1e-9);
+            tc.verifyError(@() geo.northarrow(tc.mapAxes(), ...
+                Location = "northeast", Outside = true), ...
+                'geo:northarrow:PlacementOverspecified');
+            tc.verifyError(@() geo.northarrow(tc.mapAxes(), Location = "top"), ...
+                'geo:northarrow:BadLocation');
+        end
+
         function theGrammarReachesTheBarAndAnOffsetIsATranslation(tc)
             % Reference reaches what Location cannot - and an Offset in
             % points translates the ANCHORED EDGE exactly. Not the whole

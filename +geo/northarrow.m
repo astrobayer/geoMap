@@ -42,7 +42,18 @@ function H = northarrow(axH, crs, options)
 %     crs  (1,1) struct  A GEO.CRS or a name. Defaults to the basemap's.
 %
 %   OPTIONS
-%     Location   "northeast"  Any of the eight compass points.
+%     Location   ""          Any of the eight compass points, inside the
+%                            map with a margin of 0.05 of the diagonal.
+%                            Sugar for Reference and Outside; EMPTY means
+%                            "northeast". Refused beside either (PV-168).
+%     Reference  ""          GMT's justification code - TL, TC, TR, ML,
+%                            MC, MR, BL, BC, BR - the point on the map the
+%                            glyph is anchored to.
+%     Justify    ""          The point on the GLYPH that lands there.
+%                            EMPTY mirrors Reference (Outside flips it).
+%     Offset     [0 0]       Points, positive right and up, after the
+%                            margin.
+%     Outside    []          Beyond the named edge; EMPTY is inside.
 %     Size       0.08         Height, as a fraction of the map diagonal.
 %     Colors     [1 1 1; 0 0 0]  Left half, right half. Row 2 is also the
 %                             outline and the label.
@@ -70,6 +81,10 @@ function H = northarrow(axH, crs, options)
 %
 %   ERRORS
 %     geo:northarrow:NoBasemap  - no CRS and no basemap to take one from
+%     geo:northarrow:BadLocation - a Location that is not one of the
+%                                 eight compass points
+%     geo:northarrow:PlacementOverspecified - Location given beside
+%                                 Reference or Outside
 %
 %   EXAMPLE
 %     G = geo.readGrid("data/etopo_10min_surface.mat");
@@ -91,7 +106,17 @@ function H = northarrow(axH, crs, options)
 arguments
     axH (1,1) matlab.graphics.axis.Axes
     crs = []
-    options.Location (1,1) string = "northeast"
+    % PV-168. Two spellings, one placement. Location is the eight-word
+    % sugar - "northeast" - inside the map with a margin of 0.05 of the
+    % diagonal; Reference is GMT's code and reaches every corner, in or
+    % out; Offset is points, positive right and up. EMPTY defaults (R5).
+    options.Location (1,1) string = ""
+    options.Reference (1,1) string {mustBeMember(options.Reference, ...
+        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
+    options.Justify (1,1) string {mustBeMember(options.Justify, ...
+        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
+    options.Offset (1,2) double {mustBeFinite} = [0 0]
+    options.Outside {mustBeScalarOrEmpty} = []
     options.Size (1,1) double {mustBePositive} = 0.08
     options.Colors (2,3) double {mustBeInRange(options.Colors, 0, 1)} = [1 1 1; 0 0 0]
     options.LineWidth (1,1) double {mustBePositive} = 1
@@ -100,11 +125,19 @@ arguments
     options.FontSize (1,1) double {mustBePositive} = 11
 end
 
+options.Place = geo.internal.placementOf(options, ...
+    Sugar = struct('southwest', "BL", 'south', "BC", 'southeast', "BR", ...
+                   'west', "ML", 'east', "MR", ...
+                   'northwest', "TL", 'north', "TC", 'northeast', "TR"), ...
+    SugarOutside = false, DefaultCode = "TR", DefaultOutside = false, ...
+    Ids = struct('BadLocation', 'geo:northarrow:BadLocation', ...
+                 'Overspecified', 'geo:northarrow:PlacementOverspecified'));
+
 [crs, ~, ~, ~, xl, yl, diag] = geo.internal.elementExtent(axH, crs, ...
     ErrorId = "geo:northarrow:NoBasemap");
 
 sz = options.Size * diag;
-anchor = anchorAt(xl, yl, diag, sz, options.Location);
+anchor = anchorAt(axH, xl, yl, diag, sz, options);
 bearing = northBearing(anchor, crs, xl);
 
 prior = geo.internal.layout("data", axH, "northarrow");
@@ -121,27 +154,26 @@ geo.internal.layout("setData", axH, "northarrow", H);
 end
 
 % ======================================================================
-function a = anchorAt(xl, yl, diag, sz, location)
-%ANCHORAT  Centre of the glyph, inset from the named corner.
-%   The margin includes half the glyph, so the arrow sits inside the map
-%   rather than half over its edge - which is what v1's separate
-%   hSide/vSide bookkeeping was for.
-margin = 0.05 * diag + sz / 2;
-if contains(location, "west")
-    ax = xl(1) + margin;
-elseif contains(location, "east")
-    ax = xl(2) - margin;
-else
-    ax = mean(xl);
-end
-if contains(location, "south")
-    ay = yl(1) + margin;
-elseif contains(location, "north")
-    ay = yl(2) - margin;
-else
-    ay = mean(yl);
-end
-a = [ax ay];
+function a = anchorAt(axH, xl, yl, diag, sz, options)
+%ANCHORAT  Centre of the glyph, from the shared grammar (PV-168).
+%   The old margin was 0.05 of the diagonal PLUS half the glyph, from
+%   the corner to the centre - which is 0.05 of the diagonal from the
+%   corner to the glyph's edge, and that is what GEO.INTERNAL.ANCHORRECT
+%   gives an sz-by-sz item with that offset. Same number, one authority.
+%   The caller's Offset is in POINTS and is converted through the axes.
+P = options.Place;
+margin = 0.05 * diag;
+side = 1;
+if P.Outside, side = -1; end
+h = extractAfter(P.Code, 1);  v = extractBefore(P.Code, 2);
+mx = margin * side * ((h == "L") - (h == "R"));
+my = margin * side * ((v == "B") - (v == "T"));
+pos = geo.internal.axesRectPoints(axH);
+dataPerPoint = diff(xl) / pos(3);
+r = geo.internal.anchorRect([xl(1) yl(1) diff(xl) diff(yl)], [sz sz], ...
+    Reference = P.Code, Justify = P.Justify, Outside = P.Outside, ...
+    Offset = [mx my] + P.Offset * dataPerPoint);
+a = [r(1) + sz / 2, r(2) + sz / 2];
 end
 
 function bearing = northBearing(anchor, crs, xl)

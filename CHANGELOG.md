@@ -9,6 +9,17 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.678 — 2026-09-03
+
+**PV-168, third caller: `geo.northarrow` places through the grammar.** The
+old margin was 0.05 of the diagonal PLUS half the glyph, corner to
+centre — which is 0.05 of the diagonal corner to edge, exactly what
+`anchorRect` gives an sz-by-sz item with that offset. Same number, one
+authority, bit-identical by construction. Unlike the scale bar the glyph
+does not resize with its position, so here an `Offset` is an exact
+translation of the centre, and that is asserted to 1e-9. Two remain:
+`inset`, and `title`, which has no placement at all.
+
 ## 2.0.676 — 2026-09-03
 
 **PV-168, second caller: `geo.scalebar` places through the grammar.** Its

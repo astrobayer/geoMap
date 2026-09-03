@@ -46,6 +46,70 @@ classdef TestD2_annotations < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function eachCompassWordPutsTheBarInItsOwnCorner(tc)
+            % PV-168, second caller. The two duplicated placement switches
+            % are one rect through geo.internal.anchorRect, and this
+            % guards the eight-word sugar: swap BL for TL and a bar meant
+            % for the southwest lands in the northwest, which no scale
+            % test would notice. Asserted as the SIDE of the map centre
+            % the bar's centre lands on, in data units, so the margin's
+            % size does not enter.
+            % Corners of a global map are where the scale varies most, and
+            % the documented warning says so; this point is about WHERE
+            % the bar lands, so the identifier is turned off for its
+            % duration through the shared helper (Part 5).
+            tc.suppressWarning("geo:scalebar:ScaleVaries");
+            want = struct('southwest', [-1 -1], 'south', [0 -1], ...
+                'southeast', [1 -1], 'west', [-1 0], 'east', [1 0], ...
+                'northwest', [-1 1], 'north', [0 1], 'northeast', [1 1]);
+            for loc = string(fieldnames(want)).'
+                ax = tc.mapAxes();
+                H = geo.scalebar(ax, Location = loc);
+                xl = xlim(ax); yl = ylim(ax);
+                xs = arrayfun(@(p) mean(get(p, 'XData')), H.Patches);
+                ys = arrayfun(@(p) mean(get(p, 'YData')), H.Patches);
+                d = [mean(xs) - mean(xl), mean(ys) - mean(yl)];
+                s = want.(loc);
+                if s(1) ~= 0
+                    tc.verifyEqual(sign(d(1)), s(1), loc + " horizontally");
+                end
+                if s(2) ~= 0
+                    tc.verifyEqual(sign(d(2)), s(2), loc + " vertically");
+                end
+            end
+        end
+
+        function theGrammarReachesTheBarAndAnOffsetIsATranslation(tc)
+            % Reference reaches what Location cannot - and an Offset in
+            % points translates the ANCHORED EDGE exactly. Not the whole
+            % bar: a scale bar's length is calibrated at its own centre,
+            % so moving it moves the calibration and the length changes
+            % a little, and the segment centres with it. The first
+            % version of this point asserted the centres and failed on
+            % CI for that reason. For Reference "TR" the right and top
+            % edges are what the anchor fixes, and they must move by
+            % twelve points, converted through the axes, to 1e-9.
+            tc.suppressWarning("geo:scalebar:ScaleVaries");
+            ax = tc.mapAxes();
+            H0 = geo.scalebar(ax, Reference = "TR");
+            r0 = max(cellfun(@max, get(H0.Patches, 'XData')));
+            t0 = max(cellfun(@max, get(H0.Patches, 'YData')));
+            ax2 = tc.mapAxes();
+            H1 = geo.scalebar(ax2, Reference = "TR", Offset = [12 12]);
+            r1 = max(cellfun(@max, get(H1.Patches, 'XData')));
+            t1 = max(cellfun(@max, get(H1.Patches, 'YData')));
+            pos = geo.internal.axesRectPoints(ax2);
+            dpp = diff(xlim(ax2)) / pos(3);
+            tc.verifyEqual(r1 - r0, 12 * dpp, 'AbsTol', 1e-9, "right edge");
+            tc.verifyEqual(t1 - t0, 12 * dpp, 'AbsTol', 1e-9, "top edge");
+            % Two statements of one fact are refused, not resolved.
+            tc.verifyError(@() geo.scalebar(tc.mapAxes(), ...
+                Location = "southwest", Reference = "BL"), ...
+                'geo:scalebar:PlacementOverspecified');
+            tc.verifyError(@() geo.scalebar(tc.mapAxes(), Location = "middle"), ...
+                'geo:scalebar:BadLocation');
+        end
+
         function eachElementNeedsAProjectionFromSomewhere(tc)
             ax = tc.axesFor();
             tc.verifyError(@() geo.coastline(ax), 'geo:coastline:NoBasemap');

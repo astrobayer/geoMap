@@ -59,7 +59,21 @@ function H = scalebar(axH, crs, options)
 %                             the smaller neighbour across every decade.
 %     TargetFraction   0.25     Fraction of the map width to aim for.
 %     Segments    4           Alternating blocks.
-%     Location    "southwest" Any of the eight compass points.
+%     Location    ""          Any of the eight compass points, inside the
+%                             map with a margin of 0.06 of the diagonal.
+%                             Sugar for Reference and Outside; EMPTY
+%                             means "southwest". Refused beside either
+%                             of them (PV-168).
+%     Reference   ""          GMT's justification code - TL, TC, TR, ML,
+%                             MC, MR, BL, BC, BR - the point on the map
+%                             the bar is anchored to. Reaches every
+%                             corner, inside or out.
+%     Justify     ""          The point on the BAR that lands there.
+%                             EMPTY mirrors Reference (Outside flips it).
+%     Offset      [0 0]       Points, positive right and up, after the
+%                             margin.
+%     Outside     []          Place the bar beyond the named edge; EMPTY
+%                             is inside.
 %     Colors      [0 0 0; 1 1 1]
 %     Thickness   0.012       Bar height, as a fraction of the map
 %                             diagonal - the same unit GEO.FRAME uses.
@@ -99,6 +113,11 @@ function H = scalebar(axH, crs, options)
 %     geo:scalebar:NoBasemap        - no CRS and no basemap to take one
 %     geo:scalebar:DegenerateScale  - the calibration step projects to
 %                                     zero length, so no scale exists
+%     geo:scalebar:BadLocation      - a Location that is not one of the
+%                                     eight compass points
+%     geo:scalebar:PlacementOverspecified - Location given beside
+%                                     Reference or Outside: two
+%                                     statements of one fact
 %
 %   WARNINGS
 %     geo:scalebar:ScaleVaries      - the scale varies over the extent by
@@ -129,13 +148,33 @@ arguments
     options.Length (1,1) double = NaN
     options.TargetFraction (1,1) double {mustBePositive} = 0.25
     options.Segments (1,1) double {mustBeInteger, mustBePositive} = 4
-    options.Location (1,1) string = "southwest"
+    % PV-168. Two spellings, one placement. Location is the eight-word
+    % sugar - "southwest" - inside the map, an inward margin of 0.06 of
+    % the diagonal along the edges it names. Reference is GMT's code and
+    % reaches every corner, in or out; Offset is a translation in POINTS,
+    % positive right and up. EMPTY defaults (R5) so two statements of one
+    % fact can be refused rather than picked between.
+    options.Location (1,1) string = ""
+    options.Reference (1,1) string {mustBeMember(options.Reference, ...
+        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
+    options.Justify (1,1) string {mustBeMember(options.Justify, ...
+        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
+    options.Offset (1,2) double {mustBeFinite} = [0 0]
+    options.Outside {mustBeScalarOrEmpty} = []
     options.Colors (2,3) double {mustBeInRange(options.Colors, 0, 1)} = [0 0 0; 1 1 1]
     options.Thickness (1,1) double {mustBePositive} = 0.012
     options.FontName (1,1) string = "Helvetica"
     options.FontSize (1,1) double {mustBePositive} = 9
     options.WarnAbove (1,1) double {mustBePositive} = 1.05
 end
+
+options.Place = geo.internal.placementOf(options, ...
+    Sugar = struct('southwest', "BL", 'south', "BC", 'southeast', "BR", ...
+                   'west', "ML", 'east', "MR", ...
+                   'northwest', "TL", 'north', "TC", 'northeast', "TR"), ...
+    SugarOutside = false, DefaultCode = "BL", DefaultOutside = false, ...
+    Ids = struct('BadLocation', 'geo:scalebar:BadLocation', ...
+                 'Overspecified', 'geo:scalebar:PlacementOverspecified'));
 
 [crs, lonLim, latLim, ~, xl, yl, diag] = geo.internal.elementExtent( ...
     axH, crs, ErrorId = "geo:scalebar:NoBasemap");
@@ -151,7 +190,7 @@ end
 % because the parallel scale at the equator and at 66 degrees south are
 % not the same number. That is the same class of error as v1's, arrived
 % at a different way, and a scale bar has exactly one job.
-[cx, cy] = barCentre(xl, yl, diag, options);
+[cx, cy] = barCentre(axH, xl, yl, diag, options);
 [kmPerData, validLon, validLat] = calibrate(crs, cx, cy, diff(xl));
 
 lengthGround = options.Length;
@@ -190,7 +229,7 @@ geo.internal.layout("setData", axH, "scalebar", H);
 end
 
 % ======================================================================
-function [cx, cy] = barCentre(xl, yl, diag, options)
+function [cx, cy] = barCentre(axH, xl, yl, diag, options)
 %BARCENTRE  Where the bar's midpoint will land, before its length is known.
 %   The horizontal placement of an east-anchored bar depends on its
 %   length, and its length depends on the calibration here - so this uses
@@ -198,27 +237,39 @@ function [cx, cy] = barCentre(xl, yl, diag, options)
 %   fraction of a bar width, over which the scale barely moves; the
 %   alternative is a fixed-point iteration for a placement nobody
 %   measures to that precision.
-margin = 0.06 * diag;
 provisional = options.TargetFraction * diff(xl);
-switch true
-    case contains(options.Location, "west")
-        cx = xl(1) + margin + provisional / 2;
-    case contains(options.Location, "east")
-        cx = xl(2) - margin - provisional / 2;
-    otherwise
-        cx = mean(xl);
-end
 % THE BAR'S CENTRE, NOT ITS BASELINE, and the half-thickness matters
-% more than it looks. DRAW puts the baseline at this margin and the bar
-% extends upward by Thickness*diag; calibrating at the baseline made a
-% global equirectangular bar 9.3% too short, because cos(66 degrees) and
+% more than it looks: calibrating at the baseline made a global
+% equirectangular bar 9.3% too short, because cos(66 degrees) and
 % cos(63.5 degrees) differ by that much and the bar sat between them.
-t = options.Thickness * diag;
-if contains(options.Location, "north")
-    cy = yl(2) - margin - t / 2;
-else
-    cy = yl(1) + margin + t / 2;
+% The rect is the same one DRAW uses (PV-168), so the two cannot drift.
+r = barRect(axH, xl, yl, diag, provisional, options);
+cx = r(1) + r(3) / 2;
+cy = r(2) + r(4) / 2;
 end
+
+function r = barRect(axH, xl, yl, diag, lengthData, options)
+%BARRECT  Where the bar goes, from the shared grammar (PV-168).
+%   The map's data box is the container and the bar is the item;
+%   GEO.INTERNAL.ANCHORRECT is unit-agnostic, so the same arithmetic that
+%   places a colorbar in points places this in data units. Two terms the
+%   grammar cannot know ride in the offset: the traditional inward
+%   margin of 0.06 of the diagonal along the edges the code names -
+%   none along a centred axis - and the caller's Offset, which is in
+%   POINTS and is converted through the axes' own points per data unit.
+P = options.Place;
+t = options.Thickness * diag;
+margin = 0.06 * diag;
+side = 1;
+if P.Outside, side = -1; end               % outward, when asked for
+h = extractAfter(P.Code, 1);  v = extractBefore(P.Code, 2);
+mx = margin * side * ((h == "L") - (h == "R"));
+my = margin * side * ((v == "B") - (v == "T"));
+pos = geo.internal.axesRectPoints(axH);
+dataPerPoint = diff(xl) / pos(3);
+r = geo.internal.anchorRect([xl(1) yl(1) diff(xl) diff(yl)], [lengthData t], ...
+    Reference = P.Code, Justify = P.Justify, Outside = P.Outside, ...
+    Offset = [mx my] + P.Offset * dataPerPoint);
 end
 
 function [kmPerData, lon, lat] = calibrate(crs, cx, cy, width)
@@ -296,21 +347,10 @@ end
 function H = draw(axH, xl, yl, diag, lengthData, lengthGround, options)
 %DRAW  The bar itself: alternating blocks, two end labels, a caption.
 t = options.Thickness * diag;
-margin = 0.06 * diag;
-switch true
-    case contains(options.Location, "west")
-        x0 = xl(1) + margin;
-    case contains(options.Location, "east")
-        x0 = xl(2) - margin - lengthData;
-    otherwise
-        x0 = mean(xl) - lengthData / 2;
-end
-% Must agree with BARCENTRE, which calibrates at y0 + t/2.
-if contains(options.Location, "north")
-    y0 = yl(2) - margin - t;
-else
-    y0 = yl(1) + margin;
-end
+% The same rect BARCENTRE calibrated at, by construction (PV-168).
+r = barRect(axH, xl, yl, diag, lengthData, options);
+x0 = r(1);
+y0 = r(2);
 
 nSeg = options.Segments;
 w = lengthData / nSeg;

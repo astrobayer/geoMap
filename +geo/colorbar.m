@@ -233,7 +233,15 @@ arguments
     options.FontSize (1,1) double {mustBePositive} = 9
 end
 
-options.Place = resolvePlacement(options);
+% PV-168. One resolver for every caller (geo.internal.placementOf); the
+% identifiers stay literals here so the audit sees them beside the help
+% that documents them.
+options.Place = geo.internal.placementOf(options, ...
+    Sugar = struct('southoutside', "BC", 'northoutside', "TC", ...
+                   'eastoutside', "MR", 'westoutside', "ML"), ...
+    SugarOutside = true, DefaultCode = "BC", DefaultOutside = true, ...
+    Ids = struct('BadLocation', 'geo:colorbar:BadLocation', ...
+                 'Overspecified', 'geo:colorbar:PlacementOverspecified'));
 if options.Style == "dual" && isempty(options.SecondCLim)
     error('geo:colorbar:NoSecondCLim', ...
         ['Style = "dual" draws two scales on one bar and needs ' ...
@@ -311,51 +319,6 @@ H = struct('Axes', cbAx, 'Strip', strip, 'Ticks', ticks, ...
     'Labels', labels, 'Caps', caps, 'Reserved', geom.Position, ...
     'Clearance', geom.Clearance, 'Deficit', geom.Deficit, ...
     'All', [cbAx, strip, box, ticks, labels, caps, extra]);
-end
-
-function P = resolvePlacement(options)
-%RESOLVEPLACEMENT  Two spellings into one placement, or a refusal.
-%   Location is sugar: it fixes Reference, Outside and Orientation at
-%   once. Naming any of those beside it is two statements of one fact,
-%   and the function cannot honour both, so it refuses rather than
-%   picking (the PV-185b rule). Justify and Offset ride with either.
-known = ["southoutside" "northoutside" "eastoutside" "westoutside"];
-codeOf = struct('southoutside', "BC", 'northoutside', "TC", ...
-    'eastoutside', "MR", 'westoutside', "ML");
-loc = options.Location;
-if strlength(loc) > 0
-    if ~any(loc == known)
-        error('geo:colorbar:BadLocation', ...
-            ['"%s" is not a colorbar location. Known: %s. For anything ' ...
-             'else use Reference - GMT''s justification code - with ' ...
-             'Outside and Orientation.'], loc, strjoin(known, ", "));
-    end
-    if strlength(options.Reference) > 0 || ~isempty(options.Outside) || ...
-            strlength(options.Orientation) > 0
-        error('geo:colorbar:PlacementOverspecified', ...
-            ['Location = "%s" already fixes Reference, Outside and ' ...
-             'Orientation. Give Location alone, or Reference with ' ...
-             'Outside and Orientation, not both.'], loc);
-    end
-    code = codeOf.(loc);
-    outside = true;
-elseif strlength(options.Reference) > 0
-    code = options.Reference;
-    outside = ~isempty(options.Outside) && logical(options.Outside);
-else
-    code = "BC";                        % the default of every year
-    outside = true;
-end
-switch options.Orientation
-    case "horizontal", horizontal = true;
-    case "vertical",   horizontal = false;
-    otherwise
-        % ML and MR are the only codes that read vertical; a corner is
-        % horizontal by the rule stated in the arguments block.
-        horizontal = ~any(code == ["ML" "MR"]);
-end
-P = struct('Code', code, 'Justify', options.Justify, 'Outside', outside, ...
-    'Offset', options.Offset, 'Horizontal', horizontal);
 end
 
 function geom = layoutOf(axH, options, allowGrow)

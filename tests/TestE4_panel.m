@@ -289,6 +289,59 @@ classdef TestE4_panel < GeoMapTestCase
     end
     methods (Test, TestTags = {'robustness'})
 
+        function tilesShareOneNormalisationScale(tc)
+            % PV-190b. The mirror measured what per-tile statistics do
+            % to a panel: sigmas differing 2.07x between a subdued tile
+            % and one holding the escarpment, and a 0.102 tone step
+            % across the seam at amplitude 0.6. Shared statistics are the
+            % whole-field normalisation restricted to each tile, exactly.
+            %
+            % ASSERTED THROUGH THE PANEL'S OWN REPORT, against the pool
+            % computed here by the same authority: the panel must hand
+            % every tile the offset and sigma of ALL tiles' derivatives,
+            % not of its own.
+            lat = (40:0.5:60).';
+            lon = -10:0.5:20;
+            [LON, LAT] = meshgrid(lon, lat);
+            z = 120 * sin(LON / 3) .* cos(LAT / 4) ...
+                + 2500 * exp(-((LON - 12).^2 / 0.4 + (LAT - 50).^2 / 0.4));
+            seam = 31;
+            west = geo.grid(lon(1:seam), lat, z(:, 1:seam), Topo = z(:, 1:seam));
+            east = geo.grid(lon(seam:end), lat, z(:, seam:end), Topo = z(:, seam:end));
+            crs = geo.crs("equirectangular");
+            bm = struct('Hillshade', "single", 'Normalize', "laplace", ...
+                'ZFactor', 1, 'Azimuth', 315);
+            spec = struct('Data', {west, east}, 'CRS', {crs, crs}, ...
+                'Options', {{'Basemap', bm}, {'Basemap', bm}});
+            P = tc.keep(geo.panel(spec, Layout = [1 2], Colorbar = "none"));
+            tc.assertTrue(isstruct(P.SharedShading), ...
+                "the panel derived no shared statistics");
+            % The pool, computed here from the same two tiles.
+            [~, aw] = geo.hillshade(west.Lon, west.Lat, west.Topo, ...
+                ZFactor = 1, Azimuth = 315, Normalize = "laplace");
+            [~, ae] = geo.hillshade(east.Lon, east.Lat, east.Topo, ...
+                ZFactor = 1, Azimuth = 315, Normalize = "laplace");
+            [o, s] = geo.internal.normalizeStatistics( ...
+                [aw.Derivative(:); ae.Derivative(:)], "laplace");
+            tc.verifyEqual(P.SharedShading.NormalizeOffset, o, 'AbsTol', 1e-15);
+            tc.verifyEqual(P.SharedShading.NormalizeSigma, s, 'AbsTol', 1e-15);
+            % And the premise: the two tiles' OWN sigmas differ, so
+            % sharing changed something. The mirror read 2.07x.
+            [~, sw] = geo.internal.normalizeStatistics(aw.Derivative, "laplace");
+            [~, se] = geo.internal.normalizeStatistics(ae.Derivative, "laplace");
+            tc.verifyGreaterThan(max(sw, se) / min(sw, se), 1.5, ...
+                "the two tiles do not differ enough in relief to test sharing");
+        end
+
+        function sharedShadingIsInertWithoutNormalisation(tc)
+            % A panel of plain Lambertian tiles must pay nothing and
+            % receive nothing: the pooling pass looks before it acts.
+            spec = struct('Type', {"map", "map"}, ...
+                'Data', {tc.field(30), tc.field(35)});
+            P = tc.keep(geo.panel(spec, Layout = [1 2], Colorbar = "none"));
+            tc.verifyEmpty(P.SharedShading);
+        end
+
         function theSharedBarLeavesTheLayoutOnThePage(tc)
             % PV-203. MAKEROOMBELOW slid the layout up in POINTS and
             % then grew the figure under it, so the layout kept an

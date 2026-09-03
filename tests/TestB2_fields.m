@@ -103,6 +103,25 @@ classdef TestB2_fields < GeoMapTestCase
                 Method = "conservative"), 'geo:regrid:NonUniformAxis');
         end
 
+        function theAuxDerivativeIsWhatTheStatisticsAreDerivedFrom(tc)
+            % PV-190b's contract on the hillshade side. AUX.Derivative is
+            % what a panel pools; the statistics the single call derives
+            % for itself must be those of that same array through the
+            % one authority, or the panel would share numbers the tiles
+            % never used.
+            lat = (-10:1:10).'; lon = -10:1:10;
+            z = 300 * peaks(numel(lat));
+            for kind = ["laplace" "cauchy"]
+                [~, aux] = geo.hillshade(lon, lat, z, ZFactor = 1, Normalize = kind);
+                [o, s] = geo.internal.normalizeStatistics(aux.Derivative, kind);
+                explicit = geo.hillshade(lon, lat, z, ZFactor = 1, ...
+                    Normalize = kind, NormalizeOffset = o, NormalizeSigma = s);
+                derived = geo.hillshade(lon, lat, z, ZFactor = 1, Normalize = kind);
+                tc.verifyEqual(explicit, derived, ...
+                    "handing back the derived statistics changed the shade, " + kind);
+            end
+        end
+
         function normalisationIsOffByDefaultAndTouchesNothingWhenOff(tc)
             % D-063. The default is "none", and under "none" the other
             % three options must be INERT: a call that sets them with

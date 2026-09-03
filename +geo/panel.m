@@ -63,6 +63,13 @@ function H = panel(spec, options)
 %     Padding      "compact"
 %     SharedCLim   []         Empty means true when more than one tile
 %                             is a map. A vector sets the limits.
+%     SharedShading  []       Empty means true when more than one tile
+%                             is a map: the normalisation offset and
+%                             sigma are derived ONCE from every tile's
+%                             derivative and handed to each, so tiles
+%                             that normalise share one tone scale and
+%                             the seam carries no step (PV-190b).
+%                             Inert unless a tile sets Basemap.Normalize.
 %     Colorbar     "last"     "last" | "each" | "none". With a shared
 %                             scale one bar describes every map, and
 %                             "last" is that bar.
@@ -100,6 +107,10 @@ function H = panel(spec, options)
 %                              limits. One bar cannot honestly label two
 %                              scales: set SharedCLim, or use "each" so
 %                              every tile states its own.
+%     geo:panel:MixedNormalization - tiles ask for different
+%                              normalisations. A Laplace and a Cauchy
+%                              tile have no single sigma to share; make
+%                              them the same, or set SharedShading = false.
 %
 %   EXAMPLE
 %     spec = struct('Type', {"map","map","series"}, ...
@@ -133,6 +144,12 @@ arguments
     options.TileSpacing (1,1) string = "compact"
     options.Padding (1,1) string = "compact"
     options.SharedCLim double = []
+    % PV-190b. Same shape as SharedCLim, for the same reason: a reader
+    % assumes tiles are comparable. EMPTY means on when more than one
+    % tile is a map, and it does nothing at all unless a tile normalises
+    % its shading - the injected statistics are INERT under
+    % Normalize = "none", which TestB2 asserts to the bit.
+    options.SharedShading double = []
     % "shared" was added in PV-166. "last" does NOT mean "one bar for
     % the panel" - it means the last map TILE draws its own, which is
     % why it sits under that one tile and takes its space. "shared"
@@ -165,6 +182,7 @@ tl = tiledlayout(figH, rows, cols, ...
     'Padding', char(options.Padding));
 
 cLim = sharedLimits(spec, isMap, options);
+shading = geo.internal.sharedShading(spec, isMap, options.SharedShading);
 tiles = cell(1, n);
 axList = gobjects(1, n);
 % EVERY TILE EXISTS BEFORE ANY TILE IS FILLED, AND THE GRID IS SETTLED
@@ -185,7 +203,7 @@ shared = sharedAxes(spec, isMap);
 for k = 1:n
     r = ceil(k / cols);
     place = struct('Row', r, 'Col', k - (r - 1) * cols, 'Rows', rows, 'Cols', cols);
-    tiles{k} = fillTile(spec(k), axList(k), cLim, ...
+    tiles{k} = fillTile(spec(k), axList(k), cLim, shading, ...
         barFor(k, n, isMap, options), options, place, shared);
 end
 
@@ -223,7 +241,7 @@ end
 
 H = struct('Figure', figH, 'Layout', tl, 'Axes', axList, ...
     'Tiles', {tiles}, 'IsMap', isMap, 'CLim', cLim, ...
-    'Colorbar', sharedBar);
+    'Colorbar', sharedBar, 'SharedShading', shading);
 
 if strlength(options.Export) > 0
     nv = namedargs2cell(options.ExportOptions);
@@ -319,7 +337,7 @@ if ~isMap(k)
 end
 end
 
-function out = fillTile(s, axH, cLim, bar, options, place, shared)
+function out = fillTile(s, axH, cLim, shading, bar, options, place, shared)
 %FILLTILE  Hand the tile to the front that owns it, and nothing more.
 nv = tileOptions(s);
 if typeOf(s) ~= "series"
@@ -336,6 +354,11 @@ nv = [nv, {'Colorbar'}, {bar}];
 if all(isfinite(cLim))
     nv = geo.internal.withData(nv, "Basemap", struct('CLim', cLim));
 end
+% Merged, not set: a tile whose caller fixed its own offset or sigma keeps
+% them (WITHDATA writes only absent fields) - R5, the panel does not
+% overrule a choice. One line because this front sits at its 200-line
+% budget (F8), and the pooling already moved out to keep it there.
+if ~isempty(shading), nv = geo.internal.withData(nv, "Basemap", shading); end
 crs = [];
 if isfield(s, 'CRS')
     crs = s.CRS;

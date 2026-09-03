@@ -9,6 +9,36 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.660 — 2026-09-03
+
+**PV-189: gradient normalisation, opt-in, GMT's pipeline.** `geo.hillshade`
+gains `Normalize` (`"none"` | `"laplace"` | `"cauchy"`), `NormalizeAmplitude`,
+`NormalizeOffset` and `NormalizeSigma`, forwarded whole by `geo.basemap`.
+Under `Normalize` there is no Lambertian: the directional derivative along
+the light is normalised through a cumulative Laplace (L1 sigma, `-Ne`) or
+Cauchy (L2 sigma, `-Nt`) distribution and that IS the intensity, exactly
+as `grdgradient -A -N` then `grdimage -I`. Compressing the magnitude inside
+the Lambertian was considered and refused: nothing published defines it.
+
+**Off by default (D-063).** GMT's own default is none; `-Ne0.6` is its
+advice, and the help gives the same advice rather than applying it.
+
+**Built to frozen numbers.** The mirror half landed first (#91): on a
+subdued field with one escarpment the raw Lambertian puts 99.9% of cells
+in a single tone bin, 0.006 of 4 bits of tone entropy; Laplace at 0.6 uses
+3.86 bits. The MATLAB points cite the mirror's closed forms at one sigma
+and reproduce its norm-choice readback - the sigma the code actually used,
+recovered by inverting the formula - because every other invariant
+survives a swapped L1/L2 norm and the mirror's first criteria caught that
+swap only at a 5% margin.
+
+**Written without a bridge.** The docs cycle ran on CI: the manual is
+regenerated there as an artefact on every run, downloaded and committed
+here, so the generator stays the only authority.
+
+Offset and Sigma are EMPTY per R5 and exist for PV-190b, whose mirror half
+(#92) measured the seam per-tile statistics leave: 0.102 of the amplitude.
+
 ## 2.0.656 — 2026-08-30
 
 **PV-182: the azimuthal horizon is the caller's when they name one.** It

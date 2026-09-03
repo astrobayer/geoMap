@@ -47,7 +47,7 @@ function [T, trackID] = splitTracks(track, options)
 %     TimeGapThreshold     (1,1) string  "auto"   "auto", or a numeric
 %                                                 string in Time's units.
 %     TimeGapFactor        (1,1) double  [5]      Multiplier for "auto".
-%     SpatialJumpThreshold (1,1) double  [NaN]    km along the great
+%     SpatialJumpThreshold   (1,1) double  [NaN]    km along the great
 %                                                 circle. NaN disables.
 %     MaxTrackDuration     (1,1) double  [NaN]    Force a break every so
 %                                                 much elapsed time.

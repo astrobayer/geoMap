@@ -57,7 +57,7 @@ function H = scalebar(axH, crs, options)
 %                             TargetFraction of the map width. v1 picked
 %                             nearest in linear space, which biases to
 %                             the smaller neighbour across every decade.
-%     TargetFraction 0.25     Fraction of the map width to aim for.
+%     TargetFraction   0.25     Fraction of the map width to aim for.
 %     Segments    4           Alternating blocks.
 %     Location    "southwest" Any of the eight compass points.
 %     Colors      [0 0 0; 1 1 1]

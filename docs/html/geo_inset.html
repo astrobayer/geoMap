@@ -25,7 +25,10 @@
 <tr><td><code>Ocean</code></td><td>[0.85 0.92 0.97]</td><td>Globe fill.</td></tr>
 <tr><td><code>Land</code></td><td>[]</td><td>Fill for land; empty draws coastlines as lines.</td></tr>
 <tr><td><code>Coast</code></td><td></td><td>[0.3 0.3 0.3]</td></tr>
-<tr><td><code>Border</code></td><td></td><td>[0 0 0] BorderWidth 1 ExtentColor [0.85 0.1 0.1] ExtentWidth 1.5</td></tr>
+<tr><td><code>Border</code></td><td></td><td>[0 0 0]</td></tr>
+<tr><td><code>BorderWidth</code></td><td></td><td>1</td></tr>
+<tr><td><code>ExtentColor</code></td><td></td><td>[0.85 0.1 0.1]</td></tr>
+<tr><td><code>ExtentWidth</code></td><td></td><td>1.5</td></tr>
 <tr><td><code>Source</code></td><td>&quot;builtin&quot;</td><td>Coastline, as GEO.COASTLINE takes it.</td></tr></table>
 <h2>Outputs</h2>
 <table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Fields: Axes    the locator's own axes Globe   (1,1) Patch  The outline. Coast   (1,1) Line Extent  (1,1) Line   The mapped rectangle. Crs     (1,1) struct The locator's projection. All     (1,:)</td></tr></table>

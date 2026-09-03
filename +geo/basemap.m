@@ -94,19 +94,22 @@ function [figH, axH, H] = basemap(G, crs, options)
 %                                            is why adjacent tiles of
 %                                            one panel shaded the same
 %                                            terrain differently.
-%     Normalize       (1,1) string  "none"  With NormalizeAmplitude,
-%     NormalizeOffset, NormalizeSigma      NormalizeOffset and
-%                                            NormalizeSigma: forwarded
-%                                            whole to GEO.HILLSHADE,
-%                                            which documents them. OFF
-%                                            by default (D-063).
+%     Normalize          (1,1) string  "none"   Forwarded whole to
+%                                                GEO.HILLSHADE, which
+%                                                documents it. OFF by
+%                                                default (D-063).
+%     NormalizeAmplitude  (1,1) double  1       Forwarded to GEO.HILLSHADE.
+%     NormalizeOffset     []                    Forwarded to GEO.HILLSHADE;
+%                                                a panel sets it (PV-190b).
+%     NormalizeSigma      []                    Forwarded to GEO.HILLSHADE;
+%                                                a panel sets it (PV-190b).
 %     NaNColor        (1,3) double  [1 1 1] Axes background.
 %     Mask            logical       []      True where MaskColor applies.
 %     MaskMethod      (1,1) string  "explicit"  "explicit" | "threshold"
 %                                           | "polygon".
 %     MaskThreshold   (1,1) double  NaN     Mask where Z < this.
 %     MaskPolygon     (:,2) double  []      Lon/lat outline.
-%     MaskPolygonSide (1,1) string  "outside"  Which side is masked.
+%     MaskPolygonSide   (1,1) string  "outside"  Which side is masked.
 %     MaskColor       (1,3) double  [0.7 0.7 0.7]
 %     Parent          []            Axes to draw into; a new figure
 %                                   otherwise.

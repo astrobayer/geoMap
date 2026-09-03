@@ -48,6 +48,13 @@ function [x, y] = project(lon, lat, crs, options)
 %     lat  double        Degrees North.
 %     crs  (1,1) struct  From GEO.CRS.
 %
+%   OPTIONS
+%     Window  (1,1) string  "halfopen"  "halfopen" keeps longitudes in
+%                                       [lon0-180, lon0+180); "closed"
+%                                       keeps +180 at the right edge
+%                                       rather than folding it to the
+%                                       left, for MAP EDGES, not data.
+%
 %   OUTPUTS
 %     x  double  Earth radii. NaN outside the projection's domain.
 %     y  double  Earth radii. Same size as x.

@@ -50,7 +50,11 @@ function G = grid(lon, lat, Z, options)
 %
 %   OPTIONS
 %     Topo   (M,N) double  []   Elevation on the same grid, for hillshade.
-%     Source (1,1) string  ""   Where the data came from. Travels with it.
+%     Source   (1,1) string  ""   Where the data came from. Travels with it.
+%     Registration  (1,1) string  "auto"  "auto" | "posting" | "cell":
+%                                         whether LON and LAT name cell
+%                                         centres or cell corners. "auto"
+%                                         infers it from the spacing.
 %     Units  (1,1) string  ""   Units of Z, e.g. "cm w.e.".
 %
 %   OUTPUTS

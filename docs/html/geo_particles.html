@@ -26,7 +26,10 @@
 <tr><td><code>TimeStep</code></td><td></td><td>(1,1) double [1]    Days per step.</td></tr>
 <tr><td><code>Radius</code></td><td></td><td>(1,1) double [6371000]  Sphere radius, m. An option so the test's solid body and a user's planet state their assumption; the default is the mean Earth radius.</td></tr>
 <tr><td><code>File</code></td><td></td><td>(1,1) string [&quot;&quot;]   Animation destination; &quot;&quot; computes trajectories only.</td></tr>
-<tr><td><code>CRS</code></td><td></td><td>(1,1) string [&quot;equirectangular&quot;]  Forwarded to geo.animate when File is set. FrameStride (1,1) double [5]  Every FrameStride-th step becomes a frame. TrailColor (1,3) double [0.1 0.1 0.1] AnimateArgs (1,:) cell {}     Forwarded to GEO.ANIMATE verbatim (Width, Resolution, FrameRate, GeoArgs, ...), not restated here.</td></tr></table>
+<tr><td><code>CRS</code></td><td></td><td>(1,1) string [&quot;equirectangular&quot;]  Forwarded to geo.animate when File is set.</td></tr>
+<tr><td><code>FrameStride</code></td><td></td><td>(1,1) double [5]  Every FrameStride-th step becomes a frame.</td></tr>
+<tr><td><code>TrailColor</code></td><td></td><td>(1,3) double [0.1 0.1 0.1]</td></tr>
+<tr><td><code>AnimateArgs</code></td><td></td><td>(1,:) cell {}     Forwarded to GEO.ANIMATE verbatim (Width, Resolution, FrameRate, GeoArgs, ...), not restated here.</td></tr></table>
 <h2>Outputs</h2>
 <table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>P</code></td><td></td><td>(1,1) struct Lon    (nSeeds, NSteps+1) double  Trajectories, degrees. Lat    (nSeeds, NSteps+1) double  NaN once a particle dies. TimeDays (1, NSteps+1) double     Elapsed time. NumAlive (1,1) double             Alive at the final step. Animation                          geo.animate's report, or [] when File was &quot;&quot;.</td></tr></table>
 <h2>Accuracy</h2>

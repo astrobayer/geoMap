@@ -65,10 +65,10 @@ function P = particles(G, options)
 %                                   trajectories only.
 %     CRS       (1,1) string ["equirectangular"]  Forwarded to
 %                                   geo.animate when File is set.
-%     FrameStride (1,1) double [5]  Every FrameStride-th step becomes a
+%     FrameStride   (1,1) double [5]  Every FrameStride-th step becomes a
 %                                   frame.
-%     TrailColor (1,3) double [0.1 0.1 0.1]
-%     AnimateArgs (1,:) cell {}     Forwarded to GEO.ANIMATE verbatim
+%     TrailColor   (1,3) double [0.1 0.1 0.1]
+%     AnimateArgs   (1,:) cell {}     Forwarded to GEO.ANIMATE verbatim
 %                                   (Width, Resolution, FrameRate,
 %                                   GeoArgs, ...), not restated here.
 %

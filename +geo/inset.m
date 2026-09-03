@@ -48,9 +48,9 @@ function H = inset(axH, crs, options)
 %     Land        []      Fill for land; empty draws coastlines as lines.
 %     Coast       [0.3 0.3 0.3]
 %     Border      [0 0 0]
-%     BorderWidth 1
-%     ExtentColor [0.85 0.1 0.1]
-%     ExtentWidth 1.5
+%     BorderWidth   1
+%     ExtentColor   [0.85 0.1 0.1]
+%     ExtentWidth   1.5
 %     Source      "builtin"  Coastline, as GEO.COASTLINE takes it.
 %
 %   OUTPUTS

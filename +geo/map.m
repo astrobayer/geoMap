@@ -97,7 +97,15 @@ function H = map(G, crs, Z, options)
 %                              v1's Style preset and is now the default
 %                              behaviour rather than a bundle.
 %     Parent      []           An axes to draw into.
-%     ExportOptions struct()   Forwarded to GEO.EXPORT.
+%     ExportOptions   struct()   Forwarded to GEO.EXPORT.
+%     CRS         []             The CRS as an option rather than the
+%                                second positional argument; the two
+%                                are the same thing said two ways, and
+%                                the positional wins when both are given.
+%     Projection  missing        REFUSED. The v1 name for CRS, kept only
+%                                so the old spelling fails with a
+%                                message naming the new one
+%                                (geo:map:ProjectionOption).
 %
 %   OUTPUTS
 %     H  (1,1) struct  Fields:

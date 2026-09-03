@@ -22,7 +22,8 @@
 <table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>axH</code></td><td>(1,1) matlab.graphics.axis.Axes</td><td>An axes with a basemap.</td></tr>
 <tr><td><code>crs</code></td><td>(1,1) struct</td><td>A GEO.CRS or a name. Defaults to the basemap's.</td></tr></table>
 <h2>Options</h2>
-<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>Colors</code></td><td>(2,3) double</td><td>[0 0 0; 1 1 1]  Alternated. Row 1 also fills the corners.</td></tr>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>Thickness</code></td><td>(1,1) double</td><td>0.012   Fraction of the projected diagonal.</td></tr>
+<tr><td><code>Colors</code></td><td>(2,3) double</td><td>[0 0 0; 1 1 1]  Alternated. Row 1 also fills the corners.</td></tr>
 <tr><td><code>Style</code></td><td>(1,1) string</td><td>&quot;auto&quot;  &quot;auto&quot; | &quot;graticule&quot; | &quot;rectangle&quot; | &quot;fixed&quot;. &quot;auto&quot; picks rectangle for a rectangular projection and graticule otherwise, which is what v1 did with no name for it.</td></tr>
 <tr><td><code>Segments</code></td><td>(1,1) double</td><td>16      Used by Style = &quot;fixed&quot; only.</td></tr>
 <tr><td><code>StepLon</code></td><td>(1,1)         &quot;auto&quot;</td><td>Graticule interval; must match the</td></tr>

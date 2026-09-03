@@ -55,7 +55,7 @@ function H = overlayVectors(axH, G, crs, options)
 %     Scale   (1,1) double [1.5]   Longest arrow's length in grid
 %                                  steps of the DECIMATED grid.
 %     Color   (1,3) double [0 0 0]
-%     LineWidth (1,1) double [0.75]
+%     LineWidth   (1,1) double [0.75]
 %
 %   ACCURACY
 %     On equirectangular at the equator the tangent map is the

@@ -182,7 +182,7 @@ tl = tiledlayout(figH, rows, cols, ...
     'Padding', char(options.Padding));
 
 cLim = sharedLimits(spec, isMap, options);
-shading = sharedShading(spec, isMap, options);
+shading = geo.internal.sharedShading(spec, isMap, options.SharedShading);
 tiles = cell(1, n);
 axList = gobjects(1, n);
 % EVERY TILE EXISTS BEFORE ANY TILE IS FILLED, AND THE GRID IS SETTLED
@@ -312,78 +312,6 @@ if cLim(1) == cLim(2)
 end
 end
 
-function shading = sharedShading(spec, isMap, options)
-%SHAREDSHADING  One normalisation scale across every map (PV-190b).
-%   The mirror measured what per-tile statistics do: two tiles of one
-%   field, the escarpment in the east one, sigmas differing 2.07x, and a
-%   0.102 tone step across the seam at amplitude 0.6 - the same gradient
-%   value at different tones either side of a line the data does not
-%   have. Pooling every tile's derivative and deriving ONE offset and
-%   sigma reproduces the whole-field normalisation exactly, which is what
-%   a reader assumes a panel is.
-%
-%   IT LOOKS BEFORE IT ACTS. Nothing is derived unless some tile asked
-%   for normalisation, so a panel of plain Lambertian tiles pays nothing
-%   and receives nothing. The kinds must agree: a Laplace tile beside a
-%   Cauchy tile has no single sigma to share, and that is refused rather
-%   than resolved by picking one.
-shading = [];
-if isequal(options.SharedShading, false) || nnz(isMap) < 2
-    return
-end
-kinds = strings(1, 0);
-pool = cell(1, numel(spec));
-for k = 1:numel(spec)
-    if ~isMap(k), continue, end
-    [nvB, base] = basemapOptionsOf(spec(k));
-    kind = "none";
-    if isfield(base, 'Normalize'), kind = string(base.Normalize); end
-    if kind == "none", continue, end
-    kinds(end + 1) = kind; %#ok<AGROW>
-    d = spec(k).Data;
-    src = [];
-    if isfield(d, 'Topo') && ~isempty(d.Topo), src = d.Topo;
-    elseif isfield(d, 'Z'), src = d.Z; end
-    if isempty(src), continue, end
-    % The SAME derivative the tile will compute, by asking the same
-    % function with the same options; ZFactor "auto" is resolved per
-    % tile exactly as it would be when drawing.
-    [~, aux] = geo.hillshade(d.Lon, d.Lat, src, nvB{:});
-    pool{k} = aux.Derivative(:);
-end
-kinds = unique(kinds);
-if isempty(kinds)
-    return
-end
-if numel(kinds) > 1
-    error('geo:panel:MixedNormalization', ...
-        ['Tiles ask for different normalisations (%s). A Laplace and a ' ...
-         'Cauchy tile have no single sigma to share; make them the ' ...
-         'same, or set SharedShading = false.'], strjoin(kinds, ', '));
-end
-[o, s] = geo.internal.normalizeStatistics(vertcat(pool{:}), kinds);
-shading = struct('Offset', o, 'Sigma', s, 'Kind', kinds);
-end
-
-function [nv, base] = basemapOptionsOf(s)
-%BASEMAPOPTIONSOF  A tile's Basemap struct, and its hillshade fields as
-%   name-values GEO.HILLSHADE accepts - Azimuth, ZFactor, Normalize -
-%   so the pooling pass computes the derivative the draw will.
-base = struct();
-opts = tileOptions(s);
-for i = 1:2:numel(opts) - 1
-    if string(opts{i}) == "Basemap" && isstruct(opts{i + 1})
-        base = opts{i + 1};
-    end
-end
-nv = {};
-for f = ["Azimuth" "ZFactor" "Normalize"]
-    if isfield(base, f)
-        nv = [nv, {char(f)}, {base.(f)}]; %#ok<AGROW>
-    end
-end
-end
-
 function v = valuesOf(s)
 %VALUESOF  The field a map tile will colour by, as a column.
 d = s.Data;
@@ -426,13 +354,11 @@ nv = [nv, {'Colorbar'}, {bar}];
 if all(isfinite(cLim))
     nv = geo.internal.withData(nv, "Basemap", struct('CLim', cLim));
 end
-if ~isempty(shading)
-    % Merged, not set: a tile whose caller fixed its own offset or sigma
-    % keeps them (WITHDATA writes only absent fields), which is R5 -
-    % an explicit value is a choice and the panel does not overrule it.
-    nv = geo.internal.withData(nv, "Basemap", struct( ...
-        'NormalizeOffset', shading.Offset, 'NormalizeSigma', shading.Sigma));
-end
+% Merged, not set: a tile whose caller fixed its own offset or sigma keeps
+% them (WITHDATA writes only absent fields) - R5, the panel does not
+% overrule a choice. One line because this front sits at its 200-line
+% budget (F8), and the pooling already moved out to keep it there.
+if ~isempty(shading), nv = geo.internal.withData(nv, "Basemap", shading); end
 crs = [];
 if isfield(s, 'CRS')
     crs = s.CRS;

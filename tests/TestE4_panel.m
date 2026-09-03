@@ -323,8 +323,8 @@ classdef TestE4_panel < GeoMapTestCase
                 ZFactor = 1, Azimuth = 315, Normalize = "laplace");
             [o, s] = geo.internal.normalizeStatistics( ...
                 [aw.Derivative(:); ae.Derivative(:)], "laplace");
-            tc.verifyEqual(P.SharedShading.Offset, o, 'AbsTol', 1e-15);
-            tc.verifyEqual(P.SharedShading.Sigma, s, 'AbsTol', 1e-15);
+            tc.verifyEqual(P.SharedShading.NormalizeOffset, o, 'AbsTol', 1e-15);
+            tc.verifyEqual(P.SharedShading.NormalizeSigma, s, 'AbsTol', 1e-15);
             % And the premise: the two tiles' OWN sigmas differ, so
             % sharing changed something. The mirror read 2.07x.
             [~, sw] = geo.internal.normalizeStatistics(aw.Derivative, "laplace");

@@ -757,7 +757,12 @@ set(axH, 'Color', nanColor);
 end
 
 function styleAxes(axH, X, Y)
-%STYLEAXES  A map has no tick marks and no box.
+%STYLEAXES  The AXES draws no tick marks and no box.
+%   The map's own ticks, where it has them, are GEO.FRAME's (PV-178):
+%   a fancy frame's alternation is the tick and a plain frame draws
+%   them along the boundary's outward normals. MATLAB's axes ticks would
+%   sit at the axes rectangle, which is not the map's edge, and label
+%   projected units nobody reads.
 %   Limits are SET from the projected data, never unioned with whatever
 %   is already there - see LIMITATIONS for the ratchet that caused.
 set(axH, 'XTick', [], 'YTick', [], 'XColor', 'none', 'YColor', 'none');

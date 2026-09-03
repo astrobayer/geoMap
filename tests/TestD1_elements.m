@@ -91,6 +91,63 @@ classdef TestD1_elements < GeoMapTestCase
                 "GMT's p and MATLAB's pt are one unit");
         end
 
+        function aPlainFrameIsOneNeatlineAndNoCheckerboard(tc)
+            % PV-174. Style is how the boundary is computed; Type is what
+            % is drawn on it - GMT's MAP_FRAME_TYPE, orthogonal. "plain"
+            % is a subtraction: the same boundary, one line, no band. And
+            % the margin is reserved either way, so switching Type does
+            % not move the map - asserted, because a panel that toggles
+            % frames per tile must keep its tiles where they are.
+            ax = tc.mapAxes();
+            H = geo.frame(ax, Type = "plain");
+            tc.verifyEqual(H.Type, "plain");
+            tc.verifyEmpty(findobj(H.All, 'Type', 'patch'), ...
+                "a plain frame drew a band");
+            tc.verifyEqual(numel(findobj(H.All, 'Type', 'line')), 2, ...
+                "expected the neatline and one tick line");
+            xl = xlim(ax);
+            ax2 = tc.mapAxes();
+            geo.frame(ax2, Type = "fancy");
+            tc.verifyEqual(xlim(ax2), xl, 'AbsTol', 1e-9, ...
+                "the two types reserve different margins");
+        end
+
+        function ticksMarkEveryBreakAndFollowTheSignConvention(tc)
+            % PV-178. A fancy frame draws no ticks by default - its
+            % alternation is the tick, and basemap's design statement was
+            % right for that. A plain frame draws one at every graticule
+            % break: on a rectangular map that is two per longitude break
+            % and two per latitude break. GMT's sign: positive outside,
+            % negative inside - asserted on where the tick ENDS.
+            ax = tc.mapAxes("equirectangular");
+            Hf = geo.frame(ax, Type = "fancy");
+            tc.verifyEmpty(Hf.Ticks, "a fancy frame grew ticks");
+            ax2 = tc.mapAxes("equirectangular");
+            H = geo.frame(ax2, Type = "plain", StepLon = 30, StepLat = 30, ...
+                TickLength = 6);
+            tc.assertNotEmpty(H.Ticks);
+            X = get(H.Ticks, 'XData');  Y = get(H.Ticks, 'YData');
+            nTicks = nnz(isnan(X));
+            lonB = numel(-180:30:180);  latB = numel(-90:30:90);
+            tc.verifyEqual(nTicks, 2 * lonB + 2 * latB);
+            % every tick END lies outside the map box ...
+            base = geo.internal.layout("data", ax2, "basemap");
+            bx = base.DataLimits.XLim;  by = base.DataLimits.YLim;
+            ends = ~isnan(X) & [isnan(X(2:end)), true];   % the point before each NaN
+            outside = X(ends) < bx(1) - 1e-9 | X(ends) > bx(2) + 1e-9 | ...
+                      Y(ends) < by(1) - 1e-9 | Y(ends) > by(2) + 1e-9;
+            tc.verifyTrue(all(outside), "a positive tick pointed inward");
+            % ... and inside with the sign flipped.
+            ax3 = tc.mapAxes("equirectangular");
+            Hi = geo.frame(ax3, Type = "plain", StepLon = 30, StepLat = 30, ...
+                TickLength = -6);
+            Xi = get(Hi.Ticks, 'XData');  Yi = get(Hi.Ticks, 'YData');
+            endsI = ~isnan(Xi) & [isnan(Xi(2:end)), true];
+            inside = Xi(endsI) >= bx(1) - 1e-9 & Xi(endsI) <= bx(2) + 1e-9 & ...
+                     Yi(endsI) >= by(1) - 1e-9 & Yi(endsI) <= by(2) + 1e-9;
+            tc.verifyTrue(all(inside), "a negative tick pointed outward");
+        end
+
         function theOutlinePenIsDerivedFromTheWidthUnlessGiven(tc)
             % PV-177. A literal 0.5 pt edge was right at one width and
             % wrong at both ends. GMT ties the two: the fancy frame's pen

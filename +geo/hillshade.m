@@ -1,4 +1,4 @@
-function shade = hillshade(lon, lat, topo, options)
+function [shade, aux] = hillshade(lon, lat, topo, options)
 %GEO.HILLSHADE  Analytic Horn hillshade with the spherical metric.
 %
 %   SYNTAX
@@ -85,6 +85,16 @@ function shade = hillshade(lon, lat, topo, options)
 %   OUTPUTS
 %     shade  (M,N) double  In [Ambient, 1]. NaN topography gives 1, i.e.
 %                          fully lit, so a gap does not draw as a shadow.
+%     aux    (1,1) struct  Fields:
+%                            Derivative  (M,N) double  the directional
+%                                        derivative along Azimuth after
+%                                        ZFactor - what a panel pools to
+%                                        derive one offset and sigma for
+%                                        every tile (PV-190b).
+%                            ZFactor     (1,1) double  the factor used,
+%                                        resolved if it was "auto".
+%                            Kind        (1,1) string  Normalize as
+%                                        applied.
 %
 %   ACCURACY
 %     Flat terrain gives exactly Ambient + (1-Ambient)*sin(Elevation);
@@ -188,6 +198,14 @@ else
     shadeFor = @(azDeg) normalisedShade(gx, gy, azDeg, options);
 end
 
+% AUX carries the directional derivative along Azimuth after ZFactor,
+% which is what a panel pools to derive ONE offset and sigma for every
+% tile (PV-190b). Reported whatever Normalize is, so the pooling pass can
+% ask before deciding; under Multi it is the primary azimuth's.
+aA = options.Azimuth * pi / 180;
+aux = struct('Derivative', -(gx * sin(aA) + gy * cos(aA)), ...
+    'ZFactor', zf, 'Kind', options.Normalize);
+
 if options.Multi
     % USGS four-azimuth blend with sin-squared weights. Guards the blend,
     % not the kernel: each component is the same model below.
@@ -256,21 +274,16 @@ function gn = normaliseGradient(g, kind, amp, offset, sigma)
 %   inverting the formula over a fixed field (swapped norms miss by 3.83
 %   against 1e-9 there), and TestB2's precision points cite its closed
 %   forms at one sigma.
-if isempty(offset)
-    offset = mean(g(:), 'omitnan');
-end
+% One authority for the defaults (R1): the same function GEO.PANEL uses
+% to pool every tile's derivative, so the two cannot drift apart.
+[o, s] = geo.internal.normalizeStatistics(g, kind);
+if isempty(offset), offset = o; end
+if isempty(sigma),  sigma = s;  end
 d = g - offset;
-switch kind
-    case "laplace"
-        if isempty(sigma)
-            sigma = mean(abs(d(:)), 'omitnan');
-        end
-        gn = amp * sign(d) .* (1 - exp(-sqrt(2) * abs(d) / sigma));
-    otherwise
-        if isempty(sigma)
-            sigma = sqrt(mean(d(:).^2, 'omitnan'));
-        end
-        gn = (2 * amp / pi) * atan(d / sigma);
+if kind == "laplace"
+    gn = amp * sign(d) .* (1 - exp(-sqrt(2) * abs(d) / sigma));
+else
+    gn = (2 * amp / pi) * atan(d / sigma);
 end
 end
 

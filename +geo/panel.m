@@ -63,6 +63,13 @@ function H = panel(spec, options)
 %     Padding      "compact"
 %     SharedCLim   []         Empty means true when more than one tile
 %                             is a map. A vector sets the limits.
+%     SharedShading []        Empty means true when more than one tile
+%                             is a map: the normalisation offset and
+%                             sigma are derived ONCE from every tile's
+%                             derivative and handed to each, so tiles
+%                             that normalise share one tone scale and
+%                             the seam carries no step (PV-190b).
+%                             Inert unless a tile sets Basemap.Normalize.
 %     Colorbar     "last"     "last" | "each" | "none". With a shared
 %                             scale one bar describes every map, and
 %                             "last" is that bar.
@@ -100,6 +107,10 @@ function H = panel(spec, options)
 %                              limits. One bar cannot honestly label two
 %                              scales: set SharedCLim, or use "each" so
 %                              every tile states its own.
+%     geo:panel:MixedNormalization - tiles ask for different
+%                              normalisations. A Laplace and a Cauchy
+%                              tile have no single sigma to share; make
+%                              them the same, or set SharedShading = false.
 %
 %   EXAMPLE
 %     spec = struct('Type', {"map","map","series"}, ...
@@ -133,6 +144,12 @@ arguments
     options.TileSpacing (1,1) string = "compact"
     options.Padding (1,1) string = "compact"
     options.SharedCLim double = []
+    % PV-190b. Same shape as SharedCLim, for the same reason: a reader
+    % assumes tiles are comparable. EMPTY means on when more than one
+    % tile is a map, and it does nothing at all unless a tile normalises
+    % its shading - the injected statistics are INERT under
+    % Normalize = "none", which TestB2 asserts to the bit.
+    options.SharedShading double = []
     % "shared" was added in PV-166. "last" does NOT mean "one bar for
     % the panel" - it means the last map TILE draws its own, which is
     % why it sits under that one tile and takes its space. "shared"
@@ -165,6 +182,7 @@ tl = tiledlayout(figH, rows, cols, ...
     'Padding', char(options.Padding));
 
 cLim = sharedLimits(spec, isMap, options);
+shading = sharedShading(spec, isMap, options);
 tiles = cell(1, n);
 axList = gobjects(1, n);
 % EVERY TILE EXISTS BEFORE ANY TILE IS FILLED, AND THE GRID IS SETTLED
@@ -185,7 +203,7 @@ shared = sharedAxes(spec, isMap);
 for k = 1:n
     r = ceil(k / cols);
     place = struct('Row', r, 'Col', k - (r - 1) * cols, 'Rows', rows, 'Cols', cols);
-    tiles{k} = fillTile(spec(k), axList(k), cLim, ...
+    tiles{k} = fillTile(spec(k), axList(k), cLim, shading, ...
         barFor(k, n, isMap, options), options, place, shared);
 end
 
@@ -223,7 +241,7 @@ end
 
 H = struct('Figure', figH, 'Layout', tl, 'Axes', axList, ...
     'Tiles', {tiles}, 'IsMap', isMap, 'CLim', cLim, ...
-    'Colorbar', sharedBar);
+    'Colorbar', sharedBar, 'SharedShading', shading);
 
 if strlength(options.Export) > 0
     nv = namedargs2cell(options.ExportOptions);
@@ -294,6 +312,78 @@ if cLim(1) == cLim(2)
 end
 end
 
+function shading = sharedShading(spec, isMap, options)
+%SHAREDSHADING  One normalisation scale across every map (PV-190b).
+%   The mirror measured what per-tile statistics do: two tiles of one
+%   field, the escarpment in the east one, sigmas differing 2.07x, and a
+%   0.102 tone step across the seam at amplitude 0.6 - the same gradient
+%   value at different tones either side of a line the data does not
+%   have. Pooling every tile's derivative and deriving ONE offset and
+%   sigma reproduces the whole-field normalisation exactly, which is what
+%   a reader assumes a panel is.
+%
+%   IT LOOKS BEFORE IT ACTS. Nothing is derived unless some tile asked
+%   for normalisation, so a panel of plain Lambertian tiles pays nothing
+%   and receives nothing. The kinds must agree: a Laplace tile beside a
+%   Cauchy tile has no single sigma to share, and that is refused rather
+%   than resolved by picking one.
+shading = [];
+if isequal(options.SharedShading, false) || nnz(isMap) < 2
+    return
+end
+kinds = strings(1, 0);
+pool = cell(1, numel(spec));
+for k = 1:numel(spec)
+    if ~isMap(k), continue, end
+    [nvB, base] = basemapOptionsOf(spec(k));
+    kind = "none";
+    if isfield(base, 'Normalize'), kind = string(base.Normalize); end
+    if kind == "none", continue, end
+    kinds(end + 1) = kind; %#ok<AGROW>
+    d = spec(k).Data;
+    src = [];
+    if isfield(d, 'Topo') && ~isempty(d.Topo), src = d.Topo;
+    elseif isfield(d, 'Z'), src = d.Z; end
+    if isempty(src), continue, end
+    % The SAME derivative the tile will compute, by asking the same
+    % function with the same options; ZFactor "auto" is resolved per
+    % tile exactly as it would be when drawing.
+    [~, aux] = geo.hillshade(d.Lon, d.Lat, src, nvB{:});
+    pool{k} = aux.Derivative(:);
+end
+kinds = unique(kinds);
+if isempty(kinds)
+    return
+end
+if numel(kinds) > 1
+    error('geo:panel:MixedNormalization', ...
+        ['Tiles ask for different normalisations (%s). A Laplace and a ' ...
+         'Cauchy tile have no single sigma to share; make them the ' ...
+         'same, or set SharedShading = false.'], strjoin(kinds, ', '));
+end
+[o, s] = geo.internal.normalizeStatistics(vertcat(pool{:}), kinds);
+shading = struct('Offset', o, 'Sigma', s, 'Kind', kinds);
+end
+
+function [nv, base] = basemapOptionsOf(s)
+%BASEMAPOPTIONSOF  A tile's Basemap struct, and its hillshade fields as
+%   name-values GEO.HILLSHADE accepts - Azimuth, ZFactor, Normalize -
+%   so the pooling pass computes the derivative the draw will.
+base = struct();
+opts = tileOptions(s);
+for i = 1:2:numel(opts) - 1
+    if string(opts{i}) == "Basemap" && isstruct(opts{i + 1})
+        base = opts{i + 1};
+    end
+end
+nv = {};
+for f = ["Azimuth" "ZFactor" "Normalize"]
+    if isfield(base, f)
+        nv = [nv, {char(f)}, {base.(f)}]; %#ok<AGROW>
+    end
+end
+end
+
 function v = valuesOf(s)
 %VALUESOF  The field a map tile will colour by, as a column.
 d = s.Data;
@@ -319,7 +409,7 @@ if ~isMap(k)
 end
 end
 
-function out = fillTile(s, axH, cLim, bar, options, place, shared)
+function out = fillTile(s, axH, cLim, shading, bar, options, place, shared)
 %FILLTILE  Hand the tile to the front that owns it, and nothing more.
 nv = tileOptions(s);
 if typeOf(s) ~= "series"
@@ -335,6 +425,13 @@ end
 nv = [nv, {'Colorbar'}, {bar}];
 if all(isfinite(cLim))
     nv = geo.internal.withData(nv, "Basemap", struct('CLim', cLim));
+end
+if ~isempty(shading)
+    % Merged, not set: a tile whose caller fixed its own offset or sigma
+    % keeps them (WITHDATA writes only absent fields), which is R5 -
+    % an explicit value is a choice and the panel does not overrule it.
+    nv = geo.internal.withData(nv, "Basemap", struct( ...
+        'NormalizeOffset', shading.Offset, 'NormalizeSigma', shading.Sigma));
 end
 crs = [];
 if isfield(s, 'CRS')

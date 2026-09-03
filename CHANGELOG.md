@@ -9,6 +9,31 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.663 — 2026-09-03
+
+**PV-190b: a panel's tiles share one normalisation scale.** `geo.panel`
+gains `SharedShading`, the same shape as `SharedCLim` and for the same
+reason: a reader assumes tiles are comparable. When any tile normalises,
+the panel pools every map tile's directional derivative, derives ONE
+offset and sigma through `geo.internal.normalizeStatistics`, and hands
+the pair to each tile — merged, not set, so a tile whose caller fixed its
+own keeps them (R5). Inert unless a tile sets `Basemap.Normalize`.
+
+**Why.** The mirror measured it first (#92): two tiles of one field with
+the escarpment in the east one, sigmas differing 2.07x, and a **0.102
+tone step across the seam** at amplitude 0.6 — the same gradient value at
+different tones either side of a line the data does not have. Shared
+statistics reproduce the whole-field normalisation exactly.
+
+**One authority, two callers.** `geo.internal.normalizeStatistics` is the
+single place the offset-and-norm rule lives; `geo.hillshade` uses it for
+its own defaults and exposes the derivative it computed as a second
+output, so the panel pools exactly what each tile will use. Tiles asking
+for different kinds are refused with `geo:panel:MixedNormalization`
+rather than resolved by picking one.
+
+Written in Tier B; the docs cycle ran on CI.
+
 ## 2.0.660 — 2026-09-03
 
 **PV-189: gradient normalisation, opt-in, GMT's pipeline.** `geo.hillshade`

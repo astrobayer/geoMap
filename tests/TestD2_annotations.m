@@ -46,6 +46,59 @@ classdef TestD2_annotations < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function eachCompassWordPutsTheBarInItsOwnCorner(tc)
+            % PV-168, second caller. The two duplicated placement switches
+            % are one rect through geo.internal.anchorRect, and this
+            % guards the eight-word sugar: swap BL for TL and a bar meant
+            % for the southwest lands in the northwest, which no scale
+            % test would notice. Asserted as the SIDE of the map centre
+            % the bar's centre lands on, in data units, so the margin's
+            % size does not enter.
+            want = struct('southwest', [-1 -1], 'south', [0 -1], ...
+                'southeast', [1 -1], 'west', [-1 0], 'east', [1 0], ...
+                'northwest', [-1 1], 'north', [0 1], 'northeast', [1 1]);
+            for loc = string(fieldnames(want)).'
+                ax = tc.mapAxes();
+                H = geo.scalebar(ax, Location = loc);
+                xl = xlim(ax); yl = ylim(ax);
+                xs = arrayfun(@(p) mean(get(p, 'XData')), H.Patches);
+                ys = arrayfun(@(p) mean(get(p, 'YData')), H.Patches);
+                d = [mean(xs) - mean(xl), mean(ys) - mean(yl)];
+                s = want.(loc);
+                if s(1) ~= 0
+                    tc.verifyEqual(sign(d(1)), s(1), loc + " horizontally");
+                end
+                if s(2) ~= 0
+                    tc.verifyEqual(sign(d(2)), s(2), loc + " vertically");
+                end
+            end
+        end
+
+        function theGrammarReachesTheBarAndAnOffsetIsATranslation(tc)
+            % Reference reaches what Location cannot - and an Offset in
+            % points is an exact translation of the same bar. Twelve
+            % points right and up, converted through the axes' own
+            % points per data unit, asserted to 1e-9 of a data unit.
+            ax = tc.mapAxes();
+            H0 = geo.scalebar(ax, Reference = "TR");
+            x0 = arrayfun(@(p) mean(get(p, 'XData')), H0.Patches);
+            y0 = arrayfun(@(p) mean(get(p, 'YData')), H0.Patches);
+            ax2 = tc.mapAxes();
+            H1 = geo.scalebar(ax2, Reference = "TR", Offset = [12 12]);
+            x1 = arrayfun(@(p) mean(get(p, 'XData')), H1.Patches);
+            y1 = arrayfun(@(p) mean(get(p, 'YData')), H1.Patches);
+            pos = geo.internal.axesRectPoints(ax2);
+            dpp = diff(xlim(ax2)) / pos(3);
+            tc.verifyEqual(x1 - x0, 12 * dpp * ones(size(x0)), 'AbsTol', 1e-9);
+            tc.verifyEqual(y1 - y0, 12 * dpp * ones(size(y0)), 'AbsTol', 1e-9);
+            % Two statements of one fact are refused, not resolved.
+            tc.verifyError(@() geo.scalebar(tc.mapAxes(), ...
+                Location = "southwest", Reference = "BL"), ...
+                'geo:scalebar:PlacementOverspecified');
+            tc.verifyError(@() geo.scalebar(tc.mapAxes(), Location = "middle"), ...
+                'geo:scalebar:BadLocation');
+        end
+
         function eachElementNeedsAProjectionFromSomewhere(tc)
             ax = tc.axesFor();
             tc.verifyError(@() geo.coastline(ax), 'geo:coastline:NoBasemap');

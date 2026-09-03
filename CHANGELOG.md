@@ -9,6 +9,27 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.676 — 2026-09-03
+
+**PV-168, second caller: `geo.scalebar` places through the grammar.** Its
+two duplicated placement switches are one rect through
+`geo.internal.anchorRect` — the map's data box as the container, the bar
+as the item; the authority is unit-agnostic, so the arithmetic that
+places a colorbar in points places this in data units. `barCentre` and
+`draw` read the same rect, so the calibration point and the drawn bar
+cannot drift. `Location` stays as the eight-word sugar; `Reference`,
+`Justify`, `Offset` and `Outside` reach every corner, in or out.
+
+**The resolver is one function now.** `geo.internal.placementOf` takes the
+caller's sugar list and the caller's identifiers as literals, so the
+audit still sees every identifier beside the help that documents it.
+`geo.colorbar` points at it bit-identically; the local copy is gone. The
+fifth copy is how the three vocabularies began, so the second was not
+written.
+
+Two callers remain (`northarrow`, `inset`) and `geo.title`, which has no
+placement at all.
+
 ## 2.0.674 — 2026-09-03
 
 **PV-168: the placement grammar reaches `geo.colorbar`'s surface.** One

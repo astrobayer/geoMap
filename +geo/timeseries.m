@@ -48,7 +48,7 @@ function H = timeseries(T, options)
 %     Offset        true    false draws every series on a common
 %                           baseline; true stacks them; a numeric vector
 %                           gives the offsets explicitly, one per series.
-%     OffsetSpacing []      The gap between stacked traces. Empty
+%     OffsetSpacing   []      The gap between stacked traces. Empty
 %                           computes it from the data, as above.
 %     Labels        []      One string per series. Empty uses each
 %                           track's Source, and then "1", "2", ...
@@ -56,9 +56,9 @@ function H = timeseries(T, options)
 %                           GEO.COLORMAPS' qualitative set.
 %     Uncertainty   {}      A cell array, one entry per series, each
 %                           passed to GEO.SERIES as its Uncertainty.
-%     ReferenceLines []     Y values at which to draw a horizontal line,
+%     ReferenceLines   []     Y values at which to draw a horizontal line,
 %                           in each series' own offset frame.
-%     ReferenceColor [0.6 0.6 0.6]
+%     ReferenceColor   [0.6 0.6 0.6]
 %     GapThreshold  "auto"  Passed through to GEO.SERIES, which passes
 %                           it to GEO.SPLITTRACKS.
 %     GapFactor     5
@@ -73,7 +73,7 @@ function H = timeseries(T, options)
 %     FontSize      9
 %     Parent        []      An axes to draw into.
 %     Export        ""      A path, handed to GEO.EXPORT.
-%     ExportOptions struct()
+%     ExportOptions   struct()
 %
 %   OUTPUTS
 %     H  (1,1) struct  Fields:

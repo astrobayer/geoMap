@@ -106,9 +106,9 @@ function H = colorbar(axH, options)
 %     Thickness  12        Bar thickness, in points.
 %     CLim       []        Defaults to the basemap's.
 %     Colormap   []        Defaults to the basemap's.
-%     DiscreteLevels NaN   Draw N blocks with separators.
+%     DiscreteLevels   NaN   Draw N blocks with separators.
 %     SecondCLim  []       "dual" only: the second field's limits.
-%     SecondLabel ""       "dual" only.
+%     SecondLabel   ""       "dual" only.
 %     FontName   "Helvetica"
 %     FontSize   9
 %

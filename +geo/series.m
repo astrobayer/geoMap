@@ -51,7 +51,7 @@ function H = series(axH, T, options)
 %                           sample or one for all. Empty draws no band.
 %     BandAlpha    0.25
 %     BandColor    []       Empty uses Color.
-%     GapThreshold "auto"   Passed to GEO.SPLITTRACKS as
+%     GapThreshold   "auto"   Passed to GEO.SPLITTRACKS as
 %                           TimeGapThreshold; "none" never breaks.
 %     GapFactor    5        Passed as TimeGapFactor.
 %     Label        ""       Drawn at the end of the trace, in the

@@ -56,7 +56,7 @@ function H = coastline(axH, crs, options)
 %     Color      []         Overrides the Kind default.
 %     LineWidth  NaN        Overrides the Kind default.
 %     LineStyle  "-"
-%     Resolution "c"        GSHHG resolution letter, when Source is a
+%     Resolution   "c"        GSHHG resolution letter, when Source is a
 %                           GSHHG directory rather than a file.
 %
 %   OUTPUTS

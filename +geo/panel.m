@@ -71,15 +71,21 @@ function H = panel(spec, options)
 %                             the seam carries no step (PV-190b).
 %                             Inert unless a tile sets Basemap.Normalize.
 %     Colorbar     "last"     "last" | "each" | "none". With a shared
+%     ColorbarLabel   ""         Label on the panel's bar.
+%     ColorbarArrows  "on"       "auto" | "on" | "off": the caps on a
+%                                shared bar. Both on by default, because
+%                                a bar under a panel stands alone with
+%                                no tile beside it to say where the
+%                                scale runs out.
 %                             scale one bar describes every map, and
 %                             "last" is that bar.
 %     LinkX        true       Link the x limits of the series tiles.
-%     EqualHeights true       The correction above.
+%     EqualHeights   true       The correction above.
 %     Title        ""         Written to the layout's own Title.
 %     FontName     "Helvetica"
 %     FontSize     9
 %     Export       ""
-%     ExportOptions struct()
+%     ExportOptions   struct()
 %
 %   OUTPUTS
 %     H  (1,1) struct  Fields:

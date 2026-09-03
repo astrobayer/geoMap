@@ -92,7 +92,7 @@ function H = export(figs, files, options)
 %     ContentType  "auto"      "auto" | "vector" | "image". "auto" is
 %                              vector for .pdf .eps .svg .emf and image
 %                              for everything else.
-%     BackgroundColor []       Empty keeps the figure's own Color.
+%     BackgroundColor   []       Empty keeps the figure's own Color.
 %     Crop         false       True content-crops via EXPORTGRAPHICS, in
 %                              which case Width and Height no longer
 %                              describe the file and H.Cropped says so.

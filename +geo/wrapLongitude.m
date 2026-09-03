@@ -26,6 +26,13 @@ function lonOut = wrapLongitude(lon, lon0, options)
 %     lon   (:,:) double  Degrees East. Any size. NaN and +/-Inf allowed.
 %     lon0  (1,1) double  [0]  Window centre, degrees East.
 %
+%   OPTIONS
+%     Window  (1,1) string  "halfopen"  "halfopen" keeps longitudes in
+%                                       [lon0-180, lon0+180); "closed"
+%                                       keeps +180 at the right edge
+%                                       rather than folding it to the
+%                                       left, for MAP EDGES, not data.
+%
 %   OUTPUTS
 %     lonOut  (:,:) double  Same size as LON, every finite element in
 %                           [lon0-180, lon0+180).

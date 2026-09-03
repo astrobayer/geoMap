@@ -82,9 +82,9 @@ function H = graticule(axH, crs, options)
 %     LineStyle   (1,1) string  "--"
 %     LineWidth   (1,1) double  0.5
 %     Labels      (1,1) logical true
-%     LonLabelEdge (1,1) string "bottom"  "bottom", "top", "both" or
+%     LonLabelEdge   (1,1) string "bottom"  "bottom", "top", "both" or
 %                                        "none" - PV-171.
-%     LatLabelEdge (1,1) string "left"    "left", "right", "both" or
+%     LatLabelEdge   (1,1) string "left"    "left", "right", "both" or
 %                                        "none" - PV-171.
 %     LabelGap    (1,1) double  0.034   Fraction of the map diagonal.
 %                                       Matches v1's default, which was

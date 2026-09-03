@@ -55,7 +55,7 @@ function H = frame(axH, crs, options)
 %     crs  (1,1) struct  A GEO.CRS or a name. Defaults to the basemap's.
 %
 %   OPTIONS
-%     Thickness (1,1) double  0.012   Fraction of the projected diagonal.
+%     Thickness   (1,1) double  0.012   Fraction of the projected diagonal.
 %     Colors    (2,3) double  [0 0 0; 1 1 1]  Alternated. Row 1 also
 %                                     fills the corners.
 %     Style     (1,1) string  "auto"  "auto" | "graticule" | "rectangle"

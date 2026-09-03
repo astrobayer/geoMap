@@ -46,7 +46,7 @@ function H = title(axH, str, options)
 %     Color       [0 0 0]
 %     Gap         0.03        Clearance above the map, as a fraction of
 %                             the plotted diagonal.
-%     Interpreter "none"      "none" | "tex" | "latex". "none" is the
+%     Interpreter   "none"      "none" | "tex" | "latex". "none" is the
 %                             default deliberately: a station name with
 %                             an underscore in it is a station name, not
 %                             a subscript, and v1's titles went through

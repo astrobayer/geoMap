@@ -42,7 +42,7 @@ function IG = imageGrid(lon, lat, RGB, options)
 %                               consumer has to ask which it holds.
 %
 %   OPTIONS
-%     Registration (1,1) string  ["cell"]  "cell" when LON and LAT give
+%     Registration   (1,1) string  ["cell"]  "cell" when LON and LAT give
 %                               cell centres, "posting" when they give
 %                               node positions. Not measurable from the
 %                               axes - a vector of centres and a vector

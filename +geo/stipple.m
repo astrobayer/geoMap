@@ -49,7 +49,7 @@ function H = stipple(axH, G, crs, options)
 %                         there are significant cells simply marks them
 %                         all.
 %     Color      [0 0 0]
-%     MarkerSize 2        Points, for "dots".
+%     MarkerSize   2        Points, for "dots".
 %     LineWidth  0.4      For "hatch".
 %     Angle      45       Hatch direction, degrees anticlockwise from
 %                         east, in PROJECTED space.

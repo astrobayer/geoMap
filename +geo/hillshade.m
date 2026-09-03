@@ -71,7 +71,7 @@ function shade = hillshade(lon, lat, topo, options)
 %                                         Off by default (D-063); a good
 %                                         first try, GMT's own advice, is
 %                                         "laplace" with amplitude 0.6.
-%     NormalizeAmplitude (1,1) double [1]  The bound the normalised
+%     NormalizeAmplitude  (1,1) double [1] The bound the normalised
 %                                         intensity saturates at.
 %     NormalizeOffset    []               EMPTY derives it: the mean of
 %                                         the directional derivative.

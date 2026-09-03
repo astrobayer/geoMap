@@ -57,6 +57,59 @@ classdef TestD1_elements < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function aFrameWidthCanBeAskedForInPoints(tc)
+            % PV-176 / D-051. The quantity the frame keeps invariant across
+            % resizes was never the quantity a caller could set: 0.012 is
+            % a fraction of the diagonal and the points were whatever the
+            % first draw produced. A journal says "0.8 pt neatline" and
+            % there was no way to say it. Now a string carries its unit,
+            % and the reported invariant is EXACTLY the value asked for -
+            % not a measurement that happens to be close.
+            ax = tc.mapAxes();
+            H = geo.frame(ax, Thickness = "0.8pt");
+            tc.verifyEqual(H.ThicknessPt, 0.8);
+            % And the fraction form is what it always was.
+            ax2 = tc.mapAxes();
+            H2 = geo.frame(ax2, Thickness = 0.012);
+            tc.verifyGreaterThan(H2.ThicknessPt, 0);
+            tc.verifyNotEqual(H2.ThicknessPt, 0.8);
+        end
+
+        function aLengthWithAnUnknownUnitIsRefused(tc)
+            % The unit grammar is one authority for the frame, the scale
+            % bar and the wiggle (D-051): its refusals belong to it, and
+            % each caller names which units it reads.
+            ax = tc.mapAxes();
+            tc.verifyError(@() geo.frame(ax, Thickness = "2cm"), ...
+                'geo:parseLength:UnknownUnit');
+            tc.verifyError(@() geo.frame(ax, Thickness = "wide"), ...
+                'geo:parseLength:Unreadable');
+            tc.verifyError(@() geo.frame(ax, Thickness = "-1pt"), ...
+                'geo:parseLength:Unreadable');
+            [v, u] = geo.internal.parseLength("5p", "fraction", ["fraction" "pt"]);
+            tc.verifyEqual([v, u == "pt"], [5, true], ...
+                "GMT's p and MATLAB's pt are one unit");
+        end
+
+        function theOutlinePenIsDerivedFromTheWidthUnlessGiven(tc)
+            % PV-177. A literal 0.5 pt edge was right at one width and
+            % wrong at both ends. GMT ties the two: the fancy frame's pen
+            % is 0.1 x its width. EMPTY derives; an explicit value is
+            % obeyed (R5) - and both are asserted on EVERY patch, since a
+            % pen set on all but one would read as a gap.
+            ax = tc.mapAxes();
+            H = geo.frame(ax, Thickness = "6pt");
+            pens = get(H.Patches, 'LineWidth');
+            if iscell(pens), pens = [pens{:}]; end
+            tc.verifyEqual(pens, 0.6 * ones(size(pens)), 'AbsTol', 1e-12);
+            tc.verifyEqual(H.EdgeWidth, 0.6, 'AbsTol', 1e-12);
+            ax2 = tc.mapAxes();
+            H2 = geo.frame(ax2, Thickness = "6pt", EdgeWidth = 1.5);
+            pens2 = get(H2.Patches, 'LineWidth');
+            if iscell(pens2), pens2 = [pens2{:}]; end
+            tc.verifyEqual(pens2, 1.5 * ones(size(pens2)));
+        end
+
         function theBasemapForwardsZFactorToTheShading(tc)
             % PV-190a. GEO.HILLSHADE's own LIMITATIONS prescribed a
             % remedy - *two grids shaded side by side will not share a

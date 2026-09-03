@@ -1,9 +1,9 @@
-function P = placementOf(options, sugar, sugarOutside, defaultCode, defaultOutside, ids)
+function P = placementOf(options, spec)
 %GEO.INTERNAL.PLACEMENTOF  Two spellings of a placement into one, or a refusal.
 %
 %   SYNTAX
-%     P = GEO.INTERNAL.PLACEMENTOF(options, sugar, sugarOutside, ...
-%             defaultCode, defaultOutside, ids)
+%     P = GEO.INTERNAL.PLACEMENTOF(options, Sugar = s, SugarOutside = tf, ...
+%             DefaultCode = "BL", DefaultOutside = false, Ids = ids)
 %
 %   DESCRIPTION
 %     Every embellishment reads its place two ways: LOCATION, a word from
@@ -23,15 +23,16 @@ function P = placementOf(options, sugar, sugarOutside, defaultCode, defaultOutsi
 %     identifier as a literal in the file whose help documents it.
 %
 %   INPUTS
-%     options         struct   The caller's options; read for Location,
-%                              Reference, Justify, Offset, Outside and,
-%                              if present, Orientation.
-%     sugar           struct   Location word -> GMT code, e.g.
+%     options  struct  The caller's options; read for Location, Reference,
+%                      Justify, Offset, Outside and, if present, Orientation.
+%
+%   OPTIONS
+%     Sugar           struct   Location word -> GMT code, e.g.
 %                              struct('southwest', "BL").
-%     sugarOutside    logical  Whether a Location word means outside.
-%     defaultCode     string   The code when nothing at all was said.
-%     defaultOutside  logical  Its side.
-%     ids             struct   Fields BadLocation and Overspecified: the
+%     SugarOutside    logical  Whether a Location word means outside.
+%     DefaultCode     string   The code when nothing at all was said.
+%     DefaultOutside  logical  Its side.
+%     Ids             struct   Fields BadLocation and Overspecified: the
 %                              caller's own identifiers, as literals.
 %
 %   OUTPUTS
@@ -48,10 +49,10 @@ function P = placementOf(options, sugar, sugarOutside, defaultCode, defaultOutsi
 %       or Orientation.
 %
 %   EXAMPLE
-%     P = geo.internal.placementOf(options, struct('southwest', "BL"), ...
-%         false, "BL", false, struct('BadLocation', ...
-%         'geo:scalebar:BadLocation', 'Overspecified', ...
-%         'geo:scalebar:PlacementOverspecified'));
+%     P = geo.internal.placementOf(options, Sugar = struct('southwest', "BL"), ...
+%         SugarOutside = false, DefaultCode = "BL", DefaultOutside = false, ...
+%         Ids = struct('BadLocation', 'geo:scalebar:BadLocation', ...
+%         'Overspecified', 'geo:scalebar:PlacementOverspecified'));
 %
 %   See also GEO.INTERNAL.ANCHORRECT, GEO.COLORBAR, GEO.SCALEBAR.
 %
@@ -60,12 +61,15 @@ function P = placementOf(options, sugar, sugarOutside, defaultCode, defaultOutsi
 
 arguments
     options (1,1) struct
-    sugar (1,1) struct
-    sugarOutside (1,1) logical
-    defaultCode (1,1) string
-    defaultOutside (1,1) logical
-    ids (1,1) struct
+    spec.Sugar (1,1) struct
+    spec.SugarOutside (1,1) logical
+    spec.DefaultCode (1,1) string
+    spec.DefaultOutside (1,1) logical
+    spec.Ids (1,1) struct
 end
+sugar = spec.Sugar;  sugarOutside = spec.SugarOutside;
+defaultCode = spec.DefaultCode;  defaultOutside = spec.DefaultOutside;
+ids = spec.Ids;
 
 known = string(fieldnames(sugar)).';
 hasOrientation = isfield(options, 'Orientation');

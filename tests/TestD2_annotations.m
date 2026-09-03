@@ -76,21 +76,26 @@ classdef TestD2_annotations < GeoMapTestCase
 
         function theGrammarReachesTheBarAndAnOffsetIsATranslation(tc)
             % Reference reaches what Location cannot - and an Offset in
-            % points is an exact translation of the same bar. Twelve
-            % points right and up, converted through the axes' own
-            % points per data unit, asserted to 1e-9 of a data unit.
+            % points translates the ANCHORED EDGE exactly. Not the whole
+            % bar: a scale bar's length is calibrated at its own centre,
+            % so moving it moves the calibration and the length changes
+            % a little, and the segment centres with it. The first
+            % version of this point asserted the centres and failed on
+            % CI for that reason. For Reference "TR" the right and top
+            % edges are what the anchor fixes, and they must move by
+            % twelve points, converted through the axes, to 1e-9.
             ax = tc.mapAxes();
             H0 = geo.scalebar(ax, Reference = "TR");
-            x0 = arrayfun(@(p) mean(get(p, 'XData')), H0.Patches);
-            y0 = arrayfun(@(p) mean(get(p, 'YData')), H0.Patches);
+            r0 = max(cellfun(@max, get(H0.Patches, 'XData')));
+            t0 = max(cellfun(@max, get(H0.Patches, 'YData')));
             ax2 = tc.mapAxes();
             H1 = geo.scalebar(ax2, Reference = "TR", Offset = [12 12]);
-            x1 = arrayfun(@(p) mean(get(p, 'XData')), H1.Patches);
-            y1 = arrayfun(@(p) mean(get(p, 'YData')), H1.Patches);
+            r1 = max(cellfun(@max, get(H1.Patches, 'XData')));
+            t1 = max(cellfun(@max, get(H1.Patches, 'YData')));
             pos = geo.internal.axesRectPoints(ax2);
             dpp = diff(xlim(ax2)) / pos(3);
-            tc.verifyEqual(x1 - x0, 12 * dpp * ones(size(x0)), 'AbsTol', 1e-9);
-            tc.verifyEqual(y1 - y0, 12 * dpp * ones(size(y0)), 'AbsTol', 1e-9);
+            tc.verifyEqual(r1 - r0, 12 * dpp, 'AbsTol', 1e-9, "right edge");
+            tc.verifyEqual(t1 - t0, 12 * dpp, 'AbsTol', 1e-9, "top edge");
             % Two statements of one fact are refused, not resolved.
             tc.verifyError(@() geo.scalebar(tc.mapAxes(), ...
                 Location = "southwest", Reference = "BL"), ...

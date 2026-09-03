@@ -73,9 +73,17 @@ function H = overlayTrack(axH, T, crs, options)
 %
 %   OPTIONS
 %     Style          "gradient"  "gradient" | "bicolor" | "line" | "markers".
-%     Scale          "auto"      Map units per observation unit, or
-%                                "auto" to make the largest |Obs| reach
-%                                ScaleFraction of the map diagonal.
+%     Scale          "auto"      Three spellings. A NUMBER is map units
+%                                per observation unit. "auto" makes the
+%                                largest |Obs| reach ScaleFraction of the
+%                                map diagonal. A STRING with a paper unit
+%                                - "500cm", "200in", "1000pt" - is
+%                                OBSERVATION UNITS PER PAPER UNIT, GMT's
+%                                -Z with c, i or p: 500 nT to the
+%                                centimetre gives the ribbon a height a
+%                                reader can measure with a ruler, the
+%                                same on figures of different size or
+%                                extent (PV-201, D-051).
 %     ScaleFraction  0.06
 %     Colormap       []          Defaults to the basemap's.
 %     CLim           []          Defaults to the basemap's.
@@ -120,8 +128,11 @@ function H = overlayTrack(axH, T, crs, options)
 %   ERRORS
 %     geo:overlayTrack:NoBasemap   - no crs and no basemap
 %     geo:overlayTrack:NoObs       - a wiggle style without Obs
-%     geo:overlayTrack:BadScale    - Scale is neither "auto" nor a
-%                                    positive finite number
+%     geo:overlayTrack:BadScale    - Scale is neither "auto", a positive
+%                                    finite number, nor a string carrying
+%                                    a paper unit. A unit this overlay
+%                                    does not read is refused by
+%                                    GEO.INTERNAL.PARSELENGTH.
 %
 %   EXAMPLE
 %     T = geo.track(lon, lat, Obs = residual, Units = "cm");
@@ -129,6 +140,12 @@ function H = overlayTrack(axH, T, crs, options)
 %     H.Scale
 %
 %   LIMITATIONS
+%     A paper-unit Scale is right on the figure AS DRAWN and is not yet
+%     held invariant under a later resize: this overlay registers no
+%     redraw with the layout manager, where GEO.FRAME does (PV-176).
+%     Resize after drawing and the ribbon's physical height changes
+%     with the axes. That is the remaining half of PV-201.
+%
 %     The wiggle is drawn in projected space, so on a strongly distorting
 %     projection a constant observation makes a ribbon of varying width
 %     on the ground. That is the honest behaviour for a display measured
@@ -190,7 +207,7 @@ end
 
 [cLim, cmap] = geo.internal.colourScale(base, obs, ...
     Colormap = options.Colormap, CLim = options.CLim);
-scale = resolveScale(options, obs, diag);
+scale = resolveScale(options, obs, diag, axH);
 
 prior = geo.internal.layout("data", axH, "track");
 if ~isempty(prior)
@@ -253,25 +270,51 @@ geo.internal.layout("setData", axH, "track", H);
 end
 
 % ======================================================================
-function scale = resolveScale(options, obs, diag)
+function scale = resolveScale(options, obs, diag, axH)
 %RESOLVESCALE  ONE number for the whole track. See DESCRIPTION.
+%   PV-201 / D-051. Three spellings and one grammar. "auto" is the map
+%   diagonal's fraction, as it always was. A NUMBER is map units per
+%   observation unit, as it always was. A STRING carrying a paper unit -
+%   "500cm", "200in", "1000pt" - is OBSERVATION UNITS PER PAPER UNIT,
+%   GMT's -Z with c, i or p appended: 500 nT to the centimetre gives the
+%   ribbon a height a reader can measure with a ruler, the same on two
+%   figures of different size or extent. Converted through the axes'
+%   own points-per-data-unit, so it is right on the figure as drawn;
+%   what it is NOT yet is invariant under a later resize, which the
+%   frame has (PV-176) and this overlay does not - recorded in
+%   LIMITATIONS rather than implied.
 if isstring(options.Scale) || ischar(options.Scale)
-    if string(options.Scale) ~= "auto"
+    s = string(options.Scale);
+    if s == "auto"
+        peak = max(abs(obs(:)), [], 'omitnan');
+        if ~isfinite(peak) || peak <= 0
+            scale = 0;                  % nothing to deviate by
+        else
+            scale = options.ScaleFraction * diag / peak;
+        end
+        return
+    end
+    % This function's own refusal for anything that is not one of its
+    % three spellings; only a genuine unit question reaches the parser.
+    if isempty(regexp(s, '^\s*[0-9]*\.?[0-9]+\s*[A-Za-z]+\s*$', 'once'))
         error('geo:overlayTrack:BadScale', ...
-            'Scale must be "auto" or a positive finite number; got "%s".', ...
-            string(options.Scale));
+            ['Scale = "%s" is none of the three spellings: "auto", a ' ...
+             'number (map units per observation unit), or a number ' ...
+             'with a paper unit as in "500cm".'], s);
     end
-    peak = max(abs(obs(:)), [], 'omitnan');
-    if ~isfinite(peak) || peak <= 0
-        scale = 0;                      % nothing to deviate by
-    else
-        scale = options.ScaleFraction * diag / peak;
-    end
+    [perUnit, unit] = geo.internal.parseLength(s, "cm", ["cm" "in" "pt"]);
+    ptPer = struct('cm', 72 / 2.54, 'in', 72, 'pt', 1);
+    pos = geo.internal.axesRectPoints(axH);
+    dataPerPoint = diff(xlim(axH)) / pos(3);
+    % obs/paper -> map/obs: one paper unit is ptPer points is
+    % ptPer*dataPerPoint map units, and it holds perUnit observations.
+    scale = ptPer.(unit) * dataPerPoint / perUnit;
     return
 end
 if ~isscalar(options.Scale) || ~isfinite(options.Scale) || options.Scale <= 0
     error('geo:overlayTrack:BadScale', ...
-        'Scale must be "auto" or a positive finite number.');
+        ['Scale must be "auto", a positive finite number, or a string ' ...
+         'carrying a paper unit such as "500cm".']);
 end
 scale = options.Scale;
 end

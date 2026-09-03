@@ -9,6 +9,27 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.670 — 2026-09-03
+
+**PV-201: the wiggle's amplitude can be asked for per paper unit.** `Scale`
+keeps its two spellings — a number is map units per observation unit,
+`"auto"` reaches a fraction of the diagonal — and gains a third: a string
+carrying a paper unit, `"500cm"`, is OBSERVATION UNITS PER PAPER UNIT,
+GMT's `-Z` with `c`, `i` or `p` appended. 500 nT to the centimetre gives
+the ribbon a height a reader can measure with a ruler, the same on two
+figures of different size or extent. Through `geo.internal.parseLength`,
+D-051's grammar, now in its second instance.
+
+**What it is not yet:** invariant under a later resize. The overlay
+registers no redraw with the layout manager where the frame does, so the
+physical height is right as drawn and changes if the axes does. Recorded
+in LIMITATIONS and on the row rather than implied.
+
+**PV-181 re-scoped.** It was listed here as trivial through `parseLength`;
+it is not. A map at a stated scale — 1:10 000 000 — is a SIZING problem
+through `geo.internal.figurePage` and the layout, not a unit-parsing one.
+The row now says so.
+
 ## 2.0.668 — 2026-09-03
 
 **PV-174: `Type` is orthogonal to `Style`.** `Style` is how the frame's

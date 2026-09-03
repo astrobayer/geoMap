@@ -38,6 +38,38 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function theAmplitudeCanBeAskedForPerPaperUnit(tc)
+            % PV-201 / D-051. "500cm" is 500 observation units to the
+            % centimetre, GMT's -Z500c: the ribbon's height is then a
+            % physical quantity a ruler can measure. Asserted through the
+            % returned Scale - map units per observation unit - against
+            % the same conversion done here from the axes: one paper unit
+            % is 72/2.54 points, which is that many times the axes' data
+            % per point in map units, and holds 500 observations.
+            ax = tc.mapAxes();
+            T = tc.demoTrack();
+            H = geo.overlayTrack(ax, T, Style = "bicolor", Scale = "500cm");
+            pos = geo.internal.axesRectPoints(ax);
+            dataPerPoint = diff(xlim(ax)) / pos(3);
+            want = (72 / 2.54) * dataPerPoint / 500;
+            tc.verifyEqual(H.Scale, want, 'RelTol', 1e-9);
+            % Twice the observations per centimetre is half the height.
+            H2 = geo.overlayTrack(ax, T, Style = "bicolor", Scale = "1000cm");
+            tc.verifyEqual(H2.Scale, want / 2, 'RelTol', 1e-9);
+        end
+
+        function aScaleStringWithoutAPaperUnitIsRefused(tc)
+            % A number in quotes is neither spelling: the refusal names
+            % both so the caller picks one, and a unit this overlay does
+            % not read is the parser's refusal, not a silent fallback.
+            ax = tc.mapAxes();
+            T = tc.demoTrack();
+            tc.verifyError(@() geo.overlayTrack(ax, T, Style = "bicolor", ...
+                Scale = "500"), 'geo:overlayTrack:BadScale');
+            tc.verifyError(@() geo.overlayTrack(ax, T, Style = "bicolor", ...
+                Scale = "500km"), 'geo:parseLength:UnknownUnit');
+        end
+
         function aTrackIsCutAtTheFrameAndItsValueInterpolatedThere(tc)
             % PV-144. PV-142 clipped four overlays and left this one,
             % because a track carries a value PER VERTEX and the clip

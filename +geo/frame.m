@@ -60,10 +60,26 @@ function H = frame(axH, crs, options)
 %                        unit: "0.8pt" is a width in POINTS - the quantity
 %                        the frame keeps invariant across resizes, and
 %                        the one a journal names. GMT: MAP_FRAME_WIDTH.
-%     EdgeWidth  []      The band's outline, points. EMPTY derives it as
-%                        0.1 x the width in points, GMT's own rule for a
-%                        fancy frame's pen, so a hairline band gets a
-%                        hairline edge and a heavy band a visible one.
+%     EdgeWidth  []      The outline pen, points. EMPTY derives it: on a
+%                        fancy frame 0.1 x the width in points, GMT's
+%                        rule for a fancy frame's pen, so a hairline band
+%                        gets a hairline edge; on a plain frame 1.5 pt,
+%                        GMT's MAP_FRAME_PEN. Ticks use the same pen.
+%     Type       "fancy"  "fancy" | "plain". Orthogonal to Style, which
+%                        is how the boundary is COMPUTED; this is what is
+%                        DRAWN on it (GMT's MAP_FRAME_TYPE). "plain" is
+%                        the same boundary as one neatline with no
+%                        checkerboard - what a twelve-tile panel needs,
+%                        where twelve scales are noise. The band's margin
+%                        is reserved either way, so switching Type does
+%                        not move the map.
+%     Ticks      "auto"   "auto" | "on" | "off". A tick at every
+%                        graticule break, along the outward normal.
+%                        "auto" is off on a fancy frame, whose alternation
+%                        IS the tick, and on for plain, which marks
+%                        nothing without them.
+%     TickLength  5      Points. GMT's sign convention: positive OUTSIDE
+%                        the map, negative inside.
 %     Colors    (2,3) double  [0 0 0; 1 1 1]  Alternated. Row 1 also
 %                                     fills the corners.
 %     Style     (1,1) string  "auto"  "auto" | "graticule" | "rectangle"
@@ -86,6 +102,8 @@ function H = frame(axH, crs, options)
 %                                    for when Thickness was given in
 %                                    points; measured otherwise.
 %          EdgeWidth    (1,1) double The outline pen applied, points.
+%          Ticks        (1,1) Line   One NaN-separated line, or empty.
+%          Type         (1,1) string "fancy" or "plain", as drawn.
 %          Style        (1,1) string Which variant ran.
 %          All          (1,:)        Everything, for deletion.
 %
@@ -151,6 +169,17 @@ arguments
     % derived - GMT's rule, MAP_FRAME_PEN = 0.1 x MAP_FRAME_WIDTH - and an
     % explicit one is obeyed.
     options.EdgeWidth {mustBeScalarOrEmpty, mustBeReal, mustBePositive} = []
+    % PV-174: TYPE is orthogonal to STYLE. Style is how the boundary is
+    % COMPUTED; Type is what is DRAWN on it - GMT's MAP_FRAME_TYPE.
+    options.Type (1,1) string {mustBeMember(options.Type, ...
+        ["fancy" "plain"])} = "fancy"
+    % PV-178: "auto" is off on a fancy frame, whose alternation IS the
+    % tick, and on for plain, which marks nothing without them.
+    options.Ticks (1,1) string {mustBeMember(options.Ticks, ...
+        ["auto" "on" "off"])} = "auto"
+    % Points; GMT's MAP_TICK_LENGTH sign convention - positive OUTSIDE
+    % the map, negative inside.
+    options.TickLength (1,1) double {mustBeReal, mustBeFinite} = 5
     options.Colors (2,3) double {mustBeInRange(options.Colors, 0, 1)} = [0 0 0; 1 1 1]
     options.Style (1,1) string {mustBeMember(options.Style, ["auto" "graticule" "rectangle" "fixed"])} = "auto"
     options.Segments (1,1) double {mustBeInteger, mustBePositive} = 16
@@ -266,13 +295,22 @@ else
     t = tv * diag;
 end
 
-switch style
-    case "rectangle"
-        patches = rectangleFrame(axH, crs, lonBreaks, latBreaks, t, options);
-    case "fixed"
-        patches = fixedFrame(axH, crs, lonLim, latLim, t, options);
-    otherwise
-        patches = ribbonFrame(axH, crs, lonBreaks, latBreaks, t, options);
+% PV-174. PLAIN IS A SUBTRACTION: the same boundary, the checkerboard
+% left out, one neatline in its place. A twelve-tile panel needs twelve
+% frames and not twelve scales; GMT's MAP_FRAME_TYPE plain is exactly
+% that. The band's margin is still reserved so the layout is the same
+% under either type - switching Type must not move the map.
+if options.Type == "plain"
+    patches = neatline(axH, crs, style, lonBreaks, latBreaks, lonLim, latLim);
+else
+    switch style
+        case "rectangle"
+            patches = rectangleFrame(axH, crs, lonBreaks, latBreaks, t, options);
+        case "fixed"
+            patches = fixedFrame(axH, crs, lonLim, latLim, t, options);
+        otherwise
+            patches = ribbonFrame(axH, crs, lonBreaks, latBreaks, t, options);
+    end
 end
 if isempty(patches)
     error('geo:frame:NothingToDraw', ...
@@ -289,11 +327,27 @@ if isfinite(targetPt), tPt = targetPt; end     % asked for: the invariant
 % at one width and wrong at both ends - as heavy as a hairline band, and
 % vanishing on a heavy one.
 pen = options.EdgeWidth;
-if isempty(pen), pen = 0.1 * tPt; end
+if isempty(pen)
+    if options.Type == "plain"
+        pen = 1.5;                      % GMT's MAP_FRAME_PEN, "thicker"
+    else
+        pen = 0.1 * tPt;
+    end
+end
 set(patches, 'LineWidth', pen);
-H = struct('Patches', patches, 'Thickness', t, ...
+% PV-178. TICKS, where the band is not the indicator. basemap's design
+% statement - a map has no tick marks - was right while the fancy band
+% marked the interval; plain has no band, so the interval needs marking.
+ticks = gobjects(1, 0);
+wantTicks = options.Ticks == "on" || ...
+    (options.Ticks == "auto" && options.Type == "plain");
+if wantTicks
+    L = options.TickLength / pointsPerDataUnit(axH);
+    ticks = tickMarks(axH, crs, style, lonBreaks, latBreaks, L, pen);
+end
+H = struct('Patches', patches, 'Ticks', ticks, 'Thickness', t, ...
     'ThicknessPt', tPt, 'EdgeWidth', pen, 'Style', style, ...
-    'All', patches);
+    'Type', options.Type, 'All', [patches, ticks]);
 end
 
 function setLimits(axH, base, t)
@@ -530,6 +584,95 @@ for k = 1:nSeg
         [yb(idx), fliplr(yo(idx))], bandColour(k, options.Colors));
 end
 patches = patches(1:m);
+end
+
+function [x, y, nx, ny] = boundaryAnchors(crs, style, lonBreaks, latBreaks)
+%BOUNDARYANCHORS  The boundary's vertices at the breaks, with UNIT
+%   outward normals - one source for the neatline and the ticks, and the
+%   same vertices the fancy band is built on, so all three agree.
+if style == "rectangle"
+    [xc, yc] = geo.project( ...
+        [lonBreaks(1) lonBreaks(end) lonBreaks(end) lonBreaks(1)], ...
+        [latBreaks(1) latBreaks(1) latBreaks(end) latBreaks(end)], crs, ...
+        Window = "closed");
+    xMin = min(xc);  xMax = max(xc);  yMin = min(yc);  yMax = max(yc);
+    [xb, ~] = geo.project(lonBreaks, latBreaks(1) * ones(size(lonBreaks)), ...
+        crs, Window = "closed");
+    [~, yb] = geo.project(lonBreaks(1) * ones(size(latBreaks)), latBreaks, ...
+        crs, Window = "closed");
+    x  = [xb, xb, xMin * ones(size(yb)), xMax * ones(size(yb))];
+    y  = [yMin * ones(size(xb)), yMax * ones(size(xb)), yb, yb];
+    nx = [zeros(size(xb)), zeros(size(xb)), -ones(size(yb)), ones(size(yb))];
+    ny = [-ones(size(xb)), ones(size(xb)), zeros(size(yb)), zeros(size(yb))];
+    return
+end
+B = geo.internal.mapBoundary(crs, lonBreaks, latBreaks, Densify = 12);
+if ~B.Complete
+    x = []; y = []; nx = []; ny = [];
+    return
+end
+x = B.X;  y = B.Y;
+ok = isfinite(x) & isfinite(y);
+[nx, ny] = outwardNormals(x, y, mean(x(ok)), mean(y(ok)), B.Tolerance);
+len = hypot(nx, ny);
+len(len == 0) = 1;
+nx = nx ./ len;  ny = ny ./ len;          % mitre scale removed: ticks are lengths
+end
+
+function h = neatline(axH, crs, style, lonBreaks, latBreaks, lonLim, latLim)
+%NEATLINE  One closed line along the map boundary (PV-174, Type plain).
+if style == "rectangle"
+    [xc, yc] = geo.project( ...
+        [lonLim(1) lonLim(2) lonLim(2) lonLim(1)], ...
+        [latLim(1) latLim(1) latLim(2) latLim(2)], crs, Window = "closed");
+    xs = [min(xc) max(xc) max(xc) min(xc) min(xc)];
+    ys = [min(yc) min(yc) max(yc) max(yc) min(yc)];
+else
+    % Densified between the breaks as RIBBONFRAME does, so a curved
+    % boundary draws as a curve and not as a chord between graticules.
+    B = geo.internal.mapBoundary(crs, lonBreaks, latBreaks, Densify = 12);
+    if ~B.Complete
+        h = gobjects(1, 0);
+        return
+    end
+    V = [B.Lon, B.Lat];
+    nV = size(V, 1);
+    nSub = 12;
+    xs = nan(1, nV * nSub);
+    ys = nan(1, nV * nSub);
+    for k = 1:nV
+        kNext = mod(k, nV) + 1;
+        lonB = V(kNext, 1);
+        if abs(V(k, 1) - lonB) > 180
+            lonB = lonB - 360 * sign(lonB - V(k, 1));
+        end
+        [px, py] = geo.project(linspace(V(k, 1), lonB, nSub), ...
+            linspace(V(k, 2), V(kNext, 2), nSub), crs, Window = "closed");
+        if any(~isfinite(px)) || any(~isfinite(py))
+            continue                     % a gap beats a wrong half
+        end
+        at = (k - 1) * nSub + (1:nSub);
+        xs(at) = px;  ys(at) = py;
+    end
+end
+h = line('Parent', axH, 'XData', xs, 'YData', ys, ...
+    'ZData', 6 * ones(size(xs)), 'Color', [0 0 0], 'LineStyle', '-');
+end
+
+function h = tickMarks(axH, crs, style, lonBreaks, latBreaks, L, pen)
+%TICKMARKS  One NaN-separated line: a tick of length L along the outward
+%   normal at every break, outward for L > 0 and inward for L < 0.
+[x, y, nx, ny] = boundaryAnchors(crs, style, lonBreaks, latBreaks);
+if isempty(x)
+    h = gobjects(1, 0);
+    return
+end
+ok = isfinite(x) & isfinite(y);
+x = x(ok);  y = y(ok);  nx = nx(ok);  ny = ny(ok);
+X = [x; x + L * nx; nan(size(x))];
+Y = [y; y + L * ny; nan(size(y))];
+h = line('Parent', axH, 'XData', X(:).', 'YData', Y(:).', ...
+    'ZData', 6 * ones(1, numel(X)), 'Color', [0 0 0], 'LineWidth', pen);
 end
 
 function c = bandColour(i, colors)

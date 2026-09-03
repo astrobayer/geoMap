@@ -9,6 +9,28 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.668 — 2026-09-03
+
+**PV-174: `Type` is orthogonal to `Style`.** `Style` is how the frame's
+boundary is COMPUTED; `Type` is what is DRAWN on it — GMT's
+`MAP_FRAME_TYPE`. `"plain"` is a subtraction: the same boundary as one
+neatline with no checkerboard, which is what a twelve-tile panel needs,
+where twelve scales are noise. The band's margin is reserved under either
+type, so switching does not move the map — asserted. `"inside"` is a
+later step, since it moves the graticule's annotations too.
+
+**PV-178: ticks, where the band is not the indicator.** `basemap`'s design
+statement — a map has no tick marks — was right while the fancy band
+marked the interval; a plain frame has no band. `Ticks` is `"auto"`: off
+on a fancy frame, on for plain. A tick at every graticule break along the
+boundary's outward normal — the same vertices and normals the band is
+built from, so all three agree — with GMT's `MAP_TICK_LENGTH` sign: positive
+outside, negative inside. The design statement is amended, not
+contradicted.
+
+Sequential in one PR, as the rows prescribed: ticks built before a plain
+frame existed would have been a redundant element inviting deletion.
+
 ## 2.0.666 — 2026-09-03
 
 **PV-176: the frame's width can be asked for in points.** `Thickness`

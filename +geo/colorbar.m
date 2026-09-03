@@ -638,7 +638,7 @@ end
 % measured on all four locations before and after, to the digit, clamp
 % included.
 P = options.Place;
-if isHoriz
+if P.Horizontal
     along = [geom.Width / 2 - alongMid, 0];
 else
     along = [0, geom.Height / 2 - alongMid];

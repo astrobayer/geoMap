@@ -294,11 +294,13 @@ if isstring(options.Scale) || ischar(options.Scale)
         end
         return
     end
-    if ~isempty(regexp(s, '^[0-9.eE+-]+$', 'once'))
+    % This function's own refusal for anything that is not one of its
+    % three spellings; only a genuine unit question reaches the parser.
+    if isempty(regexp(s, '^\s*[0-9]*\.?[0-9]+\s*[A-Za-z]+\s*$', 'once'))
         error('geo:overlayTrack:BadScale', ...
-            ['Scale = "%s" is a number in quotes. A number is map units ' ...
-             'per observation unit; a string must carry a paper unit, ' ...
-             'as in "500cm".'], s);
+            ['Scale = "%s" is none of the three spellings: "auto", a ' ...
+             'number (map units per observation unit), or a number ' ...
+             'with a paper unit as in "500cm".'], s);
     end
     [perUnit, unit] = geo.internal.parseLength(s, "cm", ["cm" "in" "pt"]);
     ptPer = struct('cm', 72 / 2.54, 'in', 72, 'pt', 1);

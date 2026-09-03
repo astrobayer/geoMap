@@ -9,6 +9,28 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.674 — 2026-09-03
+
+**PV-168: the placement grammar reaches `geo.colorbar`'s surface.** One
+placement, spelled two ways. `Location` stays as the four-word sugar and
+fixes `Reference`, `Outside` and `Orientation` at once; `Reference` is
+GMT's justification code, and with it a bar can sit INSIDE the map — where
+a polar or azimuthal frame leaves the corners empty and where GMT
+routinely puts it — and be nudged by `Offset`, the remedy a clash used to
+have no answer to but a different edge. Every default is EMPTY (R5), so
+saying nothing is distinguishable from saying one thing twice, and saying
+two things is refused: `geo:colorbar:PlacementOverspecified`.
+
+**The corner-orientation rule is a stated choice.** A corner code implies
+no orientation; `Orientation` is explicit, and EMPTY derives it — T*, B*
+and MC horizontal, ML and MR vertical, and a corner HORIZONTAL. The last
+is Claude's call, made so the surface could ship, and reversible on the
+row.
+
+The six sites that keyed off `Location` now read one resolved placement;
+the four outside locations produce the rectangles they did before, and
+the make-room path still fires only for an outside south bar.
+
 ## 2.0.671 — 2026-09-03
 
 **PV-201, the other half: a paper-unit amplitude survives a resize.** The

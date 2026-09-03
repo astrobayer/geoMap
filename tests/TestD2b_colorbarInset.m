@@ -39,6 +39,65 @@ classdef TestD2b_colorbarInset < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function aBarCanBePlacedInsideTheMapByReference(tc)
+            % PV-168, the surface. The grammar the authority gives every
+            % embellishment reaches the first caller: a bar at Reference
+            % "TR" with no Location sits INSIDE the map's top-right
+            % corner - the thing that could not be asked for, and where
+            % a polar frame leaves the corner empty. Asserted against the
+            % plotted box in points: the bar's rectangle lies within it.
+            ax = tc.mapAxes();
+            H = geo.colorbar(ax, Reference = "TR", Label = "t", ...
+                Style = "gmt");
+            box = geo.internal.plottedBox(ax);
+            u = get(H.Axes, 'Units'); set(H.Axes, 'Units', 'points');
+            bar = get(H.Axes, 'Position'); set(H.Axes, 'Units', u);
+            tc.verifyGreaterThanOrEqual(bar(1) + 1e-6, box(1));
+            tc.verifyLessThanOrEqual(bar(1) + bar(3) - 1e-6, box(1) + box(3));
+            tc.verifyGreaterThanOrEqual(bar(2) + 1e-6, box(2));
+            tc.verifyLessThanOrEqual(bar(2) + bar(4) - 1e-6, box(2) + box(4));
+            % A corner is horizontal by the stated rule; ML is vertical.
+            tc.verifyGreaterThan(bar(3), bar(4), "a corner bar was not horizontal");
+            H2 = geo.colorbar(ax, Reference = "ML", Label = "t", Style = "gmt");
+            u = get(H2.Axes, 'Units'); set(H2.Axes, 'Units', 'points');
+            bar2 = get(H2.Axes, 'Position'); set(H2.Axes, 'Units', u);
+            tc.verifyGreaterThan(bar2(4), bar2(3), "an ML bar was not vertical");
+        end
+
+        function anOffsetMovesTheBarByExactlyThatMuch(tc)
+            % The nudge a clash had no answer to. [dx dy] in points,
+            % positive right and up, and the bar's rectangle moves by
+            % exactly that and nothing else - a translation, asserted as
+            % one, on an OUTSIDE placement where the clamp is not in play.
+            ax = tc.mapAxes();
+            H1 = geo.colorbar(ax, Location = "northoutside", Label = "t", ...
+                Style = "gmt");
+            u = get(H1.Axes, 'Units'); set(H1.Axes, 'Units', 'points');
+            a = get(H1.Axes, 'Position'); set(H1.Axes, 'Units', u);
+            H2 = geo.colorbar(ax, Location = "northoutside", Label = "t", ...
+                Style = "gmt", Offset = [7 3]);
+            u = get(H2.Axes, 'Units'); set(H2.Axes, 'Units', 'points');
+            b = get(H2.Axes, 'Position'); set(H2.Axes, 'Units', u);
+            tc.verifyEqual(b - a, [7 3 0 0], 'AbsTol', 1e-6);
+        end
+
+        function twoSpellingsOfOnePlacementAreRefused(tc)
+            % Location fixes Reference, Outside and Orientation at once;
+            % naming any of them beside it is two statements of one fact,
+            % and the function refuses rather than picks (PV-185b's
+            % rule). Justify and Offset ride with either and are fine.
+            ax = tc.mapAxes();
+            tc.verifyError(@() geo.colorbar(ax, Location = "southoutside", ...
+                Reference = "BC"), 'geo:colorbar:PlacementOverspecified');
+            tc.verifyError(@() geo.colorbar(ax, Location = "southoutside", ...
+                Outside = true), 'geo:colorbar:PlacementOverspecified');
+            tc.verifyError(@() geo.colorbar(ax, Location = "top"), ...
+                'geo:colorbar:BadLocation');
+            H = geo.colorbar(ax, Location = "southoutside", Offset = [0 -2], ...
+                Style = "gmt");
+            tc.verifyClass(H, 'struct');
+        end
+
         function bothNeedSomethingToDescribe(tc)
             ax = axes('Parent', tc.figureFor());
             tc.verifyError(@() geo.colorbar(ax), 'geo:colorbar:NoBasemap');

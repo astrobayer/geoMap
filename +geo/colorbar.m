@@ -85,7 +85,32 @@ function H = colorbar(axH, options)
 %   OPTIONS
 %     Style      "gmt"     "gmt" | "half" | "dual". For MATLAB's own
 %                          bar see GEO.NATIVECOLORBAR (D-061).
-%     Location   "southoutside"  Also north/east/westoutside.
+%     Location   ""       "southoutside" | "northoutside" | "eastoutside"
+%                         | "westoutside": one spelling of the placement,
+%                         fixing Reference, Outside and Orientation at
+%                         once. EMPTY with no Reference means
+%                         "southoutside". Naming it beside any of the
+%                         three it fixes is refused.
+%     Reference  ""       GMT's justification code - TL, TC, TR, ML, MC,
+%                         MR, BL, BC, BR - naming a point on the map. The
+%                         grammar GEO.INTERNAL.ANCHORRECT gives every
+%                         embellishment (PV-168, D-050). With it a bar
+%                         can sit INSIDE the map, where a polar or
+%                         azimuthal frame leaves the corners empty.
+%     Justify    ""       Which point of the BAR lands on the reference.
+%                         EMPTY derives it: the same code inside, the
+%                         opposite outside.
+%     Offset     [0 0]    Points, positive right and up, after
+%                         justification. A nudge off the anchor - the
+%                         remedy a clash used to have no answer to but
+%                         a different edge.
+%     Outside    []       Beyond the named edge rather than within it.
+%                         EMPTY means inside when Reference is given -
+%                         GMT's -Dj - and outside under Location.
+%     Orientation  ""     "horizontal" | "vertical". EMPTY derives it
+%                         from the code: T*, B* and MC horizontal, ML
+%                         and MR vertical, and a CORNER horizontal - the
+%                         last a stated choice, reversible on PV-168.
 %     Anchor     []        Axes the bar is placed against, and whose
 %                          union it spans. Empty means AXH itself, which
 %                          is the ordinary single-map case. A caller with
@@ -146,6 +171,9 @@ function H = colorbar(axH, options)
 %                                 CLim and Colormap were given either
 %     geo:colorbar:NoSecondCLim - Style = "dual" without SecondCLim
 %     geo:colorbar:BadLocation  - a location that is not one of the four
+%     geo:colorbar:PlacementOverspecified - Location given beside a
+%                                 Reference, Outside or Orientation it
+%                                 already fixes
 %
 %   EXAMPLE
 %     G = geo.readGrid("data/etopo_10min_surface.mat", Units = "m");
@@ -168,7 +196,26 @@ function H = colorbar(axH, options)
 arguments
     axH (1,1) matlab.graphics.axis.Axes
     options.Style (1,1) string {mustBeMember(options.Style, ["gmt" "half" "dual"])} = "gmt"
-    options.Location (1,1) string = "southoutside"
+    % PV-168 / D-050. ONE PLACEMENT GRAMMAR, spelled two ways. Location is
+    % the four-word sugar - "southoutside" - and it means Reference "BC",
+    % Outside, horizontal. Reference is GMT's own justification code; with
+    % it a bar can sit INSIDE the map, where a polar or azimuthal frame
+    % leaves the corners empty, and can be nudged by Offset. EMPTY
+    % defaults throughout (R5), so saying nothing is distinguishable from
+    % saying the same thing twice - and saying two things is refused.
+    options.Location (1,1) string = ""
+    options.Reference (1,1) string {mustBeMember(options.Reference, ...
+        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
+    options.Justify (1,1) string {mustBeMember(options.Justify, ...
+        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
+    options.Offset (1,2) double {mustBeFinite} = [0 0]
+    options.Outside {mustBeScalarOrEmpty} = []
+    % A corner code implies no orientation. The rule here: EMPTY derives
+    % it - T*/B* and MC horizontal, ML/MR vertical, and a CORNER
+    % HORIZONTAL - the last being a choice (Claude's, 03-Sep-2026, made
+    % so the surface could ship; reversible on PV-168's row).
+    options.Orientation (1,1) string {mustBeMember(options.Orientation, ...
+        ["" "horizontal" "vertical"])} = ""
     options.Anchor (1,:) matlab.graphics.axis.Axes = ...
         matlab.graphics.axis.Axes.empty(1, 0)
     options.Label (1,1) string = ""
@@ -186,13 +233,7 @@ arguments
     options.FontSize (1,1) double {mustBePositive} = 9
 end
 
-known = ["southoutside" "northoutside" "eastoutside" "westoutside"];
-if ~any(options.Location == known)
-    error('geo:colorbar:BadLocation', ...
-        ['"%s" is not a colorbar location. Known: %s. v1 also accepted ' ...
-         'four "inside" names and then ignored them, which is why they ' ...
-         'are not accepted here.'], options.Location, strjoin(known, ", "));
-end
+options.Place = resolvePlacement(options);
 if options.Style == "dual" && isempty(options.SecondCLim)
     error('geo:colorbar:NoSecondCLim', ...
         ['Style = "dual" draws two scales on one bar and needs ' ...
@@ -272,13 +313,58 @@ H = struct('Axes', cbAx, 'Strip', strip, 'Ticks', ticks, ...
     'All', [cbAx, strip, box, ticks, labels, caps, extra]);
 end
 
+function P = resolvePlacement(options)
+%RESOLVEPLACEMENT  Two spellings into one placement, or a refusal.
+%   Location is sugar: it fixes Reference, Outside and Orientation at
+%   once. Naming any of those beside it is two statements of one fact,
+%   and the function cannot honour both, so it refuses rather than
+%   picking (the PV-185b rule). Justify and Offset ride with either.
+known = ["southoutside" "northoutside" "eastoutside" "westoutside"];
+codeOf = struct('southoutside', "BC", 'northoutside', "TC", ...
+    'eastoutside', "MR", 'westoutside', "ML");
+loc = options.Location;
+if strlength(loc) > 0
+    if ~any(loc == known)
+        error('geo:colorbar:BadLocation', ...
+            ['"%s" is not a colorbar location. Known: %s. For anything ' ...
+             'else use Reference - GMT''s justification code - with ' ...
+             'Outside and Orientation.'], loc, strjoin(known, ", "));
+    end
+    if strlength(options.Reference) > 0 || ~isempty(options.Outside) || ...
+            strlength(options.Orientation) > 0
+        error('geo:colorbar:PlacementOverspecified', ...
+            ['Location = "%s" already fixes Reference, Outside and ' ...
+             'Orientation. Give Location alone, or Reference with ' ...
+             'Outside and Orientation, not both.'], loc);
+    end
+    code = codeOf.(loc);
+    outside = true;
+elseif strlength(options.Reference) > 0
+    code = options.Reference;
+    outside = ~isempty(options.Outside) && logical(options.Outside);
+else
+    code = "BC";                        % the default of every year
+    outside = true;
+end
+switch options.Orientation
+    case "horizontal", horizontal = true;
+    case "vertical",   horizontal = false;
+    otherwise
+        % ML and MR are the only codes that read vertical; a corner is
+        % horizontal by the rule stated in the arguments block.
+        horizontal = ~any(code == ["ML" "MR"]);
+end
+P = struct('Code', code, 'Justify', options.Justify, 'Outside', outside, ...
+    'Offset', options.Offset, 'Horizontal', horizontal);
+end
+
 function geom = layoutOf(axH, options, allowGrow)
 %LAYOUTOF  Every position this bar needs, in points, derived from content.
 %   v1 reserved a flat 34 points below the bar and then drew tick numbers
 %   and the axis label into overlapping bands. Here each row of content
 %   contributes its own height and they are stacked.
 [box, over] = targetBox(axH, options);
-isHoriz = any(options.Location == ["southoutside" "northoutside"]);
+isHoriz = options.Place.Horizontal;
 % MEASURED, NOT DERIVED (R3, and the third time this rule has been
 % paid for in one round). FontSize * 1.4 is an ESTIMATE of a line's
 % height, and it is font-dependent: it was adequate for Helvetica on
@@ -456,7 +542,7 @@ function geom = makeRoom(axH, geom, wantedY, options)
 %   evidence this function needs, so the unclamped value travels
 %   separately.
 margin = 2;
-if wantedY >= margin || options.Location ~= "southoutside"
+if wantedY >= margin || ~options.Place.Outside || options.Place.Code ~= "BC"
     return
 end
 %   THE GUARD IS THE PARENT'S TYPE, NOT THE FIGURE'S TAG. The first
@@ -551,22 +637,25 @@ end
 % The result is arithmetically identical to the four cases it replaces -
 % measured on all four locations before and after, to the digit, clamp
 % included.
-switch options.Location
-    case "southoutside"
-        code = "BC";
-        off = [geom.Width / 2 - alongMid, -(gap + over(3))];
-    case "northoutside"
-        code = "TC";
-        off = [geom.Width / 2 - alongMid, gap + over(4)];
-    case "westoutside"
-        code = "ML";
-        off = [-(gap + over(1)), geom.Height / 2 - alongMid];
-    otherwise
-        code = "MR";
-        off = [gap + over(2), geom.Height / 2 - alongMid];
+P = options.Place;
+if isHoriz
+    along = [geom.Width / 2 - alongMid, 0];
+else
+    along = [0, geom.Height / 2 - alongMid];
+end
+% The clearance terms belong to OUTSIDE placements only - a bar inside
+% the map has no label row to clear - and to the edge(s) the code names,
+% so a corner clears both.
+edgeGap = [0 0];
+if P.Outside
+    if startsWith(P.Code, "B"), edgeGap(2) = -(gap + over(3)); end
+    if startsWith(P.Code, "T"), edgeGap(2) =   gap + over(4);  end
+    if endsWith(P.Code, "L"),   edgeGap(1) = -(gap + over(1)); end
+    if endsWith(P.Code, "R"),   edgeGap(1) =   gap + over(2);  end
 end
 pos = geo.internal.anchorRect(box, [geom.Width, geom.Height], ...
-    Reference = code, Outside = true, Offset = off);
+    Reference = P.Code, Justify = P.Justify, Outside = P.Outside, ...
+    Offset = along + edgeGap + P.Offset);
 % KEEP IT ON THE FIGURE - AND THIS CLAMP IS A KNOWN DEFECT, PV-153.
 % When the bar does not fit below the map, this silently overrides the
 % clearance computed above and pushes the bar back INTO the graticule's
@@ -584,15 +673,16 @@ pos = geo.internal.anchorRect(box, [geom.Width, geom.Height], ...
 % time pressure. Until then the clamp stays, named, with its measurement,
 % instead of looking like ordinary defensive code.
 posRaw = pos;                           % BEFORE the clamp, for MAKEROOM
-switch options.Location
-    case "southoutside"
-        clearance = box(2) - posRaw(2) + margin;
-    case "northoutside"
-        clearance = posRaw(2) + geom.Height - (box(2) + box(4)) + margin;
-    case "westoutside"
-        clearance = box(1) - posRaw(1) + margin;
-    otherwise
-        clearance = posRaw(1) + geom.Width - (box(1) + box(3)) + margin;
+if ~P.Outside
+    clearance = 0;                      % inside: nothing beyond the map
+elseif startsWith(P.Code, "B")
+    clearance = box(2) - posRaw(2) + margin;
+elseif startsWith(P.Code, "T")
+    clearance = posRaw(2) + geom.Height - (box(2) + box(4)) + margin;
+elseif endsWith(P.Code, "L")
+    clearance = box(1) - posRaw(1) + margin;
+else
+    clearance = posRaw(1) + geom.Width - (box(1) + box(3)) + margin;
 end
 % DEFICIT IS HOW FAR THE CLAMP HAD TO MOVE THE BAR, and it is reported
 % rather than swallowed. A caller making room for the bar cannot get the

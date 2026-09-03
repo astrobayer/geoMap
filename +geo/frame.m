@@ -55,7 +55,15 @@ function H = frame(axH, crs, options)
 %     crs  (1,1) struct  A GEO.CRS or a name. Defaults to the basemap's.
 %
 %   OPTIONS
-%     Thickness   (1,1) double  0.012   Fraction of the projected diagonal.
+%     Thickness  0.012   A NUMBER is a fraction of the projected
+%                        diagonal, as it always was. A STRING carries its
+%                        unit: "0.8pt" is a width in POINTS - the quantity
+%                        the frame keeps invariant across resizes, and
+%                        the one a journal names. GMT: MAP_FRAME_WIDTH.
+%     EdgeWidth  []      The band's outline, points. EMPTY derives it as
+%                        0.1 x the width in points, GMT's own rule for a
+%                        fancy frame's pen, so a hairline band gets a
+%                        hairline edge and a heavy band a visible one.
 %     Colors    (2,3) double  [0 0 0; 1 1 1]  Alternated. Row 1 also
 %                                     fills the corners.
 %     Style     (1,1) string  "auto"  "auto" | "graticule" | "rectangle"
@@ -73,8 +81,11 @@ function H = frame(axH, crs, options)
 %     H  (1,1) struct  Fields:
 %          Patches      (1,:) Patch  Every band and corner.
 %          Thickness    (1,1) double As drawn, in projected units.
-%          ThicknessPt  (1,1) double As drawn, in points - the quantity
-%                                    the resize preserves.
+%          ThicknessPt  (1,1) double In points - the quantity the resize
+%                                    preserves. EXACTLY the value asked
+%                                    for when Thickness was given in
+%                                    points; measured otherwise.
+%          EdgeWidth    (1,1) double The outline pen applied, points.
 %          Style        (1,1) string Which variant ran.
 %          All          (1,:)        Everything, for deletion.
 %
@@ -91,6 +102,9 @@ function H = frame(axH, crs, options)
 %                               from
 %     geo:frame:NothingToDraw - fewer than three boundary vertices
 %                               project, so there is no outline
+%     geo:frame:ThicknessTooWide - a width in points that the axes
+%                               cannot hold two of. A bad unit is
+%                               refused by GEO.INTERNAL.PARSELENGTH.
 %
 %   EXAMPLE
 %     G = geo.readGrid("data/etopo_10min_surface.mat");
@@ -129,7 +143,14 @@ function H = frame(axH, crs, options)
 arguments
     axH (1,1) matlab.graphics.axis.Axes
     crs = []
-    options.Thickness (1,1) double {mustBePositive} = 0.012
+    % PV-176 / D-051: a number is a fraction of the projected diagonal,
+    % as it always was; a string carries its unit - "0.8pt" is a width
+    % in POINTS, the invariant the resize machinery already preserves.
+    options.Thickness = 0.012
+    % PV-177: the band's outline, EMPTY per R5 so an absent value is
+    % derived - GMT's rule, MAP_FRAME_PEN = 0.1 x MAP_FRAME_WIDTH - and an
+    % explicit one is obeyed.
+    options.EdgeWidth {mustBeScalarOrEmpty, mustBeReal, mustBePositive} = []
     options.Colors (2,3) double {mustBeInRange(options.Colors, 0, 1)} = [0 0 0; 1 1 1]
     options.Style (1,1) string {mustBeMember(options.Style, ["auto" "graticule" "rectangle" "fixed"])} = "auto"
     options.Segments (1,1) double {mustBeInteger, mustBePositive} = 16
@@ -182,7 +203,7 @@ if denom <= 0
     return                              % axes narrower than two bands
 end
 t = target * (D + 0.04 * diag) / denom;
-options.Thickness = t / diag;
+options.Thickness = t / diag;           % a fraction again, whatever was asked
 H = drawFrame(axH, crs, options);
 H.ThicknessPt = target;                 % the invariant, not a measurement
 geo.internal.layout("setData", axH, "frame", H);
@@ -220,7 +241,30 @@ end
 if ~isfinite(diag) || diag <= 0
     diag = 1;
 end
-t = options.Thickness * diag;
+% PV-176. THE WIDTH IN THE UNIT IT WAS ASKED IN. A fraction is what it
+% always was. A width in points is the quantity REDRAW keeps invariant
+% across resizes, so it is solved for here the same way REDRAW solves
+% it - t*W = target*(D + 2t + 0.04*diag) - rather than drawn at a guess
+% and corrected on the first resize, which would make the first figure
+% the only wrong one.
+[tv, tu] = geo.internal.parseLength(options.Thickness, "fraction", ...
+    ["fraction" "pt"]);
+targetPt = NaN;
+if tu == "pt"
+    targetPt = tv;
+    W = axesWidthPoints(axH);
+    D = diff(xlim(axH));
+    if ~isempty(base), D = diff(base.DataLimits.XLim); end
+    denom = W - 2 * targetPt;
+    if ~isfinite(W) || W <= 0 || denom <= 0
+        error('geo:frame:ThicknessTooWide', ...
+            ['A %g pt frame does not fit: the axes is %g pt wide and ' ...
+             'must hold two bands.'], targetPt, W);
+    end
+    t = targetPt * (D + 0.04 * diag) / denom;
+else
+    t = tv * diag;
+end
 
 switch style
     case "rectangle"
@@ -238,8 +282,17 @@ if isempty(patches)
 end
 
 setLimits(axH, base, t);
+tPt = t * pointsPerDataUnit(axH);
+if isfinite(targetPt), tPt = targetPt; end     % asked for: the invariant
+% PV-177. THE OUTLINE IS NOT AN INDEPENDENT FACT (R1). GMT sets the
+% fancy frame's pen to 0.1 x MAP_FRAME_WIDTH; a literal 0.5 pt was right
+% at one width and wrong at both ends - as heavy as a hairline band, and
+% vanishing on a heavy one.
+pen = options.EdgeWidth;
+if isempty(pen), pen = 0.1 * tPt; end
+set(patches, 'LineWidth', pen);
 H = struct('Patches', patches, 'Thickness', t, ...
-    'ThicknessPt', t * pointsPerDataUnit(axH), 'Style', style, ...
+    'ThicknessPt', tPt, 'EdgeWidth', pen, 'Style', style, ...
     'All', patches);
 end
 
@@ -494,5 +547,5 @@ function h = framePatch(axH, x, y, colour)
 %   patch that could be shaded would not be white on every machine.
 h = patch('Parent', axH, 'XData', x, 'YData', y, ...
     'ZData', 6 * ones(size(x)), 'FaceColor', colour, ...
-    'EdgeColor', [0 0 0], 'LineWidth', 0.5, 'FaceLighting', 'none');
+    'EdgeColor', [0 0 0], 'FaceLighting', 'none');   % pen set by drawFrame
 end

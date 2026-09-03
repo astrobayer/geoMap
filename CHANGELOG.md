@@ -9,6 +9,32 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.666 — 2026-09-03
+
+**PV-176: the frame's width can be asked for in points.** `Thickness`
+takes a number as before — a fraction of the projected diagonal — or a
+string that carries its unit: `"0.8pt"` is a width in POINTS, the
+quantity the resize machinery already keeps invariant and the one a
+journal names. It is solved for at the first draw the same way `redraw`
+solves it on every resize, so the first figure is not the only wrong
+one, and `H.ThicknessPt` reports EXACTLY the value asked for.
+
+**D-051 is now a function.** `geo.internal.parseLength` is the one grammar
+for a length with its unit — a number means the element's legacy unit, a
+string means number plus unit, GMT's `5p` and MATLAB's `pt` being one
+unit. The scale bar's length (PV-181) and the wiggle's amplitude (PV-201)
+read through it next. A string cannot be overspecified, which is why it
+is not a second option beside the first.
+
+**PV-177: the band's outline is derived from its width.** A literal 0.5 pt
+edge was right at one width and wrong at both ends. `EdgeWidth` is EMPTY
+per R5: absent, it is 0.1 x the width in points, GMT's own rule for a
+fancy frame's pen; given, it is obeyed. Asserted on every patch, since a
+pen set on all but one would read as a gap.
+
+One commit for both: they are one repair to one file, and PV-177 exists
+only as 0.1 of what PV-176 makes settable.
+
 ## 2.0.663 — 2026-09-03
 
 **PV-190b: a panel's tiles share one normalisation scale.** `geo.panel`

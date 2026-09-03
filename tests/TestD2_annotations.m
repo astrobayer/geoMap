@@ -54,6 +54,11 @@ classdef TestD2_annotations < GeoMapTestCase
             % test would notice. Asserted as the SIDE of the map centre
             % the bar's centre lands on, in data units, so the margin's
             % size does not enter.
+            % Corners of a global map are where the scale varies most, and
+            % the documented warning says so; this point is about WHERE
+            % the bar lands, so the identifier is turned off for its
+            % duration through the shared helper (Part 5).
+            tc.suppressWarning("geo:scalebar:ScaleVaries");
             want = struct('southwest', [-1 -1], 'south', [0 -1], ...
                 'southeast', [1 -1], 'west', [-1 0], 'east', [1 0], ...
                 'northwest', [-1 1], 'north', [0 1], 'northeast', [1 1]);
@@ -84,6 +89,7 @@ classdef TestD2_annotations < GeoMapTestCase
             % CI for that reason. For Reference "TR" the right and top
             % edges are what the anchor fixes, and they must move by
             % twelve points, converted through the axes, to 1e-9.
+            tc.suppressWarning("geo:scalebar:ScaleVaries");
             ax = tc.mapAxes();
             H0 = geo.scalebar(ax, Reference = "TR");
             r0 = max(cellfun(@max, get(H0.Patches, 'XData')));

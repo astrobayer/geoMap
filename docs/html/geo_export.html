@@ -30,7 +30,8 @@
 <tr><td><code>Height</code></td><td>[]</td><td>Page height. Empty takes it from the figure's own aspect ratio.</td></tr>
 <tr><td><code>Units</code></td><td>&quot;centimeters&quot;</td><td>&quot;centimeters&quot; | &quot;inches&quot; | &quot;points&quot;.</td></tr>
 <tr><td><code>Resolution</code></td><td>300</td><td>DPI, for raster formats and for rasterised content inside a vector file.</td></tr>
-<tr><td><code>ContentType</code></td><td>&quot;auto&quot;</td><td>&quot;auto&quot; | &quot;vector&quot; | &quot;image&quot;. &quot;auto&quot; is vector for .pdf .eps .svg .emf and image for everything else. BackgroundColor []       Empty keeps the figure's own Color.</td></tr>
+<tr><td><code>ContentType</code></td><td>&quot;auto&quot;</td><td>&quot;auto&quot; | &quot;vector&quot; | &quot;image&quot;. &quot;auto&quot; is vector for .pdf .eps .svg .emf and image for everything else.</td></tr>
+<tr><td><code>BackgroundColor</code></td><td>[]</td><td>Empty keeps the figure's own Color.</td></tr>
 <tr><td><code>Crop</code></td><td>false</td><td>True content-crops via EXPORTGRAPHICS, in which case Width and Height no longer describe the file and H.Cropped says so.</td></tr>
 <tr><td><code>UseParallel</code></td><td>&quot;never&quot;</td><td>&quot;never&quot; | &quot;auto&quot; | &quot;always&quot;. &quot;auto&quot; goes parallel only if builders were given, there is more than one, and Parallel Computing Toolbox is present; &quot;always&quot; raises if any of those is missing.</td></tr>
 <tr><td><code>CloseAfter</code></td><td>false</td><td>Close each figure once written. A figure made by a BUILDER is always closed, on a worker or not: this function created it, so this function disposes of it, and a batch of 200 would otherwise leak 200.</td></tr></table>

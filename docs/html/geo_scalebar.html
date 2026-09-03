@@ -22,7 +22,8 @@
 <tr><td><code>crs</code></td><td>(1,1) struct</td><td>A GEO.CRS or a name. Defaults to the basemap's.</td></tr></table>
 <h2>Options</h2>
 <table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>Units</code></td><td>&quot;km&quot;</td><td>&quot;km&quot; | &quot;mi&quot;.</td></tr>
-<tr><td><code>Length</code></td><td>NaN</td><td>Ground length to draw, in Units. NaN picks a 1-2-5 value nearest in LOG space to TargetFraction of the map width. v1 picked nearest in linear space, which biases to the smaller neighbour across every decade. TargetFraction 0.25     Fraction of the map width to aim for.</td></tr>
+<tr><td><code>Length</code></td><td>NaN</td><td>Ground length to draw, in Units. NaN picks a 1-2-5 value nearest in LOG space to TargetFraction of the map width. v1 picked nearest in linear space, which biases to the smaller neighbour across every decade.</td></tr>
+<tr><td><code>TargetFraction</code></td><td>0.25</td><td>Fraction of the map width to aim for.</td></tr>
 <tr><td><code>Segments</code></td><td>4</td><td>Alternating blocks.</td></tr>
 <tr><td><code>Location</code></td><td></td><td>&quot;southwest&quot; Any of the eight compass points.</td></tr>
 <tr><td><code>Colors</code></td><td></td><td>[0 0 0; 1 1 1]</td></tr>

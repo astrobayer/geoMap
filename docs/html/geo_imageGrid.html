@@ -20,7 +20,8 @@
 <tr><td><code>lat</code></td><td>(1,:) double</td><td>Degrees north, monotonic, equally spaced.</td></tr>
 <tr><td><code>RGB</code></td><td></td><td>(:,:,3) uint8|double The raster. numel(lat) rows by numel(lon) columns. double is taken as 0..1 and converted to uint8 once, here, so no consumer has to ask which it holds.</td></tr></table>
 <h2>Options</h2>
-<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>Source</code></td><td>(1,1) string</td><td>[&quot;&quot;]      Where the raster came from.</td></tr>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>Registration</code></td><td>(1,1) string</td><td>[&quot;cell&quot;]  &quot;cell&quot; when LON and LAT give cell centres, &quot;posting&quot; when they give node positions. Not measurable from the axes - a vector of centres and a vector of nodes look identical - so it is an option with a documented default and not a guess.</td></tr>
+<tr><td><code>Source</code></td><td>(1,1) string</td><td>[&quot;&quot;]      Where the raster came from.</td></tr>
 <tr><td><code>Alpha</code></td><td>(:,:) double</td><td>[]        Per-pixel opacity in 0..1, same size as one band. Empty means opaque.</td></tr></table>
 <h2>Outputs</h2>
 <table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>IG</code></td><td>(1,1) struct</td><td>Fields: Identity     (1,1) string   Always &quot;geo.imageGrid&quot;. Lon          (1,:) double   Ascending. Lat          (1,:) double   Ascending. RGB          (:,:,3) uint8 Alpha        (:,:) double   Empty when opaque. LonStep      (1,1) double   Signed step, always positive here. LatStep      (1,1) double IsGlobalLon  (1,1) logical  Measured: does the span plus one step close 360 degrees? Registration (1,1) string Flipped      (1,1) logical  True when LAT descended on input. Source       (1,1) string</td></tr></table>

@@ -19,10 +19,13 @@
 <h2>Inputs</h2>
 <table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>T</code></td><td>(1,:) struct</td><td>An array of GEO.TRACK, each carrying Time and Obs. One track is a stack of one.</td></tr></table>
 <h2>Options</h2>
-<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>Offset</code></td><td>true</td><td>false draws every series on a common baseline; true stacks them; a numeric vector gives the offsets explicitly, one per series. OffsetSpacing []      The gap between stacked traces. Empty computes it from the data, as above.</td></tr>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>Offset</code></td><td>true</td><td>false draws every series on a common baseline; true stacks them; a numeric vector gives the offsets explicitly, one per series.</td></tr>
+<tr><td><code>OffsetSpacing</code></td><td>[]</td><td>The gap between stacked traces. Empty computes it from the data, as above.</td></tr>
 <tr><td><code>Labels</code></td><td>[]</td><td>One string per series. Empty uses each track's Source, and then &quot;1&quot;, &quot;2&quot;, ...</td></tr>
 <tr><td><code>Colors</code></td><td>[]</td><td>Nx3. Empty takes N colours from GEO.COLORMAPS' qualitative set.</td></tr>
-<tr><td><code>Uncertainty</code></td><td>{}</td><td>A cell array, one entry per series, each passed to GEO.SERIES as its Uncertainty. ReferenceLines []     Y values at which to draw a horizontal line, in each series' own offset frame. ReferenceColor [0.6 0.6 0.6]</td></tr>
+<tr><td><code>Uncertainty</code></td><td>{}</td><td>A cell array, one entry per series, each passed to GEO.SERIES as its Uncertainty.</td></tr>
+<tr><td><code>ReferenceLines</code></td><td>[]</td><td>Y values at which to draw a horizontal line, in each series' own offset frame.</td></tr>
+<tr><td><code>ReferenceColor</code></td><td></td><td>[0.6 0.6 0.6]</td></tr>
 <tr><td><code>GapThreshold</code></td><td>&quot;auto&quot;</td><td>Passed through to GEO.SERIES, which passes it to GEO.SPLITTRACKS.</td></tr>
 <tr><td><code>GapFactor</code></td><td></td><td>5</td></tr>
 <tr><td><code>YLabel</code></td><td></td><td>&quot;&quot;</td></tr>
@@ -32,7 +35,8 @@
 <tr><td><code>FontName</code></td><td></td><td>&quot;Helvetica&quot;</td></tr>
 <tr><td><code>FontSize</code></td><td></td><td>9</td></tr>
 <tr><td><code>Parent</code></td><td>[]</td><td>An axes to draw into.</td></tr>
-<tr><td><code>Export</code></td><td>&quot;&quot;</td><td>A path, handed to GEO.EXPORT. ExportOptions struct()</td></tr></table>
+<tr><td><code>Export</code></td><td>&quot;&quot;</td><td>A path, handed to GEO.EXPORT.</td></tr>
+<tr><td><code>ExportOptions</code></td><td></td><td>struct()</td></tr></table>
 <h2>Outputs</h2>
 <table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Fields: Figure   (1,1) matlab.ui.Figure Axes     (1,1) matlab.graphics.axis.Axes Series   (1,:) struct  One GEO.SERIES result per station. Reference (1,:) struct  One per reference line. Offsets  (1,:) double  As applied, in the order given. Spacing  (1,1) double  The spacing used, computed or given.</td></tr></table>
 <h2>Accuracy</h2>

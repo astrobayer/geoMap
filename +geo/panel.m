@@ -63,7 +63,7 @@ function H = panel(spec, options)
 %     Padding      "compact"
 %     SharedCLim   []         Empty means true when more than one tile
 %                             is a map. A vector sets the limits.
-%     SharedShading []        Empty means true when more than one tile
+%     SharedShading  []       Empty means true when more than one tile
 %                             is a map: the normalisation offset and
 %                             sigma are derived ONCE from every tile's
 %                             derivative and handed to each, so tiles

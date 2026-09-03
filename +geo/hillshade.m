@@ -30,6 +30,26 @@ function shade = hillshade(lon, lat, topo, options)
 %     routes and two GDAL versions. What O8 cannot certify is the
 %     cos(lat) metric above, because GDAL has no per-row spacing.
 %
+%     NORMALISATION IS OPT-IN, AND IT IS GMT'S PIPELINE, NOT A HYBRID
+%     (PV-189, D-063). The raw Lambertian has a known cost: gradient
+%     magnitude has a heavy tail, so on a subdued field with one steep
+%     feature nearly the whole field sits at one tone while the feature
+%     carries all the contrast. Measured in the mirror on such a field:
+%     99.9% of cells in a single tone bin, 0.006 of 4 bits of tone
+%     entropy. GMT's remedy is to normalise the DIRECTIONAL DERIVATIVE
+%     through a cumulative distribution before it becomes an intensity -
+%     Laplace with the L1 norm (-Ne) or Cauchy with the L2 norm (-Nt) -
+%     and under Normalize that is exactly what happens: no Lambertian,
+%     the normalised derivative IS the intensity, as in GMT. The same
+%     field then uses 3.86 bits. It stays OFF by default because GMT's
+%     own default is off; -Ne0.6 is GMT's advice, and the advice here is
+%     the same: try Normalize = "laplace", NormalizeAmplitude = 0.6.
+%
+%     What O8 cannot certify is the normalisation either, because
+%     gdaldem has none, and there is no GMT on any machine this toolbox
+%     runs on. The oracle is the published formula (mirror limit L13),
+%     whose invariants and closed forms the mirror froze first.
+%
 %   INPUTS
 %     lon   (1,:) double  Degrees East, ascending, uniform.
 %     lat   (:,1) double  Degrees North, ascending or descending, uniform.
@@ -42,6 +62,25 @@ function shade = hillshade(lon, lat, topo, options)
 %     ZFactor    (1,1)         ["auto"]  Vertical exaggeration, or "auto".
 %     Multi      (1,1) logical [false]   Blend four USGS azimuths.
 %     Radius     (1,1) double  [6371.0072] km.
+%     Normalize  (1,1) string  ["none"]   "none" | "laplace" | "cauchy".
+%                                         GMT's -Ne and -Nt: the
+%                                         directional derivative along
+%                                         the light, normalised through
+%                                         a cumulative Laplace or Cauchy
+%                                         distribution, IS the intensity.
+%                                         Off by default (D-063); a good
+%                                         first try, GMT's own advice, is
+%                                         "laplace" with amplitude 0.6.
+%     NormalizeAmplitude (1,1) double [1]  The bound the normalised
+%                                         intensity saturates at.
+%     NormalizeOffset    []               EMPTY derives it: the mean of
+%                                         the directional derivative.
+%     NormalizeSigma     []               EMPTY derives it: the L1 norm
+%                                         for "laplace", the L2 norm for
+%                                         "cauchy". A panel that wants
+%                                         one tone scale across every
+%                                         tile hands the same two numbers
+%                                         to each (PV-190b).
 %
 %   OUTPUTS
 %     shade  (M,N) double  In [Ambient, 1]. NaN topography gives 1, i.e.
@@ -87,6 +126,17 @@ arguments
     options.ZFactor = "auto"
     options.Multi (1,1) logical = false
     options.Radius (1,1) double {mustBePositive} = 6371.0072
+    % PV-189 / D-063. OFF by default - GMT's own default is none, and
+    % -Ne0.6 is its advice to a user who does not know what to pick, not
+    % what grdgradient does unasked. Offset and Sigma are EMPTY per R5 so
+    % that "derive it from this field" is distinguishable from a caller
+    % who handed the same number in - which is what PV-190b does across a
+    % panel's tiles.
+    options.Normalize (1,1) string {mustBeMember(options.Normalize, ...
+        ["none" "laplace" "cauchy"])} = "none"
+    options.NormalizeAmplitude (1,1) double {mustBePositive} = 1
+    options.NormalizeOffset {mustBeScalarOrEmpty, mustBeReal, mustBeFinite} = []
+    options.NormalizeSigma {mustBeScalarOrEmpty, mustBeReal, mustBePositive} = []
 end
 
 if ~isequal(size(topo), [numel(lat) numel(lon)])
@@ -121,20 +171,35 @@ end
 
 [gx, gy] = hornGradients(z * zf, dx, dy);
 
+% PV-189. ONE INTENSITY MODEL PER CALL, chosen by Normalize. "none" is
+% the Lambertian cosine on an ambient floor, unchanged to the bit.
+% Otherwise it is GMT's pipeline exactly: grdgradient -A yields the
+% DIRECTIONAL DERIVATIVE along the light, -N normalises it into
+% [-amp, amp] through a cumulative distribution, and that IS the
+% intensity grdimage -I uses - GMT has no Lambertian at all. Compressing
+% the magnitude inside the Lambertian instead was considered and
+% refused: nothing published defines it, so nothing could certify it.
+% The mirror froze this pipeline's numbers first (mirror/geomap_mirror/
+% hillshade.py, check_normalisation) and the points below cite them.
+if options.Normalize == "none"
+    shadeFor = @(azDeg) lambert(gx, gy, azDeg, options.Elevation, ...
+        options.Ambient);
+else
+    shadeFor = @(azDeg) normalisedShade(gx, gy, azDeg, options);
+end
+
 if options.Multi
     % USGS four-azimuth blend with sin-squared weights. Guards the blend,
-    % not the kernel: each component is the same Lambertian below.
+    % not the kernel: each component is the same model below.
     az = [225 270 315 360];
     w = sind(az - options.Azimuth + 90).^2;
     w = w / sum(w);
     shade = zeros(size(z));
     for i = 1:4
-        shade = shade + w(i) * lambert(gx, gy, az(i), ...
-            options.Elevation, options.Ambient);
+        shade = shade + w(i) * shadeFor(az(i));
     end
 else
-    shade = lambert(gx, gy, options.Azimuth, options.Elevation, ...
-        options.Ambient);
+    shade = shadeFor(options.Azimuth);
 end
 
 % A gap is not a shadow: unlit data would read as a dark feature.
@@ -160,6 +225,53 @@ zen = (90 - elevDeg) * pi / 180;
 cang = cos(zen) * cos(slope) + ...
        sin(zen) * sin(slope) .* cos(azDeg * pi / 180 - aspect);
 s = ambient + (1 - ambient) * max(cang, 0);
+end
+
+function s = normalisedShade(gx, gy, azDeg, options)
+%NORMALISEDSHADE  GMT's -A then -N, then intensity to shade.
+%   The directional derivative is positive where the surface rises
+%   TOWARDS the light, so a lit face reads bright. The normalised value
+%   in [-amp, amp] is mapped to [Ambient, 1] with the mid-tone at zero:
+%   the ambient floor is kept so that switching Normalize on does not
+%   also change the darkest tone available - the two paths share one
+%   contract. Elevation plays no part, exactly as it plays none in -A.
+a = azDeg * pi / 180;
+g = -(gx * sin(a) + gy * cos(a));
+gn = normaliseGradient(g, options.Normalize, options.NormalizeAmplitude, ...
+    options.NormalizeOffset, options.NormalizeSigma);
+amp = options.NormalizeAmplitude;
+s = options.Ambient + (1 - options.Ambient) * (0.5 + 0.5 * gn / amp);
+end
+
+function gn = normaliseGradient(g, kind, amp, offset, sigma)
+%NORMALISEGRADIENT  grdgradient -Ne and -Nt, as their manual defines them.
+%   -Ne, Laplace:  gn = amp * sign(d) * (1 - exp(-sqrt(2) |d| / sigma)),
+%                  sigma defaulting to the L1 norm of d = g - offset.
+%   -Nt, Cauchy:   gn = (2 amp / pi) * atan(d / sigma),
+%                  sigma defaulting to the L2 norm of d.
+%   Both are odd about the offset and bounded by +/-amp, which is what
+%   cures a heavy tail: a handful of steep cells can no longer carry the
+%   whole contrast, because the map saturates. The offset defaults to
+%   the mean, GMT's own default. The mirror pins the L1/L2 choice by
+%   inverting the formula over a fixed field (swapped norms miss by 3.83
+%   against 1e-9 there), and TestB2's precision points cite its closed
+%   forms at one sigma.
+if isempty(offset)
+    offset = mean(g(:), 'omitnan');
+end
+d = g - offset;
+switch kind
+    case "laplace"
+        if isempty(sigma)
+            sigma = mean(abs(d(:)), 'omitnan');
+        end
+        gn = amp * sign(d) .* (1 - exp(-sqrt(2) * abs(d) / sigma));
+    otherwise
+        if isempty(sigma)
+            sigma = sqrt(mean(d(:).^2, 'omitnan'));
+        end
+        gn = (2 * amp / pi) * atan(d / sigma);
+end
 end
 
 function zf = autoZFactor(z, dx, dy)

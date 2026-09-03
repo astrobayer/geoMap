@@ -94,6 +94,12 @@ function [figH, axH, H] = basemap(G, crs, options)
 %                                            is why adjacent tiles of
 %                                            one panel shaded the same
 %                                            terrain differently.
+%     Normalize       (1,1) string  "none"  With NormalizeAmplitude,
+%     NormalizeOffset, NormalizeSigma      NormalizeOffset and
+%                                            NormalizeSigma: forwarded
+%                                            whole to GEO.HILLSHADE,
+%                                            which documents them. OFF
+%                                            by default (D-063).
 %     NaNColor        (1,3) double  [1 1 1] Axes background.
 %     Mask            logical       []      True where MaskColor applies.
 %     MaskMethod      (1,1) string  "explicit"  "explicit" | "threshold"
@@ -226,6 +232,13 @@ arguments
     options.Elevation (1,1) double = 45
     options.Ambient (1,1) double {mustBeInRange(options.Ambient, 0, 1)} = 0.35
     options.ZFactor = "auto"
+    % PV-189: forwarded whole, so the map paths can ask for what
+    % geo.hillshade offers - PV-190a's lesson, learned once.
+    options.Normalize (1,1) string {mustBeMember(options.Normalize, ...
+        ["none" "laplace" "cauchy"])} = "none"
+    options.NormalizeAmplitude (1,1) double {mustBePositive} = 1
+    options.NormalizeOffset {mustBeScalarOrEmpty, mustBeReal, mustBeFinite} = []
+    options.NormalizeSigma {mustBeScalarOrEmpty, mustBeReal, mustBePositive} = []
     options.NaNColor (1,3) double {mustBeInRange(options.NaNColor, 0, 1)} = [1 1 1]
     options.Mask = []
     options.MaskMethod (1,1) string {mustBeMember(options.MaskMethod, ["explicit" "threshold" "polygon"])} = "explicit"
@@ -715,6 +728,10 @@ end
 shade = geo.hillshade(lon, lat, source, ...
     Azimuth = options.Azimuth, Elevation = options.Elevation, ...
     Ambient = options.Ambient, ZFactor = options.ZFactor, ...
+    Normalize = options.Normalize, ...
+    NormalizeAmplitude = options.NormalizeAmplitude, ...
+    NormalizeOffset = options.NormalizeOffset, ...
+    NormalizeSigma = options.NormalizeSigma, ...
     Multi = options.Hillshade == "multi");
 end
 

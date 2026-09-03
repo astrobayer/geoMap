@@ -103,6 +103,25 @@ classdef TestB2_fields < GeoMapTestCase
                 Method = "conservative"), 'geo:regrid:NonUniformAxis');
         end
 
+        function normalisationIsOffByDefaultAndTouchesNothingWhenOff(tc)
+            % D-063. The default is "none", and under "none" the other
+            % three options must be INERT: a call that sets them with
+            % Normalize left at its default is bit-identical to a call
+            % that never mentions them. An option that changed the answer
+            % while nominally off would be the silently-applied cousin of
+            % the silently-ignored option PV-185b removed.
+            lat = (-5:1:5).'; lon = -5:1:5;
+            z = 300 * peaks(numel(lat));
+            a = geo.hillshade(lon, lat, z);
+            b = geo.hillshade(lon, lat, z, NormalizeAmplitude = 0.6, ...
+                NormalizeOffset = 0.1, NormalizeSigma = 2);
+            tc.verifyEqual(b, a, "the normalisation options acted while off");
+            c = geo.hillshade(lon, lat, z, Normalize = "laplace", ...
+                NormalizeAmplitude = 0.6);
+            tc.verifyGreaterThan(max(abs(c(:) - a(:))), 1e-6, ...
+                "Normalize was accepted and then dropped");
+        end
+
         function hillshadeRejectsAMismatchedTopography(tc)
             tc.verifyError(@() geo.hillshade(1:5, (1:3).', zeros(5, 3)), ...
                 'geo:hillshade:SizeMismatch');
@@ -163,6 +182,89 @@ classdef TestB2_fields < GeoMapTestCase
             r = tc.metricSlope(60) / tc.metricSlope(0);
             tc.verifyAndRecord(abs(r - 2) / 2, 1e-5, ...
                 "hillshade metric ratio, lat 60 / lat 0", "relative");
+        end
+
+        function normalisationMatchesItsClosedFormsAtOneSigma(tc)
+            % PV-189. A ramp rising to the north, lit from the south, has
+            % a directional derivative that is CONSTANT in the interior
+            % and known exactly: the Horn kernel is exact on a plane and
+            % dy = R*dlat is the same on every row. With the offset fixed
+            % at 0 and the sigma fixed at that value, d/sigma = 1
+            % everywhere, and the shade is the closed form the mirror
+            % froze (mirror/geomap_mirror/hillshade.py, check_normalisation
+            % -> value_at_one_sigma_expected):
+            %   laplace  amp*(1 - exp(-sqrt(2)))   = 0.454129959 at amp 0.6
+            %   cauchy   (2*amp/pi)*atan(1)        = 0.3 exactly
+            % ZFactor is given explicitly: "auto" would rescale the ramp
+            % and the known gradient with it.
+            lat = (0:0.5:10).';
+            lon = 0:0.5:10;
+            R = 6371.0072;
+            dy = R * 1000 * (0.5 * pi / 180);
+            k = 25;                                   % metres per row
+            z = k * (0:numel(lat) - 1).' * ones(1, numel(lon));
+            g = k / dy;                               % the derivative, exact
+            amp = 0.6;
+            A = 0.35;
+            for kind = ["laplace" "cauchy"]
+                if kind == "laplace"
+                    gn = amp * (1 - exp(-sqrt(2)));
+                else
+                    gn = (2 * amp / pi) * atan(1);
+                end
+                want = A + (1 - A) * (0.5 + 0.5 * gn / amp);
+                s = geo.hillshade(lon, lat, z, Azimuth = 180, ZFactor = 1, ...
+                    Ambient = A, Normalize = kind, NormalizeAmplitude = amp, ...
+                    NormalizeOffset = 0, NormalizeSigma = g);
+                interior = s(2:end - 1, 2:end - 1);
+                tc.verifyAndRecord(max(abs(interior(:) - want)), 1e-12, ...
+                    "normalised shade at one sigma, " + kind, "shade");
+            end
+        end
+
+        function theDefaultSigmaIsTheNormTheManualNames(tc)
+            % THE NORM CHOICE, PINNED - because every other property
+            % survives a swapped norm. The mirror found that first: its
+            % invariants (zero at the offset, odd, bounded, monotone, the
+            % one-sigma closed form) all held with L1 and L2 exchanged,
+            % and the swap was caught only by a tone bound at a 5% margin.
+            % So the sigma the code ACTUALLY used is read back by
+            % inverting the formula at every interior cell and comparing
+            % with the norm it should have used. On the mirror's field L2
+            % is 4.8x L1, so a swap cannot pass 1e-9.
+            lat = (-30:1:30).';
+            lon = -30:1:30;
+            z = 400 * peaks(numel(lat));
+            R = 6371.0072;
+            dy = R * 1000 * (pi / 180);
+            dx = R * 1000 * cos(lat * pi / 180) * (pi / 180);
+            % the same Horn gradient this function computes, on the same
+            % metric, so the directional derivative can be reconstructed
+            p = [z(1, :); z; z(end, :)]; p = [p(:, 1), p, p(:, end)];
+            kx = [-1 0 1; -2 0 2; -1 0 1] / 8; ky = [-1 -2 -1; 0 0 0; 1 2 1] / 8;
+            gx = conv2(p, rot90(kx, 2), 'valid') ./ dx;
+            gy = conv2(p, rot90(ky, 2), 'valid') / dy;
+            az = 315;
+            g = -(gx * sind(az) + gy * cosd(az));
+            d = g - mean(g(:));
+            amp = 1; A = 0.35;
+            l1 = mean(abs(d(:)));
+            l2 = sqrt(mean(d(:).^2));
+            for kind = ["laplace" "cauchy"]
+                s = geo.hillshade(lon, lat, z, Azimuth = az, ZFactor = 1, ...
+                    Ambient = A, Normalize = kind, NormalizeAmplitude = amp);
+                gn = ((s - A) / (1 - A) - 0.5) * 2 * amp;     % shade -> intensity
+                ok = abs(gn) > 0.05 * amp & abs(gn) < 0.95 * amp;
+                if kind == "laplace"
+                    implied = -sqrt(2) * abs(d(ok)) ./ log(1 - abs(gn(ok)) / amp);
+                    want = l1;
+                else
+                    implied = d(ok) ./ tan(gn(ok) * pi / (2 * amp));
+                    want = l2;
+                end
+                tc.verifyAndRecord(abs(median(implied) - want) / want, 1e-9, ...
+                    "implied sigma against the manual's norm, " + kind, "relative");
+            end
         end
 
         function quantileMatchesItsClosedForm(tc)
@@ -255,6 +357,30 @@ classdef TestB2_fields < GeoMapTestCase
 
     % ==================================================================
     methods (Test, TestTags = {'metamorphic'})
+
+        function aNormalisedShadeIsOddAboutTheMidTone(tc)
+            % Both distributions are odd about the offset, so the same
+            % ramp lit from opposite sides gives intensities of opposite
+            % sign and shades that mirror about the mid-tone:
+            %   s(+g) + s(-g) = 2A + (1-A) = 1 + A, exactly.
+            % No oracle needed, and it is the property a dropped sign
+            % cannot pass - the mirror's fault injection broke oddness
+            % by 1.2 and monotonicity outright on that mistake.
+            lat = (0:0.5:10).'; lon = 0:0.5:10;
+            z = 25 * (0:numel(lat) - 1).' * ones(1, numel(lon));
+            A = 0.35;
+            for kind = ["laplace" "cauchy"]
+                up = geo.hillshade(lon, lat, z, Azimuth = 180, ZFactor = 1, ...
+                    Ambient = A, Normalize = kind, NormalizeOffset = 0, ...
+                    NormalizeSigma = 1e-3);
+                dn = geo.hillshade(lon, lat, z, Azimuth = 0, ZFactor = 1, ...
+                    Ambient = A, Normalize = kind, NormalizeOffset = 0, ...
+                    NormalizeSigma = 1e-3);
+                both = up(2:end - 1, :) + dn(2:end - 1, :);
+                tc.verifyAndRecord(max(abs(both(:) - (1 + A))), 1e-12, ...
+                    "s(+g) + s(-g) - (1 + Ambient), " + kind, "shade");
+            end
+        end
 
         function quantileIgnoresTheOrderItWasGiven(tc)
             rng(42, 'twister');

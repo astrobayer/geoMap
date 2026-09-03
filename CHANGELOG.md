@@ -9,6 +9,18 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.671 — 2026-09-03
+
+**PV-201, the other half: a paper-unit amplitude survives a resize.** The
+overlay is its own redraw: when `Scale` carries a paper unit it registers
+the same call with the same arguments, which deletes the prior drawing
+and derives the scale again from the axes as it now is — the frame's
+`ThicknessPt` model. Registered only when there is something to preserve;
+`"auto"` and a number depend on nothing a resize changes. Asserted as a
+ratio against the ratio the axes actually reports after a 2x widening,
+not against the number 2, since a figure's inner width is not its outer.
+PV-201 closes; D-051 stands at two of three instances, PV-181 re-scoped.
+
 ## 2.0.670 — 2026-09-03
 
 **PV-201: the wiggle's amplitude can be asked for per paper unit.** `Scale`

@@ -140,11 +140,11 @@ function H = overlayTrack(axH, T, crs, options)
 %     H.Scale
 %
 %   LIMITATIONS
-%     A paper-unit Scale is right on the figure AS DRAWN and is not yet
-%     held invariant under a later resize: this overlay registers no
-%     redraw with the layout manager, where GEO.FRAME does (PV-176).
-%     Resize after drawing and the ribbon's physical height changes
-%     with the axes. That is the remaining half of PV-201.
+%     A paper-unit Scale is redrawn on resize so its physical height
+%     holds, as GEO.FRAME's width does; the two other spellings depend
+%     on nothing a resize changes and are left alone. The redraw is the
+%     same call again, so an overlay with a paper-unit Scale costs one
+%     full draw per resize.
 %
 %     The wiggle is drawn in projected space, so on a strongly distorting
 %     projection a constant observation makes a ribbon of varying width
@@ -265,8 +265,26 @@ H = struct('Objects', objects, 'Style', options.Style, 'Scale', scale, ...
     'NumRuns', nRuns, 'NumCuts', nCuts, 'ExtentCuts', nExtentCuts, ...
     'CLim', cLim, 'All', objects);
 H.All = objects;
-geo.internal.layout("register", axH, "track", @(~) []);
+% PV-201, the other half. A paper-unit Scale is a physical height, and
+% a physical height must survive a resize - the frame's ThicknessPt
+% does (PV-176). The overlay is its own redraw: the same call with the
+% same arguments, which deletes the prior drawing above and derives the
+% scale again from the axes as it now is. Registered only when there is
+% something to preserve: "auto" and a number depend on nothing the
+% resize changes, and a no-op keeps the entry's footprint and state.
+if isPaperScale(options.Scale)
+    nv = namedargs2cell(options);
+    geo.internal.layout("register", axH, "track", ...
+        @(a) geo.overlayTrack(a, T, crs, nv{:}));
+else
+    geo.internal.layout("register", axH, "track", @(~) []);
+end
 geo.internal.layout("setData", axH, "track", H);
+end
+
+function tf = isPaperScale(scale)
+%ISPAPERSCALE  The one spelling whose meaning depends on the axes' size.
+tf = (isstring(scale) || ischar(scale)) && string(scale) ~= "auto";
 end
 
 % ======================================================================
@@ -279,10 +297,8 @@ function scale = resolveScale(options, obs, diag, axH)
 %   GMT's -Z with c, i or p appended: 500 nT to the centimetre gives the
 %   ribbon a height a reader can measure with a ruler, the same on two
 %   figures of different size or extent. Converted through the axes'
-%   own points-per-data-unit, so it is right on the figure as drawn;
-%   what it is NOT yet is invariant under a later resize, which the
-%   frame has (PV-176) and this overlay does not - recorded in
-%   LIMITATIONS rather than implied.
+%   own points-per-data-unit, and redrawn on resize so the height holds
+%   (see the registration at the end of the main function).
 if isstring(options.Scale) || ischar(options.Scale)
     s = string(options.Scale);
     if s == "auto"

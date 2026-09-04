@@ -172,6 +172,81 @@ classdef TestE0_export < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function twoMapsExportedAtOneScaleShareOneScale(tc)
+            % PV-181, the case the row was filed for: two regional maps
+            % of different extent, exported at one stated scale, so their
+            % anomalies are visually comparable. A scale is a property of
+            % the PRINT: the page width is chosen so the map's plotted
+            % extent in metres spans its extent over N on the page, read
+            % from the figure as it is at export. Asserted as metres per
+            % centimetre of map on the page, equal across the two to 1e-9
+            % and equal to N/100 - the definition, not a number that
+            % happens to come out.
+            N = 50e6;
+            ext = {[-30 30; 30 70], [-120 -60; 10 50]};
+            mPerCm = zeros(1, 2);
+            for k = 1:2
+                f = tc.figureFor([600 420]);
+                ax = axes('Parent', f);
+                G = geo.grid(ext{k}(1,1):1:ext{k}(1,2), ...
+                    (ext{k}(2,1):1:ext{k}(2,2)).', ...
+                    zeros(diff(ext{k}(2,:)) + 1, diff(ext{k}(1,:)) + 1));
+                geo.basemap(G, geo.crs("equirectangular"), Parent = ax);
+                base = geo.internal.layout("data", ax, "basemap");
+                out = fullfile(tc.scratch(), sprintf("scale%d.png", k));
+                H = geo.export(f, out, Scale = "1:" + N, Resolution = 72);
+                pb = geo.internal.plottedBox(ax);
+                px = getpixelposition(f);
+                frac = pb(3) / (px(3) * 72 / get(groot, 'ScreenPixelsPerInch'));
+                metres = diff(xlim(ax)) * base.Crs.Radius * 1000;
+                mPerCm(k) = metres / (H.Width * frac);
+                tc.verifyEqual(H.Scale, N);
+            end
+            tc.verifyEqual(mPerCm(1), mPerCm(2), 'RelTol', 1e-9, ...
+                "the two maps do not share one scale");
+            tc.verifyEqual(mPerCm(1), N / 100, 'RelTol', 1e-9, ...
+                "the scale on the page is not the one asked for");
+        end
+
+        function mapWidthPutsTheMapAtThatWidthOnThePage(tc)
+            % GMT's upper-case form: -JM12c is a map twelve centimetres
+            % wide, whatever the page around it. Asserted twice: through
+            % the report and the plotted fraction, and through the FILE -
+            % the written page's pixel width at the stated resolution,
+            % which is what a reader measures.
+            ax = tc.mapAxes();
+            f = ancestor(ax, 'figure');
+            out = fullfile(tc.scratch(), "mapwidth.png");
+            H = geo.export(f, out, MapWidth = 12, Resolution = 100);
+            pb = geo.internal.plottedBox(ax);
+            px = getpixelposition(f);
+            frac = pb(3) / (px(3) * 72 / get(groot, 'ScreenPixelsPerInch'));
+            tc.verifyEqual(H.Width * frac, 12, 'RelTol', 1e-9);
+            info = imfinfo(out);
+            tc.verifyAndRecord(abs(info.Width - H.Width / 2.54 * 100), 1, ...
+                "page width in the file against the report", "px");
+            tc.verifyTrue(isfinite(H.Scale) && H.Scale > 0, ...
+                "the achieved scale is reported for a MapWidth export");
+        end
+
+        function theThreeSizingsAreOneAtATime(tc)
+            % Width, Scale and MapWidth each fix the page. Two of them is
+            % two statements of one fact, refused rather than resolved by
+            % picking (PV-185b's rule); a scale that is not 1:N is
+            % refused as such; a figure with no map cannot be scaled.
+            ax = tc.mapAxes();
+            f = ancestor(ax, 'figure');
+            out = fullfile(tc.scratch(), "x.png");
+            tc.verifyError(@() geo.export(f, out, Width = 10, Scale = 1e7), ...
+                'geo:export:SizeOverspecified');
+            tc.verifyError(@() geo.export(f, out, Scale = "wide"), ...
+                'geo:export:BadScale');
+            g = tc.figureFor();
+            axes('Parent', g);
+            tc.verifyError(@() geo.export(g, out, Scale = 1e7), ...
+                'geo:export:ScaleNeedsOneMap');
+        end
+
         function everyFileNeedsItsOwnPath(tc)
             f = tc.exportFigure();
             tc.verifyError(@() geo.export(f, ["a.png" "b.png"]), ...
@@ -293,7 +368,7 @@ classdef TestE0_export < GeoMapTestCase
                 Width = 9, Height = 6, Units = "centimeters", ...
                 Resolution = 150);
             tc.verifyEqual(sort(string(fieldnames(H)))', sort(["Files" ...
-                "Method" "Width" "Height" "Units" "Resolution" "Cropped" ...
+                "Method" "Width" "Scale" "Height" "Units" "Resolution" "Cropped" ...
                 "Parallel" "NumWritten"]));
             tc.verifyEqual(H.Width, 9);
             tc.verifyEqual(H.Height, 6);

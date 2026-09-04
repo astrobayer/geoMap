@@ -83,7 +83,21 @@ function H = export(figs, files, options)
 %                          EXPORTGRAPHICS.
 %
 %   OPTIONS
-%     Width        17          Page width, in Units.
+%     Width        []          Page width, in Units. EMPTY means 17 -
+%                              unless Scale or MapWidth fixes it instead.
+%     Scale        []          The map at 1:N on the page - a number N or
+%                              the string "1:N", GMT's -Jm1:N. The page
+%                              width follows from the map's plotted
+%                              extent in metres over N and its share of
+%                              the figure, read at export - so nothing on
+%                              screen moves and a later resize cannot
+%                              undo it. Two regional maps exported at one
+%                              Scale share one scale (PV-181). Needs
+%                              exactly one map in the figure.
+%     MapWidth     []          The MAP's width on the page, in Units -
+%                              GMT's -JM12c. Same mechanism; the achieved
+%                              scale is reported.
+%                              Width, Scale and MapWidth: one at a time.
 %     Height       []          Page height. Empty takes it from the
 %                              figure's own aspect ratio.
 %     Units        "centimeters"  "centimeters" | "inches" | "points".
@@ -111,7 +125,15 @@ function H = export(figs, files, options)
 %     H  (1,1) struct  Fields:
 %          Files       (1,:) string   As written.
 %          Method      (1,:) string   "print" | "exportgraphics", per file.
-%          Width       (1,1) double   As requested, in Units.
+%          Width       (1,N) double   The page width applied, per
+%                                      figure, in Units - one number per
+%                                      figure since Scale and MapWidth
+%                                      size each figure's page by its
+%                                      own map.
+%          Scale       (1,N) double   The denominator N of the scale
+%                                      achieved, per figure; NaN where
+%                                      neither Scale nor MapWidth was
+%                                      given.
 %          Height      (1,:) double   Per file; differs when taken from
 %                                     each figure's aspect ratio.
 %          Units       (1,1) string
@@ -131,6 +153,10 @@ function H = export(figs, files, options)
 %   ERRORS
 %     geo:export:BadFigures        - not figures and not builder handles
 %     geo:export:InvalidFigure     - a figure handle that has been deleted
+%     geo:export:SizeOverspecified - two of Width, Scale, MapWidth
+%     geo:export:BadScale          - Scale is not 1:N
+%     geo:export:ScaleNeedsOneMap  - Scale or MapWidth on a figure with
+%                                    no map, or more than one
 %     geo:export:CountMismatch     - numel(files) ~= numel(figs)
 %     geo:export:HandlesCannotCross - UseParallel="always" with live handles
 %     geo:export:NoParallel        - UseParallel="always" without the pool
@@ -189,7 +215,15 @@ function H = export(figs, files, options)
 arguments
     figs
     files (1,:) string
-    options.Width (1,1) double {mustBePositive, mustBeFinite} = 17
+    options.Width double {mustBeScalarOrEmpty, mustBePositive, mustBeFinite} = []
+    % PV-181. THREE WAYS TO SIZE A PAGE, ONE AT A TIME. Width is the page;
+    % Scale is 1:N and MapWidth is the map's own width on the page - GMT's
+    % lower-case and upper-case projection arguments - and each of the
+    % two resolves to a page width through the map's plotted fraction of
+    % the figure. All three EMPTY (R5): nothing said means 17, and two
+    % said means a refusal, never a quiet winner.
+    options.Scale = []
+    options.MapWidth double {mustBeScalarOrEmpty, mustBePositive, mustBeFinite} = []
     options.Height double {mustBePositive} = []
     options.Units (1,1) string {mustBeMember(options.Units, ["centimeters" "inches" "points"])} = "centimeters"
     options.Resolution (1,1) double {mustBePositive, mustBeFinite} = 300
@@ -212,20 +246,22 @@ end
 runParallel = decideParallel(options.UseParallel, isBuilder, n);
 
 if runParallel
-    [routes, heights] = exportOnWorkers(figs, files, options);
+    [routes, heights, widths, scales] = exportOnWorkers(figs, files, options);
 else
     routes = strings(1, n);
     heights = zeros(1, n);
+    widths = zeros(1, n);
+    scales = nan(1, n);
     for k = 1:n
         [figH, owned] = resolveFigure(figs, k, isBuilder);
-        [routes(k), heights(k)] = writeOne(figH, files(k), options);
+        [routes(k), heights(k), widths(k), scales(k)] = writeOne(figH, files(k), options);
         if options.CloseAfter || owned
             close(figH);
         end
     end
 end
 
-H = struct('Files', files, 'Method', routes, 'Width', options.Width, ...
+H = struct('Files', files, 'Method', routes, 'Width', widths, 'Scale', scales, ...
     'Height', heights, 'Units', options.Units, ...
     'Resolution', options.Resolution, 'Cropped', options.Crop, ...
     'Parallel', runParallel, 'NumWritten', n);
@@ -315,7 +351,7 @@ end
 runParallel = want ~= "never" && isBuilder && havePool && n > 1;
 end
 
-function [routes, heights] = exportOnWorkers(figs, files, options)
+function [routes, heights, widths, scales] = exportOnWorkers(figs, files, options)
 %EXPORTONWORKERS  One future per figure, each a serial GEO.EXPORT.
 %   The worker re-enters this same function with UseParallel="never", so
 %   the parallel path and the serial path cannot drift apart.
@@ -338,6 +374,8 @@ for k = 1:n
 end
 routes = strings(1, n);
 heights = zeros(1, n);
+widths = zeros(1, n);
+scales = nan(1, n);
 for k = 1:n
     try
         [idx, out] = fetchNext(futures);
@@ -352,13 +390,15 @@ for k = 1:n
     end
     routes(idx) = out.Method;
     heights(idx) = out.Height;
+    widths(idx) = out.Width;
+    scales(idx) = out.Scale;
 end
 end
 
 % ======================================================================
 % Writing one file
 % ======================================================================
-function [method, height] = writeOne(figH, file, options)
+function [method, height, width, denom] = writeOne(figH, file, options)
 %WRITEONE  Size the page, write it, put the figure back as it was.
 folder = fileparts(file);
 if strlength(folder) > 0 && ~isfolder(folder)
@@ -375,6 +415,11 @@ restorer = onCleanup(@() restoreState(figH, saved));   %#ok<NASGU>
 % comes BACK because the report carries it - and dropping the return
 % errored five export tests across four suites on run 32754845482,
 % which is what an extraction that changes a signature costs.
+% PV-181: the page width this figure gets, from whichever of Width, Scale
+% or MapWidth was said - resolved HERE, per figure, because a scale is a
+% property of this figure's map and not of the batch.
+[width, denom] = resolvePageWidth(figH, options);
+options.Width = width;
 height = geo.internal.figurePage(figH, options);
 
 try
@@ -392,6 +437,85 @@ end
 % ======================================================================
 % Page geometry and figure state
 % ======================================================================
+function [width, denom] = resolvePageWidth(figH, options)
+%RESOLVEPAGEWIDTH  Width, Scale or MapWidth into ONE page width (PV-181).
+%   A map at a stated scale is a property of the PRINT: on the page, the
+%   map's plotted extent in metres must span its extent divided by N.
+%   That fixes the map's width on the page, and the map's plotted
+%   fraction of the figure fixes the page's. Nothing on screen moves,
+%   which is why this survives the layout's resizes: the fraction is
+%   read at export, from the figure as it is then. GMT reads the SAME
+%   pair from the case of one letter - -Jm1:10000000 is a scale, -JM12c
+%   a width - and this is that pair with names.
+names = ["Width" "Scale" "MapWidth"];
+given = [~isempty(options.Width), ~isempty(options.Scale), ...
+         ~isempty(options.MapWidth)];
+if nnz(given) > 1
+    error('geo:export:SizeOverspecified', ...
+        ['Width, Scale and MapWidth each fix the page; give one. ' ...
+         'Given: %s.'], strjoin(names(given), ', '));
+end
+denom = NaN;
+if isempty(options.Scale) && isempty(options.MapWidth)
+    width = 17;
+    if ~isempty(options.Width), width = options.Width(1); end
+    return
+end
+% The map: the one axes in this figure carrying a basemap.
+axList = findall(figH, 'Type', 'axes');
+isMap = false(size(axList));
+for k = 1:numel(axList)
+    isMap(k) = ~isempty(geo.internal.layout("data", axList(k), "basemap"));
+end
+if nnz(isMap) ~= 1
+    error('geo:export:ScaleNeedsOneMap', ...
+        ['Scale and MapWidth size ONE map on the page; this figure has ' ...
+         '%d. A panel at one scale is geo.panel''s business (PV-195).'], ...
+        nnz(isMap));
+end
+ax = axList(isMap);
+base = geo.internal.layout("data", ax, "basemap");
+pb = geo.internal.plottedBox(ax);
+onScreen = getpixelposition(figH);
+figPt = onScreen(3) * 72 / get(groot, 'ScreenPixelsPerInch');
+fraction = pb(3) / figPt;                    % the map's share of the page
+cmPerUnit = struct('centimeters', 1, 'inches', 1 / 2.54, 'points', 72 / 2.54);
+toUnits = cmPerUnit.(char(options.Units));
+if ~isempty(options.MapWidth)
+    mapWidth = options.MapWidth(1);
+else
+    denom = scaleDenominator(options.Scale);
+    % Projected units are radians on the unit sphere; metres are
+    % x * Radius * 1000 with Radius in km, and 100 cm to the metre.
+    metres = diff(xlim(ax)) * base.Crs.Radius * 1000;
+    mapWidth = metres * 100 / denom * toUnits;
+end
+width = mapWidth / fraction;
+if ~isempty(options.MapWidth)
+    metres = diff(xlim(ax)) * base.Crs.Radius * 1000;
+    denom = metres * 100 * toUnits / mapWidth;    % the scale achieved
+end
+end
+
+function n = scaleDenominator(s)
+%SCALEDENOMINATOR  1:N as a number N or a string "1:N".
+if isnumeric(s)
+    n = double(s(1));
+else
+    m = regexp(strtrim(string(s)), '^1\s*:\s*([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)$', ...
+        'tokens', 'once');
+    if isempty(m)
+        error('geo:export:BadScale', ...
+            'Scale is 1:N, as a number N or the string "1:N"; got "%s".', ...
+            string(s));
+    end
+    n = str2double(m{1});
+end
+if ~isfinite(n) || n <= 0
+    error('geo:export:BadScale', 'Scale is 1:N with N a positive number.');
+end
+end
+
 function s = saveState(figH)
 %SAVESTATE  Everything APPLYPAGE touches, PLUS the on-screen rectangle.
 %   POSITION IS SAVED BECAUSE MATLAB MOVES IT, not because this

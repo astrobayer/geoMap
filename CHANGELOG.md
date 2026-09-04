@@ -9,6 +9,21 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.686 — 2026-09-04
+
+**PV-181: a map at a stated scale, or at a stated width.** `geo.export`
+gains `Scale` (1:N, GMT's `-Jm1:N`) and `MapWidth` (the map's own width
+on the page, `-JM12c`). Each resolves to a page width through the map's
+plotted extent in metres and its plotted share of the figure, read at
+export - so nothing on screen moves and a later resize cannot undo it.
+Two regional maps exported at one `Scale` share one scale, which is the
+case the row was filed for. `Width`, `Scale` and `MapWidth` are one at a
+time; `H.Width` is per figure like `H.Height`, and `H.Scale` reports the
+denominator achieved. D-051's third instance closes the decision.
+
+Measured first: at 1:200 000 000 a global map should be 16.978 cm on the
+page and is; the written file agrees to pixel rounding.
+
 ## 2.0.683 — 2026-09-04
 
 **PV-207: the 9.3-point non-reproducibility was never in the toolbox.** A

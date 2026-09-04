@@ -46,6 +46,49 @@ classdef TestD2_annotations < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function theBarAndTheArrowDoNotDrawThroughEachOther(tc)
+            % PV-169b. Neither published a footprint nor consulted one,
+            % so placing both at one corner drew them through each other
+            % - measured at 799 square points of overlap. Both now
+            % publish to the one registry, in its units, and the last
+            % drawn slides away from the edge it hugs until it clears
+            % what came before. The bar's footprint is the strip AND its
+            % labels: cleared of the strip alone, the arrow landed on
+            % the numbers. Three claims: no overlap; the arrow clears the
+            % labels, not just the strip; and the PREMISE - alone, the
+            % arrow would have overlapped, so the register did something.
+            tc.suppressWarning("geo:scalebar:ScaleVaries");
+            ov = @(a, b) max(0, min(a(1) + a(3), b(1) + b(3)) - max(a(1), b(1))) ...
+                * max(0, min(a(2) + a(4), b(2) + b(4)) - max(a(2), b(2)));
+            ax = tc.mapAxes();
+            Hs = geo.scalebar(ax, Location = "southwest");
+            geo.northarrow(ax, Location = "southwest");
+            R = geo.internal.layout("rects", ax, "");
+            tc.assertEqual(size(R, 1), 2, "both must publish a footprint");
+            tc.verifyEqual(ov(R(1, :), R(2, :)), 0, "the bar and the arrow overlap");
+            lab = geo.internal.textRects(Hs.Labels);
+            tc.verifyGreaterThan(R(2, 2), max(lab(:, 2) + lab(:, 4)), ...
+                "the arrow sits on the bar's labels");
+            ax2 = tc.mapAxes();
+            geo.northarrow(ax2, Location = "southwest");
+            alone = geo.internal.layout("rects", ax2, "");
+            tc.verifyGreaterThan(ov(R(1, :), alone), 0, ...
+                "the premise: alone, the arrow would not have collided");
+        end
+
+        function aRectangleRoundTripsBetweenDataAndPoints(tc)
+            % The one conversion both elements publish through. The
+            % round trip is the identity to roundoff, and a known rect -
+            % the whole axes - lands on the axes rectangle in points.
+            ax = tc.mapAxes();
+            r = [0.1 -0.2 0.5 0.3];
+            back = geo.internal.dataRect(ax, geo.internal.dataRect(ax, r, "points"), "data");
+            tc.verifyEqual(back, r, 'AbsTol', 1e-12);
+            xl = xlim(ax);  yl = ylim(ax);
+            whole = geo.internal.dataRect(ax, [xl(1) yl(1) diff(xl) diff(yl)], "points");
+            tc.verifyEqual(whole, geo.internal.axesRectPoints(ax), 'AbsTol', 1e-9);
+        end
+
         function eachCompassWordPutsTheBarInItsOwnCorner(tc)
             % PV-168, second caller. The two duplicated placement switches
             % are one rect through geo.internal.anchorRect, and this

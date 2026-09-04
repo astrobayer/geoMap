@@ -225,6 +225,7 @@ H.ScaleSampled = nSampled;
 H.ValidAt = [validLon validLat];
 
 geo.internal.layout("register", axH, "scalebar", @(~) []);
+geo.internal.layout("setRect", axH, "scalebar", H.Rect);   % PV-169b
 geo.internal.layout("setData", axH, "scalebar", H);
 end
 
@@ -262,7 +263,14 @@ t = options.Thickness * diag;
 margin = 0.06 * diag;                       % the grammar's Margin
 pos = geo.internal.axesRectPoints(axH);
 dataPerPoint = diff(xl) / pos(3);
-r = geo.internal.anchorRect([xl(1) yl(1) diff(xl) diff(yl)], [lengthData t], ...
+% AGAINST THE PLOTTED MAP, NOT THE AXES' LIMITS (PV-169b found it). On a
+% letterboxed axes the data limits reach past the map, and a corner
+% placed against them sat in the band OUTSIDE the map - measured: the
+% southwest bar's bottom at 99.8 pt under a map whose bottom was at
+% 123.5. Every other element reads GEO.INTERNAL.PLOTTEDBOX; so do
+% these now, converted to data units through the one conversion.
+mapBox = geo.internal.dataRect(axH, geo.internal.plottedBox(axH), "data");
+r = geo.internal.anchorRect(mapBox, [lengthData t], ...
     Reference = P.Code, Justify = P.Justify, Outside = P.Outside, ...
     Margin = margin, Offset = P.Offset * dataPerPoint);
 end
@@ -344,6 +352,19 @@ function H = draw(axH, xl, yl, diag, lengthData, lengthGround, options)
 t = options.Thickness * diag;
 % The same rect BARCENTRE calibrated at, by construction (PV-168).
 r = barRect(axH, xl, yl, diag, lengthData, options);
+% PV-169b. OFF THE OTHERS: the bar publishes its footprint and dodges
+% what was published before it, in the registry's units, sliding away
+% from the edge it hugs. The calibration stayed at the un-pushed centre:
+% a push of a few points moves cos(lat) by less than the scale bar's
+% own stated variation, and the alternative is a second calibration
+% whose result would move the push, which would move the calibration.
+rPt = geo.internal.dataRect(axH, r, "points");
+dir = [0 -1];
+if startsWith(options.Place.Code, "B"), dir = [0 1]; end
+rPt = geo.internal.avoidRectCollisions(rPt, ...
+    geo.internal.layout("rects", axH, "scalebar"), dir, ...
+    Bounds = geo.internal.plottedBox(axH));
+r = geo.internal.dataRect(axH, rPt, "data");
 x0 = r(1);
 y0 = r(2);
 
@@ -371,7 +392,17 @@ labels(2) = label(axH, x0 + lengthData, y0 - 0.3 * t, ...
 labels(3) = label(axH, x0 + lengthData / 2, y0 + 1.3 * t, ...
     "Scale", 'bottom', options);
 
-H = struct('Patches', patches, 'Labels', labels, ...
+% The footprint is the bar AND its labels: an arrow pushed clear of the
+% strip alone lands on the numbers, which is where it was measured to
+% land - 4 pt above the strip, on a 10 pt label.
+if ~isempty(labels)
+    lab = geo.internal.textRects(labels);
+    allR = [rPt; lab];
+    lo = min(allR(:, 1:2), [], 1);
+    hi = max(allR(:, 1:2) + allR(:, 3:4), [], 1);
+    rPt = [lo, hi - lo];
+end
+H = struct('Patches', patches, 'Labels', labels, 'Rect', rPt, ...
     'All', [patches, labels]);
 end
 

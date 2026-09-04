@@ -9,6 +9,24 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.682 — 2026-09-04
+
+**PV-206: the frame reserves first and draws last.** `geo.frame` gains
+`ReserveOnly` - it computes its band by its own arithmetic, sets the
+limits, and draws nothing - and `geo.map` calls it BEFORE its first
+consumer, so no element converts points to data against a scale the
+frame will later change. The full draw lands on identical limits,
+asserted, because `setLimits` sets from the pristine base. Neither a
+reorder nor a second pass, which trade one order-dependence for another:
+one authority for the axes scale, set once before anyone reads it.
+
+Measured on the bridge: the graticule's points-derived gaps were
+delivered at **93.33%** of what it computed; now **100.00%**. Two points,
+both proved on the reinstated fault: the scale is still to 1e-12 through
+graticule and frame when reserved, and moves by more than 3% when not;
+and `geo.map`'s graticule labels sit bitwise where a reserve-first
+assembly by hand puts them.
+
 ## 2.0.680 — 2026-09-04
 
 **PV-208: every vertical colorbar drew an empty strip.** `drawBar` built

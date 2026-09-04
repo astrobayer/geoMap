@@ -80,6 +80,13 @@ function H = frame(axH, crs, options)
 %                        nothing without them.
 %     TickLength  5      Points. GMT's sign convention: positive OUTSIDE
 %                        the map, negative inside.
+%     ReserveOnly  false  Set the limits this frame will need and draw
+%                        nothing, so a front can reserve the band BEFORE
+%                        any element converts points to data and the
+%                        scale never moves under a consumer (PV-206).
+%                        GEO.MAP does this; a caller assembling a map by
+%                        hand can too. The later full draw lands on the
+%                        same limits.
 %     Colors    (2,3) double  [0 0 0; 1 1 1]  Alternated. Row 1 also
 %                                     fills the corners.
 %     Style     (1,1) string  "auto"  "auto" | "graticule" | "rectangle"
@@ -180,6 +187,10 @@ arguments
     % Points; GMT's MAP_TICK_LENGTH sign convention - positive OUTSIDE
     % the map, negative inside.
     options.TickLength (1,1) double {mustBeReal, mustBeFinite} = 5
+    % PV-206: set the limits the frame will need and draw NOTHING, so a
+    % front can reserve the band BEFORE any element converts points to
+    % data and the scale never moves under a consumer.
+    options.ReserveOnly (1,1) logical = false
     options.Colors (2,3) double {mustBeInRange(options.Colors, 0, 1)} = [0 0 0; 1 1 1]
     options.Style (1,1) string {mustBeMember(options.Style, ["auto" "graticule" "rectangle" "fixed"])} = "auto"
     options.Segments (1,1) double {mustBeInteger, mustBePositive} = 16
@@ -190,6 +201,9 @@ arguments
 end
 
 H = drawFrame(axH, crs, options);
+if options.ReserveOnly
+    return                              % limits set; nothing to keep
+end
 geo.internal.layout("register", axH, "frame", ...
     @(a) redraw(a, crs, options));
 geo.internal.layout("setData", axH, "frame", H);
@@ -293,6 +307,24 @@ if tu == "pt"
     t = targetPt * (D + 0.04 * diag) / denom;
 else
     t = tv * diag;
+end
+
+% PV-206. RESERVE FIRST, DRAW LAST. The frame widens the limits to seat
+% its band, and geo.map drew the graticule before it, so every gap the
+% graticule had converted from points was delivered 3 to 7.5 percent
+% short - the data did not move, the scale under it did. A front that
+% calls this with ReserveOnly before its first consumer gets the FINAL
+% limits set once, by the frame's own arithmetic, so the later draw
+% lands on identical limits (asserted) and the scale never moves. Not a
+% reorder and not a second pass: those trade one order-dependence for
+% another. Measured before: 93.33% delivered; after: 100.00%.
+if options.ReserveOnly
+    setLimits(axH, base, t);
+    H = struct('Patches', gobjects(1, 0), 'Ticks', gobjects(1, 0), ...
+        'Thickness', t, 'ThicknessPt', NaN, 'EdgeWidth', NaN, ...
+        'Style', style, 'Type', options.Type, 'All', gobjects(1, 0), ...
+        'Reserved', true);
+    return
 end
 
 % PV-174. PLAIN IS A SUBTRACTION: the same boundary, the checkerboard

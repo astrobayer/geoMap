@@ -1111,6 +1111,32 @@ classdef TestD1_elements < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'metamorphic'})
 
+        function reservingTheBandFirstKeepsTheScaleStill(tc)
+            % PV-206. The frame widens the limits to seat its band; drawn
+            % after the graticule, it changed the scale under every gap
+            % the graticule had already converted from points. Reserved
+            % FIRST, the later draw lands on identical limits and the
+            % scale a consumer saw is the scale the reader gets. Both
+            % halves asserted: with the reservation the scale is still to
+            % 1e-12; without it the same sequence moves it by more than
+            % three percent, which is the defect and its size.
+            ppdu = @(ax) (geo.internal.axesRectPoints(ax) * [0; 0; 1; 0]) ...
+                / diff(xlim(ax));
+            ax = tc.mapAxes();
+            geo.frame(ax, ReserveOnly = true);
+            before = ppdu(ax);
+            geo.graticule(ax);
+            geo.frame(ax);
+            tc.verifyEqual(ppdu(ax), before, 'RelTol', 1e-12, ...
+                "the scale moved under the graticule despite the reservation");
+            ax2 = tc.mapAxes();
+            seen = ppdu(ax2);
+            geo.graticule(ax2);
+            geo.frame(ax2);
+            tc.verifyGreaterThan(abs(ppdu(ax2) / seen - 1), 0.03, ...
+                "the premise: an unreserved frame moves the scale");
+        end
+
         function movingTheBoxMovesTheItemWithIt(tc)
             % Translation equivariance, and it is the property that
             % makes this safe to call on a map that has just been

@@ -41,6 +41,50 @@ classdef TestD3a_fieldOverlays < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function aFixedCountPutsThatManyLabelsOnEveryRun(tc)
+            % PV-172a, GMT's -Gn. A spacing along the line gives a short
+            % closed mascon contour no label and a long one a crowd; a
+            % COUNT gives every run its N whatever its length. Asserted
+            % as labels placed against runs counted from the lines'
+            % own NaN breaks - the same runs the placement walks.
+            [LON, LAT] = meshgrid(-60:1:60, (-40:1:40).');
+            Z = 100 * exp(-((LON - 10).^2 / 200 + (LAT + 5).^2 / 120)) ...
+                - 60 * exp(-((LON + 30).^2 / 150 + (LAT - 15).^2 / 100));
+            G = geo.grid(-60:1:60, (-40:1:40).', Z);
+            ax = tc.mapAxes();
+            H = geo.overlayContours(ax, G, geo.crs("equirectangular"), ...
+                Labels = true, LabelCount = 2);
+            runs = sum(arrayfun(@(l) nnz(~isfinite(l.XData)) + 1, H.Lines));
+            tc.verifyEqual(numel(H.Labels) + H.LabelsDropped, 2 * runs);
+            tc.verifyError(@() geo.overlayContours(ax, G, ...
+                geo.crs("equirectangular"), Labels = true, ...
+                LabelCount = 2, LabelSpacing = 0.2), ...
+                'geo:overlayContours:LabelsOverspecified');
+        end
+
+        function aContourLabelUnderAnotherElementIsDroppedNotDrawnOver(tc)
+            % PV-172b, through the registry PV-169b finished. A contour
+            % label cannot slide off its line, so one that lands on a
+            % published footprint is DROPPED, and the count is reported.
+            % A large inset in the middle of the map is the obstacle;
+            % no kept label may overlap it, and some must have gone.
+            [LON, LAT] = meshgrid(-60:1:60, (-40:1:40).');
+            Z = 100 * exp(-((LON - 10).^2 / 200 + (LAT + 5).^2 / 120));
+            G = geo.grid(-60:1:60, (-40:1:40).', Z);
+            ax = tc.mapAxes();
+            crs = geo.crs("equirectangular");
+            geo.inset(ax, crs, Reference = "MC", Outside = false, Size = 0.6);
+            H = geo.overlayContours(ax, G, crs, Labels = true, LabelCount = 4);
+            tc.verifyGreaterThan(H.LabelsDropped, 0, "nothing was dropped");
+            R = geo.internal.layout("rects", ax, "contours");
+            rects = geo.internal.textRects(H.Labels);
+            ov = @(a, b) max(0, min(a(1) + a(3), b(1) + b(3)) - max(a(1), b(1))) ...
+                * max(0, min(a(2) + a(4), b(2) + b(4)) - max(a(2), b(2)));
+            for k = 1:size(rects, 1)
+                tc.verifyEqual(ov(rects(k, :), R(1, :)), 0, "a kept label sits on the inset");
+            end
+        end
+
         function anOverlayIsCutOrMaskedAtTheFrameNotAtTheWorld(tc)
             % PV-142. geo.coastline was cut at the frame at PV-136; the
             % four other elements that take the same path were not, and

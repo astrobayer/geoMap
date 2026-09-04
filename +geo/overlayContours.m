@@ -46,8 +46,14 @@ function H = overlayContours(axH, G, crs, options)
 %     LineWidth     0.75
 %     DashNegative  true     Negative levels dashed. NEW in v2.
 %     Labels        false
-%     LabelSpacing  0.35     Distance between labels on one contour, as a
-%                            fraction of the map diagonal. NEW in v2.
+%     LabelSpacing  []       Distance between labels on one contour, as a
+%                            fraction of the map diagonal - GMT's -Gd.
+%                            EMPTY is 0.35, unless LabelCount decides.
+%     LabelCount    []       A fixed COUNT of labels on every run, at
+%                            equal fractions of its length - GMT's -Gn.
+%                            What keeps a short closed mascon contour
+%                            from getting no label while a long one gets
+%                            a crowd. One of the two, never both.
 %     FontName      "Helvetica"
 %     FontSize      8
 %
@@ -55,6 +61,11 @@ function H = overlayContours(axH, G, crs, options)
 %     H  (1,1) struct  Fields:
 %          Lines       (1,:) Line    One per level, NaN-separated within.
 %          Labels      (1,:) Text
+%          LabelsDropped (1,1) double  Labels that landed on another
+%                                      element's published footprint or
+%                                      on an earlier label, and were
+%                                      DROPPED rather than drawn over it
+%                                      (PV-172b). Zero without Labels.
 %          Levels      (1,:) double  As drawn.
 %          NumCuts     (1,1) double  Branch cuts broken across all levels.
 %          All         (1,:)
@@ -69,6 +80,8 @@ function H = overlayContours(axH, G, crs, options)
 %     geo:overlayContours:NoBasemap  - no crs and no basemap
 %     geo:overlayContours:FlatField  - the field has no range, so there
 %                                      is no contour to draw
+%     geo:overlayContours:LabelsOverspecified - LabelSpacing and
+%                                      LabelCount both given
 %
 %   EXAMPLE
 %     H = geo.overlayContours(ax, G, Levels = -5:1:5, Labels = true);
@@ -93,10 +106,22 @@ arguments
     options.LineWidth (1,1) double {mustBePositive} = 0.75
     options.DashNegative (1,1) logical = true
     options.Labels (1,1) logical = false
-    options.LabelSpacing (1,1) double {mustBePositive} = 0.35
+    options.LabelSpacing double {mustBeScalarOrEmpty, mustBePositive} = []
+    % PV-172. GMT's -Gd and -Gn: a spacing along the line, or a fixed
+    % COUNT per run - which is what keeps a short closed mascon contour
+    % from getting no label while a long one gets a crowd. Both EMPTY
+    % (R5): nothing said is a spacing of 0.35, two said is refused.
+    options.LabelCount double {mustBeScalarOrEmpty, mustBePositive, mustBeInteger} = []
     options.FontName (1,1) string = "Helvetica"
     options.FontSize (1,1) double {mustBePositive} = 8
 end
+
+if ~isempty(options.LabelSpacing) && ~isempty(options.LabelCount)
+    error('geo:overlayContours:LabelsOverspecified', ...
+        ['LabelSpacing and LabelCount each decide where labels go; ' ...
+         'give one.']);
+end
+if isempty(options.LabelSpacing), options.LabelSpacing = 0.35; end
 
 G = geo.grid(G);
 [crs, lonLim, latLim, ~, ~, ~, diag] = geo.internal.elementExtent(axH, crs, ...
@@ -147,9 +172,18 @@ for k = 1:numel(drawn)
 end
 if options.Labels
     labels = [perLevel{:}];
+    % PV-172b. OFF THE OTHER ELEMENTS AND OFF EACH OTHER, through the
+    % one registry PV-169b finished. A contour label cannot slide - it
+    % belongs on its line - so one that lands on a published footprint
+    % or on a label placed before it is DROPPED, and the count is
+    % reported rather than the drop happening in silence.
+    [labels, dropped] = dropColliding(labels, ...
+        geo.internal.layout("rects", axH, "contours"));
+else
+    dropped = 0;
 end
 
-H = struct('Lines', lines, 'Labels', labels, 'Levels', drawn, ...
+H = struct('Lines', lines, 'Labels', labels, 'LabelsDropped', dropped, 'Levels', drawn, ...
     'NumCuts', nCuts, 'All', [lines, labels]);
 geo.internal.layout("register", axH, "contours", @(~) []);
 geo.internal.layout("setData", axH, "contours", H);
@@ -231,10 +265,78 @@ else
 end
 end
 
+function h = labelsPerRun(axH, x, y, level, options)
+%LABELSPERRUN  GMT's -Gn: a fixed COUNT of labels on every run, at equal
+%   fractions of its arc length - the (i - 1/2)/N points, so one label
+%   sits at the middle and two sit at the quarters. A run is a NaN-
+%   separated stretch of the polyline; a closed mascon contour is one
+%   run and gets its N whatever its length, which is the point.
+n = options.LabelCount;
+isGap = ~isfinite(x);
+starts = [1, find(isGap) + 1];
+stops = [find(isGap) - 1, numel(x)];
+keep = stops >= starts;
+starts = starts(keep);  stops = stops(keep);
+h = gobjects(1, n * numel(starts));
+m = 0;
+for r = 1:numel(starts)
+    xs = x(starts(r):stops(r));  ys = y(starts(r):stops(r));
+    if numel(xs) < 2, continue, end
+    s = [0, cumsum(hypot(diff(xs), diff(ys)))];
+    if s(end) <= 0, continue, end
+    for i = 1:n
+        at = (i - 0.5) / n * s(end);
+        k = find(s >= at, 1);
+        m = m + 1;
+        h(m) = text('Parent', axH, 'Position', [xs(k) ys(k) 1], ...
+            'String', sprintf('%g', level), 'FontName', options.FontName, ...
+            'FontSize', options.FontSize, 'Color', options.Color, ...
+            'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle', ...
+            'Clipping', 'on');
+    end
+end
+h = h(1:m);
+end
+
+function [kept, nDropped] = dropColliding(labels, obstacles)
+%DROPCOLLIDING  Delete every label whose box meets a published footprint
+%   or an earlier label's box. Earlier wins because earlier was placed
+%   first, which is the only rule that needs no memory.
+if isempty(labels)
+    kept = labels;  nDropped = 0;
+    return
+end
+rects = geo.internal.textRects(labels);
+keep = true(1, numel(labels));
+nObs = size(obstacles, 1);
+taken = [obstacles; nan(numel(labels), 4)];    % preallocated: bounded by numel(labels)
+nTaken = nObs;
+for k = 1:numel(labels)
+    r = rects(k, :);
+    T = taken(1:nTaken, :);
+    hit = nTaken > 0 && any( ...
+        r(1) < T(:, 1) + T(:, 3) & r(1) + r(3) > T(:, 1) & ...
+        r(2) < T(:, 2) + T(:, 4) & r(2) + r(4) > T(:, 2));
+    if hit
+        keep(k) = false;
+    else
+        nTaken = nTaken + 1;
+        taken(nTaken, :) = r;
+    end
+end
+delete(labels(~keep));
+kept = labels(keep);
+nDropped = nnz(~keep);
+end
+
 function h = placeLabels(axH, x, y, level, diag, options)
 %PLACELABELS  Numbers along the contour, at most one per LabelSpacing.
 %   Placed by accumulated arc length rather than one per run, so a long
 %   contour gets several and a short one gets one.
+if ~isempty(options.LabelCount)
+    h = labelsPerRun(axH, x, y, level, options);
+    return
+end
 gap = options.LabelSpacing * diag;
 d = hypot(diff(x), diff(y));
 % A run must be at least one spacing long before it earns a label, so a

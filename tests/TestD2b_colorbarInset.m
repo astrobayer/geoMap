@@ -39,6 +39,45 @@ classdef TestD2b_colorbarInset < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function eachCornerWordPutsTheLocatorInItsOwnCorner(tc)
+            % PV-168, third element. The four-corner sugar, asserted as
+            % the side of the map centre the locator's centre lands on,
+            % through the axes rectangle the layout records for it - in
+            % figure points, the same frame the placement is computed in.
+            want = struct('southwest', [-1 -1], 'southeast', [1 -1], ...
+                'northwest', [-1 1], 'northeast', [1 1]);
+            for loc = string(fieldnames(want)).'
+                ax = tc.mapAxes();
+                geo.inset(ax, geo.crs("equirectangular"), Location = loc);
+                box = geo.internal.plottedBox(ax);
+                r = geo.internal.layout("rects", ax, "");
+                d = (r(1:2) + r(3:4) / 2) - (box(1:2) + box(3:4) / 2);
+                tc.verifyEqual(sign(d), want.(loc), loc);
+            end
+        end
+
+        function theGrammarReachesTheLocatorAndAnOffsetTranslatesIt(tc)
+            % Reference reaches what four corners cannot - the middle of
+            % the top edge - and an Offset in points is an exact
+            % translation of the whole locator, which has a fixed size
+            % and so, unlike a scale bar, moves as one. Two statements
+            % of one fact are refused.
+            ax = tc.mapAxes();
+            geo.inset(ax, geo.crs("equirectangular"), Reference = "TC");
+            r0 = geo.internal.layout("rects", ax, "");
+            ax2 = tc.mapAxes();
+            geo.inset(ax2, geo.crs("equirectangular"), Reference = "TC", ...
+                Offset = [-9 4]);
+            r1 = geo.internal.layout("rects", ax2, "");
+            tc.verifyEqual(r1 - r0, [-9 4 0 0], 'AbsTol', 1e-9);
+            tc.verifyError(@() geo.inset(tc.mapAxes(), ...
+                geo.crs("equirectangular"), Location = "southwest", ...
+                Reference = "BL"), 'geo:inset:PlacementOverspecified');
+            tc.verifyError(@() geo.inset(tc.mapAxes(), ...
+                geo.crs("equirectangular"), Location = "middle"), ...
+                'geo:inset:BadLocation');
+        end
+
         function theStripsColourGridMatchesItsFaceGridInBothOrientations(tc)
             % PV-208. meshgrid(edges, BarX) gives 2 rows by n+1 columns in
             % BOTH orientations - the transposition is in which coordinate

@@ -259,17 +259,12 @@ function r = barRect(axH, xl, yl, diag, lengthData, options)
 %   POINTS and is converted through the axes' own points per data unit.
 P = options.Place;
 t = options.Thickness * diag;
-margin = 0.06 * diag;
-side = 1;
-if P.Outside, side = -1; end               % outward, when asked for
-h = extractAfter(P.Code, 1);  v = extractBefore(P.Code, 2);
-mx = margin * side * ((h == "L") - (h == "R"));
-my = margin * side * ((v == "B") - (v == "T"));
+margin = 0.06 * diag;                       % the grammar's Margin
 pos = geo.internal.axesRectPoints(axH);
 dataPerPoint = diff(xl) / pos(3);
 r = geo.internal.anchorRect([xl(1) yl(1) diff(xl) diff(yl)], [lengthData t], ...
     Reference = P.Code, Justify = P.Justify, Outside = P.Outside, ...
-    Offset = [mx my] + P.Offset * dataPerPoint);
+    Margin = margin, Offset = P.Offset * dataPerPoint);
 end
 
 function [kmPerData, lon, lat] = calibrate(crs, cx, cy, width)

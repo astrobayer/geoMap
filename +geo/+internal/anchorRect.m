@@ -65,6 +65,11 @@ function rect = anchorRect(box, itemSize, options)
 %                        who asked for them to match (R5).
 %     Offset     [0 0]   Translation in points, positive right and up,
 %                        applied after justification.
+%     Margin     0       Pushed INWARD along each axis the reference
+%                        code names - L or R, T or B - outward when
+%                        Outside, not at all along a centred axis. The
+%                        traditional corner inset, as part of the grammar
+%                        rather than of each caller.
 %     Outside    false   Place the item beyond the named edge rather
 %                        than within it.
 %
@@ -109,6 +114,13 @@ arguments
     options.Justify (1,1) string {mustBeMember(options.Justify, ...
         ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
     options.Offset (1,2) double {mustBeFinite} = [0 0]
+    % PV-168, second and third callers. The traditional inward margin
+    % - a scale bar or an inset sits a little in from the corner it
+    % names - is part of the GRAMMAR, not of each caller: along each
+    % axis the code names (L or R, T or B) the item is pushed inward by
+    % this much, outward when Outside, and not at all along a centred
+    % axis. Two callers had begun to spell the sign rule separately.
+    options.Margin (1,1) double {mustBeFinite} = 0
     options.Outside (1,1) logical = false
 end
 
@@ -124,7 +136,12 @@ end
 ref = pointOn(box, options.Reference);
 own = pointOn([0 0 itemSize], justify);
 
-rect = [ref - own + options.Offset, itemSize];
+side = 1;
+if options.Outside, side = -1; end
+h = extractAfter(options.Reference, 1);
+v = extractBefore(options.Reference, 2);
+margin = options.Margin * side * [(h == "L") - (h == "R"), (v == "B") - (v == "T")];
+rect = [ref - own + margin + options.Offset, itemSize];
 end
 
 % ======================================================================

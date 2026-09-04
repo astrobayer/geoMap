@@ -9,6 +9,19 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.689 — 2026-09-04
+
+**PV-168, third element: `geo.inset` places through the grammar.** The
+four-corner sugar is kept; `Reference`, `Justify`, `Offset` and `Outside`
+reach every code, in or out; the collision push derives from the code.
+
+**The margin is the grammar's.** `geo.internal.anchorRect` gains `Margin`
+- inward along each axis the code names, outward when `Outside`, none
+along a centred axis - because the scale bar and the inset had begun to
+spell the sign rule separately. `geo.scalebar` reads through it,
+bit-identically. One caller remains, `geo.title`, which has no placement
+at all.
+
 ## 2.0.686 — 2026-09-04
 
 **PV-181: a map at a stated scale, or at a stated width.** `geo.export`

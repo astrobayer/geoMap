@@ -214,6 +214,22 @@ classdef TestD1_elements < GeoMapTestCase
                 'MATLAB:validation:IncompatibleSize');
         end
 
+        function theMarginPushesInwardAlongTheNamedEdgesOnly(tc)
+            % The traditional corner inset is the grammar's, not each
+            % caller's: pushed inward along each axis the code names,
+            % outward when Outside, and not at all along a centred axis.
+            % Two callers had begun to spell the sign rule separately.
+            box = [100 80 300 200];
+            tc.verifyEqual(geo.internal.anchorRect(box, [60 12], ...
+                Reference = "BL", Margin = 5), [105 85 60 12]);
+            tc.verifyEqual(geo.internal.anchorRect(box, [60 12], ...
+                Reference = "MC", Margin = 5), [220 174 60 12], ...
+                "a centred code has no edge to push from");
+            tc.verifyEqual(geo.internal.anchorRect(box, [60 12], ...
+                Reference = "BC", Outside = true, Margin = 5), ...
+                [220 63 60 12], "outside, the margin goes outward");
+        end
+
         function theSizeIsCarriedThroughUntouched(tc)
             % It decides WHERE, never how big. A function that also
             % resized would be the second authority for an item's

@@ -43,7 +43,18 @@ function H = inset(axH, crs, options)
 %
 %   OPTIONS
 %     Size        0.3     Footprint, as a fraction of the map's short side.
-%     Location    "southeast"  Any of the four inside corners.
+%     Location    ""       Any of the four inside corners - sugar for
+%                          Reference and Outside; EMPTY means
+%                          "southeast". Refused beside either (PV-168).
+%     Reference   ""       GMT's justification code - TL, TC, TR, ML, MC,
+%                          MR, BL, BC, BR - the point on the map the
+%                          locator is anchored to. Reaches what four
+%                          corners cannot, inside or out.
+%     Justify     ""       The point on the LOCATOR that lands there;
+%                          EMPTY mirrors Reference (Outside flips it).
+%     Offset      [0 0]    Points, positive right and up, after the
+%                          margin of 0.03 of the map's diagonal.
+%     Outside     []       Beyond the named edge; EMPTY is inside.
 %     Ocean       [0.85 0.92 0.97]  Globe fill.
 %     Land        []      Fill for land; empty draws coastlines as lines.
 %     Coast       [0.3 0.3 0.3]
@@ -73,6 +84,10 @@ function H = inset(axH, crs, options)
 %                            extent to locate
 %     geo:inset:Degenerate - the locator projection maps the whole world
 %                            to fewer than three points
+%     geo:inset:BadLocation - a Location that is not one of the four
+%                            corners
+%     geo:inset:PlacementOverspecified - Location given beside Reference
+%                            or Outside: two statements of one fact
 %
 %   EXAMPLE
 %     G = geo.readGrid("data/etopo_10min_surface.mat");
@@ -94,7 +109,17 @@ arguments
     axH (1,1) matlab.graphics.axis.Axes
     crs = []
     options.Size (1,1) double {mustBeInRange(options.Size, 0.05, 0.6)} = 0.3
-    options.Location (1,1) string = "southeast"
+    options.Location (1,1) string = ""
+    % PV-168, third element through the grammar. Location is the
+    % four-corner sugar; Reference reaches every code, in or out; Offset
+    % is points, positive right and up. EMPTY defaults (R5), so two
+    % statements of one fact are refused rather than picked between.
+    options.Reference (1,1) string {mustBeMember(options.Reference, ...
+        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
+    options.Justify (1,1) string {mustBeMember(options.Justify, ...
+        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
+    options.Offset (1,2) double {mustBeFinite} = [0 0]
+    options.Outside {mustBeScalarOrEmpty} = []
     options.Ocean (1,3) double {mustBeInRange(options.Ocean, 0, 1)} = [0.85 0.92 0.97]
     options.Land double = []
     options.Coast (1,3) double {mustBeInRange(options.Coast, 0, 1)} = [0.3 0.3 0.3]
@@ -104,6 +129,13 @@ arguments
     options.ExtentWidth (1,1) double {mustBePositive} = 1.5
     options.Source = "builtin"
 end
+
+options.Place = geo.internal.placementOf(options, ...
+    Sugar = struct('southwest', "BL", 'southeast', "BR", ...
+                   'northwest', "TL", 'northeast', "TR"), ...
+    SugarOutside = false, DefaultCode = "BR", DefaultOutside = false, ...
+    Ids = struct('BadLocation', 'geo:inset:BadLocation', ...
+                 'Overspecified', 'geo:inset:PlacementOverspecified'));
 
 base = geo.internal.layout("data", axH, "basemap");
 if isempty(base)
@@ -232,25 +264,19 @@ if isempty(H) || ~isgraphics(H.Axes)
 end
 box = geo.internal.plottedBox(axH);
 sz = options.Size * min(box(3), box(4));
-margin = 0.03 * hypot(box(3), box(4));
-if contains(options.Location, "west")
-    x0 = box(1) + margin;
-else
-    x0 = box(1) + box(3) - margin - sz;
-end
-if contains(options.Location, "north")
-    y0 = box(2) + box(4) - margin - sz;
-else
-    y0 = box(2) + margin;
-end
-
-rect = [x0 y0 sz sz];
+% PV-168. The plotted box is the container, the locator the item; the
+% traditional margin of 0.03 of the diagonal is the grammar's Margin,
+% and the caller's Offset is already in points, as this whole function
+% is (D-041).
+P = options.Place;
+rect = geo.internal.anchorRect(box, [sz sz], Reference = P.Code, ...
+    Justify = P.Justify, Outside = P.Outside, ...
+    Margin = 0.03 * hypot(box(3), box(4)), Offset = P.Offset);
 obstacles = geo.internal.layout("rects", axH, "inset");
-if contains(options.Location, "south")
-    dir = [0 1];
-else
-    dir = [0 -1];
-end
+% Pushed off an obstacle AWAY from the edge it hugs: up from a bottom
+% code, down from any other.
+dir = [0 -1];
+if startsWith(P.Code, "B"), dir = [0 1]; end
 rect = geo.internal.avoidRectCollisions(rect, obstacles, dir, Bounds = box);
 % THE ANCHOR IS NORMALIZED; THE ARITHMETIC STAYS IN POINTS (D-041,
 % PV-159). Pinned in points, the inset was the one far-corner

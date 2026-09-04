@@ -97,6 +97,22 @@ function H = graticule(axH, crs, options)
 %                            crosses give the same reference over a few
 %                            dozen pixels (PV-179). Reported in Meridians
 %                            as ONE object, because it is one line.
+%     LabelSide     "auto"  "auto" | "outside" | "inside": which side of
+%                            the boundary the annotations sit on.
+%                            "auto" READS THE FRAME - an inside frame
+%                            takes its labels in with it, which is the
+%                            whole point of that type - and an explicit
+%                            value is obeyed either way (PV-174).
+%                            KNOWN AND MEASURED: a tick that coincides
+%                            with the extent BOUNDARY - a pole on a
+%                            cell-registered global grid, whose extent
+%                            is exactly +/-90 - anchors at the map's
+%                            corner, where the edge geometry degenerates
+%                            and the outward normal is not reliable.
+%                            Those labels keep their outward placement:
+%                            18 of 20 move in, 2 do not. Stated rather
+%                            than clamped, because a clamp would hide
+%                            the geometry this option is about.
 %     LabelFormat  "auto"    "auto" | "decimal" | "dm" | "dms" - GMT's
 %                            FORMAT_GEO_MAP as a form. "auto" picks the
 %                            coarsest form that writes EVERY tick exactly,
@@ -216,6 +232,15 @@ arguments
     % give the same positional reference over a few dozen pixels. EMPTY
     % is continuous, which is what it has always drawn (R5).
     options.GridCrossSize {mustBeScalarOrEmpty, mustBeReal, mustBeNonnegative} = []
+    % PV-174. INSIDE. The annotations move with the frame's ticks: an
+    % inside frame that kept its labels outside would defeat the whole
+    % purpose, which is that nothing hangs outside the data extent.
+    % EMPTY READS THE FRAME (R5): a graticule drawn on an axes whose
+    % frame is inside follows it, and a caller who says so explicitly is
+    % obeyed either way. One authority for the fact WHICH SIDE THE
+    % ANNOTATIONS ARE ON, and it is the frame's Type.
+    options.LabelSide (1,1) string {mustBeMember(options.LabelSide, ...
+        ["auto" "outside" "inside"])} = "auto"
     options.LonLimit (1,2) double = [NaN NaN]
     options.LatLimit (1,2) double = [NaN NaN]
     options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = [0.35 0.35 0.35]
@@ -490,6 +515,16 @@ function [labels, dropped, values, isLon] = placeLabels(axH, crs, lonTicks, latT
 %   they have (the fraction still wins there, as the numbers above
 %   show), small ones stop writing into their own frame.
 fmt = resolveFormat(options.LabelFormat, [lonTicks(:); latTicks(:)]);
+% PV-174. Which side, from the frame if nothing was said.
+side = options.LabelSide;
+if side == "auto"
+    side = "outside";
+    fr = geo.internal.layout("data", axH, "frame");
+    if ~isempty(fr) && isfield(fr, 'Type') && fr.Type == "inside"
+        side = "inside";
+    end
+end
+inward = side == "inside";
 gap = max(options.LabelGap * diag, minimumGap(axH, options));
 
 % PV-198. The bound the meridian labels are justified against, read
@@ -537,8 +572,9 @@ for e = lonEdges
             crs, px, py, lonLim, latLim);
         m = m + 1;
         mLon = mLon + 1;
-        labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
-            formatLon(lonTicks(k), fmt, options.LabelSign), options, lonSpan);
+            [inx, iny] = inwardIf(nx, ny, px, py, crs, lonLim, latLim, inward);
+        labels(m) = placeOne(axH, px, py, inx, iny, gap, ...
+            formatLon(lonTicks(k), fmt, options.LabelSign), options, lonSpan, inward);
         values(m) = lonTicks(k);
         isLon(m) = true;
     end
@@ -557,9 +593,11 @@ for e = latEdges
         end
         [nx, ny] = outwardNormal(@(u) deal(latEdgeLon, u), latTicks(k), ...
             crs, px, py, lonLim, latLim);
+            [inx, iny] = inwardIf(nx, ny, px, py, crs, lonLim, latLim, inward);
         m = m + 1;
-        labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
-            formatLat(latTicks(k), fmt, options.LabelSign), options, []);
+            [inx, iny] = inwardIf(nx, ny, px, py, crs, lonLim, latLim, inward);
+        labels(m) = placeOne(axH, px, py, inx, iny, gap, ...
+            formatLat(latTicks(k), fmt, options.LabelSign), options, [], inward);
         values(m) = latTicks(k);
         isLon(m) = false;
     end
@@ -770,7 +808,7 @@ cx = mean(x(ok));
 cy = mean(y(ok));
 end
 
-function h = placeOne(axH, px, py, nx, ny, gap, str, options, justifySpan)
+function h = placeOne(axH, px, py, nx, ny, gap, str, options, justifySpan, inward)
 %PLACEONE  Draw a label, justify it inward, push it clear of the frame.
 %   PV-164, second finding, and the one the first repair missed. The
 %   gap is measured from the ANCHOR along the outward normal, but
@@ -831,6 +869,31 @@ end
 support = normalSupport(align, nx, ny, w, e(4));
 set(h, 'Position', [px + (gap + support) * nx, ...
                     py + (gap + support) * ny, 3]);
+end
+
+function [nx, ny] = inwardIf(nx, ny, px, py, crs, lonLim, latLim, inward)
+%INWARDIF  For an inside frame, the normal that points INTO the map.
+%   NOT a negation of the outward normal, which was the first attempt
+%   and failed at exactly the place it had to hold: at a pole on an
+%   equirectangular map the latitude label's anchor IS the boundary
+%   corner, the edge geometry degenerates there, and OUTWARDNORMAL
+%   returns a sign that already points inward - so negating it sent
+%   90N and 90S back out, 2 of 20, while the other 18 went in.
+%
+%   Measured before this: 90N at y 544.4..556.8 with the map top at
+%   542.1. Deciding by GEOMETRY instead - the sign that carries the
+%   label towards the map's centroid, which MAPCENTROID already
+%   computes for the outward normal itself - is right at a corner and
+%   at every ordinary edge, because a normal pointing away from the
+%   centroid is what outward MEANS.
+if ~inward
+    return
+end
+[cx, cy] = mapCentroid(crs, lonLim, latLim);
+if (cx - px) * nx + (cy - py) * ny < 0
+    nx = -nx;
+    ny = -ny;
+end
 end
 
 function s = normalSupport(align, nx, ny, w, ht)

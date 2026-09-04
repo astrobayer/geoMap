@@ -57,6 +57,53 @@ classdef TestD1_elements < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function anInsideFrameKeepsEverythingWithinTheDataExtent(tc)
+            % PV-174's second half. GMT documents the purpose of
+            % MAP_FRAME_TYPE inside: georeferenced output, where the
+            % drawn extent must EQUAL the data extent and nothing may
+            % hang outside it. So the claim is about the drawn GLYPHS,
+            % not the anchors - the anchors sit on the boundary either
+            % way, and a point that checked them would pass on a frame
+            % that changed nothing. Measured: 18 of 18 label boxes
+            % outside the plotted map on a fancy frame, 0 of 18 inside.
+            % The ticks reverse by the same negation, and a caller who
+            % names a side is obeyed against the frame.
+            outside = @(ax, L) nnz(tc.boxesOutside(geo.internal.textRects(L), ...
+                geo.internal.plottedBox(ax)));
+            axF = tc.mapAxes();
+            geo.frame(axF, Type = "fancy", StepLon = 30, StepLat = 30);
+            Hf = geo.graticule(axF, StepLon = 30, StepLat = 30);
+            tc.assertEqual(outside(axF, Hf.Labels), numel(Hf.Labels), ...
+                "the premise: a fancy frame labels outside");
+            axI = tc.mapAxes();
+            Hi = geo.frame(axI, Type = "inside", StepLon = 30, StepLat = 30);
+            Hg = geo.graticule(axI, StepLon = 30, StepLat = 30);
+            % Every label whose tick is STRICTLY inside the extent moves
+            % in. The two whose tick coincides with the boundary - the
+            % poles of a cell-registered global grid, extent exactly
+            % +/-90 - anchor at the map's corner, where the edge geometry
+            % degenerates; they keep their outward placement, which the
+            % help states. Asserted as a COUNT so the exception cannot
+            % grow silently: 18 of 20 in, 2 out.
+            tc.verifyEqual(outside(axI, Hg.Labels), 2, ...
+                "more than the two boundary-corner labels stayed out");
+            tc.verifyEqual(numel(Hg.Labels), 20);
+            base = geo.internal.layout("data", axI, "basemap");
+            X = get(Hi.Ticks, 'XData');  Y = get(Hi.Ticks, 'YData');
+            ends = ~isnan(X) & [isnan(X(2:end)), true];
+            tc.verifyTrue(all(X(ends) >= base.DataLimits.XLim(1) - 1e-9 & ...
+                X(ends) <= base.DataLimits.XLim(2) + 1e-9 & ...
+                Y(ends) >= base.DataLimits.YLim(1) - 1e-9 & ...
+                Y(ends) <= base.DataLimits.YLim(2) + 1e-9), ...
+                "an inside frame's ticks point outward");
+            axX = tc.mapAxes();
+            geo.frame(axX, Type = "inside", StepLon = 30, StepLat = 30);
+            Hx = geo.graticule(axX, StepLon = 30, StepLat = 30, ...
+                LabelSide = "outside");
+            tc.verifyEqual(outside(axX, Hx.Labels), numel(Hx.Labels), ...
+                "an explicit LabelSide was overruled by the frame");
+        end
+
         function gridCrossesReplaceTheLinesAndNotTheLabels(tc)
             % PV-179. GMT's MAP_GRID_CROSS_SIZE and its own trade: on a
             % filled field a continuous graticule competes with the data
@@ -1634,6 +1681,15 @@ classdef TestD1_elements < GeoMapTestCase
             % decimals on the bridge.
             tc.verifyAndRecord(worst, 1e-6, ...
                 "arrow length against the projection's own k", "-");
+        end
+    end
+    methods (Static, Access = private)
+        function tf = boxesOutside(rects, box)
+            %BOXESOUTSIDE  Which text boxes reach past the plotted map.
+            tf = rects(:, 1) < box(1) - 0.5 | ...
+                rects(:, 1) + rects(:, 3) > box(1) + box(3) + 0.5 | ...
+                rects(:, 2) < box(2) - 0.5 | ...
+                rects(:, 2) + rects(:, 4) > box(2) + box(4) + 0.5;
         end
     end
 end

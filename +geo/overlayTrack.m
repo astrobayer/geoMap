@@ -85,6 +85,14 @@ function H = overlayTrack(axH, T, crs, options)
 %                                same on figures of different size or
 %                                extent (PV-201, D-051).
 %     ScaleFraction  0.06
+%     Key            []          A bar of this many observation units
+%                                at the ribbon's own Scale, its unit
+%                                beside it - GMT's -D+w<length>+l, the
+%                                key a quantitative display needs.
+%                                EMPTY draws none (PV-199).
+%     KeyReference   "MR"        Where the key sits: GMT's justification
+%                                code, inside the map, with a margin.
+%     KeyOffset      [0 0]       Points, positive right and up.
 %     Colormap       []          Defaults to the basemap's.
 %     CLim           []          Defaults to the basemap's.
 %     BicolorColors  [0 0.35 0.7; 0.75 0.1 0.1]  Negative, positive.
@@ -117,6 +125,11 @@ function H = overlayTrack(axH, T, crs, options)
 %                                    returns is two runs afterwards, and
 %                                    that is the cut working.
 %          CLim        (1,2) double
+%          Key         (1,2) graphics The key's bar (Line) and label
+%                                    (Text), or empty when no Key.
+%          KeyRect     (1,4) double   Its footprint in figure points,
+%                                    as published to the registry; 0x4
+%                                    when no Key.
 %          All         (1,:)
 %
 %   ACCURACY
@@ -164,6 +177,15 @@ arguments
     options.Style (1,1) string {mustBeMember(options.Style, ["gradient" "bicolor" "line" "markers"])} = "gradient"
     options.Scale = "auto"
     options.ScaleFraction (1,1) double {mustBePositive} = 0.06
+    % PV-199. A wiggle is a QUANTITATIVE display and this is the key to
+    % read it by: a vertical bar of Key observation units at the same
+    % Scale as the ribbon, its unit beside it - GMT's -D+w<length>+l.
+    % Placed by the same grammar as every element (PV-168). EMPTY is no
+    % key; the display is then a picture of a shape, which the help says.
+    options.Key double {mustBeScalarOrEmpty, mustBePositive, mustBeFinite} = []
+    options.KeyReference (1,1) string {mustBeMember(options.KeyReference, ...
+        ["TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = "MR"
+    options.KeyOffset (1,2) double {mustBeFinite} = [0 0]
     options.Colormap double = []
     options.CLim double = []
     options.BicolorColors (2,3) double {mustBeInRange(options.BicolorColors, 0, 1)} = [0 0.35 0.7; 0.75 0.1 0.1]
@@ -264,6 +286,19 @@ objects = [groups{:}];
 H = struct('Objects', objects, 'Style', options.Style, 'Scale', scale, ...
     'NumRuns', nRuns, 'NumCuts', nCuts, 'ExtentCuts', nExtentCuts, ...
     'CLim', cLim, 'All', objects);
+% PV-199. THE KEY: a bar of Key observation units at the ribbon's own
+% scale, so the reader converts height to number by eye. Placed inside
+% the plotted map by the grammar, with a margin, and its footprint
+% published so the next element dodges it.
+key = gobjects(1, 0);
+keyRect = zeros(0, 4);
+if ~isempty(options.Key) && scale > 0
+    [key, keyRect] = drawKey(axH, T, scale, options);
+end
+H.Key = key;
+H.KeyRect = keyRect;
+objects = [objects, key];
+H.Objects = objects;
 H.All = objects;
 % PV-201, the other half. A paper-unit Scale is a physical height, and
 % a physical height must survive a resize - the frame's ThicknessPt
@@ -279,7 +314,46 @@ if isPaperScale(options.Scale)
 else
     geo.internal.layout("register", axH, "track", @(~) []);
 end
+if ~isempty(H.KeyRect)
+    geo.internal.layout("setRect", axH, "track", H.KeyRect);
+end
 geo.internal.layout("setData", axH, "track", H);
+end
+
+function [key, rectPt] = drawKey(axH, T, scale, options)
+%DRAWKEY  A vertical bar of Key observation units, capped, labelled.
+%   Its height in map units is Key * scale by definition - the same
+%   number the ribbon deviates by - which is the whole of what makes it
+%   a key. Anchored by the grammar against the plotted map with a
+%   margin of 0.05 of the diagonal, the caller's KeyOffset in points.
+mapBox = geo.internal.dataRect(axH, geo.internal.plottedBox(axH), "data");
+hgt = options.Key * scale;
+p = geo.internal.axesRectPoints(axH);
+dataPerPoint = diff(axH.XLim) / p(3);
+cap = 4 * dataPerPoint;                      % 4 pt end caps
+diag = hypot(mapBox(3), mapBox(4));
+r = geo.internal.anchorRect(mapBox, [2 * cap, hgt], ...
+    Reference = options.KeyReference, Margin = 0.05 * diag, ...
+    Offset = options.KeyOffset * dataPerPoint);
+xc = r(1) + cap;
+unit = "";
+if isfield(T, 'Units') && strlength(string(T.Units)) > 0
+    unit = " " + string(T.Units);
+end
+bar = line('Parent', axH, ...
+    'XData', [xc xc NaN xc - cap xc + cap NaN xc - cap xc + cap], ...
+    'YData', [r(2) r(2) + hgt NaN r(2) r(2) NaN r(2) + hgt r(2) + hgt], ...
+    'ZData', 5 * ones(1, 8), 'Color', [0 0 0], 'LineWidth', 1);
+lab = text('Parent', axH, 'Position', [xc + 2 * cap, r(2) + hgt / 2, 5], ...
+    'String', sprintf('%g%s', options.Key, unit), ...
+    'HorizontalAlignment', 'left', 'VerticalAlignment', 'middle', ...
+    'FontName', 'Helvetica', 'FontSize', 8, 'Clipping', 'off');
+key = [bar, lab];
+lr = geo.internal.textRects(lab);
+br = geo.internal.dataRect(axH, [r(1) r(2) 2 * cap hgt], "points");
+lo = min([br(1:2); lr(1:2)], [], 1);
+hi = max([br(1:2) + br(3:4); lr(1:2) + lr(3:4)], [], 1);
+rectPt = [lo, hi - lo];
 end
 
 function tf = isPaperScale(scale)

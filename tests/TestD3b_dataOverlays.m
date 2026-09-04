@@ -38,6 +38,28 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function theKeyIsTheRibbonsOwnScaleMadeVisible(tc)
+            % PV-199. A wiggle without a key is a picture of a shape;
+            % with one it is a measurement. The bar's height in map
+            % units is Key * Scale BY DEFINITION - the same number the
+            % ribbon deviates by - and that is asserted to roundoff,
+            % with the unit on the label and the footprint published
+            % so the next element dodges it. And no Key means none.
+            ax = tc.mapAxes();
+            T = tc.demoTrack();
+            H = geo.overlayTrack(ax, T, Style = "bicolor", Key = 20);
+            tc.assertEqual(numel(H.Key), 2);
+            yd = get(H.Key(1), 'YData');
+            tc.verifyEqual(yd(2) - yd(1), 20 * H.Scale, 'RelTol', 1e-12);
+            tc.verifyTrue(startsWith(string(H.Key(2).String), "20"));
+            tc.verifyEqual(size(geo.internal.layout("rects", ax, ""), 1), 1, ...
+                "the key did not publish its footprint");
+            ax2 = tc.mapAxes();
+            H2 = geo.overlayTrack(ax2, T, Style = "bicolor");
+            tc.verifyEmpty(H2.Key);
+            tc.verifyEmpty(geo.internal.layout("rects", ax2, ""));
+        end
+
         function theAmplitudeCanBeAskedForPerPaperUnit(tc)
             % PV-201 / D-051. "500cm" is 500 observation units to the
             % centimetre, GMT's -Z500c: the ribbon's height is then a

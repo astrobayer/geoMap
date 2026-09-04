@@ -26,7 +26,9 @@
 <table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>figs</code></td><td></td><td>Either graphics figure handles, (1,:), or a cell array of function handles, (1,:), each returning one figure. The second form is the only one that can be run in parallel.</td></tr>
 <tr><td><code>files</code></td><td>(1,:) string</td><td>One path per figure. The extension chooses the format: .pdf .eps .svg .emf .png .jpg .tif .bmp go through PRINT, .gif through EXPORTGRAPHICS.</td></tr></table>
 <h2>Options</h2>
-<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>Width</code></td><td>17</td><td>Page width, in Units.</td></tr>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>Width</code></td><td>[]</td><td>Page width, in Units. EMPTY means 17 - unless Scale or MapWidth fixes it instead.</td></tr>
+<tr><td><code>Scale</code></td><td>[]</td><td>The map at 1:N on the page - a number N or the string &quot;1:N&quot;, GMT's -Jm1:N. The page width follows from the map's plotted extent in metres over N and its share of the figure, read at export - so nothing on screen moves and a later resize cannot undo it. Two regional maps exported at one Scale share one scale (PV-181). Needs exactly one map in the figure.</td></tr>
+<tr><td><code>MapWidth</code></td><td>[]</td><td>The MAP's width on the page, in Units - GMT's -JM12c. Same mechanism; the achieved scale is reported. Width, Scale and MapWidth: one at a time.</td></tr>
 <tr><td><code>Height</code></td><td>[]</td><td>Page height. Empty takes it from the figure's own aspect ratio.</td></tr>
 <tr><td><code>Units</code></td><td>&quot;centimeters&quot;</td><td>&quot;centimeters&quot; | &quot;inches&quot; | &quot;points&quot;.</td></tr>
 <tr><td><code>Resolution</code></td><td>300</td><td>DPI, for raster formats and for rasterised content inside a vector file.</td></tr>
@@ -36,13 +38,16 @@
 <tr><td><code>UseParallel</code></td><td>&quot;never&quot;</td><td>&quot;never&quot; | &quot;auto&quot; | &quot;always&quot;. &quot;auto&quot; goes parallel only if builders were given, there is more than one, and Parallel Computing Toolbox is present; &quot;always&quot; raises if any of those is missing.</td></tr>
 <tr><td><code>CloseAfter</code></td><td>false</td><td>Close each figure once written. A figure made by a BUILDER is always closed, on a worker or not: this function created it, so this function disposes of it, and a batch of 200 would otherwise leak 200.</td></tr></table>
 <h2>Outputs</h2>
-<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Fields: Files       (1,:) string   As written. Method      (1,:) string   &quot;print&quot; | &quot;exportgraphics&quot;, per file. Width       (1,1) double   As requested, in Units. Height      (1,:) double   Per file; differs when taken from each figure's aspect ratio. Units       (1,1) string Resolution  (1,1) double Cropped     (1,1) logical Parallel    (1,1) logical  Whether the batch actually ran on workers, which is not the same as what was asked for. NumWritten  (1,1) double</td></tr></table>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Fields: Files       (1,:) string   As written. Method      (1,:) string   &quot;print&quot; | &quot;exportgraphics&quot;, per file. Width       (1,N) double   The page width applied, per figure, in Units - one number per figure since Scale and MapWidth size each figure's page by its own map. Scale       (1,N) double   The denominator N of the scale achieved, per figure; NaN where neither Scale nor MapWidth was given. Height      (1,:) double   Per file; differs when taken from each figure's aspect ratio. Units       (1,1) string Resolution  (1,1) double Cropped     (1,1) logical Parallel    (1,1) logical  Whether the batch actually ran on workers, which is not the same as what was asked for. NumWritten  (1,1) double</td></tr></table>
 <h2>Accuracy</h2>
 <div class="accuracy"><p>One claim, on the file the operating system wrote and not on the figure: a PDF asked for at W centimetres has a MediaBox width of W +/- 0.05 cm, and a PNG at R dpi has round(W/2.54*R) pixels to within one pixel. Both are read back out of the produced file.</p>
 </div>
 <h2>Errors</h2>
 <dl class="errors"><dt><code>geo:export:BadFigures</code></dt><dd>not figures and not builder handles</dd>
 <dt><code>geo:export:InvalidFigure</code></dt><dd>a figure handle that has been deleted</dd>
+<dt><code>geo:export:SizeOverspecified</code></dt><dd>two of Width, Scale, MapWidth</dd>
+<dt><code>geo:export:BadScale</code></dt><dd>Scale is not 1:N</dd>
+<dt><code>geo:export:ScaleNeedsOneMap</code></dt><dd>Scale or MapWidth on a figure with no map, or more than one</dd>
 <dt><code>geo:export:CountMismatch</code></dt><dd>numel(files) ~= numel(figs)</dd>
 <dt><code>geo:export:HandlesCannotCross</code></dt><dd>UseParallel=&quot;always&quot; with live handles</dd>
 <dt><code>geo:export:NoParallel</code></dt><dd>UseParallel=&quot;always&quot; without the pool</dd>
@@ -66,4 +71,4 @@ geo.export(builders, files, Width = 9, UseParallel = <span class="str">&quot;aut
 <p><a href="geo_map.html"><code>geo.map</code></a>, <code>EXPORTGRAPHICS</code>, <code>PRINT</code></p>
 <footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
 </body></html>
-<!-- helpsha256: 3767251372800b0de5f96e8e0b7498a162f59ee1e317dc4e73b849a35ae1b626 -->
+<!-- helpsha256: 381b700e75b97f8b16bed25aeed0fd3fe7c5223afbb3cb61a12923cfac84b974 -->

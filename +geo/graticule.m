@@ -82,6 +82,12 @@ function H = graticule(axH, crs, options)
 %     LineStyle   (1,1) string  "--"
 %     LineWidth   (1,1) double  0.5
 %     Labels      (1,1) logical true
+%     GridStepLon  []       The interval the LINES are drawn on, degrees.
+%     GridStepLat  []       EMPTY follows StepLon/StepLat, as it always
+%                          has. GMT's g in -Ba10g5: labels every ten
+%                          degrees, gridlines every five (PV-175). The
+%                          band's own interval is GEO.FRAME's
+%                          FrameStepLon/FrameStepLat.
 %     LabelFormat  "auto"    "auto" | "decimal" | "dm" | "dms" - GMT's
 %                            FORMAT_GEO_MAP as a form. "auto" picks the
 %                            coarsest form that writes EVERY tick exactly,
@@ -183,6 +189,17 @@ arguments
     crs = []
     options.StepLon = "auto"
     options.StepLat = "auto"
+    % PV-175. GMT's -B carries THREE intervals: annotation, frame and
+    % grid. StepLon/StepLat are the ANNOTATION interval - what the
+    % labels sit on - and GridStep is what the LINES are drawn on.
+    % EMPTY means follow the annotation, which is what it has always
+    % done (R5), so -Ba10g5 becomes StepLon = 10, GridStep = 5: labels
+    % every ten degrees, gridlines every five. The frame's own interval
+    % is geo.frame's FrameStep, for the same reason and by the same
+    % rule; geo.niceTicks stays the one authority, so a step that is
+    % "auto" anywhere is the same "auto" everywhere.
+    options.GridStepLon = []
+    options.GridStepLat = []
     options.LonLimit (1,2) double = [NaN NaN]
     options.LatLimit (1,2) double = [NaN NaN]
     options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = [0.35 0.35 0.35]
@@ -222,6 +239,17 @@ options.FontSize = resolveFontSize(axH, options.FontSize);
 [nLonWant, nLatWant] = labelBudget(axH, options);
 lonTicks = resolveTicks(options.StepLon, lonLim, "StepLon", nLonWant);
 latTicks = resolveTicks(options.StepLat, latLim, "StepLat", nLatWant);
+% PV-175. The LINES follow GridStep where it is given, the annotation
+% otherwise: a fancy frame that alternates every 5 degrees with labels
+% every 10 is GMT's canonical -Ba10f5g5, and it could not be said here.
+gridLon = lonTicks;
+gridLat = latTicks;
+if ~isempty(options.GridStepLon)
+    gridLon = resolveTicks(options.GridStepLon, lonLim, "GridStepLon", nLonWant);
+end
+if ~isempty(options.GridStepLat)
+    gridLat = resolveTicks(options.GridStepLat, latLim, "GridStepLat", nLatWant);
+end
 
 prior = geo.internal.layout("data", axH, "graticule");
 if ~isempty(prior)
@@ -231,18 +259,18 @@ end
 diag = mapDiagonal(axH, base);
 target = diag / 200;
 
-nLon = numel(lonTicks);
-nLat = numel(latTicks);
+nLon = numel(gridLon);
+nLat = numel(gridLat);
 meridians = gobjects(1, nLon);
 parallels = gobjects(1, nLat);
 worst = 0;
 for k = 1:nLon
-    [x, y, seg] = traceLine(repmat(lonTicks(k), 1, 2), latLim, crs, target);
+    [x, y, seg] = traceLine(repmat(gridLon(k), 1, 2), latLim, crs, target);
     worst = max(worst, seg);
     meridians(k) = drawLine(axH, x, y, options);
 end
 for k = 1:nLat
-    [x, y, seg] = traceLine(lonLim, repmat(latTicks(k), 1, 2), crs, target);
+    [x, y, seg] = traceLine(lonLim, repmat(gridLat(k), 1, 2), crs, target);
     worst = max(worst, seg);
     parallels(k) = drawLine(axH, x, y, options);
 end

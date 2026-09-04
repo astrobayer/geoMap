@@ -57,6 +57,31 @@ classdef TestD1_elements < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function theThreeIntervalsAreIndependent(tc)
+            % PV-175. GMT's -B carries an ANNOTATION interval, a FRAME
+            % interval and a GRID interval; geoMap carried one, so a
+            % finer band forced more labels - the density PV-164 spent
+            % five findings reducing from the other side. Now -Ba30f10g10
+            % is sayable: the labels stay on 30, the gridlines go to 10,
+            % the band alternates on 10, and each is asserted against the
+            % one that did NOT change.
+            ax = tc.mapAxes();
+            H1 = geo.graticule(ax, StepLon = 30, StepLat = 30);
+            H2 = geo.graticule(ax, StepLon = 30, StepLat = 30, ...
+                GridStepLon = 10, GridStepLat = 10);
+            tc.verifyEqual(numel(H2.Labels), numel(H1.Labels), ...
+                "a finer grid changed the label count");
+            tc.verifyGreaterThan(numel(H2.Meridians), numel(H1.Meridians), ...
+                "GridStep did not reach the lines");
+            ax2 = tc.mapAxes();
+            Fa = geo.frame(ax2, StepLon = 30, StepLat = 30);
+            ax3 = tc.mapAxes();
+            Fb = geo.frame(ax3, StepLon = 30, StepLat = 30, ...
+                FrameStepLon = 10, FrameStepLat = 10);
+            tc.verifyGreaterThan(numel(Fb.Patches), numel(Fa.Patches), ...
+                "FrameStep did not reach the band");
+        end
+
         function labelsReadInTheCoarsestFormThatIsExact(tc)
             % PV-170, the format half. "auto" picks the coarsest form that
             % writes EVERY tick exactly, so one map's labels agree: a

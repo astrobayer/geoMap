@@ -73,6 +73,31 @@ classdef TestE1_map < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function theFrontReservesTheFrameBeforeItsFirstConsumer(tc)
+            % PV-206 at the front. geo.map drew Graticule before Frame, so
+            % the normal path delivered the graticule's gaps short. Now it
+            % asks the frame to reserve its band FIRST and draw last. The
+            % discriminating observable is the graticule's label positions:
+            % under the final scale the points-derived gap converts to a
+            % different data distance than under the pre-frame scale, so
+            % a map built by geo.map must put its labels exactly where a
+            % reserve-first assembly by hand puts them - bitwise, since it
+            % is the same arithmetic on the same limits.
+            G = tc.demoGrid();
+            f = tc.figureFor();
+            H = geo.map(G, "equirectangular", Frame = struct(), ...
+                Parent = axes('Parent', f));
+            pm = reshape([H.Graticule.Labels.Position], 3, []).';
+            ax = tc.mapAxes();
+            geo.frame(ax, ReserveOnly = true);
+            Hg = geo.graticule(ax);
+            geo.frame(ax);
+            ph = reshape([Hg.Labels.Position], 3, []).';
+            tc.assertEqual(size(pm), size(ph), "different label counts");
+            tc.verifyEqual(pm(:, 1:2), ph(:, 1:2), ...
+                "geo.map's labels are not where a reserve-first assembly puts them");
+        end
+
         function theProjectionOptionNamesItsReplacement(tc)
             % Not "unrecognised argument". The v1 spelling is the one a
             % migrating user will type, so it is the one that has to

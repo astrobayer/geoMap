@@ -306,6 +306,17 @@ step = { ...
     "Inset",      "",     false, @(d, nv) geo.inset(axH, crs, nv{:})};
 
 H = struct('Basemap', base);
+% PV-206. RESERVE THE FRAME'S BAND BEFORE THE FIRST CONSUMER. The frame
+% widens the limits to seat its band and was drawn AFTER the graticule,
+% so every gap the graticule had converted from points was delivered 3
+% to 7.5 percent short: the data did not move, the scale under it did.
+% The frame's own arithmetic sets the final limits here, once, and its
+% later draw lands on the identical limits. One authority for the fact
+% WHAT IS THE AXES SCALE (R1), and it is set before anyone reads it.
+if ~isOff(options.Frame)
+    nvFrame = nvFor(options.Frame, options, false);
+    geo.frame(axH, crs, nvFrame{:}, ReserveOnly = true);
+end
 % Collected and joined once: how many rungs are climbed is not known
 % until the loop has run (F13).
 drawn = cell(1, 0);

@@ -44,13 +44,24 @@ function H = title(axH, str, options)
 %     FontSize    13
 %     FontWeight  "bold"      "normal" | "bold"
 %     Color       [0 0 0]
-%     Gap         0.03        Clearance above the map, as a fraction of
-%                             the plotted diagonal.
+%     Gap         0.03        Clearance from the map along the axes the
+%                             Reference names, as a fraction of the
+%                             plotted diagonal - the grammar's Margin.
 %     Interpreter   "none"      "none" | "tex" | "latex". "none" is the
 %                             default deliberately: a station name with
 %                             an underscore in it is a station name, not
 %                             a subscript, and v1's titles went through
 %                             TeX and silently ate them.
+%     Reference   ""          GMT's justification code - TL, TC, TR,
+%                             ML, MC, MR, BL, BC, BR - the point on the
+%                             map the title is anchored to. EMPTY is
+%                             TC: above the map, centred, as always.
+%     Justify     ""          Which point of the TEXT lands there,
+%                             becoming its alignment. EMPTY mirrors
+%                             Reference (Outside flips it).
+%     Offset      [0 0]       Points, positive right and up, after Gap.
+%     Outside     []          EMPTY is outside - a title sits off the
+%                             map. Say false to put one inside it.
 %
 %   OUTPUTS
 %     H  (1,1) struct  Fields:
@@ -92,6 +103,17 @@ arguments
     options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = [0 0 0]
     options.Gap (1,1) double {mustBeNonnegative} = 0.03
     options.Interpreter (1,1) string {mustBeMember(options.Interpreter, ["none" "tex" "latex"])} = "none"
+    % PV-168, the last element. A title had no placement at all: above
+    % the map, centred, and nothing to say otherwise. It reads the same
+    % grammar as every other element now. The default is the old
+    % behaviour exactly - top centre, outside, Gap clear of the map -
+    % and EMPTY defaults (R5) let it be said or left unsaid.
+    options.Reference (1,1) string {mustBeMember(options.Reference, ...
+        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
+    options.Justify (1,1) string {mustBeMember(options.Justify, ...
+        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
+    options.Offset (1,2) double {mustBeFinite} = [0 0]
+    options.Outside {mustBeScalarOrEmpty} = []
 end
 
 [~, ~, ~, ~, ~, ~, diag] = geo.internal.elementExtent(axH, [], ...
@@ -110,10 +132,25 @@ if isempty(str)
     return
 end
 
-[xc, yTop] = mapTop(axH);
-h = text(axH, xc, yTop + options.Gap * diag, 6, cellstr(str), ...
-    'HorizontalAlignment', 'center', ...
-    'VerticalAlignment', 'bottom', ...
+% PV-168. THE TITLE ANCHORS A POINT. It has no size until it is drawn,
+% which is the case GEO.INTERNAL.ANCHORRECT's zero-sized item exists
+% for: the reference point on the map, the Gap as the grammar's Margin
+% and the caller's Offset in points, all in DATA units because a text
+% is placed in data; then the justification code the authority applied
+% becomes the text's alignment, so the rule lives once.
+P = geo.internal.placementOf(options, Sugar = struct(), ...
+    SugarOutside = false, DefaultCode = "TC", DefaultOutside = true, ...
+    Ids = struct());   % no Location here, so neither refusal can fire
+dataBox = mapBox(axH);
+p = geo.internal.axesRectPoints(axH);
+dataPerPoint = diff(axH.XLim) / p(3);
+[anchor, jc] = geo.internal.anchorRect(dataBox, [0 0], ...
+    Reference = P.Code, Justify = P.Justify, Outside = P.Outside, ...
+    Margin = options.Gap * diag, Offset = P.Offset * dataPerPoint);
+[hAlign, vAlign] = alignmentOf(jc);
+h = text(axH, anchor(1), anchor(2), 6, cellstr(str), ...
+    'HorizontalAlignment', hAlign, ...
+    'VerticalAlignment', vAlign, ...
     'FontName', char(options.FontName), ...
     'FontSize', options.FontSize, ...
     'FontWeight', char(options.FontWeight), ...
@@ -139,19 +176,35 @@ nv = namedargs2cell(options);
 geo.title(axH, str, nv{:});
 end
 
-function [xc, yTop] = mapTop(axH)
-%MAPTOP  Centre and top of the PLOTTED map, in data coordinates.
+function box = mapBox(axH)
+%MAPBOX  The PLOTTED map as a rectangle in data coordinates.
 %   GEO.INTERNAL.PLOTTEDBOX is the project's authority on where the map
 %   really is, and it answers in figure points because that is what a
 %   colorbar and an inset need. A title is placed in data coordinates,
 %   so its answer is converted back rather than recomputed - one
 %   authority, two units, no second copy of the letterboxing rule (F6).
-box = geo.internal.plottedBox(axH);
+pb = geo.internal.plottedBox(axH);
 p = geo.internal.axesRectPoints(axH);
 xl = axH.XLim;
 yl = axH.YLim;
-xc = xl(1) + (box(1) + box(3) / 2 - p(1)) / p(3) * (xl(2) - xl(1));
-yTop = yl(1) + (box(2) + box(4) - p(2)) / p(4) * (yl(2) - yl(1));
+sx = (xl(2) - xl(1)) / p(3);
+sy = (yl(2) - yl(1)) / p(4);
+box = [xl(1) + (pb(1) - p(1)) * sx, yl(1) + (pb(2) - p(2)) * sy, ...
+       pb(3) * sx, pb(4) * sy];
+end
+
+function [h, v] = alignmentOf(code)
+%ALIGNMENTOF  A justification code as MATLAB's two text alignments.
+switch extractAfter(code, 1)
+    case "L", h = 'left';
+    case "R", h = 'right';
+    otherwise, h = 'center';
+end
+switch extractBefore(code, 2)
+    case "T", v = 'top';
+    case "B", v = 'bottom';
+    otherwise, v = 'middle';
+end
 end
 
 function rect = footprint(axH, h)

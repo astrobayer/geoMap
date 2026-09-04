@@ -1,8 +1,9 @@
-function rect = anchorRect(box, itemSize, options)
+function [rect, justify] = anchorRect(box, itemSize, options)
 %GEO.INTERNAL.ANCHORRECT  Where an embellishment sits, from ONE grammar.
 %
 %   SYNTAX
 %     rect = GEO.INTERNAL.ANCHORRECT(box, itemSize)
+%     [rect, justify] = GEO.INTERNAL.ANCHORRECT(...)
 %     rect = GEO.INTERNAL.ANCHORRECT(box, itemSize, Reference = "TR", ...
 %                Justify = "TR", Offset = [-6 -6], Outside = false)
 %
@@ -77,6 +78,12 @@ function rect = anchorRect(box, itemSize, options)
 %     rect  (1,4) double  [x y w h] in figure points. W and H are
 %                         ITEMSIZE unchanged: this function decides
 %                         WHERE, never how big.
+%     justify  (1,1) string  The justification code applied - the one
+%                            given, or the one derived from Reference
+%                            and Outside. A text item, which has no
+%                            size until it is drawn, anchors a POINT
+%                            here and turns this code into its
+%                            alignment, so the rule lives once.
 %
 %   ACCURACY
 %     Exact. Every result is a sum of BOX, ITEMSIZE and OFFSET halved at

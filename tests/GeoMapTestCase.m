@@ -188,9 +188,29 @@ classdef GeoMapTestCase < matlab.unittest.TestCase
     % Fixtures
     % ------------------------------------------------------------------
     methods
-        function f = figureFor(tc)
-            %FIGUREFOR  Invisible figure, closed on teardown.
+        function f = figureFor(tc, sizePx)
+            %FIGUREFOR  Invisible figure, closed on teardown; sized AFTER
+            %   creation when a size is given.
+            %
+            %   PV-207: a figure created with an explicit pixel Position,
+            %   after a previous figure was closed, alternates on Windows
+            %   between honouring it as the INNER and the OUTER size -
+            %   700x460 asked, 716x499 delivered on every second build, the
+            %   window frame's 16x39 - and every geometry downstream moves
+            %   with it: the plotted width read 406.875, 416.175, 406.875
+            %   on three identical builds. The default-sized figure is
+            %   immune, and so is a Position SET after creation. This is
+            %   the one place a test sizes a figure, and it uses the
+            %   deterministic idiom, so a test cannot reintroduce the
+            %   flicker by writing figure(..., 'Position', ...) itself.
+            arguments
+                tc
+                sizePx double = []          % empty: default size, immune
+            end
             f = figure('Visible', 'off', 'Color', 'w');
+            if ~isempty(sizePx)
+                set(f, 'Position', [50 50 sizePx]);
+            end
             tc.addTeardown(@() closeIfValid(f));
         end
 

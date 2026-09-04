@@ -158,7 +158,8 @@ rng(42);   % the gallery must render the same twice
 t = 2003 + (0:107) / 12;
 season = 90 * sin(2 * pi * t);
 obs = season .* (1 + 0.15 * sin(2 * pi * t / 7)) + 25 * sin(2 * pi * t / 5);
-fig = figure('Visible', 'off', 'Color', 'w', 'Position', [80 80 1200 320]);
+fig = figure('Visible', 'off', 'Color', 'w');
+set(fig, 'Position', [80 80 1200 320]);   % PV-207: sized AFTER creation, deterministically
 ax = axes('Parent', fig);
 plot(ax, t, obs, '-', 'Color', [0.75 0.1 0.1], 'LineWidth', 1.2);
 hold(ax, 'on');

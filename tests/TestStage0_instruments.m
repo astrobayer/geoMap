@@ -31,6 +31,31 @@ classdef TestStage0_instruments < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function aSizedFigureBuildsToTheSameGeometryEveryTime(tc)
+            % PV-207. Three identical builds of one figure gave plotted
+            % widths 406.875, 406.875 and 416.175 - 9.3 points, 2.3% of
+            % the map - with nothing changed. The cause was never in the
+            % toolbox: a figure created with an explicit pixel Position,
+            % after a previous one was closed, alternates on Windows
+            % between the inner and the outer size. The harness now sizes
+            % AFTER creation, which is immune, and this is the promise:
+            % the same sized figure, built, closed and built again, gives
+            % the same plotted box to the bit. Five builds, because the
+            % flicker was on every SECOND one.
+            G = tc.demoGrid();
+            w = nan(1, 5);
+            for k = 1:5
+                f = tc.figureFor([700 460]);
+                ax = axes('Parent', f);
+                geo.basemap(G, "robinson", Parent = ax);
+                pb = geo.internal.plottedBox(ax);
+                w(k) = pb(3);
+                close(f);
+            end
+            tc.verifyEqual(w, w(1) * ones(1, 5), ...
+                "a sized figure did not build to the same geometry twice");
+        end
+
         function theSaveOptionIsOffByDefault(tc)
             % D-057. GEOMAPSETUP may now write the path so it survives a
             % restart - and that is a change to the MACHINE, not to the

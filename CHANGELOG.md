@@ -9,6 +9,23 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.683 — 2026-09-04
+
+**PV-207: the 9.3-point non-reproducibility was never in the toolbox.** A
+figure created with an explicit PIXEL `Position`, after a previous figure
+was closed, alternates on Windows between honouring it as the inner and
+the outer size - 700x460 asked, 716x499 delivered on every second build,
+the window frame's 16x39 - and every geometry on it moves with it. The
+default-sized figure, a `Position` set after creation, and a `Position`
+in points are all deterministic, six builds each; set-drawnow-re-set is
+not. `geo.map`'s own figure was always immune.
+
+Contained where the toolbox controls it: the test harness sizes figures
+after creation and is the one place a test does so; two points that had
+created a 330x260 figure the fragile way use it; the gallery scripts set
+after creation; `geo.map`'s LIMITATIONS says why and what to do. One
+point: five sized builds give one plotted width to the bit.
+
 ## 2.0.682 — 2026-09-04
 
 **PV-206: the frame reserves first and draws last.** `geo.frame` gains

@@ -57,6 +57,32 @@ classdef TestD1_elements < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function labelsReadInTheCoarsestFormThatIsExact(tc)
+            % PV-170, the format half. "auto" picks the coarsest form that
+            % writes EVERY tick exactly, so one map's labels agree: a
+            % global map stays in whole degrees, a two-degree window - the
+            % regional GRACE case - reads in minutes, where decimal would
+            % print 0.6667. The sign form writes a minus for W and S.
+            G = geo.grid(-1:0.05:1, (44:0.05:46).', zeros(41));
+            crs = geo.crs("equirectangular");
+            ax = tc.figureFor(); ax = axes('Parent', ax);
+            geo.basemap(G, crs, Parent = ax);
+            H = geo.graticule(ax, crs);
+            s = string({H.Labels.String});
+            tc.verifyTrue(all(contains(s, "'")), "a 2-degree window did not label in minutes");
+            tc.verifyTrue(~any(contains(s, ".")), "a minute label carries a decimal");
+            Hd = geo.graticule(ax, crs, LabelFormat = "decimal");
+            tc.verifyTrue(any(contains(string({Hd.Labels.String}), "0.6667")), ...
+                "decimal on a 20-minute step must show the repeating fraction");
+            Hs = geo.graticule(ax, crs, LabelSign = "sign");
+            ss = string({Hs.Labels.String});
+            tc.verifyTrue(any(startsWith(ss, "-")) && ~any(endsWith(ss, ["W" "S"])));
+            ax2 = tc.mapAxes();
+            Hg = geo.graticule(ax2);
+            tc.verifyTrue(~any(contains(string({Hg.Labels.String}), "'")), ...
+                "a global map must stay in whole degrees");
+        end
+
         function aFrameWidthCanBeAskedForInPoints(tc)
             % PV-176 / D-051. The quantity the frame keeps invariant across
             % resizes was never the quantity a caller could set: 0.012 is

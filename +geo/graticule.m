@@ -82,6 +82,12 @@ function H = graticule(axH, crs, options)
 %     LineStyle   (1,1) string  "--"
 %     LineWidth   (1,1) double  0.5
 %     Labels      (1,1) logical true
+%     LabelFormat  "auto"    "auto" | "decimal" | "dm" | "dms" - GMT's
+%                            FORMAT_GEO_MAP as a form. "auto" picks the
+%                            coarsest form that writes EVERY tick exactly,
+%                            so a global map stays in degrees and a
+%                            two-degree window reads in minutes (PV-170).
+%     LabelSign    "letters"  "letters" | "sign": E/W/N/S, or a minus.
 %     LonLabelEdge   (1,1) string "bottom"  "bottom", "top", "both" or
 %                                        "none" - PV-171.
 %     LatLabelEdge   (1,1) string "left"    "left", "right", "both" or
@@ -183,6 +189,14 @@ arguments
     options.LineStyle (1,1) string = "--"
     options.LineWidth (1,1) double {mustBePositive} = 0.5
     options.Labels (1,1) logical = true
+    % PV-170. GMT's FORMAT_GEO_MAP, as two choices: the form - decimal
+    % degrees, degrees and minutes, or degrees, minutes and seconds - and
+    % the sign - hemisphere letters or a minus. "auto" picks the coarsest
+    % form that writes EVERY tick exactly, so one map's labels agree.
+    options.LabelFormat (1,1) string {mustBeMember(options.LabelFormat, ...
+        ["auto" "decimal" "dm" "dms"])} = "auto"
+    options.LabelSign (1,1) string {mustBeMember(options.LabelSign, ...
+        ["letters" "sign"])} = "letters"
     options.LonLabelEdge (1,1) string {mustBeMember(options.LonLabelEdge, ["bottom" "top" "both" "none"])} = "bottom"
     options.LatLabelEdge (1,1) string {mustBeMember(options.LatLabelEdge, ["left" "right" "both" "none"])} = "left"
     options.LabelGap (1,1) double {mustBeNonnegative} = 0.034
@@ -392,6 +406,7 @@ function [labels, dropped, values, isLon] = placeLabels(axH, crs, lonTicks, latT
 %   back through the axes' own scale: large maps keep the behaviour
 %   they have (the fraction still wins there, as the numbers above
 %   show), small ones stop writing into their own frame.
+fmt = resolveFormat(options.LabelFormat, [lonTicks(:); latTicks(:)]);
 gap = max(options.LabelGap * diag, minimumGap(axH, options));
 
 % PV-198. The bound the meridian labels are justified against, read
@@ -440,7 +455,7 @@ for e = lonEdges
         m = m + 1;
         mLon = mLon + 1;
         labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
-            formatLon(lonTicks(k)), options, lonSpan);
+            formatLon(lonTicks(k), fmt, options.LabelSign), options, lonSpan);
         values(m) = lonTicks(k);
         isLon(m) = true;
     end
@@ -461,7 +476,7 @@ for e = latEdges
             crs, px, py, lonLim, latLim);
         m = m + 1;
         labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
-            formatLat(latTicks(k)), options, []);
+            formatLat(latTicks(k), fmt, options.LabelSign), options, []);
         values(m) = latTicks(k);
         isLon(m) = false;
     end
@@ -764,27 +779,69 @@ h = text('Parent', axH, 'Position', [x y 3], 'String', str, ...
     'Color', [0 0 0], 'Clipping', 'off');
 end
 
-function s = formatLon(v)
-%FORMATLON  Degrees east or west, with the seam written as 180.
-w = mod(v + 180, 360) - 180;
-if abs(abs(w) - 180) < 1e-9
-    s = "180" + char(176);
-elseif abs(w) < 1e-9
-    s = "0" + char(176);
-elseif w > 0
-    s = trimNumber(w) + char(176) + "E";
+function fmt = resolveFormat(want, ticks)
+%RESOLVEFORMAT  "auto" is the coarsest form that writes every tick
+%   exactly - decimal for whole degrees, minutes if they all end on a
+%   minute, seconds otherwise - so one map's labels read alike.
+if want ~= "auto"
+    fmt = want;
+elseif all(abs(ticks - round(ticks)) < 1e-9)
+    fmt = "decimal";
+elseif all(abs(ticks * 60 - round(ticks * 60)) < 1e-9)
+    fmt = "dm";
 else
-    s = trimNumber(-w) + char(176) + "W";
+    fmt = "dms";
 end
 end
 
-function s = formatLat(v)
-if abs(v) < 1e-9
-    s = "0" + char(176);
-elseif v > 0
-    s = trimNumber(v) + char(176) + "N";
+function s = formatAngle(a, fmt)
+%FORMATANGLE  A non-negative angle in the requested form.
+switch fmt
+    case "decimal"
+        s = trimNumber(a) + char(176);
+    case "dm"
+        d = floor(a + 1e-9);
+        m = round((a - d) * 60);
+        if m == 60, d = d + 1; m = 0; end
+        s = sprintf("%d%s%02d'", d, char(176), m);
+    otherwise
+        d = floor(a + 1e-9);
+        rest = (a - d) * 60;
+        m = floor(rest + 1e-9);
+        sec = round((rest - m) * 60);
+        if sec == 60, m = m + 1; sec = 0; end
+        if m == 60, d = d + 1; m = 0; end
+        s = sprintf("%d%s%02d'%02d""", d, char(176), m, sec);
+end
+end
+
+function s = formatLon(v, fmt, sign)
+%FORMATLON  Degrees east or west, with the seam written as 180.
+w = mod(v + 180, 360) - 180;
+if abs(abs(w) - 180) < 1e-9
+    s = formatAngle(180, fmt);
+elseif abs(w) < 1e-9
+    s = formatAngle(0, fmt);
+elseif sign == "sign"
+    s = formatAngle(abs(w), fmt);
+    if w < 0, s = "-" + s; end
+elseif w > 0
+    s = formatAngle(w, fmt) + "E";
 else
-    s = trimNumber(-v) + char(176) + "S";
+    s = formatAngle(-w, fmt) + "W";
+end
+end
+
+function s = formatLat(v, fmt, sign)
+if abs(v) < 1e-9
+    s = formatAngle(0, fmt);
+elseif sign == "sign"
+    s = formatAngle(abs(v), fmt);
+    if v < 0, s = "-" + s; end
+elseif v > 0
+    s = formatAngle(v, fmt) + "N";
+else
+    s = formatAngle(-v, fmt) + "S";
 end
 end
 

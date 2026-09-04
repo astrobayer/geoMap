@@ -137,7 +137,7 @@ options.Place = geo.internal.placementOf(options, ...
     ErrorId = "geo:northarrow:NoBasemap");
 
 sz = options.Size * diag;
-anchor = anchorAt(axH, xl, yl, diag, sz, options);
+[anchor, footprint] = anchorAt(axH, xl, yl, diag, sz, options);
 bearing = northBearing(anchor, crs, xl);
 
 prior = geo.internal.layout("data", axH, "northarrow");
@@ -150,11 +150,12 @@ H.BearingDeg = bearing;
 H.Anchor = anchor;
 
 geo.internal.layout("register", axH, "northarrow", @(~) []);
+geo.internal.layout("setRect", axH, "northarrow", footprint);   % PV-169b
 geo.internal.layout("setData", axH, "northarrow", H);
 end
 
 % ======================================================================
-function a = anchorAt(axH, xl, yl, diag, sz, options)
+function [a, rPt] = anchorAt(axH, xl, yl, diag, sz, options)
 %ANCHORAT  Centre of the glyph, from the shared grammar (PV-168).
 %   The old margin was 0.05 of the diagonal PLUS half the glyph, from
 %   the corner to the centre - which is 0.05 of the diagonal from the
@@ -162,17 +163,31 @@ function a = anchorAt(axH, xl, yl, diag, sz, options)
 %   gives an sz-by-sz item with that offset. Same number, one authority.
 %   The caller's Offset is in POINTS and is converted through the axes.
 P = options.Place;
-margin = 0.05 * diag;
-side = 1;
-if P.Outside, side = -1; end
-h = extractAfter(P.Code, 1);  v = extractBefore(P.Code, 2);
-mx = margin * side * ((h == "L") - (h == "R"));
-my = margin * side * ((v == "B") - (v == "T"));
+margin = 0.05 * diag;                       % the grammar's Margin (PV-168)
 pos = geo.internal.axesRectPoints(axH);
 dataPerPoint = diff(xl) / pos(3);
-r = geo.internal.anchorRect([xl(1) yl(1) diff(xl) diff(yl)], [sz sz], ...
+% AGAINST THE PLOTTED MAP, NOT THE AXES' LIMITS (PV-169b found it). On a
+% letterboxed axes the data limits reach past the map, and a corner
+% placed against them sat in the band OUTSIDE the map - measured: the
+% southwest bar's bottom at 99.8 pt under a map whose bottom was at
+% 123.5. Every other element reads GEO.INTERNAL.PLOTTEDBOX; so do
+% these now, converted to data units through the one conversion.
+mapBox = geo.internal.dataRect(axH, geo.internal.plottedBox(axH), "data");
+r = geo.internal.anchorRect(mapBox, [sz sz], ...
     Reference = P.Code, Justify = P.Justify, Outside = P.Outside, ...
-    Offset = [mx my] + P.Offset * dataPerPoint);
+    Margin = margin, Offset = P.Offset * dataPerPoint);
+% PV-169b. OFF THE OTHERS, in the registry's units. The arrow publishes
+% its footprint and dodges everything published before it, sliding away
+% from the edge it hugs - up from a bottom code, down from any other -
+% inside the plotted map. Last drawn yields, which is the only rule that
+% needs no memory.
+rPt = geo.internal.dataRect(axH, r, "points");
+dir = [0 -1];
+if startsWith(P.Code, "B"), dir = [0 1]; end
+rPt = geo.internal.avoidRectCollisions(rPt, ...
+    geo.internal.layout("rects", axH, "northarrow"), dir, ...
+    Bounds = geo.internal.plottedBox(axH));
+r = geo.internal.dataRect(axH, rPt, "data");
 a = [r(1) + sz / 2, r(2) + sz / 2];
 end
 

@@ -85,6 +85,14 @@ function H = overlayTrack(axH, T, crs, options)
 %                                same on figures of different size or
 %                                extent (PV-201, D-051).
 %     ScaleFraction  0.06
+%     Key            []          A bar of this many observation units
+%                                at the ribbon's own Scale, its unit
+%                                beside it - GMT's -D+w<length>+l, the
+%                                key a quantitative display needs.
+%                                EMPTY draws none (PV-199).
+%     KeyReference   "MR"        Where the key sits: GMT's justification
+%                                code, inside the map, with a margin.
+%     KeyOffset      [0 0]       Points, positive right and up.
 %     Colormap       []          Defaults to the basemap's.
 %     CLim           []          Defaults to the basemap's.
 %     BicolorColors  [0 0.35 0.7; 0.75 0.1 0.1]  Negative, positive.
@@ -117,6 +125,17 @@ function H = overlayTrack(axH, T, crs, options)
 %                                    returns is two runs afterwards, and
 %                                    that is the cut working.
 %          CLim        (1,2) double
+%          Key         (1,2) graphics The key's bar (Line) and label
+%                                    (Text), or empty when no Key.
+%          KeyRect     (1,4) double   Its footprint in figure points,
+%                                    as published to the registry; 0x4
+%                                    when no Key.
+%          NormalScatterDeg (1,1) double  RMS turn between consecutive
+%                                    traverse normals, degrees, worst
+%                                    run - the measure of whether the
+%                                    ribbon stands on a heading or on
+%                                    rounding (PV-202). Zero for the
+%                                    line style, which has no normal.
 %          All         (1,:)
 %
 %   ACCURACY
@@ -133,6 +152,17 @@ function H = overlayTrack(axH, T, crs, options)
 %                                    a paper unit. A unit this overlay
 %                                    does not read is refused by
 %                                    GEO.INTERNAL.PARSELENGTH.
+%
+%   WARNINGS
+%     geo:overlayTrack:JitteryNormal - the traverse normal swings more
+%                                      than 10 degrees RMS between
+%                                      consecutive samples: the
+%                                      coordinates were printed with too
+%                                      few digits and the ribbon stands
+%                                      on rounding. GMT names this trap
+%                                      and leaves it as advice; here it
+%                                      is measured (PV-202). Smooth the
+%                                      track before overlaying it.
 %
 %   EXAMPLE
 %     T = geo.track(lon, lat, Obs = residual, Units = "cm");
@@ -164,6 +194,15 @@ arguments
     options.Style (1,1) string {mustBeMember(options.Style, ["gradient" "bicolor" "line" "markers"])} = "gradient"
     options.Scale = "auto"
     options.ScaleFraction (1,1) double {mustBePositive} = 0.06
+    % PV-199. A wiggle is a QUANTITATIVE display and this is the key to
+    % read it by: a vertical bar of Key observation units at the same
+    % Scale as the ribbon, its unit beside it - GMT's -D+w<length>+l.
+    % Placed by the same grammar as every element (PV-168). EMPTY is no
+    % key; the display is then a picture of a shape, which the help says.
+    options.Key double {mustBeScalarOrEmpty, mustBePositive, mustBeFinite} = []
+    options.KeyReference (1,1) string {mustBeMember(options.KeyReference, ...
+        ["TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = "MR"
+    options.KeyOffset (1,2) double {mustBeFinite} = [0 0]
     options.Colormap double = []
     options.CLim double = []
     options.BicolorColors (2,3) double {mustBeInRange(options.BicolorColors, 0, 1)} = [0 0.35 0.7; 0.75 0.1 0.1]
@@ -219,6 +258,7 @@ target = diag / 200;
 % Collected into cells and joined once: the number of drawn pieces is
 % not known until every run has been projected and cut (F13).
 groups = cell(1, 0);
+scat = nan(1, 0);
 nCuts = 0;
 nRuns = 0;
 nExtentCuts = 0;
@@ -255,7 +295,7 @@ for k = 1:numel(runs)
             continue
         end
         nRuns = nRuns + 1;
-        groups{nRuns} = drawRun(axH, x(s), y(s), o(s), inv(s), ...
+        [groups{nRuns}, scat(nRuns)] = drawRun(axH, x(s), y(s), o(s), inv(s), ...
             scale, cLim, cmap, options);
     end
 end
@@ -263,7 +303,36 @@ objects = [groups{:}];
 
 H = struct('Objects', objects, 'Style', options.Style, 'Scale', scale, ...
     'NumRuns', nRuns, 'NumCuts', nCuts, 'ExtentCuts', nExtentCuts, ...
-    'CLim', cLim, 'All', objects);
+    'CLim', cLim, 'NormalScatterDeg', max([scat, 0], [], 'omitnan'), 'All', objects);
+% PV-202. WARN ABOVE A STATED THRESHOLD, once per call. TEN DEGREES,
+% derived (R6): a smooth sinusoidal track at 0.25-degree spacing reads
+% 0.84 degrees RMS; the same track with its coordinates quantised to
+% 0.05, 0.1, 0.2 and 0.5 degrees reads 2.9, 5.2, 11.1 and 26.5. The
+% swing crosses ten where the quantisation approaches the spacing,
+% which is GMT's 'too few significant digits' case exactly. The number
+% is on H whether or not this fires: measured, reported, then judged.
+if H.NormalScatterDeg > 10
+    warning('geo:overlayTrack:JitteryNormal', ...
+        ['The ribbon''s normal swings %.1f degrees RMS between ' ...
+         'consecutive samples, so it is standing on noise rather than on ' ...
+         'a heading: the coordinates were probably printed with too few ' ...
+         'digits. Smooth the track before overlaying it. GMT names this ' ...
+         'trap and leaves it with you; this figure says so itself.'], ...
+        H.NormalScatterDeg);
+end
+% PV-199. THE KEY: a bar of Key observation units at the ribbon's own
+% scale, so the reader converts height to number by eye. Placed inside
+% the plotted map by the grammar, with a margin, and its footprint
+% published so the next element dodges it.
+key = gobjects(1, 0);
+keyRect = zeros(0, 4);
+if ~isempty(options.Key) && scale > 0
+    [key, keyRect] = drawKey(axH, T, scale, options);
+end
+H.Key = key;
+H.KeyRect = keyRect;
+objects = [objects, key];
+H.Objects = objects;
 H.All = objects;
 % PV-201, the other half. A paper-unit Scale is a physical height, and
 % a physical height must survive a resize - the frame's ThicknessPt
@@ -279,7 +348,46 @@ if isPaperScale(options.Scale)
 else
     geo.internal.layout("register", axH, "track", @(~) []);
 end
+if ~isempty(H.KeyRect)
+    geo.internal.layout("setRect", axH, "track", H.KeyRect);
+end
 geo.internal.layout("setData", axH, "track", H);
+end
+
+function [key, rectPt] = drawKey(axH, T, scale, options)
+%DRAWKEY  A vertical bar of Key observation units, capped, labelled.
+%   Its height in map units is Key * scale by definition - the same
+%   number the ribbon deviates by - which is the whole of what makes it
+%   a key. Anchored by the grammar against the plotted map with a
+%   margin of 0.05 of the diagonal, the caller's KeyOffset in points.
+mapBox = geo.internal.dataRect(axH, geo.internal.plottedBox(axH), "data");
+hgt = options.Key * scale;
+p = geo.internal.axesRectPoints(axH);
+dataPerPoint = diff(axH.XLim) / p(3);
+cap = 4 * dataPerPoint;                      % 4 pt end caps
+diag = hypot(mapBox(3), mapBox(4));
+r = geo.internal.anchorRect(mapBox, [2 * cap, hgt], ...
+    Reference = options.KeyReference, Margin = 0.05 * diag, ...
+    Offset = options.KeyOffset * dataPerPoint);
+xc = r(1) + cap;
+unit = "";
+if isfield(T, 'Units') && strlength(string(T.Units)) > 0
+    unit = " " + string(T.Units);
+end
+bar = line('Parent', axH, ...
+    'XData', [xc xc NaN xc - cap xc + cap NaN xc - cap xc + cap], ...
+    'YData', [r(2) r(2) + hgt NaN r(2) r(2) NaN r(2) + hgt r(2) + hgt], ...
+    'ZData', 5 * ones(1, 8), 'Color', [0 0 0], 'LineWidth', 1);
+lab = text('Parent', axH, 'Position', [xc + 2 * cap, r(2) + hgt / 2, 5], ...
+    'String', sprintf('%g%s', options.Key, unit), ...
+    'HorizontalAlignment', 'left', 'VerticalAlignment', 'middle', ...
+    'FontName', 'Helvetica', 'FontSize', 8, 'Clipping', 'off');
+key = [bar, lab];
+lr = geo.internal.textRects(lab);
+br = geo.internal.dataRect(axH, [r(1) r(2) 2 * cap hgt], "points");
+lo = min([br(1:2); lr(1:2)], [], 1);
+hi = max([br(1:2) + br(3:4); lr(1:2) + lr(3:4)], [], 1);
+rectPt = [lo, hi - lo];
 end
 
 function tf = isPaperScale(scale)
@@ -385,7 +493,8 @@ for k = 1:numel(starts)
 end
 end
 
-function objs = drawRun(axH, x, y, obs, inv, scale, cLim, cmap, options)
+function [objs, scatterDeg] = drawRun(axH, x, y, obs, inv, scale, cLim, cmap, options)
+scatterDeg = NaN;                          % styles without a normal report none
 %DRAWRUN  One unbroken piece of track, in the chosen style.
 z = 5;
 objs = gobjects(1, 0);
@@ -415,7 +524,7 @@ switch options.Style
             'FaceColor', 'none', 'EdgeColor', 'interp', ...
             'LineWidth', options.LineWidth, 'FaceLighting', 'none');
     case "bicolor"
-        [nx, ny, jump] = unitNormals(x, y, options.PositiveAzimuth);
+        [nx, ny, jump, scatterDeg] = unitNormals(x, y, options.PositiveAzimuth);
         amp = obs * scale;
         amp(inv) = 0;              % D-040: the band ENDS at the frame
         objs(end + 1) = ribbon(axH, x, y, nx, ny, max(amp, 0), z, ...
@@ -423,7 +532,7 @@ switch options.Style
         objs(end + 1) = ribbon(axH, x, y, nx, ny, min(amp, 0), z, ...
             jump, options.BicolorColors(1, :), []);
     otherwise
-        [nx, ny, jump] = unitNormals(x, y, options.PositiveAzimuth);
+        [nx, ny, jump, scatterDeg] = unitNormals(x, y, options.PositiveAzimuth);
         rgb = reshape(geo.colormaps("truecolor", obs, cmap, CLim = cLim), [], 3);
         amp = obs * scale;
         amp(inv) = 0;              % D-040: the band ENDS at the frame
@@ -432,7 +541,7 @@ switch options.Style
 end
 end
 
-function [nx, ny, jump] = unitNormals(x, y, azimuth)
+function [nx, ny, jump, scatterDeg] = unitNormals(x, y, azimuth)
 %UNITNORMALS  Left-hand normal from centred differences, IN PROJECTED
 %   SPACE - but never ACROSS a jump (D-040). A boundary exit and its
 %   re-entry land in one run with nothing between them, and a centred
@@ -459,6 +568,30 @@ len = hypot(tx, ty);
 len(len == 0) = 1;                      % a repeated point has no direction
 nx = -ty ./ len;
 ny = tx ./ len;
+
+% PV-202. THE OBSERVABLE THAT SAYS A RIBBON STANDS ON NOISE. GMT names
+% MEASURED ON THE TRAVERSE NORMAL, BEFORE THE PREFERRED-AZIMUTH FLIP
+% BELOW: an eastward track's left normal points north, on the boundary
+% of the east-centred window, and the flip then swings it 180 degrees
+% on tiny oscillations - a sign choice, not jitter. Measured after the
+% flip, a smooth track read 16 degrees RMS; before it, 0.7.
+% the trap - coordinates printed with too few digits make the local
+% perpendicular swing around - and leaves it as advice to the reader.
+% Here it is MEASURED (R3): the RMS turn between one normal and the
+% next, in degrees, across a jump or a repeated point excluded. RMS and
+% not the median: a staircase turns sharply at a few points and not at
+% all between, and the median read zero where the eye saw the swing.
+% A smooth track turns a fraction of a degree per sample; a rounded one
+% swings tens. The caller reports it and warns above a documented
+% threshold (R4), so the figure says so itself.
+for k = 1:n - 1
+    if jump(k) || len(k) == 1 && tx(k) == 0 && ty(k) == 0, continue, end   % a jump, or a repeated point
+    if len(k + 1) == 1 && tx(k + 1) == 0 && ty(k + 1) == 0, continue, end
+    turn(k) = atan2d(nx(k) * ny(k + 1) - ny(k) * nx(k + 1), ...
+                     nx(k) * nx(k + 1) + ny(k) * ny(k + 1));
+end
+scatterDeg = sqrt(mean(turn.^2, 'omitnan'));      % RMS: feels the swing the median hides
+if ~isfinite(scatterDeg), scatterDeg = 0; end
 
 % PV-200 / D-054. THE TRAVERSE NORMAL IS LEFT-HANDED, so which side the
 % positive anomaly stands on is a function of the DIRECTION OF TRAVEL.

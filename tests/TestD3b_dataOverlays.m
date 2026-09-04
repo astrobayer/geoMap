@@ -38,6 +38,55 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function aRibbonStandingOnRoundingSaysSo(tc)
+            % PV-202. GMT names the trap - coordinates printed with too
+            % few digits make the perpendicular swing - and leaves it as
+            % advice. Here the swing is MEASURED, as the RMS turn between
+            % consecutive traverse normals, before the preferred-azimuth
+            % flip that would count a sign choice as jitter. A smooth
+            % track reads under a degree and is silent; the same track
+            % quantised to twice its spacing reads tens and warns, by the
+            % documented identifier. Measured on the bridge: 0.84 against
+            % 26.5 degrees, threshold 10.
+            ax = tc.mapAxes();
+            lon = -60:0.25:60;
+            lat = 20 + 8 * sin(lon / 9);
+            obs = 30 * sin(lon / 7);
+            Hs = geo.overlayTrack(ax, geo.track(lon, lat, Obs = obs), Style = "bicolor");
+            tc.verifyLessThan(Hs.NormalScatterDeg, 2, "a smooth track reads as jittery");
+            rough = geo.track(round(lon * 2) / 2, round(lat * 2) / 2, Obs = obs);
+            % The house idiom: the identifier off through the shared helper, then
+            % LASTWARN read back - so the runner's inventory stays clean.
+            tc.suppressWarning("geo:overlayTrack:JitteryNormal");
+            lastwarn('');
+            Hr = geo.overlayTrack(tc.mapAxes(), rough, Style = "bicolor");
+            tc.verifyGreaterThan(Hr.NormalScatterDeg, 10);
+            [~, id] = lastwarn;
+            tc.verifyEqual(id, 'geo:overlayTrack:JitteryNormal');
+        end
+
+        function theKeyIsTheRibbonsOwnScaleMadeVisible(tc)
+            % PV-199. A wiggle without a key is a picture of a shape;
+            % with one it is a measurement. The bar's height in map
+            % units is Key * Scale BY DEFINITION - the same number the
+            % ribbon deviates by - and that is asserted to roundoff,
+            % with the unit on the label and the footprint published
+            % so the next element dodges it. And no Key means none.
+            ax = tc.mapAxes();
+            T = tc.demoTrack();
+            H = geo.overlayTrack(ax, T, Style = "bicolor", Key = 20);
+            tc.assertEqual(numel(H.Key), 2);
+            yd = get(H.Key(1), 'YData');
+            tc.verifyEqual(yd(2) - yd(1), 20 * H.Scale, 'RelTol', 1e-12);
+            tc.verifyTrue(startsWith(string(H.Key(2).String), "20"));
+            tc.verifyEqual(size(geo.internal.layout("rects", ax, ""), 1), 1, ...
+                "the key did not publish its footprint");
+            ax2 = tc.mapAxes();
+            H2 = geo.overlayTrack(ax2, T, Style = "bicolor");
+            tc.verifyEmpty(H2.Key);
+            tc.verifyEmpty(geo.internal.layout("rects", ax2, ""));
+        end
+
         function theAmplitudeCanBeAskedForPerPaperUnit(tc)
             % PV-201 / D-051. "500cm" is 500 observation units to the
             % centimetre, GMT's -Z500c: the ribbon's height is then a

@@ -130,6 +130,12 @@ function H = overlayTrack(axH, T, crs, options)
 %          KeyRect     (1,4) double   Its footprint in figure points,
 %                                    as published to the registry; 0x4
 %                                    when no Key.
+%          NormalScatterDeg (1,1) double  RMS turn between consecutive
+%                                    traverse normals, degrees, worst
+%                                    run - the measure of whether the
+%                                    ribbon stands on a heading or on
+%                                    rounding (PV-202). Zero for the
+%                                    line style, which has no normal.
 %          All         (1,:)
 %
 %   ACCURACY
@@ -146,6 +152,17 @@ function H = overlayTrack(axH, T, crs, options)
 %                                    a paper unit. A unit this overlay
 %                                    does not read is refused by
 %                                    GEO.INTERNAL.PARSELENGTH.
+%
+%   WARNINGS
+%     geo:overlayTrack:JitteryNormal - the traverse normal swings more
+%                                      than 10 degrees RMS between
+%                                      consecutive samples: the
+%                                      coordinates were printed with too
+%                                      few digits and the ribbon stands
+%                                      on rounding. GMT names this trap
+%                                      and leaves it as advice; here it
+%                                      is measured (PV-202). Smooth the
+%                                      track before overlaying it.
 %
 %   EXAMPLE
 %     T = geo.track(lon, lat, Obs = residual, Units = "cm");
@@ -241,6 +258,7 @@ target = diag / 200;
 % Collected into cells and joined once: the number of drawn pieces is
 % not known until every run has been projected and cut (F13).
 groups = cell(1, 0);
+scat = nan(1, 0);
 nCuts = 0;
 nRuns = 0;
 nExtentCuts = 0;
@@ -277,7 +295,7 @@ for k = 1:numel(runs)
             continue
         end
         nRuns = nRuns + 1;
-        groups{nRuns} = drawRun(axH, x(s), y(s), o(s), inv(s), ...
+        [groups{nRuns}, scat(nRuns)] = drawRun(axH, x(s), y(s), o(s), inv(s), ...
             scale, cLim, cmap, options);
     end
 end
@@ -285,7 +303,23 @@ objects = [groups{:}];
 
 H = struct('Objects', objects, 'Style', options.Style, 'Scale', scale, ...
     'NumRuns', nRuns, 'NumCuts', nCuts, 'ExtentCuts', nExtentCuts, ...
-    'CLim', cLim, 'All', objects);
+    'CLim', cLim, 'NormalScatterDeg', max([scat, 0], [], 'omitnan'), 'All', objects);
+% PV-202. WARN ABOVE A STATED THRESHOLD, once per call. TEN DEGREES,
+% derived (R6): a smooth sinusoidal track at 0.25-degree spacing reads
+% 0.84 degrees RMS; the same track with its coordinates quantised to
+% 0.05, 0.1, 0.2 and 0.5 degrees reads 2.9, 5.2, 11.1 and 26.5. The
+% swing crosses ten where the quantisation approaches the spacing,
+% which is GMT's 'too few significant digits' case exactly. The number
+% is on H whether or not this fires: measured, reported, then judged.
+if H.NormalScatterDeg > 10
+    warning('geo:overlayTrack:JitteryNormal', ...
+        ['The ribbon''s normal swings %.1f degrees RMS between ' ...
+         'consecutive samples, so it is standing on noise rather than on ' ...
+         'a heading: the coordinates were probably printed with too few ' ...
+         'digits. Smooth the track before overlaying it. GMT names this ' ...
+         'trap and leaves it with you; this figure says so itself.'], ...
+        H.NormalScatterDeg);
+end
 % PV-199. THE KEY: a bar of Key observation units at the ribbon's own
 % scale, so the reader converts height to number by eye. Placed inside
 % the plotted map by the grammar, with a margin, and its footprint
@@ -459,7 +493,8 @@ for k = 1:numel(starts)
 end
 end
 
-function objs = drawRun(axH, x, y, obs, inv, scale, cLim, cmap, options)
+function [objs, scatterDeg] = drawRun(axH, x, y, obs, inv, scale, cLim, cmap, options)
+scatterDeg = NaN;                          % styles without a normal report none
 %DRAWRUN  One unbroken piece of track, in the chosen style.
 z = 5;
 objs = gobjects(1, 0);
@@ -489,7 +524,7 @@ switch options.Style
             'FaceColor', 'none', 'EdgeColor', 'interp', ...
             'LineWidth', options.LineWidth, 'FaceLighting', 'none');
     case "bicolor"
-        [nx, ny, jump] = unitNormals(x, y, options.PositiveAzimuth);
+        [nx, ny, jump, scatterDeg] = unitNormals(x, y, options.PositiveAzimuth);
         amp = obs * scale;
         amp(inv) = 0;              % D-040: the band ENDS at the frame
         objs(end + 1) = ribbon(axH, x, y, nx, ny, max(amp, 0), z, ...
@@ -497,7 +532,7 @@ switch options.Style
         objs(end + 1) = ribbon(axH, x, y, nx, ny, min(amp, 0), z, ...
             jump, options.BicolorColors(1, :), []);
     otherwise
-        [nx, ny, jump] = unitNormals(x, y, options.PositiveAzimuth);
+        [nx, ny, jump, scatterDeg] = unitNormals(x, y, options.PositiveAzimuth);
         rgb = reshape(geo.colormaps("truecolor", obs, cmap, CLim = cLim), [], 3);
         amp = obs * scale;
         amp(inv) = 0;              % D-040: the band ENDS at the frame
@@ -506,7 +541,7 @@ switch options.Style
 end
 end
 
-function [nx, ny, jump] = unitNormals(x, y, azimuth)
+function [nx, ny, jump, scatterDeg] = unitNormals(x, y, azimuth)
 %UNITNORMALS  Left-hand normal from centred differences, IN PROJECTED
 %   SPACE - but never ACROSS a jump (D-040). A boundary exit and its
 %   re-entry land in one run with nothing between them, and a centred
@@ -533,6 +568,30 @@ len = hypot(tx, ty);
 len(len == 0) = 1;                      % a repeated point has no direction
 nx = -ty ./ len;
 ny = tx ./ len;
+
+% PV-202. THE OBSERVABLE THAT SAYS A RIBBON STANDS ON NOISE. GMT names
+% MEASURED ON THE TRAVERSE NORMAL, BEFORE THE PREFERRED-AZIMUTH FLIP
+% BELOW: an eastward track's left normal points north, on the boundary
+% of the east-centred window, and the flip then swings it 180 degrees
+% on tiny oscillations - a sign choice, not jitter. Measured after the
+% flip, a smooth track read 16 degrees RMS; before it, 0.7.
+% the trap - coordinates printed with too few digits make the local
+% perpendicular swing around - and leaves it as advice to the reader.
+% Here it is MEASURED (R3): the RMS turn between one normal and the
+% next, in degrees, across a jump or a repeated point excluded. RMS and
+% not the median: a staircase turns sharply at a few points and not at
+% all between, and the median read zero where the eye saw the swing.
+% A smooth track turns a fraction of a degree per sample; a rounded one
+% swings tens. The caller reports it and warns above a documented
+% threshold (R4), so the figure says so itself.
+for k = 1:n - 1
+    if jump(k) || len(k) == 1 && tx(k) == 0 && ty(k) == 0, continue, end   % a jump, or a repeated point
+    if len(k + 1) == 1 && tx(k + 1) == 0 && ty(k + 1) == 0, continue, end
+    turn(k) = atan2d(nx(k) * ny(k + 1) - ny(k) * nx(k + 1), ...
+                     nx(k) * nx(k + 1) + ny(k) * ny(k + 1));
+end
+scatterDeg = sqrt(mean(turn.^2, 'omitnan'));      % RMS: feels the swing the median hides
+if ~isfinite(scatterDeg), scatterDeg = 0; end
 
 % PV-200 / D-054. THE TRAVERSE NORMAL IS LEFT-HANDED, so which side the
 % positive anomaly stands on is a function of the DIRECTION OF TRAVEL.

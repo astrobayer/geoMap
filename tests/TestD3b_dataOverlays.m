@@ -38,6 +38,33 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function aRibbonStandingOnRoundingSaysSo(tc)
+            % PV-202. GMT names the trap - coordinates printed with too
+            % few digits make the perpendicular swing - and leaves it as
+            % advice. Here the swing is MEASURED, as the RMS turn between
+            % consecutive traverse normals, before the preferred-azimuth
+            % flip that would count a sign choice as jitter. A smooth
+            % track reads under a degree and is silent; the same track
+            % quantised to twice its spacing reads tens and warns, by the
+            % documented identifier. Measured on the bridge: 0.84 against
+            % 26.5 degrees, threshold 10.
+            ax = tc.mapAxes();
+            lon = -60:0.25:60;
+            lat = 20 + 8 * sin(lon / 9);
+            obs = 30 * sin(lon / 7);
+            Hs = geo.overlayTrack(ax, geo.track(lon, lat, Obs = obs), Style = "bicolor");
+            tc.verifyLessThan(Hs.NormalScatterDeg, 2, "a smooth track reads as jittery");
+            rough = geo.track(round(lon * 2) / 2, round(lat * 2) / 2, Obs = obs);
+            % The house idiom: the identifier off through the shared helper, then
+            % LASTWARN read back - so the runner's inventory stays clean.
+            tc.suppressWarning("geo:overlayTrack:JitteryNormal");
+            lastwarn('');
+            Hr = geo.overlayTrack(tc.mapAxes(), rough, Style = "bicolor");
+            tc.verifyGreaterThan(Hr.NormalScatterDeg, 10);
+            [~, id] = lastwarn;
+            tc.verifyEqual(id, 'geo:overlayTrack:JitteryNormal');
+        end
+
         function theKeyIsTheRibbonsOwnScaleMadeVisible(tc)
             % PV-199. A wiggle without a key is a picture of a shape;
             % with one it is a measurement. The bar's height in map

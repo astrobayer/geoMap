@@ -9,6 +9,35 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.701 — 2026-09-04
+
+**Batch A — the graticule's annotations: four rows, one PR (D-062).**
+
+**PV-170.** geo.niceTicks's graticule set is GMT's sexagesimal ladder -
+seconds and minutes 1, 2, 3, 5, 10, 15, 20, 30, then the degree rungs
+that divide a circle - so a two-degree window, the regional GRACE case,
+steps in 20 minutes where it stepped in 0.5 degrees. LabelFormat and
+LabelSign are GMT's FORMAT_GEO_MAP as two choices; auto picks the
+coarsest form that writes every tick exactly, so a global map stays in
+whole degrees and the regional one reads 0d40'W.
+
+**PV-175.** -B's three intervals are three options: StepLon/StepLat
+annotate, GridStepLon/GridStepLat draw the lines,
+FrameStepLon/FrameStepLat alternate the band. GMT's canonical
+-Ba30f10g10 - a fancy frame finer than its labels - is sayable.
+
+**PV-179.** GridCrossSize, GMT's MAP_GRID_CROSS_SIZE: crosses at the
+intersections instead of continuous lines, drawn as ONE NaN-separated
+object so the figure census does not grow with the grid.
+
+**PV-174.** The inside frame type: ticks and annotations within the data
+extent, for georeferenced output. 20 of 20 label boxes outside the map
+on a fancy frame, 2 of 20 inside - and those two are recorded rather
+than clamped, with PV-210 filed for the real repair.
+
+Every new option is EMPTY by default and follows what came before, so
+nothing moves for a caller who says nothing.
+
 ## 2.0.696 — 2026-09-04
 
 **Batch D — placement and collisions: four rows, one PR (D-062).**

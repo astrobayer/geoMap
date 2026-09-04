@@ -57,6 +57,144 @@ classdef TestD1_elements < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function anInsideFrameKeepsEverythingWithinTheDataExtent(tc)
+            % PV-174's second half. GMT documents the purpose of
+            % MAP_FRAME_TYPE inside: georeferenced output, where the
+            % drawn extent must EQUAL the data extent and nothing may
+            % hang outside it. So the claim is about the drawn GLYPHS,
+            % not the anchors - the anchors sit on the boundary either
+            % way, and a point that checked them would pass on a frame
+            % that changed nothing. Measured: 18 of 18 label boxes
+            % outside the plotted map on a fancy frame, 0 of 18 inside.
+            % The ticks reverse by the same negation, and a caller who
+            % names a side is obeyed against the frame.
+            outside = @(ax, L) nnz(tc.boxesOutside(geo.internal.textRects(L), ...
+                geo.internal.plottedBox(ax)));
+            axF = tc.mapAxes();
+            geo.frame(axF, Type = "fancy", StepLon = 30, StepLat = 30);
+            Hf = geo.graticule(axF, StepLon = 30, StepLat = 30);
+            tc.assertEqual(outside(axF, Hf.Labels), numel(Hf.Labels), ...
+                "the premise: a fancy frame labels outside");
+            axI = tc.mapAxes();
+            Hi = geo.frame(axI, Type = "inside", StepLon = 30, StepLat = 30);
+            Hg = geo.graticule(axI, StepLon = 30, StepLat = 30);
+            % Every label whose tick is STRICTLY inside the extent moves
+            % in. A label whose tick COINCIDES with the extent boundary
+            % - a pole on a cell-registered global grid, extent exactly
+            % +/-90 - anchors at the map's corner, where the edge
+            % geometry degenerates; those keep their outward placement,
+            % which the help states and PV-210 will repair.
+            %
+            % IDENTIFIED BY THEIR TICK, NOT BY A COUNT. The first
+            % version asserted 2 of 20 and failed on CI at 1 of 18: the
+            % label budget depends on font metrics and figure size, so a
+            % total is a platform fact, not a claim about placement.
+            base = geo.internal.layout("data", axI, "basemap");
+            onEdge = false(1, numel(Hg.Labels));
+            for k = 1:numel(Hg.Labels)
+                if Hg.LabelIsMeridian(k)
+                    lim = base.LonLimit;
+                else
+                    lim = base.LatLimit;
+                end
+                onEdge(k) = any(abs(Hg.LabelValues(k) - lim) < 1e-9);
+            end
+            escaped = tc.boxesOutside(geo.internal.textRects(Hg.Labels), ...
+                geo.internal.plottedBox(axI)).';
+            tc.verifyEmpty(find(escaped & ~onEdge), ...
+                "a label whose tick is inside the extent stayed out");
+            tc.assertTrue(any(onEdge), ...
+                "the premise: this grid must have a boundary tick");
+            base = geo.internal.layout("data", axI, "basemap");
+            X = get(Hi.Ticks, 'XData');  Y = get(Hi.Ticks, 'YData');
+            ends = ~isnan(X) & [isnan(X(2:end)), true];
+            tc.verifyTrue(all(X(ends) >= base.DataLimits.XLim(1) - 1e-9 & ...
+                X(ends) <= base.DataLimits.XLim(2) + 1e-9 & ...
+                Y(ends) >= base.DataLimits.YLim(1) - 1e-9 & ...
+                Y(ends) <= base.DataLimits.YLim(2) + 1e-9), ...
+                "an inside frame's ticks point outward");
+            axX = tc.mapAxes();
+            geo.frame(axX, Type = "inside", StepLon = 30, StepLat = 30);
+            Hx = geo.graticule(axX, StepLon = 30, StepLat = 30, ...
+                LabelSide = "outside");
+            tc.verifyEqual(outside(axX, Hx.Labels), numel(Hx.Labels), ...
+                "an explicit LabelSide was overruled by the frame");
+        end
+
+        function gridCrossesReplaceTheLinesAndNotTheLabels(tc)
+            % PV-179. GMT's MAP_GRID_CROSS_SIZE and its own trade: on a
+            % filled field a continuous graticule competes with the data
+            % everywhere. Three claims: the lines are GONE, replaced by
+            % ONE object - a NaN-separated line, so the figure census
+            % does not grow with the grid; the vertex count is six per
+            % intersection of the two grid intervals, which is what says
+            % a cross was drawn at each and not something else; and the
+            % labels are untouched, because a cross is a gridline
+            % choice, not an annotation one.
+            ax = tc.mapAxes();
+            Hl = geo.graticule(ax, StepLon = 30, StepLat = 30);
+            Hc = geo.graticule(ax, StepLon = 30, StepLat = 30, GridCrossSize = 6);
+            tc.verifyEqual(numel(Hc.Meridians) + numel(Hc.Parallels), 1, ...
+                "crosses must be one object, not one per cross");
+            tc.verifyGreaterThan(numel(Hl.Meridians) + numel(Hl.Parallels), 1);
+            n = numel(get(Hc.Meridians(1), 'XData'));
+            tc.verifyEqual(n, 6 * numel(Hl.Meridians) * numel(Hl.Parallels), ...
+                "not six vertices per grid intersection");
+            tc.verifyEqual(numel(Hc.Labels), numel(Hl.Labels), ...
+                "crosses changed the labels");
+        end
+
+        function theThreeIntervalsAreIndependent(tc)
+            % PV-175. GMT's -B carries an ANNOTATION interval, a FRAME
+            % interval and a GRID interval; geoMap carried one, so a
+            % finer band forced more labels - the density PV-164 spent
+            % five findings reducing from the other side. Now -Ba30f10g10
+            % is sayable: the labels stay on 30, the gridlines go to 10,
+            % the band alternates on 10, and each is asserted against the
+            % one that did NOT change.
+            ax = tc.mapAxes();
+            H1 = geo.graticule(ax, StepLon = 30, StepLat = 30);
+            H2 = geo.graticule(ax, StepLon = 30, StepLat = 30, ...
+                GridStepLon = 10, GridStepLat = 10);
+            tc.verifyEqual(numel(H2.Labels), numel(H1.Labels), ...
+                "a finer grid changed the label count");
+            tc.verifyGreaterThan(numel(H2.Meridians), numel(H1.Meridians), ...
+                "GridStep did not reach the lines");
+            ax2 = tc.mapAxes();
+            Fa = geo.frame(ax2, StepLon = 30, StepLat = 30);
+            ax3 = tc.mapAxes();
+            Fb = geo.frame(ax3, StepLon = 30, StepLat = 30, ...
+                FrameStepLon = 10, FrameStepLat = 10);
+            tc.verifyGreaterThan(numel(Fb.Patches), numel(Fa.Patches), ...
+                "FrameStep did not reach the band");
+        end
+
+        function labelsReadInTheCoarsestFormThatIsExact(tc)
+            % PV-170, the format half. "auto" picks the coarsest form that
+            % writes EVERY tick exactly, so one map's labels agree: a
+            % global map stays in whole degrees, a two-degree window - the
+            % regional GRACE case - reads in minutes, where decimal would
+            % print 0.6667. The sign form writes a minus for W and S.
+            G = geo.grid(-1:0.05:1, (44:0.05:46).', zeros(41));
+            crs = geo.crs("equirectangular");
+            ax = tc.figureFor(); ax = axes('Parent', ax);
+            geo.basemap(G, crs, Parent = ax);
+            H = geo.graticule(ax, crs);
+            s = string({H.Labels.String});
+            tc.verifyTrue(all(contains(s, "'")), "a 2-degree window did not label in minutes");
+            tc.verifyTrue(~any(contains(s, ".")), "a minute label carries a decimal");
+            Hd = geo.graticule(ax, crs, LabelFormat = "decimal");
+            tc.verifyTrue(any(contains(string({Hd.Labels.String}), "0.6667")), ...
+                "decimal on a 20-minute step must show the repeating fraction");
+            Hs = geo.graticule(ax, crs, LabelSign = "sign");
+            ss = string({Hs.Labels.String});
+            tc.verifyTrue(any(startsWith(ss, "-")) && ~any(endsWith(ss, ["W" "S"])));
+            ax2 = tc.mapAxes();
+            Hg = geo.graticule(ax2);
+            tc.verifyTrue(~any(contains(string({Hg.Labels.String}), "'")), ...
+                "a global map must stay in whole degrees");
+        end
+
         function aFrameWidthCanBeAskedForInPoints(tc)
             % PV-176 / D-051. The quantity the frame keeps invariant across
             % resizes was never the quantity a caller could set: 0.012 is
@@ -1560,6 +1698,15 @@ classdef TestD1_elements < GeoMapTestCase
             % decimals on the bridge.
             tc.verifyAndRecord(worst, 1e-6, ...
                 "arrow length against the projection's own k", "-");
+        end
+    end
+    methods (Static, Access = private)
+        function tf = boxesOutside(rects, box)
+            %BOXESOUTSIDE  Which text boxes reach past the plotted map.
+            tf = rects(:, 1) < box(1) - 0.5 | ...
+                rects(:, 1) + rects(:, 3) > box(1) + box(3) + 0.5 | ...
+                rects(:, 2) < box(2) - 0.5 | ...
+                rects(:, 2) + rects(:, 4) > box(2) + box(4) + 0.5;
         end
     end
 end

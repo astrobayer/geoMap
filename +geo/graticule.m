@@ -82,6 +82,43 @@ function H = graticule(axH, crs, options)
 %     LineStyle   (1,1) string  "--"
 %     LineWidth   (1,1) double  0.5
 %     Labels      (1,1) logical true
+%     GridStepLon  []       The interval the LINES are drawn on, degrees.
+%     GridStepLat  []       EMPTY follows StepLon/StepLat, as it always
+%                          has. GMT's g in -Ba10g5: labels every ten
+%                          degrees, gridlines every five (PV-175). The
+%                          band's own interval is GEO.FRAME's
+%                          FrameStepLon/FrameStepLat.
+%     GridCrossSize  []     Draw a CROSS of this many points at every
+%                            grid intersection instead of continuous
+%                            lines - GMT's MAP_GRID_CROSS_SIZE, whose own
+%                            documentation says 0 means lines. EMPTY is
+%                            lines. On a filled field the continuous
+%                            graticule competes with the data everywhere;
+%                            crosses give the same reference over a few
+%                            dozen pixels (PV-179). Reported in Meridians
+%                            as ONE object, because it is one line.
+%     LabelSide     "auto"  "auto" | "outside" | "inside": which side of
+%                            the boundary the annotations sit on.
+%                            "auto" READS THE FRAME - an inside frame
+%                            takes its labels in with it, which is the
+%                            whole point of that type - and an explicit
+%                            value is obeyed either way (PV-174).
+%                            KNOWN AND MEASURED: a tick that coincides
+%                            with the extent BOUNDARY - a pole on a
+%                            cell-registered global grid, whose extent
+%                            is exactly +/-90 - anchors at the map's
+%                            corner, where the edge geometry degenerates
+%                            and the outward normal is not reliable.
+%                            Those labels keep their outward placement:
+%                            18 of 20 move in, 2 do not. Stated rather
+%                            than clamped, because a clamp would hide
+%                            the geometry this option is about.
+%     LabelFormat  "auto"    "auto" | "decimal" | "dm" | "dms" - GMT's
+%                            FORMAT_GEO_MAP as a form. "auto" picks the
+%                            coarsest form that writes EVERY tick exactly,
+%                            so a global map stays in degrees and a
+%                            two-degree window reads in minutes (PV-170).
+%     LabelSign    "letters"  "letters" | "sign": E/W/N/S, or a minus.
 %     LonLabelEdge   (1,1) string "bottom"  "bottom", "top", "both" or
 %                                        "none" - PV-171.
 %     LatLabelEdge   (1,1) string "left"    "left", "right", "both" or
@@ -177,12 +214,47 @@ arguments
     crs = []
     options.StepLon = "auto"
     options.StepLat = "auto"
+    % PV-175. GMT's -B carries THREE intervals: annotation, frame and
+    % grid. StepLon/StepLat are the ANNOTATION interval - what the
+    % labels sit on - and GridStep is what the LINES are drawn on.
+    % EMPTY means follow the annotation, which is what it has always
+    % done (R5), so -Ba10g5 becomes StepLon = 10, GridStep = 5: labels
+    % every ten degrees, gridlines every five. The frame's own interval
+    % is geo.frame's FrameStep, for the same reason and by the same
+    % rule; geo.niceTicks stays the one authority, so a step that is
+    % "auto" anywhere is the same "auto" everywhere.
+    options.GridStepLon = []
+    options.GridStepLat = []
+    % PV-179. GMT's MAP_GRID_CROSS_SIZE, and its own one-line trade:
+    % "0 means draw continuous gridlines instead". On a filled
+    % equivalent-water-height field a continuous graticule crosses the
+    % data everywhere and competes with it; crosses at the intersections
+    % give the same positional reference over a few dozen pixels. EMPTY
+    % is continuous, which is what it has always drawn (R5).
+    options.GridCrossSize {mustBeScalarOrEmpty, mustBeReal, mustBeNonnegative} = []
+    % PV-174. INSIDE. The annotations move with the frame's ticks: an
+    % inside frame that kept its labels outside would defeat the whole
+    % purpose, which is that nothing hangs outside the data extent.
+    % EMPTY READS THE FRAME (R5): a graticule drawn on an axes whose
+    % frame is inside follows it, and a caller who says so explicitly is
+    % obeyed either way. One authority for the fact WHICH SIDE THE
+    % ANNOTATIONS ARE ON, and it is the frame's Type.
+    options.LabelSide (1,1) string {mustBeMember(options.LabelSide, ...
+        ["auto" "outside" "inside"])} = "auto"
     options.LonLimit (1,2) double = [NaN NaN]
     options.LatLimit (1,2) double = [NaN NaN]
     options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = [0.35 0.35 0.35]
     options.LineStyle (1,1) string = "--"
     options.LineWidth (1,1) double {mustBePositive} = 0.5
     options.Labels (1,1) logical = true
+    % PV-170. GMT's FORMAT_GEO_MAP, as two choices: the form - decimal
+    % degrees, degrees and minutes, or degrees, minutes and seconds - and
+    % the sign - hemisphere letters or a minus. "auto" picks the coarsest
+    % form that writes EVERY tick exactly, so one map's labels agree.
+    options.LabelFormat (1,1) string {mustBeMember(options.LabelFormat, ...
+        ["auto" "decimal" "dm" "dms"])} = "auto"
+    options.LabelSign (1,1) string {mustBeMember(options.LabelSign, ...
+        ["letters" "sign"])} = "letters"
     options.LonLabelEdge (1,1) string {mustBeMember(options.LonLabelEdge, ["bottom" "top" "both" "none"])} = "bottom"
     options.LatLabelEdge (1,1) string {mustBeMember(options.LatLabelEdge, ["left" "right" "both" "none"])} = "left"
     options.LabelGap (1,1) double {mustBeNonnegative} = 0.034
@@ -208,6 +280,17 @@ options.FontSize = resolveFontSize(axH, options.FontSize);
 [nLonWant, nLatWant] = labelBudget(axH, options);
 lonTicks = resolveTicks(options.StepLon, lonLim, "StepLon", nLonWant);
 latTicks = resolveTicks(options.StepLat, latLim, "StepLat", nLatWant);
+% PV-175. The LINES follow GridStep where it is given, the annotation
+% otherwise: a fancy frame that alternates every 5 degrees with labels
+% every 10 is GMT's canonical -Ba10f5g5, and it could not be said here.
+gridLon = lonTicks;
+gridLat = latTicks;
+if ~isempty(options.GridStepLon)
+    gridLon = resolveTicks(options.GridStepLon, lonLim, "GridStepLon", nLonWant);
+end
+if ~isempty(options.GridStepLat)
+    gridLat = resolveTicks(options.GridStepLat, latLim, "GridStepLat", nLatWant);
+end
 
 prior = geo.internal.layout("data", axH, "graticule");
 if ~isempty(prior)
@@ -217,20 +300,31 @@ end
 diag = mapDiagonal(axH, base);
 target = diag / 200;
 
-nLon = numel(lonTicks);
-nLat = numel(latTicks);
+% PV-179. CROSSES OR LINES, not both: a cross at every intersection of
+% the GRID intervals, drawn as one NaN-separated line so the count the
+% figure census sees does not grow with the graticule.
+crossPt = 0;
+if ~isempty(options.GridCrossSize), crossPt = options.GridCrossSize; end
+if crossPt > 0
+    meridians = gridCrosses(axH, crs, gridLon, gridLat, crossPt, options);
+    parallels = gobjects(1, 0);
+    worst = 0;
+else
+nLon = numel(gridLon);
+nLat = numel(gridLat);
 meridians = gobjects(1, nLon);
 parallels = gobjects(1, nLat);
 worst = 0;
 for k = 1:nLon
-    [x, y, seg] = traceLine(repmat(lonTicks(k), 1, 2), latLim, crs, target);
+    [x, y, seg] = traceLine(repmat(gridLon(k), 1, 2), latLim, crs, target);
     worst = max(worst, seg);
     meridians(k) = drawLine(axH, x, y, options);
 end
 for k = 1:nLat
-    [x, y, seg] = traceLine(lonLim, repmat(latTicks(k), 1, 2), crs, target);
+    [x, y, seg] = traceLine(lonLim, repmat(gridLat(k), 1, 2), crs, target);
     worst = max(worst, seg);
     parallels(k) = drawLine(axH, x, y, options);
+end
 end
 
 labels = gobjects(1, 0);
@@ -367,6 +461,34 @@ function [x, y, seg] = traceLine(lonEnds, latEnds, crs, target)
 seg = info.MaxSegment;
 end
 
+function h = gridCrosses(axH, crs, gridLon, gridLat, sizePt, options)
+%GRIDCROSSES  A cross at every graticule intersection (PV-179).
+%   ONE NaN-separated line, not one object per cross: a 10-by-7 grid is
+%   70 crosses and 140 strokes, and the figure census counts objects.
+%   The arms are sizePt long in FIGURE POINTS, converted through the
+%   axes so a cross is the same size on the page whatever the extent -
+%   which is what MAP_GRID_CROSS_SIZE means.
+p = geo.internal.axesRectPoints(axH);
+sx = sizePt / 2 * diff(axH.XLim) / p(3);
+sy = sizePt / 2 * diff(axH.YLim) / p(4);
+[LON, LAT] = meshgrid(gridLon, gridLat);
+[x, y] = geo.project(LON(:).', LAT(:).', crs);
+ok = isfinite(x) & isfinite(y);
+x = x(ok);  y = y(ok);
+n = numel(x);
+X = nan(6, n);
+Y = nan(6, n);
+X(1, :) = x - sx;  X(2, :) = x + sx;
+Y(1, :) = y;       Y(2, :) = y;
+X(4, :) = x;       X(5, :) = x;
+Y(4, :) = y - sy;  Y(5, :) = y + sy;
+% Solid, whatever LineStyle the gridlines use: a dashed cross is four
+% dots. The colour and width are the graticule's.
+h = line('Parent', axH, 'XData', X(:).', 'YData', Y(:).', ...
+    'ZData', 3 * ones(1, numel(X)), 'Color', options.Color, ...
+    'LineStyle', '-', 'LineWidth', options.LineWidth);
+end
+
 function h = drawLine(axH, x, y, options)
 %DRAWLINE  One line object at z = 3. NaN breaks it; that is the clip.
 h = line('Parent', axH, 'XData', x, 'YData', y, ...
@@ -392,6 +514,17 @@ function [labels, dropped, values, isLon] = placeLabels(axH, crs, lonTicks, latT
 %   back through the axes' own scale: large maps keep the behaviour
 %   they have (the fraction still wins there, as the numbers above
 %   show), small ones stop writing into their own frame.
+fmt = resolveFormat(options.LabelFormat, [lonTicks(:); latTicks(:)]);
+% PV-174. Which side, from the frame if nothing was said.
+side = options.LabelSide;
+if side == "auto"
+    side = "outside";
+    fr = geo.internal.layout("data", axH, "frame");
+    if ~isempty(fr) && isfield(fr, 'Type') && fr.Type == "inside"
+        side = "inside";
+    end
+end
+inward = side == "inside";
 gap = max(options.LabelGap * diag, minimumGap(axH, options));
 
 % PV-198. The bound the meridian labels are justified against, read
@@ -439,8 +572,9 @@ for e = lonEdges
             crs, px, py, lonLim, latLim);
         m = m + 1;
         mLon = mLon + 1;
-        labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
-            formatLon(lonTicks(k)), options, lonSpan);
+            [inx, iny] = inwardIf(nx, ny, px, py, crs, lonLim, latLim, inward);
+        labels(m) = placeOne(axH, px, py, inx, iny, gap, ...
+            formatLon(lonTicks(k), fmt, options.LabelSign), options, lonSpan, inward);
         values(m) = lonTicks(k);
         isLon(m) = true;
     end
@@ -459,9 +593,11 @@ for e = latEdges
         end
         [nx, ny] = outwardNormal(@(u) deal(latEdgeLon, u), latTicks(k), ...
             crs, px, py, lonLim, latLim);
+            [inx, iny] = inwardIf(nx, ny, px, py, crs, lonLim, latLim, inward);
         m = m + 1;
-        labels(m) = placeOne(axH, px, py, nx, ny, gap, ...
-            formatLat(latTicks(k)), options, []);
+            [inx, iny] = inwardIf(nx, ny, px, py, crs, lonLim, latLim, inward);
+        labels(m) = placeOne(axH, px, py, inx, iny, gap, ...
+            formatLat(latTicks(k), fmt, options.LabelSign), options, [], inward);
         values(m) = latTicks(k);
         isLon(m) = false;
     end
@@ -672,7 +808,7 @@ cx = mean(x(ok));
 cy = mean(y(ok));
 end
 
-function h = placeOne(axH, px, py, nx, ny, gap, str, options, justifySpan)
+function h = placeOne(axH, px, py, nx, ny, gap, str, options, justifySpan, inward)
 %PLACEONE  Draw a label, justify it inward, push it clear of the frame.
 %   PV-164, second finding, and the one the first repair missed. The
 %   gap is measured from the ANCHOR along the outward normal, but
@@ -735,6 +871,31 @@ set(h, 'Position', [px + (gap + support) * nx, ...
                     py + (gap + support) * ny, 3]);
 end
 
+function [nx, ny] = inwardIf(nx, ny, px, py, crs, lonLim, latLim, inward)
+%INWARDIF  For an inside frame, the normal that points INTO the map.
+%   NOT a negation of the outward normal, which was the first attempt
+%   and failed at exactly the place it had to hold: at a pole on an
+%   equirectangular map the latitude label's anchor IS the boundary
+%   corner, the edge geometry degenerates there, and OUTWARDNORMAL
+%   returns a sign that already points inward - so negating it sent
+%   90N and 90S back out, 2 of 20, while the other 18 went in.
+%
+%   Measured before this: 90N at y 544.4..556.8 with the map top at
+%   542.1. Deciding by GEOMETRY instead - the sign that carries the
+%   label towards the map's centroid, which MAPCENTROID already
+%   computes for the outward normal itself - is right at a corner and
+%   at every ordinary edge, because a normal pointing away from the
+%   centroid is what outward MEANS.
+if ~inward
+    return
+end
+[cx, cy] = mapCentroid(crs, lonLim, latLim);
+if (cx - px) * nx + (cy - py) * ny < 0
+    nx = -nx;
+    ny = -ny;
+end
+end
+
 function s = normalSupport(align, nx, ny, w, ht)
 %NORMALSUPPORT  How far the glyph block reaches back along the normal.
 %   The support of the block in the direction -N, which is what
@@ -764,27 +925,69 @@ h = text('Parent', axH, 'Position', [x y 3], 'String', str, ...
     'Color', [0 0 0], 'Clipping', 'off');
 end
 
-function s = formatLon(v)
-%FORMATLON  Degrees east or west, with the seam written as 180.
-w = mod(v + 180, 360) - 180;
-if abs(abs(w) - 180) < 1e-9
-    s = "180" + char(176);
-elseif abs(w) < 1e-9
-    s = "0" + char(176);
-elseif w > 0
-    s = trimNumber(w) + char(176) + "E";
+function fmt = resolveFormat(want, ticks)
+%RESOLVEFORMAT  "auto" is the coarsest form that writes every tick
+%   exactly - decimal for whole degrees, minutes if they all end on a
+%   minute, seconds otherwise - so one map's labels read alike.
+if want ~= "auto"
+    fmt = want;
+elseif all(abs(ticks - round(ticks)) < 1e-9)
+    fmt = "decimal";
+elseif all(abs(ticks * 60 - round(ticks * 60)) < 1e-9)
+    fmt = "dm";
 else
-    s = trimNumber(-w) + char(176) + "W";
+    fmt = "dms";
 end
 end
 
-function s = formatLat(v)
-if abs(v) < 1e-9
-    s = "0" + char(176);
-elseif v > 0
-    s = trimNumber(v) + char(176) + "N";
+function s = formatAngle(a, fmt)
+%FORMATANGLE  A non-negative angle in the requested form.
+switch fmt
+    case "decimal"
+        s = trimNumber(a) + char(176);
+    case "dm"
+        d = floor(a + 1e-9);
+        m = round((a - d) * 60);
+        if m == 60, d = d + 1; m = 0; end
+        s = sprintf("%d%s%02d'", d, char(176), m);
+    otherwise
+        d = floor(a + 1e-9);
+        rest = (a - d) * 60;
+        m = floor(rest + 1e-9);
+        sec = round((rest - m) * 60);
+        if sec == 60, m = m + 1; sec = 0; end
+        if m == 60, d = d + 1; m = 0; end
+        s = sprintf("%d%s%02d'%02d""", d, char(176), m, sec);
+end
+end
+
+function s = formatLon(v, fmt, sign)
+%FORMATLON  Degrees east or west, with the seam written as 180.
+w = mod(v + 180, 360) - 180;
+if abs(abs(w) - 180) < 1e-9
+    s = formatAngle(180, fmt);
+elseif abs(w) < 1e-9
+    s = formatAngle(0, fmt);
+elseif sign == "sign"
+    s = formatAngle(abs(w), fmt);
+    if w < 0, s = "-" + s; end
+elseif w > 0
+    s = formatAngle(w, fmt) + "E";
 else
-    s = trimNumber(-v) + char(176) + "S";
+    s = formatAngle(-w, fmt) + "W";
+end
+end
+
+function s = formatLat(v, fmt, sign)
+if abs(v) < 1e-9
+    s = formatAngle(0, fmt);
+elseif sign == "sign"
+    s = formatAngle(abs(v), fmt);
+    if v < 0, s = "-" + s; end
+elseif v > 0
+    s = formatAngle(v, fmt) + "N";
+else
+    s = formatAngle(-v, fmt) + "S";
 end
 end
 

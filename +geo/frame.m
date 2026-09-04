@@ -65,7 +65,13 @@ function H = frame(axH, crs, options)
 %                        rule for a fancy frame's pen, so a hairline band
 %                        gets a hairline edge; on a plain frame 1.5 pt,
 %                        GMT's MAP_FRAME_PEN. Ticks use the same pen.
-%     Type       "fancy"  "fancy" | "plain". Orthogonal to Style, which
+%     FrameStepLon  []     The interval the BAND alternates on, degrees.
+%     FrameStepLat  []     EMPTY follows StepLon/StepLat. GMT's f in
+%                           -Ba10f5: a fancy frame finer than its labels,
+%                           without forcing more of them (PV-175). The
+%                           gridlines' interval is GEO.GRATICULE's
+%                           GridStepLon/GridStepLat.
+%     Type        "fancy"  "fancy" | "plain" | "inside". Orthogonal to
 %                        is how the boundary is COMPUTED; this is what is
 %                        DRAWN on it (GMT's MAP_FRAME_TYPE). "plain" is
 %                        the same boundary as one neatline with no
@@ -73,6 +79,12 @@ function H = frame(axH, crs, options)
 %                        where twelve scales are noise. The band's margin
 %                        is reserved either way, so switching Type does
 %                        not move the map.
+%                          "inside" puts the ticks and, through
+%                          GEO.GRATICULE, the annotations INSIDE the
+%                          map: GMT documents the purpose as
+%                          georeferenced output, where the drawn extent
+%                          must equal the data extent and nothing may
+%                          hang outside it (PV-174).
 %     Ticks      "auto"   "auto" | "on" | "off". A tick at every
 %                        graticule break, along the outward normal.
 %                        "auto" is off on a fancy frame, whose alternation
@@ -179,7 +191,7 @@ arguments
     % PV-174: TYPE is orthogonal to STYLE. Style is how the boundary is
     % COMPUTED; Type is what is DRAWN on it - GMT's MAP_FRAME_TYPE.
     options.Type (1,1) string {mustBeMember(options.Type, ...
-        ["fancy" "plain"])} = "fancy"
+        ["fancy" "plain" "inside"])} = "fancy"
     % PV-178: "auto" is off on a fancy frame, whose alternation IS the
     % tick, and on for plain, which marks nothing without them.
     options.Ticks (1,1) string {mustBeMember(options.Ticks, ...
@@ -196,6 +208,13 @@ arguments
     options.Segments (1,1) double {mustBeInteger, mustBePositive} = 16
     options.StepLon = "auto"
     options.StepLat = "auto"
+    % PV-175. The band's own interval - GMT's f in -Ba10f5. EMPTY
+    % follows StepLon/StepLat, which is what it has always done (R5),
+    % so a fancy frame can alternate finer than its labels without
+    % forcing more of them - the density PV-164 spent five findings
+    % reducing from the other side.
+    options.FrameStepLon = []
+    options.FrameStepLat = []
     options.LonLimit (1,2) double = [NaN NaN]
     options.LatLimit (1,2) double = [NaN NaN]
 end
@@ -273,8 +292,8 @@ if ~isempty(prior)
 end
 
 style = resolveStyle(options.Style, crs);
-lonBreaks = breaksFor(options.StepLon, lonLim, crs);
-latBreaks = breaksFor(options.StepLat, latLim, crs);
+lonBreaks = breaksFor(firstOf(options.FrameStepLon, options.StepLon), lonLim, crs);
+latBreaks = breaksFor(firstOf(options.FrameStepLat, options.StepLat), latLim, crs);
 
 if isempty(base)
     diag = hypot(diff(xlim(axH)), diff(ylim(axH)));
@@ -332,7 +351,7 @@ end
 % frames and not twelve scales; GMT's MAP_FRAME_TYPE plain is exactly
 % that. The band's margin is still reserved so the layout is the same
 % under either type - switching Type must not move the map.
-if options.Type == "plain"
+if options.Type ~= "fancy"            % plain and inside both: one neatline
     patches = neatline(axH, crs, style, lonBreaks, latBreaks, lonLim, latLim);
 else
     switch style
@@ -372,9 +391,19 @@ set(patches, 'LineWidth', pen);
 % marked the interval; plain has no band, so the interval needs marking.
 ticks = gobjects(1, 0);
 wantTicks = options.Ticks == "on" || ...
-    (options.Ticks == "auto" && options.Type == "plain");
+    (options.Ticks == "auto" && options.Type ~= "fancy");
 if wantTicks
-    L = options.TickLength / pointsPerDataUnit(axH);
+    % PV-174. INSIDE REVERSES THE TICKS. GMT documents the purpose:
+    % georeferenced output, where the drawn extent must EQUAL the data
+    % extent and nothing may hang outside it. The sign convention is
+    % already there - TickLength positive is outward - so inside is one
+    % negation, and a caller who set a negative length on an inside
+    % frame gets what they asked for, outward, rather than a double
+    % negative nobody can predict.
+    L = abs(options.TickLength) / pointsPerDataUnit(axH);
+    if options.Type == "inside" || options.TickLength < 0
+        L = -L;
+    end
     ticks = tickMarks(axH, crs, style, lonBreaks, latBreaks, L, pen);
 end
 H = struct('Patches', patches, 'Ticks', ticks, 'Thickness', t, ...
@@ -413,6 +442,15 @@ if any(crs.Name == ["equirectangular" "mercator"])
     style = "rectangle";
 else
     style = "graticule";
+end
+end
+
+function s = firstOf(preferred, fallback)
+%FIRSTOF  The band's own interval where one was given, the annotation's
+%   otherwise (PV-175). EMPTY is the R5 marker for "nothing was said".
+s = fallback;
+if ~isempty(preferred)
+    s = preferred;
 end
 end
 

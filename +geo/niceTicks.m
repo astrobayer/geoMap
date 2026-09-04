@@ -35,6 +35,10 @@ function ticks = niceTicks(lo, hi, options)
 %
 %   OPTIONS
 %     Mode         (1,1) string  ["linear"]  "linear" | "graticule".
+%                                            "graticule" is GMT's
+%                                            sexagesimal ladder: seconds
+%                                            and minutes below a degree
+%                                            (PV-170).
 %     TargetCount  (1,1) double  [6]         Desired number of intervals.
 %
 %   OUTPUTS
@@ -82,9 +86,15 @@ end
 ideal = (hi - lo) / options.TargetCount;
 
 if options.Mode == "graticule"
-    % The conventional cartographic set: these divide a circle and a
-    % right angle, which 2.5 and 7.5 do not.
-    set = [0.1 0.2 0.25 0.5 1 2 3 5 10 15 20 30 45 60 90];
+    % PV-170. GMT'S SEXAGESIMAL LADDER, not a decimal one with two
+    % rungs removed. Below a degree the steps are minutes and seconds -
+    % 1, 2, 3, 5, 10, 15, 20, 30 of each - so a two-degree window, which
+    % IS the regional GRACE case, steps in 20' rather than 0.5. The
+    % degree rungs divide a circle and a right angle, which 2.5 and 7.5
+    % do not. The set is GMT's documented one (gmt_support.c), and the
+    % reference point asserts the list, not a computation from it.
+    set = [[1 2 3 5 10 15 20 30] / 3600, [1 2 3 5 10 15 20 30] / 60, ...
+           1 2 3 5 10 15 20 30 45 60 90];
     k = find(set >= ideal, 1);
     if isempty(k)
         step = set(end);

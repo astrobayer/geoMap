@@ -150,6 +150,26 @@ classdef TestB2_fields < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'reference'})
 
+        function theGraticuleLadderIsGMTs(tc)
+            % PV-170. The oracle is GMT's documented ladder, not a
+            % computation: below a degree the steps are minutes and
+            % seconds - 1, 2, 3, 5, 10, 15, 20, 30 of each - then the
+            % degree rungs that divide a circle and a right angle. Two
+            % claims: the two-degree window that IS the regional GRACE
+            % case steps in 20 minutes, not 0.5 degrees; and every step
+            % chosen across five decades of span is a member of that list.
+            gmt = [[1 2 3 5 10 15 20 30] / 3600, [1 2 3 5 10 15 20 30] / 60, ...
+                   1 2 3 5 10 15 20 30 45 60 90];
+            t = geo.niceTicks(0, 2, Mode = "graticule");
+            tc.verifyEqual((t(2) - t(1)) * 60, 20, 'AbsTol', 1e-9, "a 2-degree window");
+            for span = [0.01 0.05 0.3 1 4 25 120 360]
+                t = geo.niceTicks(0, span, Mode = "graticule");
+                step = t(2) - t(1);
+                tc.verifyTrue(any(abs(gmt - step) < 1e-12), ...
+                    sprintf("span %g chose %g, not on GMT's ladder", span, step));
+            end
+        end
+
         function conservativeRegriddingConservesMass(tc)
             % V7's number, read from the mirror rather than written here.
             rng(42, 'twister');

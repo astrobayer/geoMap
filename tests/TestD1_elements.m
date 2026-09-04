@@ -57,6 +57,29 @@ classdef TestD1_elements < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function gridCrossesReplaceTheLinesAndNotTheLabels(tc)
+            % PV-179. GMT's MAP_GRID_CROSS_SIZE and its own trade: on a
+            % filled field a continuous graticule competes with the data
+            % everywhere. Three claims: the lines are GONE, replaced by
+            % ONE object - a NaN-separated line, so the figure census
+            % does not grow with the grid; the vertex count is six per
+            % intersection of the two grid intervals, which is what says
+            % a cross was drawn at each and not something else; and the
+            % labels are untouched, because a cross is a gridline
+            % choice, not an annotation one.
+            ax = tc.mapAxes();
+            Hl = geo.graticule(ax, StepLon = 30, StepLat = 30);
+            Hc = geo.graticule(ax, StepLon = 30, StepLat = 30, GridCrossSize = 6);
+            tc.verifyEqual(numel(Hc.Meridians) + numel(Hc.Parallels), 1, ...
+                "crosses must be one object, not one per cross");
+            tc.verifyGreaterThan(numel(Hl.Meridians) + numel(Hl.Parallels), 1);
+            n = numel(get(Hc.Meridians(1), 'XData'));
+            tc.verifyEqual(n, 6 * numel(Hl.Meridians) * numel(Hl.Parallels), ...
+                "not six vertices per grid intersection");
+            tc.verifyEqual(numel(Hc.Labels), numel(Hl.Labels), ...
+                "crosses changed the labels");
+        end
+
         function theThreeIntervalsAreIndependent(tc)
             % PV-175. GMT's -B carries an ANNOTATION interval, a FRAME
             % interval and a GRID interval; geoMap carried one, so a

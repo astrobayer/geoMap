@@ -88,6 +88,15 @@ function H = graticule(axH, crs, options)
 %                          degrees, gridlines every five (PV-175). The
 %                          band's own interval is GEO.FRAME's
 %                          FrameStepLon/FrameStepLat.
+%     GridCrossSize  []     Draw a CROSS of this many points at every
+%                            grid intersection instead of continuous
+%                            lines - GMT's MAP_GRID_CROSS_SIZE, whose own
+%                            documentation says 0 means lines. EMPTY is
+%                            lines. On a filled field the continuous
+%                            graticule competes with the data everywhere;
+%                            crosses give the same reference over a few
+%                            dozen pixels (PV-179). Reported in Meridians
+%                            as ONE object, because it is one line.
 %     LabelFormat  "auto"    "auto" | "decimal" | "dm" | "dms" - GMT's
 %                            FORMAT_GEO_MAP as a form. "auto" picks the
 %                            coarsest form that writes EVERY tick exactly,
@@ -200,6 +209,13 @@ arguments
     % "auto" anywhere is the same "auto" everywhere.
     options.GridStepLon = []
     options.GridStepLat = []
+    % PV-179. GMT's MAP_GRID_CROSS_SIZE, and its own one-line trade:
+    % "0 means draw continuous gridlines instead". On a filled
+    % equivalent-water-height field a continuous graticule crosses the
+    % data everywhere and competes with it; crosses at the intersections
+    % give the same positional reference over a few dozen pixels. EMPTY
+    % is continuous, which is what it has always drawn (R5).
+    options.GridCrossSize {mustBeScalarOrEmpty, mustBeReal, mustBeNonnegative} = []
     options.LonLimit (1,2) double = [NaN NaN]
     options.LatLimit (1,2) double = [NaN NaN]
     options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = [0.35 0.35 0.35]
@@ -259,6 +275,16 @@ end
 diag = mapDiagonal(axH, base);
 target = diag / 200;
 
+% PV-179. CROSSES OR LINES, not both: a cross at every intersection of
+% the GRID intervals, drawn as one NaN-separated line so the count the
+% figure census sees does not grow with the graticule.
+crossPt = 0;
+if ~isempty(options.GridCrossSize), crossPt = options.GridCrossSize; end
+if crossPt > 0
+    meridians = gridCrosses(axH, crs, gridLon, gridLat, crossPt, options);
+    parallels = gobjects(1, 0);
+    worst = 0;
+else
 nLon = numel(gridLon);
 nLat = numel(gridLat);
 meridians = gobjects(1, nLon);
@@ -273,6 +299,7 @@ for k = 1:nLat
     [x, y, seg] = traceLine(lonLim, repmat(gridLat(k), 1, 2), crs, target);
     worst = max(worst, seg);
     parallels(k) = drawLine(axH, x, y, options);
+end
 end
 
 labels = gobjects(1, 0);
@@ -407,6 +434,34 @@ function [x, y, seg] = traceLine(lonEnds, latEnds, crs, target)
 [x, y, info] = geo.internal.projectPolyline(lonEnds, latEnds, crs, ...
     Target = target, Densify = true);
 seg = info.MaxSegment;
+end
+
+function h = gridCrosses(axH, crs, gridLon, gridLat, sizePt, options)
+%GRIDCROSSES  A cross at every graticule intersection (PV-179).
+%   ONE NaN-separated line, not one object per cross: a 10-by-7 grid is
+%   70 crosses and 140 strokes, and the figure census counts objects.
+%   The arms are sizePt long in FIGURE POINTS, converted through the
+%   axes so a cross is the same size on the page whatever the extent -
+%   which is what MAP_GRID_CROSS_SIZE means.
+p = geo.internal.axesRectPoints(axH);
+sx = sizePt / 2 * diff(axH.XLim) / p(3);
+sy = sizePt / 2 * diff(axH.YLim) / p(4);
+[LON, LAT] = meshgrid(gridLon, gridLat);
+[x, y] = geo.project(LON(:).', LAT(:).', crs);
+ok = isfinite(x) & isfinite(y);
+x = x(ok);  y = y(ok);
+n = numel(x);
+X = nan(6, n);
+Y = nan(6, n);
+X(1, :) = x - sx;  X(2, :) = x + sx;
+Y(1, :) = y;       Y(2, :) = y;
+X(4, :) = x;       X(5, :) = x;
+Y(4, :) = y - sy;  Y(5, :) = y + sy;
+% Solid, whatever LineStyle the gridlines use: a dashed cross is four
+% dots. The colour and width are the graticule's.
+h = line('Parent', axH, 'XData', X(:).', 'YData', Y(:).', ...
+    'ZData', 3 * ones(1, numel(X)), 'Color', options.Color, ...
+    'LineStyle', '-', 'LineWidth', options.LineWidth);
 end
 
 function h = drawLine(axH, x, y, options)

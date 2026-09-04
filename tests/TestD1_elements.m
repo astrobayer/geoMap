@@ -79,15 +79,32 @@ classdef TestD1_elements < GeoMapTestCase
             Hi = geo.frame(axI, Type = "inside", StepLon = 30, StepLat = 30);
             Hg = geo.graticule(axI, StepLon = 30, StepLat = 30);
             % Every label whose tick is STRICTLY inside the extent moves
-            % in. The two whose tick coincides with the boundary - the
-            % poles of a cell-registered global grid, extent exactly
-            % +/-90 - anchor at the map's corner, where the edge geometry
-            % degenerates; they keep their outward placement, which the
-            % help states. Asserted as a COUNT so the exception cannot
-            % grow silently: 18 of 20 in, 2 out.
-            tc.verifyEqual(outside(axI, Hg.Labels), 2, ...
-                "more than the two boundary-corner labels stayed out");
-            tc.verifyEqual(numel(Hg.Labels), 20);
+            % in. A label whose tick COINCIDES with the extent boundary
+            % - a pole on a cell-registered global grid, extent exactly
+            % +/-90 - anchors at the map's corner, where the edge
+            % geometry degenerates; those keep their outward placement,
+            % which the help states and PV-210 will repair.
+            %
+            % IDENTIFIED BY THEIR TICK, NOT BY A COUNT. The first
+            % version asserted 2 of 20 and failed on CI at 1 of 18: the
+            % label budget depends on font metrics and figure size, so a
+            % total is a platform fact, not a claim about placement.
+            base = geo.internal.layout("data", axI, "basemap");
+            onEdge = false(1, numel(Hg.Labels));
+            for k = 1:numel(Hg.Labels)
+                if Hg.LabelIsMeridian(k)
+                    lim = base.LonLimit;
+                else
+                    lim = base.LatLimit;
+                end
+                onEdge(k) = any(abs(Hg.LabelValues(k) - lim) < 1e-9);
+            end
+            escaped = tc.boxesOutside(geo.internal.textRects(Hg.Labels), ...
+                geo.internal.plottedBox(axI)).';
+            tc.verifyEmpty(find(escaped & ~onEdge), ...
+                "a label whose tick is inside the extent stayed out");
+            tc.assertTrue(any(onEdge), ...
+                "the premise: this grid must have a boundary tick");
             base = geo.internal.layout("data", axI, "basemap");
             X = get(Hi.Ticks, 'XData');  Y = get(Hi.Ticks, 'YData');
             ends = ~isnan(X) & [isnan(X(2:end)), true];

@@ -63,7 +63,8 @@ catch ME
 end
 
 % Step two: the depiction, with the toolbox's palette and gaps.
-fig = figure('Visible', 'off', 'Color', 'w', 'Position', [80 80 1100 500]);
+fig = figure('Visible', 'off', 'Color', 'w');
+set(fig, 'Position', [80 80 1100 500]);   % PV-207: sized AFTER creation, deterministically
 ax = axes('Parent', fig);
 im = imagesc(ax, t, lat, Z);
 set(im, 'AlphaData', ~isnan(Z));       % gaps stay white, the convention

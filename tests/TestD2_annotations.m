@@ -552,8 +552,8 @@ classdef TestD2_annotations < GeoMapTestCase
                     lon = -179:2:179;
                     lat = (-85:2:85).';
                 end
-                f = figure('Visible', 'off', 'Position', [50 50 330 260]);
-                closer = onCleanup(@() close(f)); %#ok<NASGU>
+                f = tc.figureFor([330 260]);      % PV-207: sized after creation
+                % (closed on teardown by figureFor)
                 ax = axes('Parent', f);
                 G = geo.grid(lon, lat, zeros(numel(lat), numel(lon)));
                 geo.basemap(G, crs, Parent = ax);
@@ -630,8 +630,8 @@ classdef TestD2_annotations < GeoMapTestCase
                     lon = -179:2:179;
                     lat = (-85:2:85).';
                 end
-                f = figure('Visible', 'off', 'Position', [50 50 330 260]);
-                closer = onCleanup(@() close(f)); %#ok<NASGU>
+                f = tc.figureFor([330 260]);      % PV-207: sized after creation
+                % (closed on teardown by figureFor)
                 ax = axes('Parent', f);
                 G = geo.grid(lon, lat, zeros(numel(lat), numel(lon)));
                 geo.basemap(G, crs, Parent = ax);

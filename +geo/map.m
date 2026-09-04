@@ -138,6 +138,15 @@ function H = map(G, crs, Z, options)
 %         ScaleBar = true, Export = "figure3.pdf");
 %
 %   LIMITATIONS
+%     A figure created with an explicit PIXEL Position - figure(...
+%     'Position', [x y w h]) - may, on Windows, alternate between the
+%     inner and the outer size on every second build after a close, and
+%     every geometry on it moves with it (PV-207: 9.3 points on a map
+%     406 points wide). The figure this front creates is immune. For a
+%     sized figure of your own, create it first and SET Position after,
+%     or give the Position in points; both are deterministic, and the
+%     gallery scripts do the former.
+%
 %     One grid, one axes. Several maps side by side are GEO.PANEL's job.
 %     An element drawn here cannot be given a z of its own; the ladder
 %     is fixed, which is what makes two maps comparable.

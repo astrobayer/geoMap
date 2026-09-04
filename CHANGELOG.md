@@ -9,6 +9,35 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.696 — 2026-09-04
+
+**Batch D — placement and collisions: four rows, one PR (D-062).**
+
+**PV-169b.** `geo.scalebar` and `geo.northarrow` publish their footprints
+to the one registry and consult it, through `geo.internal.dataRect`, the
+one conversion between data units and figure points; the last drawn
+slides away from the edge it hugs. Measured: 799 square points of
+overlap at a shared corner, then zero. The bar's footprint is the strip
+AND its labels. And a defect the register exposed: both were placed
+against the axes' data limits, not the plotted map - on a letterboxed
+axes the bar sat in the band outside it. Every element reads
+`plottedBox` now.
+
+**PV-172.** `LabelCount`, GMT's `-Gn`: a fixed count of labels on every
+contour run, so a short closed mascon contour gets its N whatever its
+length; and contour labels yield to the registry - one that meets a
+published footprint or an earlier label is dropped and the count
+reported, never silently drawn over.
+
+**PV-199.** `Key`: a vertical bar of that many observation units at the
+ribbon's own `Scale`, capped, its unit beside it - the key a
+quantitative display needs, placed by the grammar. Its height in map
+units is `Key * Scale` by definition.
+
+**PV-202.** The jittery-normal swing GMT names and leaves as advice is
+measured: the RMS turn between consecutive traverse normals, reported as
+`NormalScatterDeg`, warned above a threshold derived from measurement.
+
 ## 2.0.690 — 2026-09-04
 
 **PV-168 closes: `geo.title` reads the grammar, and every element does.**

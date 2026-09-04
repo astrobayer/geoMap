@@ -73,6 +73,41 @@ classdef TestE1_map < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function aTitleReadsTheGrammarAndAnchorsAPoint(tc)
+            % PV-168, the last element. A title had no placement at all.
+            % It anchors a POINT now - the authority's zero-sized item -
+            % and turns the justification code it was given into its
+            % alignment. Three claims: the default is where it always
+            % was, above the map and centred; Reference = BL with
+            % Outside = false puts it INSIDE the bottom-left, aligned
+            % left and bottom, which nothing could say before; and an
+            % Offset in points is an exact translation of the anchor.
+            ax = tc.mapAxes();
+            H0 = geo.title(ax, "t");
+            pb = geo.internal.plottedBox(ax);
+            p = geo.internal.axesRectPoints(ax);
+            xl = xlim(ax);  yl = ylim(ax);
+            top = yl(1) + (pb(2) + pb(4) - p(2)) / p(4) * diff(yl);
+            tc.verifyGreaterThan(H0.Text.Position(2), top, "the default is not above the map");
+            tc.verifyEqual(string(H0.Text.HorizontalAlignment), "center");
+            tc.verifyEqual(string(H0.Text.VerticalAlignment), "bottom");
+            ax2 = tc.mapAxes();
+            H1 = geo.title(ax2, "t", Reference = "BL", Outside = false);
+            pb2 = geo.internal.plottedBox(ax2);
+            p2 = geo.internal.axesRectPoints(ax2);
+            yl2 = ylim(ax2);
+            bottom = yl2(1) + (pb2(2) - p2(2)) / p2(4) * diff(yl2);
+            tc.verifyGreaterThan(H1.Text.Position(2), bottom, "inside means above the bottom edge");
+            tc.verifyEqual(string(H1.Text.HorizontalAlignment), "left");
+            tc.verifyEqual(string(H1.Text.VerticalAlignment), "bottom");
+            ax3 = tc.mapAxes();
+            H2 = geo.title(ax3, "t", Offset = [7 -3]);
+            p3 = geo.internal.axesRectPoints(ax3);
+            dpp = diff(xlim(ax3)) / p3(3);
+            tc.verifyEqual(H2.Text.Position(1:2) - H0.Text.Position(1:2), ...
+                [7 -3] * dpp, 'AbsTol', 1e-9);
+        end
+
         function theFrontReservesTheFrameBeforeItsFirstConsumer(tc)
             % PV-206 at the front. geo.map drew Graticule before Frame, so
             % the normal path delivered the graticule's gaps short. Now it

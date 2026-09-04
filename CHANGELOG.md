@@ -9,6 +9,21 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.690 — 2026-09-04
+
+**PV-168 closes: `geo.title` reads the grammar, and every element does.**
+A title had no placement at all. It anchors a POINT now - the
+authority's zero-sized item, the case its help named on the day it was
+written - and turns the justification code it was given into the text's
+alignment, so the rule lives once. The default is where it always was;
+`Reference = "BL"` with `Outside = false` puts a title inside the
+bottom-left, which nothing could say before. `anchorRect` returns the
+justification it applied, for exactly this use.
+
+With that, five embellishments and three vocabularies are one grammar:
+a reference point, a justification, an offset, a margin, inside or out
+- GMT's, with names. PV-169b, PV-172b, PV-199 and PV-205 are unblocked.
+
 ## 2.0.689 — 2026-09-04
 
 **PV-168, third element: `geo.inset` places through the grammar.** The

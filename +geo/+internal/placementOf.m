@@ -75,7 +75,8 @@ known = string(fieldnames(sugar)).';
 hasOrientation = isfield(options, 'Orientation');
 orient = "";
 if hasOrientation, orient = string(options.Orientation); end
-loc = string(options.Location);
+loc = "";
+if isfield(options, 'Location'), loc = string(options.Location); end   % a title has none
 
 if strlength(loc) > 0
     if ~any(loc == known)

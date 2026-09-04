@@ -9,6 +9,30 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.680 — 2026-09-04
+
+**PV-208: every vertical colorbar drew an empty strip.** `drawBar` built
+the vertical strip's colour grid with a `permute`, on the reasoning that
+a vertical bar is a transposed horizontal one. It is not: `meshgrid`
+still returns 2 rows by n+1 columns in both orientations, so the faces
+are 1-by-n and CData must be 1-by-n-by-3; the permute made it
+n-by-1-by-3. MATLAB accepts that as a deferred set and refuses it at the
+NEXT `drawnow`, wherever that is - which is why the only symptom was
+`MATLAB:gui:array:InvalidArrayShape` surfacing in another figure's
+graticule, and why the row's first cause named the wrong function.
+Rendered, a west or east bar's strip was white: 1 distinct colour of 40
+sampled down its centre, against 40 of 40 horizontally. Ticks and
+labels drew; the colours did not.
+
+The fix is one deleted line. Two points, both proved on the reinstated
+fault: the colour grid's shape against the face grid in all four
+locations with the `drawnow` asserted silent, and the west bar's strip
+sampled in the rendered frame - at least 30 distinct colours of 40.
+
+A vertical colorbar had contract, precision and metamorphic coverage,
+and none of it looked at the pixels. Same shape as PV-209:
+complete-looking instruments blind to the rendering.
+
 ## 2.0.678 — 2026-09-03
 
 **PV-168, third caller: `geo.northarrow` places through the grammar.** The

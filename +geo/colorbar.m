@@ -673,7 +673,15 @@ if geom.IsHoriz
 else
     edges = linspace(geom.BarY(1), geom.BarY(2), n + 1);
     [Y, X] = meshgrid(edges, geom.BarX);
-    rgb = permute(rgb, [2 1 3]);
+    % NOT transposed. PV-208: meshgrid(edges, BarX) still gives 2 rows by
+    % n+1 columns - the transposition is in which coordinate varies along
+    % the columns, not in the array's shape - so the faces are 1-by-n in
+    % BOTH orientations and CData stays 1-by-n-by-3. A permute here made
+    % it n-by-1-by-3, which MATLAB accepts as a deferred property set and
+    % refuses at the next drawnow, ANYWHERE: the warning surfaced in
+    % geo.graticule's collision pass in the next figure, and every
+    % vertical bar drew an EMPTY strip - white, with ticks and labels -
+    % while no test looked at its pixels.
 end
 s = surface('Parent', cbAx, 'XData', X, 'YData', Y, ...
     'ZData', zeros(size(X)), 'CData', rgb, ...

@@ -39,6 +39,64 @@ classdef TestD2b_colorbarInset < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function theStripsColourGridMatchesItsFaceGridInBothOrientations(tc)
+            % PV-208. meshgrid(edges, BarX) gives 2 rows by n+1 columns in
+            % BOTH orientations - the transposition is in which coordinate
+            % varies along the columns, not in the array's shape - so the
+            % faces are 1-by-n and CData must be 1-by-n-by-3. A permute
+            % made the vertical bar's CData n-by-1-by-3, which MATLAB
+            % accepts as a deferred property set and refuses at the NEXT
+            % drawnow, anywhere: the warning surfaced in another figure's
+            % graticule, and every vertical bar drew an EMPTY strip.
+            % Asserted against the grid, not against a literal, so a
+            % change of n or of orientation cannot make it pass by
+            % coincidence; and the drawnow that would have carried the
+            % refusal is asserted silent.
+            for loc = ["southoutside" "westoutside" "eastoutside" "northoutside"]
+                ax = tc.mapAxes();
+                H = geo.colorbar(ax, Location = loc, Label = "m");
+                faces = size(H.Strip.XData) - 1;
+                tc.verifyEqual(size(H.Strip.CData, [1 2]), faces, ...
+                    loc + ": CData does not match the face grid");
+                lastwarn('');
+                drawnow;
+                [~, id] = lastwarn;
+                tc.verifyEqual(string(id), "", loc + ": drawnow warned " + id);
+            end
+        end
+
+        function aVerticalBarActuallyRendersItsColours(tc)
+            % The wrong answer on screen, guarded at the screen. The strip
+            % of a west bar is sampled down its centre in the rendered
+            % frame: a strip that draws its colormap has as many distinct
+            % colours as samples; the empty strip PV-208 found had ONE -
+            % white - and no test looked. MEASURED: 40 of 40 interactively,
+            % 20 of 40 in a detached matlab -batch run where the headless
+            % renderer resolves the strip at fewer pixels, and 1 on the
+            % reinstated fault. Ten sits in the gap between the defect and
+            % the least any healthy render produced, not inside the
+            % healthy spread - the first bound, 30, was.
+            ax = tc.mapAxes();
+            f = ancestor(ax, 'figure');
+            H = geo.colorbar(ax, Location = "westoutside", Label = "m");
+            drawnow;
+            fr = getframe(f);
+            im = fr.cdata;
+            u = get(H.Axes, 'Units');
+            set(H.Axes, 'Units', 'pixels');
+            p = get(H.Axes, 'Position');
+            set(H.Axes, 'Units', u);
+            xl = xlim(H.Axes);  yl = ylim(H.Axes);
+            xd = get(H.Strip, 'XData');  yd = get(H.Strip, 'YData');
+            cx = p(1) + (mean(xd(:)) - xl(1)) / diff(xl) * p(3);
+            ys = p(2) + (linspace(min(yd(:)), max(yd(:)), 40) - yl(1)) / diff(yl) * p(4);
+            rows = min(max(round(size(im, 1) - ys), 1), size(im, 1));
+            col = min(max(round(cx), 1), size(im, 2));
+            probe = squeeze(double(im(rows, col, :)));
+            tc.verifyGreaterThanOrEqual(size(unique(probe, 'rows'), 1), 10, ...
+                "the vertical strip renders too few distinct colours");
+        end
+
         function aBarCanBePlacedInsideTheMapByReference(tc)
             % PV-168, the surface. The grammar the authority gives every
             % embellishment reaches the first caller: a bar at Reference

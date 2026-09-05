@@ -69,6 +69,7 @@ REGISTER = [
     (re.compile(r"/vs_O4_max_abs_[xy]$"), "bound", 1e-14),
     (re.compile(r"/round_trip_max_deg$"), "bound", 1e-9),
     (re.compile(r"/conformality_h_over_k_max_abs_error$"), "bound", 1e-6),
+    (re.compile(r"/forms_agree_on_equator_max_deg$"), "bound", 1e-12),
 ]
 
 

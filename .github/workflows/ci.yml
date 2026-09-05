@@ -1,16 +1,19 @@
 # GeoMapper CI.
 #
-# Licensing:
-#   public repo  - nothing to do: setup-matlab licenses base MATLAB
-#                  automatically on GitHub-hosted runners
-#   private repo - request a MATLAB batch licensing token and store it as
-#                  the secret MLM_LICENSE_TOKEN
-#   self-hosted  - change runs-on; no token needed
+# Licensing (the repository is PRIVATE since 2026-09-05):
+#   The MATLAB job runs on a self-hosted runner with a traditionally
+#   licensed MATLAB. No token, nothing to provision.
+#
+#   The two routes that do NOT apply here, recorded so nobody rediscovers
+#   them: setup-matlab licenses base MATLAB by itself only on a PUBLIC
+#   repository, and the batch-licensing token that covers private ones is
+#   issued through a MathWorks pilot that is closed to new requests.
 #
 # Structure follows the shAnalysis CI (v2.6.0), which is proven in
-# service: static gates before runtime provisioning, a tight cap on the
-# MATLAB setup step, and repo-layout assertions before the suite so a
-# wrong working directory fails loudly instead of running nothing.
+# service: static gates before runtime provisioning, and repo-layout
+# assertions before the suite so a wrong working directory fails loudly
+# instead of running nothing. The cap on the MATLAB setup step is gone
+# with the step itself.
 #
 # geoMap v2.0 | 14-Aug-2026 | Claude Opus 5 (Anthropic)
 
@@ -169,40 +172,54 @@ jobs:
           path: mirror/geomap_mirror/out/reference_values.json
 
   # ------------------------------------------------------------------
-  # MATLAB. Public project, so setup-matlab licenses the products with
-  # no token. Runs only after the static gates pass.
+  # MATLAB. Runs only after the static gates pass.
   # ------------------------------------------------------------------
+  # THIS JOB RUNS ON THE SELF-HOSTED RUNNER, THE OTHER TWO DO NOT.
+  # setup-matlab licenses base MATLAB by itself only on a PUBLIC
+  # repository. geoMap was public until 2026-09-05 and the job passed on
+  # ubuntu-latest for that reason alone; the moment it went private the
+  # next run would have failed on licensing, with nothing in the diff to
+  # explain why. The batch-licensing pilot that would fix that is closed
+  # to new requests, so a self-hosted runner with a traditionally
+  # licensed MATLAB is the remaining route - which is what MathWorks
+  # recommends as well.
+  #
+  # The static and mirror jobs STAY on ubuntu-latest: they need Python
+  # and GDAL, no MATLAB and no licence, and they give Linux coverage a
+  # Windows runner cannot.
   matlab:
     name: MATLAB suite
     needs: static
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
 
-      - name: Set up MATLAB
-        uses: matlab-actions/setup-matlab@v3
-        # Explicit step-level timeout. The nominal duration of this step is
-        # a couple of minutes; the pathological case runs five to ten and
-        # looks like a slow success while it burns the queue.
-        # 8 minutes, not a round guess: in the shAnalysis project this step
-        # hung four times in one session, running 5-10 minutes against a
-        # nominal 1.2. A tight cap makes a retry cost eight minutes instead
-        # of the whole job budget.
-        timeout-minutes: 8
+      # Set up MATLAB is GONE, not disabled: on a self-hosted runner
+      # MATLAB is already installed and on the machine PATH, and the
+      # action does not support self-hosted Windows in any case.
+      #
+      # The reason it used to carry an 8-minute cap is worth keeping: in
+      # the shAnalysis project that step hung four times in one session,
+      # running 5-10 minutes against a nominal 1.2 while looking like a
+      # slow success. Removing the step removes that failure mode.
+      #
+      # This probe replaces it. It costs seconds and turns a missing or
+      # misconfigured MATLAB into a named failure here, rather than a
+      # confusing error inside the suite.
+      - name: Verify MATLAB on PATH (self-hosted)
+        timeout-minutes: 2
+        uses: matlab-actions/run-command@v3
         with:
-          # Pin the release the toolbox targets. If this release is not yet
-          # offered by the action, that is the FIRST thing to check when
-          # this step fails - not the test code.
-          release: R2026a
-          cache: true
+          command: >
+            fprintf('MATLAB on self-hosted runner: %s\n', version);
 
       - name: Run the gates
         uses: matlab-actions/run-command@v3
         with:
-          # xvfb is provided by the action's display handling; every suite
-          # creates figures with 'Visible','off' regardless, so nothing
-          # here depends on a display being present.
+          # No display-server question on the self-hosted Windows runner,
+          # and every suite creates figures with 'Visible','off' anyway,
+          # so nothing here depends on a display being present.
           #
           # The manifest is regenerated and then verified. Under CI this
           # exercises the manifest code path rather than relying on it:

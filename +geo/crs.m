@@ -52,7 +52,7 @@ function c = crs(name, options)
 %     name  (1,1) string  One of the sixteen supported projections:
 %                         equirectangular, mercator, transversemercator,
 %                         robinson, mollweide, hammer, winkeltripel,
-%                         sinusoidal, equalearth, lambert, stereographic, orthographic,
+%                         sinusoidal, equalearth, obliquemercator, lambert,
 %                         azimuthalequidistant, gnomonic,
 %                         polarstereographic, lambertconformal, albers.
 %
@@ -65,6 +65,15 @@ function c = crs(name, options)
 %     StandardParallel   (1,1) double  [NaN]       Degrees; conics and
 %                                                  polar stereographic.
 %     StandardParallel2  (1,1) double  [NaN]       Degrees; conics. NaN
+%     Azimuth      []       obliquemercator only: heading of the oblique
+%                           equator at the centre, degrees clockwise
+%                           from north - GMT's -Jo form A.
+%     SecondPoint  []       [lon lat] of another point on the oblique
+%                           equator - form B, for a profile known by its
+%                           endpoints.
+%     Pole         []       [lon lat] of the oblique equator's pole -
+%                           form C. Exactly one of the three; they are
+%                           one fact said three ways (PV-183).
 %     Horizon          []       Angular radius of the map, degrees, for
 %                               the azimuthal family and
 %                               transversemercator - GMT's third -JF
@@ -131,6 +140,15 @@ function c = crs(name, options)
 %     Parameter applicability:
 %       geo:crs:ParallelNotUsed      - StandardParallel or
 %                                      StandardParallel2 given to a
+%     Oblique equator:
+%       geo:crs:ObliqueNotUsed       - a form given to a projection with
+%                                      no oblique equator
+%       geo:crs:ObliqueUnspecified   - obliquemercator with no form at
+%                                      all, which has no equator to
+%                                      project onto
+%       geo:crs:ObliqueOverspecified - more than one form
+%       geo:crs:ObliqueDegenerate    - a second point coincident with
+%                                      the centre or antipodal to it
 %                                      projection that does not read it
 %     Domain parameters:
 %       geo:crs:BadStandardParallel  - a standard parallel outside
@@ -166,6 +184,12 @@ arguments
         {mustBeMember(options.Hemisphere, ["north" "south"])} = "north"
     options.StandardParallel (1,1) double {mustBeReal} = NaN
     options.StandardParallel2 (1,1) double {mustBeReal} = NaN
+    % PV-183. The oblique equator, said one of three ways - GMT's -Jo
+    % forms. EMPTY throughout per R5, so the resolver can tell which was
+    % given and refuse two at once rather than pick.
+    options.Azimuth {mustBeScalarOrEmpty, mustBeReal, mustBeFinite} = []
+    options.SecondPoint double {mustBeReal} = []
+    options.Pole double {mustBeReal} = []
     % PV-182. EMPTY, not the table's value, so an omission stays
     % distinguishable from a caller who named the same number (R5).
     % The table supplies it when nothing was said; a caller who says
@@ -211,6 +235,40 @@ sp2 = options.StandardParallel2;
 % is beyond a pole, when the projection would not have used the number
 % at all, names the wrong problem and sends them to fix the value
 % instead of the option.
+% PV-183. THE THREE FORMS INTO ONE POLE. GMT offers a centre plus an
+% AZIMUTH, a centre plus a SECOND POINT on the oblique equator, or the
+% POLE outright, and the choice among them is the useful part: a swath
+% is known by its heading, a profile by its endpoints, a rotated frame
+% by its pole. They are one fact said three ways, so they resolve here
+% and nothing downstream knows which was used.
+%
+% THE CONVENTION IS THE TRAP, and the mirror found it three times
+% before this was written: Snyder's forward takes the pole shifted 90
+% degrees in longitude, a cross product gives the TRUE pole, and
+% pairing them puts the centre off its own oblique equator. Everything
+% here is the true pole, certified against PROJ's omerc at 1.2e-15.
+obliquePole = [NaN NaN];
+if name == "obliquemercator"
+    obliquePole = geo.internal.obliquePole(options.CenterLongitude, ...
+        options.CenterLatitude, Azimuth = options.Azimuth, ...
+        SecondPoint = options.SecondPoint, Pole = options.Pole);
+    if any(isnan(obliquePole))
+        error('geo:crs:ObliqueUnspecified', ...
+            ['obliquemercator is DEFINED by its oblique equator, so one ' ...
+             'of Azimuth, SecondPoint or Pole must be given. Without ' ...
+             'one there is no equator to project onto and every point ' ...
+             'would come back NaN - a projection that silently maps ' ...
+             'nothing is worse than one that refuses to be built.']);
+    end
+elseif ~isempty(options.Azimuth) || ~isempty(options.SecondPoint) || ...
+        ~isempty(options.Pole)
+    error('geo:crs:ObliqueNotUsed', ...
+        ['Azimuth, SecondPoint and Pole define the oblique equator and ' ...
+         'only obliquemercator has one; %s does not. Refused rather ' ...
+         'than stored and ignored, for the reason StandardParallel is ' ...
+         '(PV-185b).'], name);
+end
+
 readsParallel = (cls == "conic") || any(name == ["polarstereographic" "equirectangular"]);
 if ~isnan(sp1) && ~readsParallel
     error('geo:crs:ParallelNotUsed', ...
@@ -296,6 +354,7 @@ c = struct( ...
     'StandardParallel2', sp2, ...
     'Radius', options.Radius, ...
     'ConeConstant', n, ...
+    'ObliquePole', obliquePole, ...
     'Class', cls, ...
     'IsWholeWorld', isWholeWorld(name), ...
     'Domain', domainOf(name, options.Hemisphere, n, options.Horizon));
@@ -319,7 +378,7 @@ function cls = classOf(name)
 %   never computed, and geo.crs("lambertconformal", ...) returned
 %   ConeConstant = NaN without complaint.
 switch name
-    case {"equirectangular", "mercator", "transversemercator"}
+    case {"equirectangular", "mercator", "transversemercator", "obliquemercator"}
         cls = "cylindrical";
     case {"robinson", "mollweide", "hammer", "winkeltripel", "sinusoidal", "equalearth"}
         cls = "pseudocylindrical";

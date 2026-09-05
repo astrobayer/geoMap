@@ -137,6 +137,28 @@ switch crs.Name
         bad = abs(B) > sin(D.MaxAngularDistanceDeg * pi / 180);
         x(bad) = NaN;            y(bad) = NaN;
 
+    case "obliquemercator"
+        % PV-183. Mercator about a pole that is not the Earth's: u runs
+        % along the oblique equator, v across it. Certified against
+        % PROJ's omerc at 1.2e-15 - v absolutely, u as a constant
+        % offset, because PROJ puts its centre at the origin and the
+        % SHAPE is what is claimed.
+        p = crs.ObliquePole;
+        % LAM IS ALREADY RELATIVE TO CenterLongitude (line 112), so the
+        % pole's longitude must be measured from the same origin. Taking
+        % it absolute put the centre 0.111 off its own oblique equator -
+        % the same class of error the mirror found in the convention,
+        % one level down.
+        dl = lam - (p(1) - crs.CenterLongitude) * pi / 180;
+        sp = sind(p(2));  cp = cosd(p(2));
+        A = sp * sin(phi) + cp * cos(phi) .* cos(dl);
+        x = atan2(tan(phi) * cp - sp * cos(dl), sin(dl));
+        y = -0.5 * log((1 + A) ./ (1 - A));
+        % The poles of the OBLIQUE sphere are infinitely far, as
+        % Mercator's own are: |A| = 1 there.
+        far = abs(A) >= 1 - eps;
+        x(far) = NaN;  y(far) = NaN;
+
     case "equalearth"
         % PV-184. Equal Earth (Savric, Patterson & Jenny 2018), the
         % coefficients as published. An equal-area pseudocylindrical

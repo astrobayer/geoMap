@@ -99,6 +99,18 @@ switch crs.Name
         phi = asin(min(max(sin(Dy) ./ cosh(x), -1), 1));
         lam = atan2(sinh(x), cos(Dy));
 
+    case "obliquemercator"
+        % The forward inverted exactly: from (u, v) back through the
+        % oblique sphere to geographic. No iteration - Mercator's
+        % inverse is closed form and the rotation is orthogonal.
+        p = crs.ObliquePole;
+        sp = sind(p(2));  cp = cosd(p(2));
+        A = -tanh(y);                       % inverse of -atanh(A)
+        phi = asin(min(max(A * sp + sqrt(max(1 - A.^2, 0)) .* cp .* sin(x), -1), 1));
+        lam = (p(1) - crs.CenterLongitude) * pi / 180 + ...
+            atan2(sqrt(max(1 - A.^2, 0)) .* cos(x), ...
+            A * cp - sqrt(max(1 - A.^2, 0)) .* sp .* sin(x));
+
     case "equalearth"
         % Newton on the y polynomial (PV-184). It is monotone in theta
         % and its derivative is bounded below by a1 - 3|a2| ~ 1.10, so

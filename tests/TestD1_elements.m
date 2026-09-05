@@ -1481,6 +1481,11 @@ classdef TestD1_elements < GeoMapTestCase
                     c = geo.crs(name, CenterLatitude = 30);
                 case "polarstereographic"
                     c = geo.crs(name, Hemisphere = "north");
+                case "obliquemercator"
+                    % PV-183: defined BY its oblique equator, so it
+                    % cannot be built without one.
+                    c = geo.crs(name, CenterLongitude = 10, ...
+                        CenterLatitude = 45, Azimuth = 30);
                 case {"lambertconformal", "albers"}
                     c = geo.crs(name, StandardParallel = 33, ...
                         StandardParallel2 = 45);

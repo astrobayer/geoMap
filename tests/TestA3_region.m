@@ -38,6 +38,61 @@ classdef TestA3_region < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function theCornerFormGuaranteesARectangularMap(tc)
+            % PV-186b, GMT's -R...+r, and its own documentation says what
+            % it is for: "useful for map projections that are oblique,
+            % making meridians and parallels poor choices for map
+            % boundaries". The two corners are the lower-left and
+            % upper-right of the PROJECTED rectangle, so the claim is
+            % about the map: every vertex of the region's outline lies
+            % ON that rectangle's boundary, however the sphere curves
+            % underneath. Asserted through geo.project rather than by
+            % counting vertices, which would pass on any closed curve.
+            crs = geo.crs("obliquemercator", CenterLongitude = 10, ...
+                CenterLatitude = 45, Azimuth = 30);
+            r = geo.region([-5 35 25 55], Corners = true, CRS = crs);
+            [x, y] = geo.project(r.Outline(:, 1).', r.Outline(:, 2).', crs);
+            onEdge = abs(x - min(x)) < 1e-9 | abs(x - max(x)) < 1e-9 | ...
+                abs(y - min(y)) < 1e-9 | abs(y - max(y)) < 1e-9;
+            tc.verifyTrue(all(onEdge), ...
+                "a vertex left the projected rectangle");
+            tc.verifyFalse(r.IsBox, ...
+                "a corner region is not a lon-lat rectangle and must not claim to be");
+            % THE PREMISE: it must differ from the naive lon/lat box, or
+            % the form would be an expensive way to say the same thing.
+            box = geo.region([-5 25 35 55]);
+            tc.verifyGreaterThan(abs(r.LatLim(1) - box.LatLim(1)), 1, ...
+                "the corner form gave the same extent as a lon-lat box");
+        end
+
+        function onACylindricalProjectionTheCornerFormIsTheBox(tc)
+            % The invariant that costs nothing and pins the arithmetic:
+            % under equirectangular a straight edge in the map IS a
+            % meridian or a parallel, so the corner form must reproduce
+            % the lon/lat box exactly. If it does not, the perimeter
+            % walk or the unprojection is wrong, and no oracle is needed
+            % to say so.
+            r = geo.region([-5 35 25 55], Corners = true, ...
+                CRS = "equirectangular");
+            tc.verifyEqual(r.LonLim, [-5 25], 'AbsTol', 1e-12);
+            tc.verifyEqual(r.LatLim, [35 55], 'AbsTol', 1e-12);
+        end
+
+        function theCornerFormRefusesWhatItCannotMean(tc)
+            % A statement about the MAP needs the map: the same two
+            % corners name a different region under every projection.
+            tc.verifyError(@() geo.region([-5 35 25 55], Corners = true), ...
+                'geo:region:CornersNeedCRS');
+            % Upper-right below lower-left is not a rectangle.
+            tc.verifyError(@() geo.region([25 55 -5 35], Corners = true, ...
+                CRS = "equirectangular"), 'geo:region:InvalidBoundingBox');
+            % A corner outside the projection's DOMAIN has no image at
+            % all - a different fault from a badly ordered pair, and it
+            % says so. I expected InvalidBoundingBox here and the code
+            % was right: 89.99 is outside mercator's declared domain.
+            tc.verifyError(@() geo.region([-5 35 25 89.99], Corners = true, ...
+                CRS = "mercator"), 'geo:region:CornersOutsideDomain');
+        end
         function aGridIsARegion(tc)
             % PV-186a. The grid already carries the extent every consumer
             % wants; writing it out by hand is four reductions a caller

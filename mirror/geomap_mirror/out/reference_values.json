@@ -614,6 +614,16 @@
         }
       }
     },
+    "projection_equal_earth_pv184": {
+      "vs_O4_max_abs_x": 1.3322676295501878e-15,
+      "vs_O4_max_abs_y": 6.661338147750939e-16,
+      "round_trip_max_deg": 4.249045559845399e-12,
+      "area_scale_max_abs_error": 1.3490978971741896e-06,
+      "robinson_area_scale_max_over_sample": 66.0595341886622,
+      "robinson_area_scale_at_80N": 1.9174259485796392,
+      "robinson_area_scale_at_0N": 0.8154016159066182,
+      "n_points": 4000
+    },
     "stage_a_degenerate_conic": {
       "p1=10.0, p2=-10.0": {
         "lcc_n": -0.0,

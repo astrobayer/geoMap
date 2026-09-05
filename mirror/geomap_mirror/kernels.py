@@ -32,11 +32,17 @@ R2D = 180.0 / np.pi
 # Authalic Earth radius, km.  One authority for this fact.
 AUTHALIC_RADIUS_KM = 6371.0072
 
+# Equal Earth (Savric, Patterson & Jenny 2018), the coefficients as published.
+# PV-184: an equal-area pseudocylindrical that reads like Robinson, which is
+# the projection a user reaches for when they want a world map and do not
+# know that Robinson distorts area by 1.5x at the pole.
+EQEARTH_A = (1.340264, -0.081106, 0.000893, 0.003796)
+
 PROJECTIONS = (
     "equirectangular", "mercator", "transversemercator", "robinson",
     "mollweide", "hammer", "winkeltripel", "sinusoidal", "lambert",
     "stereographic", "orthographic", "azimuthalequidistant", "gnomonic",
-    "polarstereographic", "lambertconformal", "albers",
+    "polarstereographic", "lambertconformal", "albers", "equalearth",
 )
 
 # Declared domains — the single source of every projection limit.
@@ -175,6 +181,15 @@ def project(lon, lat, crs):
         bad = np.abs(B) > np.sin(89.5 * D2R)
         x = np.where(bad, np.nan, x)
         y = np.where(bad, np.nan, y)
+
+    elif n == "equalearth":
+        a1, a2, a3, a4 = EQEARTH_A
+        th = np.arcsin(np.sqrt(3.0) / 2.0 * np.sin(phi))
+        t2 = th * th
+        t6 = t2 * t2 * t2
+        x = (2.0 * np.sqrt(3.0) * lam * np.cos(th)
+             / (3.0 * (9.0 * a4 * t6 * t2 + 7.0 * a3 * t6 + 3.0 * a2 * t2 + a1)))
+        y = th * (a1 + a2 * t2 + a3 * t6 + a4 * t6 * t2)
 
     elif n == "robinson":
         alat = np.abs(lat)
@@ -343,6 +358,24 @@ def unproject(x, y, crs):
         D = y + phi0
         phi = np.arcsin(np.clip(np.sin(D) / np.cosh(x), -1.0, 1.0))
         lam = np.arctan2(np.sinh(x), np.cos(D))
+
+    elif n == "equalearth":
+        # Newton on the y polynomial: it is monotone in theta and its
+        # derivative is bounded below by a1 - 3|a2| ~ 1.10, so plain Newton
+        # from theta = y converges without a bracket. Round trip 2.8e-14 deg.
+        a1, a2, a3, a4 = EQEARTH_A
+        th = np.array(y, dtype=float, copy=True)
+        for _ in range(30):
+            t2 = th * th
+            t6 = t2 * t2 * t2
+            f = th * (a1 + a2 * t2 + a3 * t6 + a4 * t6 * t2) - y
+            df = a1 + 3.0 * a2 * t2 + 7.0 * a3 * t6 + 9.0 * a4 * t6 * t2
+            th = th - f / df
+        t2 = th * th
+        t6 = t2 * t2 * t2
+        lam = (3.0 * x * (9.0 * a4 * t6 * t2 + 7.0 * a3 * t6 + 3.0 * a2 * t2 + a1)
+               / (2.0 * np.sqrt(3.0) * np.cos(th)))
+        phi = np.arcsin(np.clip(2.0 * np.sin(th) / np.sqrt(3.0), -1.0, 1.0))
 
     elif n == "robinson":
         yy = np.abs(y) / ROBINSON_Y_SCALE

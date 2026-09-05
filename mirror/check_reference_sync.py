@@ -61,6 +61,13 @@ REGISTER = [
     (re.compile(r"(^|/)regrid_mass_closure_floor(/|$)"), "bound", 1e-13),
     (re.compile(r"(^|/)equal_area_integral(/|$)"), "relative", 1e-9),
     (re.compile(r"(^|/)round_trips(/|$)"), "bound", 1e-8),
+    # PV-184. The same statistic as round_trips one line up: a maximum
+    # over 4000 sampled residuals against PROJ, whose last bit moves
+    # with the libm and the PROJ build. Two bounds because the row
+    # covers two quantities of different size, and one ceiling loose
+    # enough for both would assert nothing about the tighter.
+    (re.compile(r"/vs_O4_max_abs_[xy]$"), "bound", 1e-14),
+    (re.compile(r"/round_trip_max_deg$"), "bound", 1e-9),
 ]
 
 

@@ -137,6 +137,41 @@ classdef TestB1_projection < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'reference'})
 
+        function obliqueMercatorAgreesWithProjAndIsConformal(tc)
+            % PV-183. Oracle O4: PROJ's omerc through the mirror, which
+            % compared five configurations - negative azimuth and a
+            % southern centre among them - and both two-point pairs plus
+            % one REVERSED, the case that exercises the pole
+            % canonicalisation and without which removing it broke
+            % nothing. Those numbers are loaded, not restated.
+            m = tc.loadMirrorReference("projection_oblique_mercator_pv183");
+            tc.verifyLessThan(m.centre_azimuth_vs_O4_max_abs_v, 1e-14);
+            tc.verifyLessThan(m.two_points_vs_O4_max_abs_v, 1e-14);
+            tc.verifyLessThan(m.defining_points_off_equator_max, 1e-14);
+            % HERE, so a MATLAB transcription cannot hide behind a green
+            % mirror: the centre lies on its own oblique equator, which
+            % is what every definition form is FOR.
+            crs = geo.crs("obliquemercator", CenterLongitude = 10, ...
+                CenterLatitude = 45, Azimuth = 30);
+            [~, v] = geo.project(10, 45, crs);
+            tc.verifyEqual(v, 0, 'AbsTol', 1e-14, ...
+                "the centre is off its own oblique equator");
+            % CONFORMALITY: an oblique Mercator is Mercator rotated, so
+            % h = k everywhere. No oracle needed, and it is the property
+            % that would survive a wrong pole but not a wrong FORMULA.
+            d = 1e-6;
+            [LO, LA] = meshgrid(-20:5:40, 25:5:65);
+            [u1, v1] = geo.project(LO + d, LA, crs);
+            [u0, v0] = geo.project(LO - d, LA, crs);
+            [u3, v3] = geo.project(LO, LA + d, crs);
+            [u2, v2] = geo.project(LO, LA - d, crs);
+            k = hypot((u1 - u0) / (2 * d), (v1 - v0) / (2 * d)) ...
+                ./ (deg2rad(1) * cosd(LA));
+            h = hypot((u3 - u2) / (2 * d), (v3 - v2) / (2 * d)) / deg2rad(1);
+            tc.verifyAndRecord(max(abs(h(:) ./ k(:) - 1)), 1e-6, ...
+                "oblique Mercator conformality h/k", "ratio");
+        end
+
         function theEquirectangularParallelSetsWhereScaleIsTrue(tc)
             % PV-185a. GMT's -Jq takes the parallel; this was hardwired
             % to 0 - Plate Carree - and a high-latitude window came out
@@ -419,6 +454,33 @@ classdef TestB1_projection < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'metamorphic'})
 
+        function theThreeObliqueFormsNameOneEquator(tc)
+            % PV-183's metamorphic half, which needs no oracle and is the
+            % claim most likely to be wrong: a centre and an AZIMUTH, a
+            % centre and a SECOND POINT, and the POLE outright are one
+            % fact said three ways. Asserted BETWEEN THE AXES, because a
+            % great circle has two poles and the forms need not pick the
+            % same one - comparing the poles read 180 degrees in the
+            % mirror, which was that flip and not a disagreement.
+            lonc = 10;  latc = 45;  az = 30;
+            pA = geo.internal.obliquePole(lonc, latc, Azimuth = az);
+            % A second point ON the equator pA defines: walk along it.
+            crs = geo.crs("obliquemercator", CenterLongitude = lonc, ...
+                CenterLatitude = latc, Azimuth = az);
+            [u, ~] = geo.project(lonc, latc, crs);
+            [lon2, lat2] = geo.unproject(u + 0.3, 0, crs);
+            pB = geo.internal.obliquePole(lonc, latc, SecondPoint = [lon2 lat2]);
+            pC = geo.internal.obliquePole(0, 0, Pole = pA);
+            axis = @(p) [cosd(p(2)) * cosd(p(1)), cosd(p(2)) * sind(p(1)), sind(p(2))];
+            sep = @(p, q) acosd(min(abs(dot(axis(p), axis(q))), 1));
+            tc.verifyEqual(sep(pA, pB), 0, 'AbsTol', 1e-5, ...
+                "centre+azimuth and two points name different equators");
+            tc.verifyEqual(sep(pA, pC), 0, 'AbsTol', 1e-12);
+            % And the second point really is ON it.
+            [~, vB] = geo.project(lon2, lat2, crs);
+            tc.verifyEqual(vB, 0, 'AbsTol', 1e-9);
+        end
+
         function shiftingTheCentralMeridianShiftsTheData(tc)
             % THE PROPERTY F2 VIOLATED, and the reason this test exists.
             % Not bitwise: the two paths wrap at different points, so
@@ -501,6 +563,11 @@ classdef TestB1_projection < GeoMapTestCase
                         StandardParallel2 = 45.5);
                 case "polarstereographic"
                     c = geo.crs(name, StandardParallel = 71);
+                case "obliquemercator"
+                    % PV-183: defined BY its oblique equator, so it
+                    % cannot be built without one.
+                    c = geo.crs(name, CenterLongitude = 10, ...
+                        CenterLatitude = 45, Azimuth = 30);
                 case {"lambert", "stereographic", "orthographic", ...
                       "azimuthalequidistant", "gnomonic"}
                     c = geo.crs(name, CenterLatitude = 40);

@@ -40,8 +40,8 @@ classdef TestA1_crs < GeoMapTestCase
 
         function everyProjectionConstructs(tc)
             names = geo.internal.projectionNames();
-            tc.verifyEqual(numel(names), 17, ...
-                'the set is fixed; adding one must fail here (17 at PV-184)');
+            tc.verifyEqual(numel(names), 18, ...
+                'the set is fixed; adding one must fail here (18 at PV-183)');
             for p = names
                 c = tc.buildAny(p);
                 tc.verifyEqual(c.Identity, "geo.crs", ...
@@ -131,6 +131,28 @@ classdef TestA1_crs < GeoMapTestCase
                     'geo:crs:ParallelNotUsed', ...
                     "a parallel was accepted by " + name);
             end
+
+        function anObliqueEquatorIsRefusedWhereThereIsNone(tc)
+            % PV-183, the same rule as StandardParallel one point up:
+            % an option a projection does not read is REFUSED, not
+            % stored and ignored. And obliquemercator is DEFINED by its
+            % oblique equator, so the absence of all three forms is
+            % refused too - a projection that silently maps everything
+            % to NaN is worse than one that will not be built.
+            for name = ["mercator" "robinson" "equalearth"]
+                tc.verifyError(@() geo.crs(name, Azimuth = 30), ...
+                    'geo:crs:ObliqueNotUsed', ...
+                    "an oblique equator was accepted by " + name);
+            end
+            tc.verifyError(@() geo.crs("obliquemercator"), ...
+                'geo:crs:ObliqueUnspecified');
+            tc.verifyError(@() geo.crs("obliquemercator", ...
+                Azimuth = 30, Pole = [10 20]), ...
+                'geo:crs:ObliqueOverspecified');
+            tc.verifyError(@() geo.crs("obliquemercator", ...
+                CenterLongitude = 10, CenterLatitude = 45, ...
+                SecondPoint = [10 45]), 'geo:crs:ObliqueDegenerate');
+        end
             % polarstereographic reads the FIRST and has no second: a
             % second parallel is what makes a cone secant, and there is
             % no cone here.
@@ -509,6 +531,12 @@ classdef TestA1_crs < GeoMapTestCase
                         StandardParallel2 = 45);
                 case "polarstereographic"
                     c = geo.crs(name, StandardParallel = 71);
+                case "obliquemercator"
+                    % PV-183: DEFINED by its oblique equator, so it
+                    % cannot be built without one - which is the whole
+                    % reason this helper exists in one place.
+                    c = geo.crs(name, CenterLongitude = 10, ...
+                        CenterLatitude = 45, Azimuth = 30);
                 otherwise
                     c = geo.crs(name);
             end

@@ -9,6 +9,26 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.706 — 2026-09-04
+
+**PV-183: oblique Mercator, and the three ways to say where it runs.**
+GMT offers a centre plus an AZIMUTH, a centre plus a SECOND POINT on the
+oblique equator, or the POLE outright - a swath is known by its heading,
+a profile by its endpoints, a rotated frame by its pole - and the choice
+among them is the useful part. They are one fact said three ways, so
+they resolve to one parameterisation and nothing downstream knows which
+was used. Exactly one may be given; obliquemercator without any is
+refused, because a projection with no oblique equator maps every point
+to NaN and that is worse than refusing to be built.
+
+Certified against PROJ's omerc: 1.2e-15 for centre+azimuth over five
+configurations, 3.1e-16 for two points. The forms agree with each other
+to 8.5e-07 degrees and conformality h/k to 2.1e-08 - both claims
+needing no oracle, and the first is the one most likely to be wrong.
+
+This unblocks the corner form of PV-186: an oblique frame is exactly the
+case where meridians and parallels are poor map boundaries.
+
 ## 2.0.704 — 2026-09-04
 
 **Batch B — projections: three rows, one PR (D-062).**

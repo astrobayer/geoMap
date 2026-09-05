@@ -214,6 +214,64 @@ jobs:
           command: >
             fprintf('MATLAB on self-hosted runner: %s\n', version);
 
+      # ORACLE DATA. Ten reader points in TestC1_io want real
+      # third-party files - ETOPO 2022 and a Natural Earth coastline -
+      # which this repository deliberately does not carry (D-028). With
+      # no data pool they filter themselves out as
+      # geo:filter:oracleDataAbsent: honest, but never exercised.
+      #
+      # An ephemeral runner could not fix that - the files are far too
+      # large to fetch per run. A self-hosted machine can hold them once,
+      # so those ten points become reachable for the first time.
+      #
+      # The PATH IS NOT IN THIS FILE. It comes from the repository
+      # variable GEOMAP_DATA_POOL, so the mechanism is version
+      # controlled while the machine-specific location is not, and a
+      # second runner needs no code change. Unset variable: the step
+      # skips and the suite filters exactly as before.
+      #
+      # Passed through env rather than interpolated into the command
+      # text: the value is read by getenv, so a path containing spaces,
+      # backslashes or quotes cannot break the script.
+      #
+      # geo.dataFolder persists via setpref, which is per USER - it
+      # lands in the prefdir of whatever account the runner service
+      # uses. Setting it here rather than by hand on the machine is what
+      # makes that irrelevant.
+      - name: Point geo.dataFolder at the oracle data pool
+        if: ${{ vars.GEOMAP_DATA_POOL != '' }}
+        timeout-minutes: 2
+        uses: matlab-actions/run-command@v3
+        env:
+          GEOMAP_DATA_POOL: ${{ vars.GEOMAP_DATA_POOL }}
+        with:
+          command: |
+            addpath(pwd); geoMapSetup;
+            pool = string(getenv("GEOMAP_DATA_POOL"));
+            assert(isfolder(pool), 'geo:ci:dataPoolMissing', ...
+                'GEOMAP_DATA_POOL points at %s, which is not a folder.', pool);
+            geo.dataFolder(Set = pool);
+            fprintf('data folder set to: %s\n', geo.dataFolder());
+            % The lookup in TestC1_io is FLAT - fullfile(DataRoot, name).
+            % Report each expected name so a wrong layout shows up here,
+            % as a named list, instead of as ten filtered points further
+            % down that look identical to having no pool at all.
+            want = ["ETOPO_2022_v1_60s_N90W180_surface.nc"
+                    "ETOPO_2022_v1_60s_N90W180_bed.nc"
+                    "ne_10m_coastline.shp"];
+            found = 0;
+            for k = 1:numel(want)
+                f = fullfile(pool, want(k));
+                present = isfile(f);
+                found = found + present;
+                fprintf('  %-45s %s\n', want(k), string(present));
+            end
+            fprintf('oracle files present: %d of %d\n', found, numel(want));
+            % Deliberately NOT an assertion. A partial pool should still
+            % run what it can; the remaining points filter themselves
+            % with their own reason, which is more informative than one
+            % failure here.
+
       - name: Run the gates
         uses: matlab-actions/run-command@v3
         with:

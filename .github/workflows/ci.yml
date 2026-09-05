@@ -214,21 +214,6 @@ jobs:
           command: >
             fprintf('MATLAB on self-hosted runner: %s\n', version);
 
-        # Explicit step-level timeout. The nominal duration of this step is
-        # a couple of minutes; the pathological case runs five to ten and
-        # looks like a slow success while it burns the queue.
-        # 8 minutes, not a round guess: in the shAnalysis project this step
-        # hung four times in one session, running 5-10 minutes against a
-        # nominal 1.2. A tight cap makes a retry cost eight minutes instead
-        # of the whole job budget.
-        timeout-minutes: 8
-        with:
-          # Pin the release the toolbox targets. If this release is not yet
-          # offered by the action, that is the FIRST thing to check when
-          # this step fails - not the test code.
-          release: R2026a
-          cache: true
-
       - name: Run the gates
         uses: matlab-actions/run-command@v3
         with:

@@ -9,6 +9,39 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.704 — 2026-09-04
+
+**Batch B — projections: three rows, one PR (D-062).**
+
+**PV-184: Equal Earth.** Savric, Patterson & Jenny (2018), certified
+rather than asserted - PROJ has eqearth, so the mirror compared 4000
+random points and read max |dx| 1.3e-15, |dy| 6.7e-16, round trip
+4.2e-12 degrees. The equal-area property is measured from the Jacobian
+on both sides, 1 to 1.3e-6, which is the difference step. Robinson on
+the same sample: 1.917 at 80N and 0.815 at the equator, a 2.35x swing
+across one map that a mass field inherits. That contrast is the row's
+whole argument and is now a number. Cylindrical equal-area remains.
+
+**D-064: the default stays equirectangular.** Making Equal Earth the
+default would rebaseline every frozen acceptance image and the PV-143
+frozen-figure diagnostics at once; re-freezing evidence is the one
+operation the evidence cannot check.
+
+**PV-185a: equirectangular takes its standard parallel**, GMT's -Jq.
+A degree of longitude at 70N is drawn 2.9238 times shorter than under
+Plate Carree, against 1/cos(70) = 2.9238 - the Greenland stretch, now
+removable. Saying nothing is still Plate Carree. This unblocks
+PV-184's cylindrical equal-area half.
+
+**PV-186a: a grid is a region.** geo.region(G) takes its limits from
+the grid rather than recomputing them, so a cell-registered global grid
+centred at +/-177.5 becomes a region reaching +/-180 - the cell
+boundaries, which is what hand-written reductions get wrong. Padding is
+0 and says 0: a stated extent is not padded.
+
+PV-183, oblique Mercator, is deliberately NOT in this batch: its own
+row refuses to be bundled, and the corner form of PV-186 waits for it.
+
 ## 2.0.701 — 2026-09-04
 
 **Batch A — the graticule's annotations: four rows, one PR (D-062).**

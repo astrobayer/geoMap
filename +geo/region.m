@@ -119,6 +119,26 @@ arguments
     options.Padding (1,1) double {mustBeReal, mustBeNonnegative} = 0.05
 end
 
+% PV-186a. A GRID IS A REGION. The grid already carries the extent every
+% consumer wants, and writing it out by hand is four reductions a caller
+% should not have to spell - and gets wrong, because a cell-registered
+% grid's extent is its cell BOUNDARIES, half a step outside the centres.
+% GEO.GRID resolved that already and publishes LonRegion/LatRegion, so
+% the limits are TAKEN from it rather than recomputed (R1). Before the
+% identity check, because a grid is a struct too and would otherwise be
+% mistaken for a region.
+if isstruct(spec) && isfield(spec, 'Identity') && ...
+        string(spec.Identity) == "geo.grid"
+% PADDING IS 0 HERE, for the reason the 1x4 box path already records: a
+% grid's extent is a STATED extent, so it is not padded - and the field
+% documented as "As applied" must therefore report 0, not the value that
+% was ignored. Reporting 0.05 while applying nothing is the same defect
+% that path was repaired for, ten lines below.
+    R = makeRegion("grid", spec.LonRegion, spec.LatRegion, ...
+        double.empty(0, 2), 0, false);
+    return
+end
+
 if isstruct(spec)
     geo.internal.mustBeIdentity(spec, "geo.region", 'geo:region:NotARegion');
     R = spec;

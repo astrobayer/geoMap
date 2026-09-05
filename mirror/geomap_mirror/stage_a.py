@@ -203,9 +203,21 @@ def check_oblique_mercator():
         # equator, which is the fact being claimed, so the angle is taken
         # modulo the flip. The first version read 179.99999914, which is
         # that flip and not a disagreement.
-        c = abs(float(np.dot(unit(lonp, latp), unit(lp2, la2))))
-        worst_agree = max(worst_agree,
-                          float(np.arccos(min(c, 1.0)) / D2R))
+        # SIN, NOT ARCCOS. The angle wanted is near zero, and arccos is
+        # ill-conditioned there: a dot product one ULP below 1 comes out
+        # as sqrt(2*eps) ~ 1.4e-8 rad, so the measurement read 8.5e-07
+        # degrees on one host and 1.2e-06 on another - both of them
+        # rounding, neither of them the arithmetic. The cross product's
+        # norm is the sine of the same angle and is well conditioned
+        # exactly where arccos is not, which makes the instrument eight
+        # orders sharper rather than merely more stable.
+        a = unit(lonp, latp)
+        b = unit(lp2, la2)
+        s_ang = float(np.linalg.norm(np.cross(a, b)))
+        if float(np.dot(a, b)) < 0.0:
+            b = -b                      # the same equator, the far pole
+            s_ang = float(np.linalg.norm(np.cross(a, b)))
+        worst_agree = max(worst_agree, float(np.arcsin(min(s_ang, 1.0)) / D2R))
 
     # Conformality: an oblique Mercator is Mercator rotated, so h = k.
     lonp, latp = K.oblique_pole(dict(form="centre_azimuth", lonc=10.0,

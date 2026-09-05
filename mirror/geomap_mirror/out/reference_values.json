@@ -624,6 +624,15 @@
       "robinson_area_scale_at_0N": 0.8154016159066182,
       "n_points": 4000
     },
+    "projection_oblique_mercator_pv183": {
+      "centre_azimuth_vs_O4_max_abs_v": 1.2212453270876722e-15,
+      "centre_azimuth_vs_O4_u_offset_spread": 9.992007221626409e-16,
+      "two_points_vs_O4_max_abs_v": 3.0531133177191805e-16,
+      "defining_points_off_equator_max": 1.1102230246251564e-16,
+      "forms_agree_on_equator_max_deg": 8.537736462515939e-07,
+      "conformality_h_over_k_max_abs_error": 2.0955245538800682e-08,
+      "n_configurations": 5
+    },
     "stage_a_degenerate_conic": {
       "p1=10.0, p2=-10.0": {
         "lcc_n": -0.0,

@@ -38,11 +38,77 @@ AUTHALIC_RADIUS_KM = 6371.0072
 # know that Robinson distorts area by 1.5x at the pole.
 EQEARTH_A = (1.340264, -0.081106, 0.000893, 0.003796)
 
+
+def oblique_pole(spec):
+    """PV-183: every definition form into ONE parameterisation - the TRUE
+    geographic pole of the oblique equator.
+
+    GMT offers three ways to say where the oblique equator runs, and the
+    choice among them is the useful part: a centre and an AZIMUTH, a
+    centre and a SECOND POINT on the equator, or the POLE outright. They
+    are one fact said three ways, so they resolve here and nothing
+    downstream knows which was used.
+
+    THE CONVENTION IS THE TRAP. Snyder's forward uses sin(lon - lon_p),
+    which is the pole shifted 90 degrees in longitude; the cross product
+    of two position vectors gives the TRUE pole. Pairing one with the
+    other put the centre 0.55 radians off its own oblique equator, and
+    the two forms disagreed by 207 degrees. Measured, not reasoned: the
+    conventions differ by exactly -90 degrees, and everything here is in
+    the true-pole one.
+    """
+    kind = spec["form"]
+    if kind == "pole":
+        return spec["lonp"] * D2R, spec["latp"] * D2R
+    if kind == "centre_azimuth":
+        latc = spec["latc"] * D2R
+        latp = np.arcsin(np.cos(latc) * np.sin(spec["alpha"] * D2R))
+        # The centre must lie ON the oblique equator, which fixes the
+        # pole's longitude: sin(lonc - lonp) = tan(latp) tan(latc).
+        lonp = spec["lonc"] * D2R - np.arcsin(np.tan(latp) * np.tan(latc))
+        return lonp - np.pi / 2.0, latp
+    if kind == "two_points":
+        def xyz(lo, la):
+            lo = lo * D2R
+            la = la * D2R
+            return np.array([np.cos(la) * np.cos(lo),
+                             np.cos(la) * np.sin(lo), np.sin(la)])
+        n = np.cross(xyz(spec["lon1"], spec["lat1"]),
+                     xyz(spec["lon2"], spec["lat2"]))
+        norm = np.linalg.norm(n)
+        if norm < 1e-12:
+            raise ValueError("the two points are coincident or antipodal, "
+                             "so they name no unique great circle")
+        n = n / norm
+        if n[2] < 0:
+            n = -n                       # the northern of the two poles
+        return np.arctan2(n[1], n[0]), np.arcsin(n[2])
+    raise ValueError(f"unknown oblique form {kind!r}")
+
+
+def oblique_forward(lon, lat, lonp, latp):
+    """Spherical oblique Mercator about the TRUE pole (lonp, latp).
+
+    u runs along the oblique equator, v across it - Mercator's own
+    geometry, rotated. PROJ's omerc offsets u so that its centre is the
+    origin; the SHAPE is what is compared, so u is certified as a
+    constant offset and v absolutely.
+    """
+    dl = lon * D2R - lonp
+    phi = lat * D2R
+    A = np.sin(latp) * np.sin(phi) + np.cos(latp) * np.cos(phi) * np.cos(dl)
+    u = np.arctan2(np.tan(phi) * np.cos(latp) - np.sin(latp) * np.cos(dl),
+                   np.sin(dl))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        v = -0.5 * np.log((1.0 + A) / (1.0 - A))
+    return u, v
+
 PROJECTIONS = (
     "equirectangular", "mercator", "transversemercator", "robinson",
     "mollweide", "hammer", "winkeltripel", "sinusoidal", "lambert",
     "stereographic", "orthographic", "azimuthalequidistant", "gnomonic",
     "polarstereographic", "lambertconformal", "albers", "equalearth",
+    "obliquemercator",
 )
 
 # Declared domains — the single source of every projection limit.

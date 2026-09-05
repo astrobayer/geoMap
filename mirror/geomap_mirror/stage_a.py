@@ -112,6 +112,125 @@ def check_equal_earth():
     }
 
 
+def check_oblique_mercator():
+    """PV-183: the three definition forms against PROJ's omerc, and against
+    each other.
+
+    THE FORMS AGREEING IS A CLAIM NO ORACLE IS NEEDED FOR, and it is the
+    one most likely to be wrong: a second point built ON the equator that
+    centre-plus-azimuth defines must, fed to the two-point form, return
+    the same pole. The convention error that cost two attempts here
+    showed up as 207 degrees on exactly that comparison.
+
+    PROJ certifies the SHAPE. Its omerc offsets u so its centre is the
+    origin, so v is compared absolutely and u as a constant offset - the
+    spread of (mine - PROJ) over the sample, which is zero when the two
+    differ only by where the origin sits.
+    """
+    import pyproj
+
+    cases = [(10.0, 45.0, 30.0), (-60.0, -20.0, 75.0), (140.0, 10.0, -40.0),
+             (0.0, 60.0, 120.0), (-170.0, 35.0, 15.0)]
+    rng = np.random.default_rng(3)
+    worst_v = 0.0
+    worst_u_spread = 0.0
+    for lonc, latc, alpha in cases:
+        lonp, latp = K.oblique_pole(dict(form="centre_azimuth", lonc=lonc,
+                                         latc=latc, alpha=alpha))
+        pj = pyproj.Proj(proj="omerc", R=1.0, lonc=lonc, lat_0=latc,
+                         alpha=alpha, gamma=alpha, no_rot=True, no_off=True)
+        lon = lonc + rng.uniform(-40.0, 40.0, 400)
+        lat = np.clip(latc + rng.uniform(-25.0, 25.0, 400), -85.0, 85.0)
+        u, v = K.oblique_forward(lon, lat, lonp, latp)
+        px, py = pj(lon, lat)
+        worst_v = max(worst_v, float(np.nanmax(np.abs(v - py))))
+        d = u - px
+        worst_u_spread = max(worst_u_spread,
+                             float(np.nanmax(d) - np.nanmin(d)))
+
+    # The two-point form, against PROJ's own two-point parameterisation.
+    # The third pair is the SECOND REVERSED, whose cross product points
+    # south. Without it the northern canonicalisation in oblique_pole is
+    # untested: fault-injected by removing that flip, the first two pairs
+    # passed unchanged, because both happen to give a northern pole.
+    two = [(-10.0, 20.0, 40.0, 55.0), (120.0, -30.0, 160.0, 5.0),
+           (160.0, 5.0, 120.0, -30.0)]
+    worst_v2 = 0.0
+    on_equator = 0.0
+    for lon1, lat1, lon2, lat2 in two:
+        lonp, latp = K.oblique_pole(dict(form="two_points", lon1=lon1,
+                                         lat1=lat1, lon2=lon2, lat2=lat2))
+        pj = pyproj.Proj(proj="omerc", R=1.0, lon_1=lon1, lat_1=lat1,
+                         lon_2=lon2, lat_2=lat2, no_rot=True, no_off=True)
+        lon = np.linspace(lon1 - 5.0, lon2 + 5.0, 60)
+        lat = np.linspace(lat1 - 5.0, lat2 + 5.0, 60)
+        u, v = K.oblique_forward(lon, lat, lonp, latp)
+        px, py = pj(lon, lat)
+        worst_v2 = max(worst_v2, float(np.nanmax(np.abs(v - py))))
+        _, ve = K.oblique_forward(np.array([lon1, lon2]),
+                                  np.array([lat1, lat2]), lonp, latp)
+        on_equator = max(on_equator, float(np.nanmax(np.abs(ve))))
+
+    # THE METAMORPHIC CLAIM: the forms are one fact said three ways.
+    worst_agree = 0.0
+    for lonc, latc, alpha in cases:
+        lonp, latp = K.oblique_pole(dict(form="centre_azimuth", lonc=lonc,
+                                         latc=latc, alpha=alpha))
+        uc, _ = K.oblique_forward(np.array([lonc]), np.array([latc]),
+                                  lonp, latp)
+        z = np.array([np.cos(latp) * np.cos(lonp),
+                      np.cos(latp) * np.sin(lonp), np.sin(latp)])
+        ax = np.cross(np.array([0.0, 0.0, 1.0]), z)
+        ax = ax / np.linalg.norm(ax)
+        ay = np.cross(z, ax)
+        w = np.cos(uc[0] + 0.3) * ax + np.sin(uc[0] + 0.3) * ay
+        lon2 = np.arctan2(w[1], w[0]) / D2R
+        lat2 = np.arcsin(w[2]) / D2R
+        lp2, la2 = K.oblique_pole(dict(form="two_points", lon1=lonc,
+                                       lat1=latc, lon2=lon2, lat2=lat2))
+        # ANGULAR SEPARATION, not a difference of coordinates: the first
+        # version read 360.0000000000001 because one form returned the
+        # pole's longitude wrapped and the other did not - a convention,
+        # not a disagreement. A separation between two directions has no
+        # convention to get wrong.
+        def unit(lo, la):
+            return np.array([np.cos(la) * np.cos(lo),
+                             np.cos(la) * np.sin(lo), np.sin(la)])
+        # BETWEEN THE AXES, not the poles. A great circle has TWO poles,
+        # and the forms need not pick the same one: two_points takes the
+        # northern by construction, centre_azimuth returns a southern pole
+        # for a negative azimuth. Antipodal poles are the SAME oblique
+        # equator, which is the fact being claimed, so the angle is taken
+        # modulo the flip. The first version read 179.99999914, which is
+        # that flip and not a disagreement.
+        c = abs(float(np.dot(unit(lonp, latp), unit(lp2, la2))))
+        worst_agree = max(worst_agree,
+                          float(np.arccos(min(c, 1.0)) / D2R))
+
+    # Conformality: an oblique Mercator is Mercator rotated, so h = k.
+    lonp, latp = K.oblique_pole(dict(form="centre_azimuth", lonc=10.0,
+                                     latc=45.0, alpha=30.0))
+    d = 1e-6
+    lon = np.linspace(-20.0, 40.0, 25)
+    lat = np.linspace(25.0, 65.0, 25)
+    LO, LA = np.meshgrid(lon, lat)
+    u1, v1 = K.oblique_forward(LO + d, LA, lonp, latp)
+    u0, v0 = K.oblique_forward(LO - d, LA, lonp, latp)
+    u3, v3 = K.oblique_forward(LO, LA + d, lonp, latp)
+    u2, v2 = K.oblique_forward(LO, LA - d, lonp, latp)
+    kk = np.hypot((u1 - u0) / (2 * d), (v1 - v0) / (2 * d)) / (D2R * np.cos(LA * D2R))
+    hh = np.hypot((u3 - u2) / (2 * d), (v3 - v2) / (2 * d)) / D2R
+    return {
+        "centre_azimuth_vs_O4_max_abs_v": worst_v,
+        "centre_azimuth_vs_O4_u_offset_spread": worst_u_spread,
+        "two_points_vs_O4_max_abs_v": worst_v2,
+        "defining_points_off_equator_max": on_equator,
+        "forms_agree_on_equator_max_deg": worst_agree,
+        "conformality_h_over_k_max_abs_error": float(np.nanmax(np.abs(hh / kk - 1.0))),
+        "n_configurations": len(cases),
+    }
+
+
 def check_declared_domains():
     """Map each v1 `cosc <` literal to the angle it really is.
 
@@ -347,6 +466,7 @@ def measure():
     return {
         "stage_a_declared_domains": check_declared_domains(),
         "projection_equal_earth_pv184": check_equal_earth(),
+        "projection_oblique_mercator_pv183": check_oblique_mercator(),
         "stage_a_degenerate_conic": check_degenerate_conic(),
         "stage_a_wrap_exactness": check_wrap_exactness(),
         "stage_a_crossing_interpolation": check_crossing_interpolation(),

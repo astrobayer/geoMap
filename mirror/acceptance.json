@@ -21,8 +21,8 @@
   ],
   "generated": "2026-08-15",
   "oracle": "pyproj 3.7.2 / PROJ 9.5.1; GDAL 3.10.3 for O7/O8",
-  "expected_value_count": 88,
-  "expected_value_count_reason": "66 -> 85 on 24-Aug-2026 (G.3, R-043): sample_track.py contributes 19 sample_track_* keys - six track points (lon, lat, expected bilinear value each) plus the count, derived by pure arithmetic from the closed form cos(lat)sin(lon) on the stated regional grid. grdtrack -nl confirms at 3.7e-8 where GMT lives. The 66 pre-existing leaves are byte-identical. Prior: 48 -> 66 on 24-Aug-2026 (G.1c, R-041), image_registration.py, 18 image_fix_* keys | 85 -> 86 on 02-Sep-2026 (PV-189): hillshade.py contributes hillshade_normalisation_pv189 - GMT's -Ne (Laplace, L1 sigma) and -Nt (Cauchy, L2 sigma) gradient normalisations pre-validated on their analytic invariants and on a heavy-tailed synthetic field, so the MATLAB implementation is held to numbers rather than to a description. The published formula is the oracle: neither the sandbox nor CI has GMT, and O8 is gdaldem, which has no -N (mirror limit L13). | 86 -> 87 on 02-Sep-2026 (PV-190b): hillshade_shared_normalisation_pv190b measures the seam a panel gets when each tile normalises with its own statistics against none when they are shared - the design PV-190b asks for, pre-validated before the MATLAB side exists. | 87 -> 88 on 04-Sep-2026 (PV-184): projection_equal_earth_pv184 certifies Equal Earth against O4 and measures the equal-area property it exists for, with Robinson's area scale beside it. ONE entry, not seven: the count is of top-level measurements, and adding 7 to it was an arithmetic guess where the file itself is the authority.",
+  "expected_value_count": 89,
+  "expected_value_count_reason": "66 -> 85 on 24-Aug-2026 (G.3, R-043): sample_track.py contributes 19 sample_track_* keys - six track points (lon, lat, expected bilinear value each) plus the count, derived by pure arithmetic from the closed form cos(lat)sin(lon) on the stated regional grid. grdtrack -nl confirms at 3.7e-8 where GMT lives. The 66 pre-existing leaves are byte-identical. Prior: 48 -> 66 on 24-Aug-2026 (G.1c, R-041), image_registration.py, 18 image_fix_* keys | 85 -> 86 on 02-Sep-2026 (PV-189): hillshade.py contributes hillshade_normalisation_pv189 - GMT's -Ne (Laplace, L1 sigma) and -Nt (Cauchy, L2 sigma) gradient normalisations pre-validated on their analytic invariants and on a heavy-tailed synthetic field, so the MATLAB implementation is held to numbers rather than to a description. The published formula is the oracle: neither the sandbox nor CI has GMT, and O8 is gdaldem, which has no -N (mirror limit L13). | 86 -> 87 on 02-Sep-2026 (PV-190b): hillshade_shared_normalisation_pv190b measures the seam a panel gets when each tile normalises with its own statistics against none when they are shared - the design PV-190b asks for, pre-validated before the MATLAB side exists. | 87 -> 88 on 04-Sep-2026 (PV-184): projection_equal_earth_pv184 certifies Equal Earth against O4 and measures the equal-area property it exists for, with Robinson's area scale beside it. ONE entry, not seven: the count is of top-level measurements, and adding 7 to it was an arithmetic guess where the file itself is the authority. | 88 -> 89 on 04-Sep-2026 (PV-183): projection_oblique_mercator_pv183.",
   "point_values": {
     "mercator_y_at_lat35": {
       "expected": 0.6528365797197981,
@@ -180,7 +180,18 @@
       "by the projection: Equal Earth is equal-area exactly. For the contrast",
       "the row exists for, robinson_area_scale_at_80N reads 1.917 and at the",
       "equator 0.815 - a 2.35x swing across one map, which is what a mass",
-      "field drawn on Robinson inherits."
+      "field drawn on Robinson inherits.",
+      "",
+      "projection_oblique_mercator_pv183 (04-Sep-2026): certified against PROJ's",
+      "omerc. v absolutely, u as a constant offset - PROJ puts its centre at the",
+      "origin and the SHAPE is what is claimed. forms_agree_on_equator is the",
+      "metamorphic half and needs no oracle: a point built on the equator that",
+      "centre+azimuth defines, fed to the two-point form, must return the same",
+      "equator - measured between the AXES, since a great circle has two poles",
+      "and the forms need not pick the same one. Its 1e-5 bound is the",
+      "finite-difference walk along the equator, not the arithmetic.",
+      "conformality h/k is Mercator's defining property, rotated; its 1e-6 bound",
+      "is the 1e-6 difference step."
     ],
     "regrid_mass_closure_floor.measured": 1e-13,
     "regrid_analytic_affine_field.max_abs_error": 1e-13,
@@ -201,7 +212,13 @@
     "projection_equal_earth_pv184.vs_O4_max_abs_x": 1e-14,
     "projection_equal_earth_pv184.vs_O4_max_abs_y": 1e-14,
     "projection_equal_earth_pv184.round_trip_max_deg": 1e-09,
-    "projection_equal_earth_pv184.area_scale_max_abs_error": 1e-05
+    "projection_equal_earth_pv184.area_scale_max_abs_error": 1e-05,
+    "projection_oblique_mercator_pv183.centre_azimuth_vs_O4_max_abs_v": 1e-14,
+    "projection_oblique_mercator_pv183.centre_azimuth_vs_O4_u_offset_spread": 1e-14,
+    "projection_oblique_mercator_pv183.two_points_vs_O4_max_abs_v": 1e-14,
+    "projection_oblique_mercator_pv183.defining_points_off_equator_max": 1e-14,
+    "projection_oblique_mercator_pv183.forms_agree_on_equator_max_deg": 1e-05,
+    "projection_oblique_mercator_pv183.conformality_h_over_k_max_abs_error": 1e-06
   },
   "stageA_true": {
     "_comment": [

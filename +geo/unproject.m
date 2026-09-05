@@ -87,7 +87,9 @@ phi0 = crs.CenterLatitude * pi / 180;
 
 switch crs.Name
     case "equirectangular"
-        lam = x;                 phi = y;
+        sp = crs.StandardParallel;
+        if isnan(sp), sp = 0; end
+        lam = x / cosd(sp);      phi = y;
 
     case "mercator"
         lam = x;                 phi = 2 * atan(exp(y)) - pi/2;
@@ -96,6 +98,27 @@ switch crs.Name
         Dy = y + phi0;
         phi = asin(min(max(sin(Dy) ./ cosh(x), -1), 1));
         lam = atan2(sinh(x), cos(Dy));
+
+    case "equalearth"
+        % Newton on the y polynomial (PV-184). It is monotone in theta
+        % and its derivative is bounded below by a1 - 3|a2| ~ 1.10, so
+        % plain Newton from theta = y converges without a bracket - the
+        % mirror measured the round trip at 4.2e-12 degrees over 4000
+        % points before this was written.
+        a1 = 1.340264;  a2 = -0.081106;  a3 = 0.000893;  a4 = 0.003796;
+        th = y;
+        for it = 1:30
+            t2 = th .* th;
+            t6 = t2 .* t2 .* t2;
+            f = th .* (a1 + a2 * t2 + a3 * t6 + a4 * t6 .* t2) - y;
+            df = a1 + 3 * a2 * t2 + 7 * a3 * t6 + 9 * a4 * t6 .* t2;
+            th = th - f ./ df;
+        end
+        t2 = th .* th;
+        t6 = t2 .* t2 .* t2;
+        lam = 3 * x .* (9 * a4 * t6 .* t2 + 7 * a3 * t6 + 3 * a2 * t2 + a1) ...
+            ./ (2 * sqrt(3) * cos(th));
+        phi = asin(min(max(2 * sin(th) / sqrt(3), -1), 1));
 
     case "robinson"
         yy = abs(y) / 1.3523;

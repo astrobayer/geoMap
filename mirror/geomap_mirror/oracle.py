@@ -65,6 +65,7 @@ PROJ_NAME = {
     "polarstereographic": "stere",
     "lambertconformal": "lcc",
     "albers": "aea",
+    "equalearth": "eqearth",
 }
 
 

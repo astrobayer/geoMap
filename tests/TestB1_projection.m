@@ -137,6 +137,81 @@ classdef TestB1_projection < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'reference'})
 
+        function theEquirectangularParallelSetsWhereScaleIsTrue(tc)
+            % PV-185a. GMT's -Jq takes the parallel; this was hardwired
+            % to 0 - Plate Carree - and a high-latitude window came out
+            % stretched by 1/cos(phi), about 2.9x at 70N, the Greenland
+            % case, with no way to say otherwise. The claim is exactly
+            % that ratio, against 1/cos of the parallel computed here,
+            % so it is the trigonometry and not a recorded number.
+            plate = geo.crs("equirectangular");
+            at70 = geo.crs("equirectangular", StandardParallel = 70);
+            [xp, ~] = geo.project(1, 70, plate);
+            [xs, ~] = geo.project(1, 70, at70);
+            tc.verifyEqual(xp / xs, 1 / cosd(70), 'RelTol', 1e-12);
+            % "The scale is true there" means the linear scale is
+            % ISOTROPIC at the parallel - h = k = 1 - not that a degree
+            % of longitude is drawn as long as a degree of latitude,
+            % which is what the first version of this asserted and is
+            % false: the ground distances differ by cos(phi).
+            %   k = (dx/dlam) / cos(phi) = cos(sp) / cos(phi),  h = 1
+            % so k is 1 exactly at phi = sp, and only there. Measured
+            % from the projection rather than restated:
+            d = 1e-6;
+            kAt = @(phi) (geo.project(d, phi, at70) - geo.project(-d, phi, at70)) ...
+                / (2 * deg2rad(d) * cosd(phi));
+            tc.verifyEqual(kAt(70), 1, 'RelTol', 1e-8, ...
+                "the parallel is not where the scale is true");
+            tc.verifyGreaterThan(abs(kAt(0) - 1), 0.3, ...
+                "the premise: the scale must vary away from it");
+            % Saying nothing is Plate Carree, as it always was.
+            tc.verifyEqual(xp, deg2rad(1), 'RelTol', 1e-12);
+            lon = geo.unproject(xs, 0, at70);
+            tc.verifyEqual(lon, 1, 'RelTol', 1e-12);
+            % And a projection that does not read it still refuses it.
+            tc.verifyError(@() geo.crs("mollweide", StandardParallel = 30), ...
+                'geo:crs:ParallelNotUsed');
+        end
+
+        function equalEarthAgreesWithProjAndIsEqualArea(tc)
+            % PV-184. Oracle O4: PROJ 9.5.1's own eqearth, through the
+            % mirror, which compared 4000 random points and recorded the
+            % worst disagreement. That number is loaded rather than
+            % restated - no number this project asserts comes from a
+            % document - and the same claim is then checked HERE on the
+            % published closed form, so a MATLAB-side transcription
+            % error cannot hide behind a green mirror.
+            m = tc.loadMirrorReference("projection_equal_earth_pv184");
+            tc.verifyLessThan(m.vs_O4_max_abs_x, 1e-14);
+            tc.verifyLessThan(m.vs_O4_max_abs_y, 1e-14);
+            crs = geo.crs("equalearth");
+            % theta at the pole is pi/3, so y(90) is a closed form: the
+            % polynomial evaluated there, and x(0,0) is exactly 0.
+            th = pi / 3;
+            a = [1.340264, -0.081106, 0.000893, 0.003796];
+            yPole = th * (a(1) + a(2) * th^2 + a(3) * th^6 + a(4) * th^8);
+            [x0, y0] = geo.project(0, 0, crs);
+            [~, yp] = geo.project(0, 90, crs);
+            tc.verifyEqual([x0 y0], [0 0], 'AbsTol', 1e-15);
+            tc.verifyEqual(yp, yPole, 'AbsTol', 1e-14);
+            % THE PROPERTY IT EXISTS FOR, measured here from the
+            % Jacobian and not taken from the paper: area scale 1
+            % everywhere. The mirror read 1.3e-6, which is the
+            % difference step; the bound is that step, not a taste.
+            rng = 1e-6;
+            lon = -170:17:170;  lat = -85:11:85;
+            [LO, LA] = meshgrid(lon, lat);
+            s = tc.areaScale(LO, LA, crs, rng);
+            tc.verifyAndRecord(max(abs(s(:) - 1)), 1e-5, ...
+                "Equal Earth area scale", "ratio");
+            % And the contrast the row exists for, from the mirror:
+            % Robinson inflates 1.92x at 80N and shrinks to 0.82 at the
+            % equator - a 2.35x swing a mass field would inherit.
+            tc.verifyGreaterThan(m.robinson_area_scale_at_80N ...
+                / m.robinson_area_scale_at_0N, 2, ...
+                "the premise: Robinson's area scale must vary");
+        end
+
         function publishedPointValuesReproduce(tc)
             % Oracle O1, Snyder 1987, via the mirror.
             ref = tc.loadMirrorReference("mercator_y_at_lat35");
@@ -459,6 +534,18 @@ classdef TestB1_projection < GeoMapTestCase
 
         function v = stack(~, x)
             v = x(:);
+        end
+    end
+    methods (Static, Access = private)
+        function s = areaScale(lon, lat, crs, d)
+            %AREASCALE  The Jacobian's area scale, per degree squared.
+            [x1, y1] = geo.project(lon + d, lat, crs);
+            [x0, y0] = geo.project(lon - d, lat, crs);
+            [x3, y3] = geo.project(lon, lat + d, crs);
+            [x2, y2] = geo.project(lon, lat - d, crs);
+            j = abs(((x1 - x0) / (2 * d)) .* ((y3 - y2) / (2 * d)) ...
+                - ((x3 - x2) / (2 * d)) .* ((y1 - y0) / (2 * d)));
+            s = j * (180 / pi)^2 ./ cosd(lat);
         end
     end
 end

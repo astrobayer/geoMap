@@ -21,8 +21,8 @@
   ],
   "generated": "2026-08-15",
   "oracle": "pyproj 3.7.2 / PROJ 9.5.1; GDAL 3.10.3 for O7/O8",
-  "expected_value_count": 87,
-  "expected_value_count_reason": "66 -> 85 on 24-Aug-2026 (G.3, R-043): sample_track.py contributes 19 sample_track_* keys - six track points (lon, lat, expected bilinear value each) plus the count, derived by pure arithmetic from the closed form cos(lat)sin(lon) on the stated regional grid. grdtrack -nl confirms at 3.7e-8 where GMT lives. The 66 pre-existing leaves are byte-identical. Prior: 48 -> 66 on 24-Aug-2026 (G.1c, R-041), image_registration.py, 18 image_fix_* keys | 85 -> 86 on 02-Sep-2026 (PV-189): hillshade.py contributes hillshade_normalisation_pv189 - GMT's -Ne (Laplace, L1 sigma) and -Nt (Cauchy, L2 sigma) gradient normalisations pre-validated on their analytic invariants and on a heavy-tailed synthetic field, so the MATLAB implementation is held to numbers rather than to a description. The published formula is the oracle: neither the sandbox nor CI has GMT, and O8 is gdaldem, which has no -N (mirror limit L13). | 86 -> 87 on 02-Sep-2026 (PV-190b): hillshade_shared_normalisation_pv190b measures the seam a panel gets when each tile normalises with its own statistics against none when they are shared - the design PV-190b asks for, pre-validated before the MATLAB side exists.",
+  "expected_value_count": 88,
+  "expected_value_count_reason": "66 -> 85 on 24-Aug-2026 (G.3, R-043): sample_track.py contributes 19 sample_track_* keys - six track points (lon, lat, expected bilinear value each) plus the count, derived by pure arithmetic from the closed form cos(lat)sin(lon) on the stated regional grid. grdtrack -nl confirms at 3.7e-8 where GMT lives. The 66 pre-existing leaves are byte-identical. Prior: 48 -> 66 on 24-Aug-2026 (G.1c, R-041), image_registration.py, 18 image_fix_* keys | 85 -> 86 on 02-Sep-2026 (PV-189): hillshade.py contributes hillshade_normalisation_pv189 - GMT's -Ne (Laplace, L1 sigma) and -Nt (Cauchy, L2 sigma) gradient normalisations pre-validated on their analytic invariants and on a heavy-tailed synthetic field, so the MATLAB implementation is held to numbers rather than to a description. The published formula is the oracle: neither the sandbox nor CI has GMT, and O8 is gdaldem, which has no -N (mirror limit L13). | 86 -> 87 on 02-Sep-2026 (PV-190b): hillshade_shared_normalisation_pv190b measures the seam a panel gets when each tile normalises with its own statistics against none when they are shared - the design PV-190b asks for, pre-validated before the MATLAB side exists. | 87 -> 88 on 04-Sep-2026 (PV-184): projection_equal_earth_pv184 certifies Equal Earth against O4 and measures the equal-area property it exists for, with Robinson's area scale beside it. ONE entry, not seven: the count is of top-level measurements, and adding 7 to it was an arithmetic guess where the file itself is the authority.",
   "point_values": {
     "mercator_y_at_lat35": {
       "expected": 0.6528365797197981,
@@ -171,7 +171,16 @@
       "normalisation restricted to each tile, so the difference is bounded at 1e-15;",
       "per_tile_seam_is_visible asserts the artefact the row describes EXISTS on",
       "the fixed field (step 0.10 of amp 0.6), so a build that quietly shared",
-      "statistics by default could not pass as if nothing had changed."
+      "statistics by default could not pass as if nothing had changed.",
+      "",
+      "projection_equal_earth_pv184 (04-Sep-2026): the forward is compared to",
+      "PROJ's own eqearth over 4000 random points and agrees to machine",
+      "precision, so the bound is 1e-14 and not a tolerance anyone chose. The",
+      "area scale bound of 1e-5 is set by the 1e-6 finite-difference step, not",
+      "by the projection: Equal Earth is equal-area exactly. For the contrast",
+      "the row exists for, robinson_area_scale_at_80N reads 1.917 and at the",
+      "equator 0.815 - a 2.35x swing across one map, which is what a mass",
+      "field drawn on Robinson inherits."
     ],
     "regrid_mass_closure_floor.measured": 1e-13,
     "regrid_analytic_affine_field.max_abs_error": 1e-13,
@@ -188,7 +197,11 @@
     "hillshade_normalisation_pv189.tone_use_heavy_tailed_field.laplace.largest_bin_fraction": 0.2,
     "hillshade_normalisation_pv189.tone_use_heavy_tailed_field.laplace_uses_its_own_norm_residual": 1e-09,
     "hillshade_normalisation_pv189.tone_use_heavy_tailed_field.cauchy_uses_its_own_norm_residual": 1e-09,
-    "hillshade_shared_normalisation_pv190b.shared_equals_whole_field_max_abs": 1e-15
+    "hillshade_shared_normalisation_pv190b.shared_equals_whole_field_max_abs": 1e-15,
+    "projection_equal_earth_pv184.vs_O4_max_abs_x": 1e-14,
+    "projection_equal_earth_pv184.vs_O4_max_abs_y": 1e-14,
+    "projection_equal_earth_pv184.round_trip_max_deg": 1e-09,
+    "projection_equal_earth_pv184.area_scale_max_abs_error": 1e-05
   },
   "stageA_true": {
     "_comment": [

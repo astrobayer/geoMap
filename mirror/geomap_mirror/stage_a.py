@@ -48,6 +48,70 @@ D2R = K.D2R
 # ---------------------------------------------------------------------------
 # 1. What v1's magic literals actually mean
 # ---------------------------------------------------------------------------
+def _area_scale(lon, lat, crs, d=1e-6):
+    """The Jacobian's area scale at ONE named point, so a number that says
+    'at 80N' is at 80N - the first version took the sample's maximum
+    latitude, ~89.9, and called it 80N (R3)."""
+    lon = np.array([lon], float)
+    lat = np.array([lat], float)
+    x1, y1 = K.project(lon + d, lat, crs)
+    x0, y0 = K.project(lon - d, lat, crs)
+    x3, y3 = K.project(lon, lat + d, crs)
+    x2, y2 = K.project(lon, lat - d, crs)
+    jac = np.abs(((x1 - x0) / (2 * d)) * ((y3 - y2) / (2 * d))
+                 - ((x3 - x2) / (2 * d)) * ((y1 - y0) / (2 * d)))
+    return float((jac * (180.0 / np.pi) ** 2 / np.cos(np.radians(lat)))[0])
+
+
+def check_equal_earth():
+    """PV-184: Equal Earth against O4, and the equal-area claim itself.
+
+    Certified rather than asserted: PROJ has eqearth, so the forward is
+    compared to it directly over a random sample, the Newton inverse is
+    round-tripped, and the AREA SCALE - the property Robinson cannot
+    satisfy, and the whole reason this projection is being added - is
+    measured from the Jacobian rather than taken from the paper.
+    """
+    crs = K.Crs("equalearth", lon0=0.0)
+    rng = np.random.default_rng(11)
+    lon = rng.uniform(-180.0, 180.0, 4000)
+    lat = rng.uniform(-89.9, 89.9, 4000)
+    x, y = K.project(lon, lat, crs)
+    px, py = O.project(lon, lat, crs)
+    back_lon, back_lat = K.unproject(x, y, crs)
+
+    d = 1e-6
+    x1, y1 = K.project(lon + d, lat, crs)
+    x0, y0 = K.project(lon - d, lat, crs)
+    x3, y3 = K.project(lon, lat + d, crs)
+    x2, y2 = K.project(lon, lat - d, crs)
+    jac = np.abs(((x1 - x0) / (2 * d)) * ((y3 - y2) / (2 * d))
+                 - ((x3 - x2) / (2 * d)) * ((y1 - y0) / (2 * d)))
+    area = jac * (180.0 / np.pi) ** 2 / np.cos(np.radians(lat))
+
+    # The same sample through robinson, for the contrast the row is about.
+    rob = K.Crs("robinson", lon0=0.0)
+    rx1, ry1 = K.project(lon + d, lat, rob)
+    rx0, ry0 = K.project(lon - d, lat, rob)
+    rx3, ry3 = K.project(lon, lat + d, rob)
+    rx2, ry2 = K.project(lon, lat - d, rob)
+    rjac = np.abs(((rx1 - rx0) / (2 * d)) * ((ry3 - ry2) / (2 * d))
+                  - ((rx3 - rx2) / (2 * d)) * ((ry1 - ry0) / (2 * d)))
+    rarea = rjac * (180.0 / np.pi) ** 2 / np.cos(np.radians(lat))
+
+    return {
+        "vs_O4_max_abs_x": float(np.nanmax(np.abs(x - px))),
+        "vs_O4_max_abs_y": float(np.nanmax(np.abs(y - py))),
+        "round_trip_max_deg": float(max(np.nanmax(np.abs(back_lon - lon)),
+                                        np.nanmax(np.abs(back_lat - lat)))),
+        "area_scale_max_abs_error": float(np.nanmax(np.abs(area - 1.0))),
+        "robinson_area_scale_max_over_sample": float(np.nanmax(rarea)),
+        "robinson_area_scale_at_80N": _area_scale(60.0, 80.0, rob),
+        "robinson_area_scale_at_0N": _area_scale(60.0, 0.0, rob),
+        "n_points": int(lon.size),
+    }
+
+
 def check_declared_domains():
     """Map each v1 `cosc <` literal to the angle it really is.
 
@@ -282,6 +346,7 @@ def check_great_circle():
 def measure():
     return {
         "stage_a_declared_domains": check_declared_domains(),
+        "projection_equal_earth_pv184": check_equal_earth(),
         "stage_a_degenerate_conic": check_degenerate_conic(),
         "stage_a_wrap_exactness": check_wrap_exactness(),
         "stage_a_crossing_interpolation": check_crossing_interpolation(),

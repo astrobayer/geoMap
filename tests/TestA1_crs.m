@@ -40,8 +40,8 @@ classdef TestA1_crs < GeoMapTestCase
 
         function everyProjectionConstructs(tc)
             names = geo.internal.projectionNames();
-            tc.verifyEqual(numel(names), 16, ...
-                'the sixteen are a fixed set; adding one must fail here');
+            tc.verifyEqual(numel(names), 17, ...
+                'the set is fixed; adding one must fail here (17 at PV-184)');
             for p = names
                 c = tc.buildAny(p);
                 tc.verifyEqual(c.Identity, "geo.crs", ...
@@ -122,7 +122,11 @@ classdef TestA1_crs < GeoMapTestCase
             % standard parallel is asking to fix the 1/cos(phi) stretch,
             % about 2.9x at 70N, and got a Plate Carree with their
             % intention filed beside it.
-            for name = ["equirectangular" "mercator" "mollweide" "robinson"]
+            % equirectangular LEFT this list at PV-185a: it reads the
+            % parallel now, as GMT's -Jq does. equalearth takes its
+            % place, so the point still covers a cylindrical, a
+            % conformal and two pseudocylindricals.
+            for name = ["mercator" "mollweide" "robinson" "equalearth"]
                 tc.verifyError(@() geo.crs(name, StandardParallel = 45), ...
                     'geo:crs:ParallelNotUsed', ...
                     "a parallel was accepted by " + name);
@@ -146,7 +150,13 @@ classdef TestA1_crs < GeoMapTestCase
             % wrong problem and sends the caller to fix the VALUE when
             % the fault is the OPTION. R3: a diagnostic is a claim about
             % the world too.
-            tc.verifyError(@() geo.crs("equirectangular", ...
+            %
+            % ON MOLLWEIDE SINCE PV-185a: equirectangular reads the
+            % parallel now, so it is no longer a projection for which
+            % the option is the fault. The claim is unchanged - the
+            % ordering of two checks - and it needed a projection that
+            % still does not read it.
+            tc.verifyError(@() geo.crs("mollweide", ...
                 StandardParallel = 95), 'geo:crs:ParallelNotUsed');
             % For a conic, which does read it, the range check is the
             % right complaint and still fires.

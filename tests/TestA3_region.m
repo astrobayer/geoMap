@@ -38,6 +38,36 @@ classdef TestA3_region < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function aGridIsARegion(tc)
+            % PV-186a. The grid already carries the extent every consumer
+            % wants; writing it out by hand is four reductions a caller
+            % should not have to spell - and gets WRONG on a
+            % cell-registered grid, whose extent is the cell BOUNDARIES
+            % and not the centres. That is the claim: a 5-degree global
+            % grid centred at +/-177.5 is a region reaching +/-180, and
+            % the number comes from geo.grid rather than from a
+            % reduction repeated here (R1).
+            G = geo.grid(-177.5:5:177.5, (-87.5:5:87.5).', zeros(36, 72));
+            r = geo.region(G);
+            tc.verifyEqual(r.LonLim, G.LonRegion);
+            tc.verifyEqual(r.LatLim, G.LatRegion);
+            tc.verifyEqual(r.LonLim, [-180 180], ...
+                "a cell-registered grid's region must be its boundaries");
+            tc.verifyTrue(r.IsBox);
+            % A posting grid's extent IS its centres, and the same one
+            % authority says so.
+            Gp = geo.grid(-20:1:40, (12:1:50).', zeros(39, 61), ...
+                Registration = "posting");
+            tc.verifyEqual(geo.region(Gp).LonLim, [-20 40]);
+            % PADDING IS NOT APPLIED to a stated extent, so it is
+            % reported as 0 - the field says "as applied", and saying
+            % 0.05 while applying nothing is the defect the 1x4 path was
+            % repaired for.
+            tc.verifyEqual(geo.region(Gp, Padding = 0.05).Padding, 0);
+            % And a region still passes through unchanged.
+            tc.verifyEqual(geo.region(r).LonLim, r.LonLim);
+        end
+
         function everyFormOfSpecResolves(tc)
             named = geo.region("north america");
             tc.verifyEqual(named.Name, "northamerica", ...

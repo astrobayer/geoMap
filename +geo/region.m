@@ -4,6 +4,7 @@ function R = region(spec, options)
 %   SYNTAX
 %     R = GEO.REGION(SPEC)
 %     R = GEO.REGION(SPEC, Padding = P)
+%     R = GEO.REGION([lonLL latLL lonUR latUR], Corners = true, CRS = C)
 %     R = GEO.REGION(R)                     % idempotent: passes through
 %
 %   DESCRIPTION
@@ -53,6 +54,14 @@ function R = region(spec, options)
 %                                    the caller wrote out is taken as
 %                                    meant, and a preset is already
 %                                    approximate.
+%     Corners   false   Read the 1x4 as [lonLL latLL lonUR latUR],
+%                       the two geographic corners of the PROJECTED
+%                       rectangle - GMT's -R...+r. Guarantees a
+%                       rectangular MAP where meridians and parallels
+%                       are poor boundaries, the oblique case
+%                       (PV-186b). Needs CRS.
+%     CRS       []      The projection the corners are stated in - a
+%                       name or a GEO.CRS struct.
 %
 %   OUTPUTS
 %     R  (1,1) struct  Fields:
@@ -84,6 +93,14 @@ function R = region(spec, options)
 %                                        nor a filename with an extension
 %       geo:region:InvalidBoundingBox  - a 1x4 with max <= min
 %       geo:region:InvalidSpec         - none of the accepted forms
+%       geo:region:CornersNeedCRS      - Corners = true without a CRS:
+%                                        the form is a statement about
+%                                        the MAP, and the same corners
+%                                        name a different region under
+%                                        every projection
+%       geo:region:CornersOutsideDomain - a corner, or most of the
+%                                        rectangle between them, has no
+%                                        image under that projection
 %       geo:region:EmptyOutline        - an outline with no finite points
 %     A filename is now read by GEO.READCOASTLINE, so it raises that
 %     function's identifiers rather than one of its own. Between Stage A
@@ -117,6 +134,16 @@ function R = region(spec, options)
 arguments
     spec = []
     options.Padding (1,1) double {mustBeReal, mustBeNonnegative} = 0.05
+    % PV-186b. GMT's -R...+r: the two corners are the LOWER-LEFT and
+    % UPPER-RIGHT of the PROJECTED rectangle, not of a lon/lat box.
+    % Its own documentation says why - "useful for map projections that
+    % are oblique, making meridians and parallels poor choices for map
+    % boundaries" - and that is the case PV-183 just made reachable.
+    % The projection is REQUIRED with this form, because the same two
+    % corners name a different region under every projection: the form
+    % is a statement about the MAP, not about the sphere.
+    options.Corners (1,1) logical = false
+    options.CRS = []
 end
 
 % PV-186a. A GRID IS A REGION. The grid already carries the extent every
@@ -153,6 +180,28 @@ end
 
 if ischar(spec) || isstring(spec)
     R = fromName(string(spec), options.Padding);
+    return
+end
+
+if options.Corners
+    if ~(isnumeric(spec) && isreal(spec) && isequal(size(spec), [1 4]))
+        error('geo:region:InvalidSpec', ...
+            ['Corners = true takes [lonLL latLL lonUR latUR] - the two ' ...
+             'geographic corners of the PROJECTED rectangle.']);
+    end
+    if isempty(options.CRS)
+        error('geo:region:CornersNeedCRS', ...
+            ['Corners = true is a statement about the MAP: the same two ' ...
+             'corners name a different region under every projection, ' ...
+             'so CRS must be given. This is the form for an oblique ' ...
+             'frame, where meridians and parallels are poor boundaries ' ...
+             '(PV-186b).']);
+    end
+    % geo.crs is not idempotent (its own help says so), so a CRS
+    % struct passes through and a name is built.
+    crsIn = options.CRS;
+    if ~isstruct(crsIn), crsIn = geo.crs(crsIn); end
+    R = fromCorners(spec, crsIn, options.Padding);
     return
 end
 
@@ -262,6 +311,52 @@ end
 function lim = clampLat(lim)
 %CLAMPLAT  Latitude cannot leave the sphere, however much padding asks.
 lim = [max(-90, lim(1)), min(90, lim(2))];
+end
+
+function R = fromCorners(spec, crs, padding)
+%FROMCORNERS  GMT's -R...+r: two corners of the PROJECTED rectangle.
+%   The rectangle is built in PROJECTED space, where it is a rectangle
+%   by construction - that is the guarantee the form exists for. Its
+%   perimeter is then walked back to lon/lat, densely, because on a
+%   non-cylindrical projection a straight edge in the map is a CURVE on
+%   the sphere and four vertices would draw the wrong shape.
+%
+%   NOT AN INVERSE PROBLEM. The row called it one - find the lon/lat box
+%   whose projection contains the corners - but that is only needed if
+%   the answer must be a lon/lat box, and it must not: Outline already
+%   means "the vertices of this region" for every region, and IsBox
+%   already records that this one is not a rectangle in lon/lat. The
+%   representation the file already had is the one this form wanted.
+[x1, y1] = geo.project(spec(1), spec(2), crs);
+[x2, y2] = geo.project(spec(3), spec(4), crs);
+if ~all(isfinite([x1 y1 x2 y2]))
+    error('geo:region:CornersOutsideDomain', ...
+        ['A corner does not project under %s: (%g, %g) or (%g, %g) is ' ...
+         'outside its domain, so no rectangle exists between them.'], ...
+        crs.Name, spec(1), spec(2), spec(3), spec(4));
+end
+if x2 <= x1 || y2 <= y1
+    error('geo:region:InvalidBoundingBox', ...
+        ['The corners project to [%g %g] and [%g %g], which is not a ' ...
+         'lower-left and an upper-right. Give them in that order.'], ...
+        x1, y1, x2, y2);
+end
+n = 60;                                  % per edge; a curve, not a line
+t = linspace(0, 1, n).';
+px = [x1 + (x2 - x1) * t; repmat(x2, n, 1); x2 - (x2 - x1) * t; repmat(x1, n, 1)];
+py = [repmat(y1, n, 1); y1 + (y2 - y1) * t; repmat(y2, n, 1); y2 - (y2 - y1) * t];
+[lon, lat] = geo.unproject(px.', py.', crs);
+ok = isfinite(lon) & isfinite(lat);
+if nnz(ok) < 8
+    error('geo:region:CornersOutsideDomain', ...
+        ['The rectangle between those corners does not lie inside %s''s ' ...
+         'domain: only %d of its %d perimeter points come back.'], ...
+        crs.Name, nnz(ok), numel(lon));
+end
+outline = [lon(ok).' lat(ok).'];
+outline(end + 1, :) = outline(1, :);     % closed, as every outline is
+R = makeRegion("corners", [min(outline(:, 1)) max(outline(:, 1))], ...
+    [min(outline(:, 2)) max(outline(:, 2))], outline, padding, false);
 end
 
 function R = makeRegion(name, lonLim, latLim, outline, padding, isEmpty)

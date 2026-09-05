@@ -9,6 +9,27 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.709 — 2026-09-05
+
+**PV-186b: the corner form, and with it the projections group closes.**
+GMT's -R...+r takes the lower-left and upper-right corners of the
+PROJECTED rectangle - its own documentation says why: useful where a
+projection is oblique and meridians and parallels are poor map
+boundaries. The outline is that rectangle's perimeter walked back to
+lon/lat densely, because a straight edge in the map is a curve on the
+sphere.
+
+Measured: an oblique corner region has every vertex on the projected
+rectangle's boundary and spans 31.76-59.88 degrees of latitude where
+the naive lon/lat box gives 35-55. Under equirectangular the two
+coincide to 1e-12 - the invariant that costs nothing and catches a
+wrong perimeter walk with no oracle at all.
+
+The row called this an inverse problem. It is not: Outline already
+means the vertices of this region and IsBox already records that this
+one is no lon/lat rectangle, both from PV-109. The representation the
+file already had is the one the form wanted.
+
 ## 2.0.706 — 2026-09-04
 
 **PV-183: oblique Mercator, and the three ways to say where it runs.**

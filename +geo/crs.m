@@ -52,7 +52,7 @@ function c = crs(name, options)
 %     name  (1,1) string  One of the sixteen supported projections:
 %                         equirectangular, mercator, transversemercator,
 %                         robinson, mollweide, hammer, winkeltripel,
-%                         sinusoidal, lambert, stereographic, orthographic,
+%                         sinusoidal, equalearth, lambert, stereographic, orthographic,
 %                         azimuthalequidistant, gnomonic,
 %                         polarstereographic, lambertconformal, albers.
 %
@@ -318,7 +318,7 @@ function cls = classOf(name)
 switch name
     case {"equirectangular", "mercator", "transversemercator"}
         cls = "cylindrical";
-    case {"robinson", "mollweide", "hammer", "winkeltripel", "sinusoidal"}
+    case {"robinson", "mollweide", "hammer", "winkeltripel", "sinusoidal", "equalearth"}
         cls = "pseudocylindrical";
     case {"lambertconformal", "albers"}
         cls = "conic";
@@ -333,7 +333,7 @@ function tf = isWholeWorld(name)
 %   common speech: its poles are at infinity, which is why it needs a
 %   latitude limit at all.
 tf = any(name == ["equirectangular" "robinson" "mollweide" "hammer" ...
-                  "winkeltripel" "sinusoidal"]);
+                  "winkeltripel" "sinusoidal" "equalearth"]);
 end
 
 function d = domainOf(name, hemisphere, coneN, horizon)

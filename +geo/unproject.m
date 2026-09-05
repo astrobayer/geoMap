@@ -87,7 +87,9 @@ phi0 = crs.CenterLatitude * pi / 180;
 
 switch crs.Name
     case "equirectangular"
-        lam = x;                 phi = y;
+        sp = crs.StandardParallel;
+        if isnan(sp), sp = 0; end
+        lam = x / cosd(sp);      phi = y;
 
     case "mercator"
         lam = x;                 phi = 2 * atan(exp(y)) - pi/2;

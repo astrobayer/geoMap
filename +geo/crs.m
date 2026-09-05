@@ -200,19 +200,22 @@ sp2 = options.StandardParallel2;
 % filed beside it.
 %
 % REFUSING IS NOT HONOURING, and the other half of PV-185 stays open:
-% equirectangular COULD take the parallel, as GMT's -Jq does, and one
-% day should. Until then saying so is the honest answer, because an
-% ignored option and an applied one are indistinguishable in the result.
+% PV-185a. equirectangular NOW TAKES IT, as GMT's -Jq does. The
+% parallel is where the scale is true: x = lam * cos(sp1), so one
+% degree of longitude there is drawn as one degree of latitude.
+% Without it the projection is Plate Carree, sp1 = 0, and a
+% high-latitude window is stretched by 1/cos(phi) - about 2.9x at
+% 70N, which is the Greenland case.
 %
 % THIS RUNS BEFORE THE RANGE CHECK on purpose. Telling a caller that 95
 % is beyond a pole, when the projection would not have used the number
 % at all, names the wrong problem and sends them to fix the value
 % instead of the option.
-readsParallel = (cls == "conic") || (name == "polarstereographic");
+readsParallel = (cls == "conic") || any(name == ["polarstereographic" "equirectangular"]);
 if ~isnan(sp1) && ~readsParallel
     error('geo:crs:ParallelNotUsed', ...
         ['StandardParallel = %g was given for %s, which does not read ' ...
-         'it: only the conics and polarstereographic do. It is refused ' ...
+         'it: only the conics, polarstereographic and equirectangular do. ' ...
          'rather than stored and ignored, because an option that had ' ...
          'no effect is indistinguishable in the result from one that ' ...
          'worked. Drop it, or choose a projection that has a standard ' ...

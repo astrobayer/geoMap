@@ -137,6 +137,42 @@ classdef TestB1_projection < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'reference'})
 
+        function theEquirectangularParallelSetsWhereScaleIsTrue(tc)
+            % PV-185a. GMT's -Jq takes the parallel; this was hardwired
+            % to 0 - Plate Carree - and a high-latitude window came out
+            % stretched by 1/cos(phi), about 2.9x at 70N, the Greenland
+            % case, with no way to say otherwise. The claim is exactly
+            % that ratio, against 1/cos of the parallel computed here,
+            % so it is the trigonometry and not a recorded number.
+            plate = geo.crs("equirectangular");
+            at70 = geo.crs("equirectangular", StandardParallel = 70);
+            [xp, ~] = geo.project(1, 70, plate);
+            [xs, ~] = geo.project(1, 70, at70);
+            tc.verifyEqual(xp / xs, 1 / cosd(70), 'RelTol', 1e-12);
+            % "The scale is true there" means the linear scale is
+            % ISOTROPIC at the parallel - h = k = 1 - not that a degree
+            % of longitude is drawn as long as a degree of latitude,
+            % which is what the first version of this asserted and is
+            % false: the ground distances differ by cos(phi).
+            %   k = (dx/dlam) / cos(phi) = cos(sp) / cos(phi),  h = 1
+            % so k is 1 exactly at phi = sp, and only there. Measured
+            % from the projection rather than restated:
+            d = 1e-6;
+            kAt = @(phi) (geo.project(d, phi, at70) - geo.project(-d, phi, at70)) ...
+                / (2 * deg2rad(d) * cosd(phi));
+            tc.verifyEqual(kAt(70), 1, 'RelTol', 1e-8, ...
+                "the parallel is not where the scale is true");
+            tc.verifyGreaterThan(abs(kAt(0) - 1), 0.3, ...
+                "the premise: the scale must vary away from it");
+            % Saying nothing is Plate Carree, as it always was.
+            tc.verifyEqual(xp, deg2rad(1), 'RelTol', 1e-12);
+            lon = geo.unproject(xs, 0, at70);
+            tc.verifyEqual(lon, 1, 'RelTol', 1e-12);
+            % And a projection that does not read it still refuses it.
+            tc.verifyError(@() geo.crs("mollweide", StandardParallel = 30), ...
+                'geo:crs:ParallelNotUsed');
+        end
+
         function equalEarthAgreesWithProjAndIsEqualArea(tc)
             % PV-184. Oracle O4: PROJ 9.5.1's own eqearth, through the
             % mirror, which compared 4000 random points and recorded the

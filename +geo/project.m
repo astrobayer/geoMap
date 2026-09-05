@@ -117,7 +117,13 @@ D = crs.Domain;
 
 switch crs.Name
     case "equirectangular"
-        x = lam;                 y = phi;
+        % PV-185a. GMT's -Jq: the standard parallel is where the scale
+        % is true. cos(sp1) is one constant, so this stays the cheapest
+        % projection there is. NaN means none was given, which is Plate
+        % Carree - sp1 = 0 - and is exactly what it was.
+        sp = crs.StandardParallel;
+        if isnan(sp), sp = 0; end
+        x = lam * cosd(sp);      y = phi;
 
     case "mercator"
         x = lam;                 y = log(tan(pi/4 + phi/2));

@@ -64,10 +64,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
 
@@ -108,10 +108,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
 
@@ -166,7 +166,7 @@ jobs:
 
       - name: Upload measured values
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mirror-reference-values
           path: mirror/geomap_mirror/out/reference_values.json
@@ -193,7 +193,7 @@ jobs:
     runs-on: [self-hosted, Windows]
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       # The probe and the reasoning behind it live in
       # astrobayer/ci-actions. Six repositories carried this step
@@ -236,7 +236,7 @@ jobs:
       - name: Point geo.dataFolder at the oracle data pool
         if: ${{ vars.GEOMAP_DATA_POOL != '' }}
         timeout-minutes: 2
-        uses: matlab-actions/run-command@v3
+        uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
         env:
           GEOMAP_DATA_POOL: ${{ vars.GEOMAP_DATA_POOL }}
         with:
@@ -268,7 +268,7 @@ jobs:
             % failure here.
 
       - name: Run the gates
-        uses: matlab-actions/run-command@v3
+        uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
         with:
           # No display-server question on the self-hosted Windows runner,
           # and every suite creates figures with 'Visible','off' anyway,
@@ -335,7 +335,7 @@ jobs:
       # on a stale page - that is the run whose artefact fixes the branch.
       - name: Regenerate the manual (artefact only - CI never commits)
         if: always()
-        uses: matlab-actions/run-command@v3
+        uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
         with:
           command: |
             addpath(pwd); geoMapSetup;
@@ -344,14 +344,14 @@ jobs:
 
       - name: Upload the regenerated manual
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: docs-html
           path: docs/html/
 
       - name: Upload MATLAB logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: matlab-logs
           path: |

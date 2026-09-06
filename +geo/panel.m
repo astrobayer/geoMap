@@ -243,6 +243,10 @@ isMap = arrayfun(@(s) typeOf(s) ~= "series", spec);
 [rows, cols, seats] = geo.internal.panelSeats(spec, options.Layout, isMap);
 
 figH = figure('Color', 'w');
+% A FAILED CALL LEAVES NOTHING BEHIND (PV-149): from here on the figure
+% exists, and a refusal below - a bad TileSize was the one the census
+% caught, three figures from one point - must take it with it.
+try
 % THE PAGE COMES BEFORE THE LAYOUT (PV-195, D-052): rows, columns and the
 % stated tile, in points, set after creation (PV-207), so a panel is the
 % same figure on every host. What it inherited before was the host's
@@ -317,6 +321,10 @@ H = struct('Figure', figH, 'Layout', tl, 'Axes', axList, ...
 if strlength(options.Export) > 0
     nv = namedargs2cell(options.ExportOptions);
     geo.export(figH, options.Export, nv{:});
+end
+catch err
+    geo.internal.discardOnFailure(figH, true);
+    rethrow(err);
 end
 end
 

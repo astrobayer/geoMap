@@ -195,24 +195,19 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      # Set up MATLAB is GONE, not disabled: on a self-hosted runner
-      # MATLAB is already installed and on the machine PATH, and the
-      # action does not support self-hosted Windows in any case.
+      # The probe and the reasoning behind it live in
+      # astrobayer/ci-actions. Six repositories carried this step
+      # byte-for-byte identically, and a copied step is what let one
+      # editing mistake cost three repositories a checkout each.
       #
-      # The reason it used to carry an 8-minute cap is worth keeping: in
-      # the shAnalysis project that step hung four times in one session,
-      # running 5-10 minutes against a nominal 1.2 while looking like a
-      # slow success. Removing the step removes that failure mode.
+      # PINNED TO AN IMMUTABLE TAG, not @v1 and not @main: a moving tag
+      # would let a commit in ci-actions change this repository's CI with
+      # nothing in its diff to explain it.
       #
-      # This probe replaces it. It costs seconds and turns a missing or
-      # misconfigured MATLAB into a named failure here, rather than a
-      # confusing error inside the suite.
-      - name: Verify MATLAB on PATH (self-hosted)
+      # timeout-minutes sits here and not in the action: GitHub's
+      # composite-action schema rejects the key on a step.
+      - uses: astrobayer/ci-actions/matlab-probe@v1.0.0
         timeout-minutes: 2
-        uses: matlab-actions/run-command@v3
-        with:
-          command: >
-            fprintf('MATLAB on self-hosted runner: %s\n', version);
 
       # ORACLE DATA. Ten reader points in TestC1_io want real
       # third-party files - ETOPO 2022 and a Natural Earth coastline -

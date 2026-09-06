@@ -9,6 +9,52 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.725 — 2026-09-06
+
+**Batch E — the panel: PV-195, PV-204 (1)(3), PV-205, and PV-211 found
+on the way.**
+
+geo.panel sizes its own page (D-052). TileSize is [w h] in points or two
+strings with a unit; EMPTY is 420 x 315 pt per tile, MATLAB's factory
+figure at 96 dpi, a literal so the page cannot depend on the host. A
+panel is now the same figure on the bridge and on a hosted runner, where
+it used to be 1045.5 x 630 and 420 x 315 pt for one source. H.Page is
+the read-back, because an interactive Windows session drops the first
+Position set on a figure already shown (asked 680, read 630; the second
+identical set read 680) - PV-207's race at a second site.
+
+A tile can be seated. A spec element's Tile is an index or
+[index rowspan colspan], so the pyramid - two over three - is
+Layout [2 6] with seats [2 1 2], [4 1 2], [7 1 2], [9 1 2], [11 1 2],
+centred to 1e-6 pt. All or none; overlap refused, because nexttile
+deletes the earlier axes silently. The outer-label rule now reads the
+occupancy grid: a tile with nothing beneath it keeps its longitude
+labels, which the top-right tile of five in [2 3] had been losing.
+
+**What the measurement found: the rectangle authority was wrong
+(PV-211).** getpixelposition(ax, true) does not walk a TiledChartLayout;
+it multiplies the axes' fraction OF THE LAYOUT by the FIGURE, right only
+while the layout fills the page. Since PV-203 every shared-bar panel was
+read against a box that did not exist: tiles 41.7 pt below where they
+were drawn, an overhang of 18.9 pt where the render shows 6.8. The
+"getpixelposition is not refreshed" note, the 6.7 pt residual and the
+iteration converging at 0.94 were all that defect seen from outside.
+axesRectPoints now composes a tiled axes through its layout's outer box,
+verified against rendered pixels, silent to a half-pixel on full-page
+layouts.
+
+With that read correctly, PV-204's strip was plain: the page grew by the
+bar's whole Clearance (55.6 pt) where it lacked its Deficit (25.6 pt),
+leaving 30.5 pt of dead page under the bar. The strip is now the
+deficit, rounded up to whole pixels, and the growth is verified.
+Measured after: gap to the lowest label row 8.0095 pt, bar 1.107 pt
+above the margin (0.749 rounding + 0.358 text-extent jitter), deficit 0.
+
+Thirteen points, each fault-injected in the round. geo.panel read 199
+of its 200 executable lines before the batch; two extractions later it
+reads 149.
+
+
 ## 2.0.712 — 2026-09-05
 
 **Batch C — PV-187 and PV-188: one repair, opt-in (D-065).**

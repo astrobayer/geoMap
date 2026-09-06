@@ -32,15 +32,36 @@ function rects = axesRectPoints(handles)
 %
 %     WHY GETPIXELPOSITION AND NOT ARITHMETIC. An axes Position in
 %     normalized units is relative to its REFERENCE CONTAINER: the figure
-%     for an axes in a figure or in a TILEDLAYOUT, but the panel for an
-%     axes in a UIPANEL. Multiplying by the figure size is therefore
-%     right in two cases of three and silently wrong in the third -
-%     measured [105 63.27 210 126.54] where the truth is
+%     for an axes in a figure, the panel for an axes in a UIPANEL.
+%     Multiplying by the figure size is therefore silently wrong in the
+%     second case - measured [105 63.27 210 126.54] where the truth is
 %     [126 75.93 166.5 99.75]. GETPIXELPOSITION walks the container chain
 %     and is documented. The one pixel removed below is MATLAB's 1-based
 %     pixel origin, so a child at normalized [0 0] answers 0 rather than
 %     one pixel; that correction was checked against the arithmetic in
 %     the case where the arithmetic is right.
+%
+%     EXCEPT UNDER A TILEDLAYOUT, WHICH GETPIXELPOSITION DOES NOT WALK
+%     (PV-211). This help used to say the reference container of a tiled
+%     axes is the figure. It is not: it is the layout's OWN OuterPosition
+%     box, and GETPIXELPOSITION(ax, true) ignores that box - it returns
+%     the axes' fraction of the layout multiplied by the FIGURE. The two
+%     coincide only while the layout fills the page, which is why every
+%     panel read correctly until PV-203 put the layout on a fraction to
+%     seat a shared bar. Measured on a 600 x 400 pt figure, one axes,
+%     layout OuterPosition [0 0.25 1 0.75]: GETPIXELPOSITION reads
+%     y = 19.0 pt, the rendered axes box starts at y = 113.6 pt, and the
+%     layout-composed value is 114.25 - the same to a pixel, with and
+%     without a window. On the five-tile Greenland panel the error was
+%     the whole strip: tiles read 41.7 pt below where they were drawn,
+%     the label overhang the shared bar clears read 18.9 pt where the
+%     render shows 6.8, and the bar was placed on those numbers. So for
+%     an axes whose Parent is a TiledChartLayout the rectangle is
+%     COMPOSED here: the layout's OuterPosition, itself placed in its
+%     container through GETPIXELPOSITION, then the axes' fraction of it.
+%     The "not refreshed after a layout change" note that
+%     PANELSHAREDBAR carried was this defect seen from outside; nothing
+%     was stale.
 %
 %     IT IS DELIBERATELY NOT THE PLOTTED BOX. Under `axis equal` the map
 %     fills only part of its axes. GEO.INTERNAL.PLOTTEDBOX owns that
@@ -105,10 +126,19 @@ function rects = axesRectPoints(handles)
 %     layout settle first is the caller's decision and GEO.GRATICULE
 %     makes it explicitly.
 %
+%     The tiled composition reads the axes' and the layout's normalized
+%     positions, which is what both carry unless a caller has set their
+%     Units to something else; an axes or a layout in other units falls
+%     back to GETPIXELPOSITION and inherits its defect above. A layout
+%     nested in a layout is composed one level: the outer layout is
+%     placed by GETPIXELPOSITION, which has the same blind spot for it.
+%     Neither shape exists in this toolbox, and both are said here
+%     rather than handled by guesswork.
+%
 %   See also GEO.INTERNAL.PLOTTEDBOX, GEO.INTERNAL.TEXTRECTS, GETPIXELPOSITION.
 %
 %   ---------------------------------------------------------------------
-%   geoMap v2.0 | 23-Aug-2026 | Claude Opus 5 (Anthropic)
+%   geoMap v2.0 | 06-Sep-2026 | Claude Fable 5.1 (Anthropic)
 
 arguments
     handles (1,:) matlab.graphics.axis.Axes
@@ -130,6 +160,37 @@ for k = 1:numel(handles)
     % what makes it the figure rather than the immediate parent, and it
     % is the whole reason this is not a multiply by the figure size.
     px = getpixelposition(handles(k), true);
+    if isa(handles(k).Parent, 'matlab.graphics.layout.TiledChartLayout')
+        px = tiledPixels(handles(k), px);
+    end
     rects(k, :) = (px - [1, 1, 0, 0]) * toPoints;
 end
+end
+
+% ======================================================================
+function px = tiledPixels(axH, fallback)
+%TILEDPIXELS  An axes' pixel rectangle composed through its layout (PV-211).
+%   The axes' normalized Position is a fraction of the layout's
+%   OuterPosition box, and the layout's normalized OuterPosition is a
+%   fraction of ITS container, which GETPIXELPOSITION does place. Both
+%   reads are non-mutating: normalized is what the two carry, and the
+%   fallback keeps the old answer for any other Units rather than
+%   toggling them, which is the defect this whole function replaces.
+tl = axH.Parent;
+if axH.Units ~= "normalized" || tl.Units ~= "normalized"
+    px = fallback;
+    return
+end
+if isa(tl.Parent, 'matlab.ui.Figure')
+    base = getpixelposition(tl.Parent);
+    base(1:2) = 1;                      % the figure's own 1-based origin
+else
+    base = getpixelposition(tl.Parent, true);
+end
+o = tl.OuterPosition;
+box = [base(1) + o(1) * base(3), base(2) + o(2) * base(4), ...
+       o(3) * base(3), o(4) * base(4)];
+p = axH.Position;
+px = [box(1) + p(1) * box(3), box(2) + p(2) * box(4), ...
+      p(3) * box(3), p(4) * box(4)];
 end

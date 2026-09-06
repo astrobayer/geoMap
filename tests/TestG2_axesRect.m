@@ -133,6 +133,64 @@ classdef TestG2_axesRect < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'reference'})
 
+        function anAxesInAReFractionedTiledLayoutIsWhereItIsRendered(tc)
+            % PV-211. GETPIXELPOSITION(ax, true) does not walk a
+            % TiledChartLayout: it returns the axes' fraction OF THE
+            % LAYOUT multiplied by the FIGURE, so it is right only while
+            % the layout fills the page. Every shared-bar panel puts the
+            % layout on a fraction (PV-203), and on the five-tile
+            % Greenland panel the tiles then read 41.7 pt below where
+            % they were drawn. The oracle here is the RENDER (O23): the
+            % axes is painted pure red on a white page, the red region's
+            % edges are read back from the raster at the screen's own
+            % dpi, and the reading must agree with them. A title sits on
+            % the layout so that its outer box is not its inner one - the
+            % composition is against the OUTER box, and this is where
+            % that claim is checked.
+            figH = tc.figureFor([800 600]);         % 600 x 450 pt exactly
+            tl = tiledlayout(figH, 1, 1, 'Padding', 'compact', ...
+                'TileSpacing', 'compact');
+            tl.Title.String = 'a title, so outer is not inner';
+            ax = nexttile(tl);
+            set(ax, 'Color', [1 0 0], 'XTick', [], 'YTick', [], ...
+                'Box', 'off', 'XColor', 'none', 'YColor', 'none');
+            tl.Units = 'normalized';
+            tl.OuterPosition = [0.1 0.25 0.8 0.6];
+            drawnow
+            ppi = get(groot, 'ScreenPixelsPerInch');
+            s = 72 / ppi;
+            im = print(figH, '-RGBImage', "-r" + ppi);
+            red = im(:, :, 1) > 200 & im(:, :, 2) < 60 & im(:, :, 3) < 60;
+            rows = find(any(red, 2));
+            cols = find(any(red, 1));
+            tc.assertNotEmpty(rows, "the axes did not render");
+            nRows = size(im, 1);
+            rendered = [(cols(1) - 1) * s, (nRows - rows(end)) * s, ...
+                        (cols(end) - cols(1) + 1) * s, ...
+                        (rows(end) - rows(1) + 1) * s];
+            edges = @(q) [q(1), q(2), q(1) + q(3), q(2) + q(4)];
+            r = geo.internal.axesRectPoints(ax);
+            % 1.5 device pixels: an edge rasterises to a pixel boundary
+            % (1 px, and an anti-aliased partial pixel fails the red
+            % test and shrinks the region by up to that), plus the
+            % half-pixel units convention the reference point above
+            % derives. The defect this must catch is the layout's
+            % offset, 0.25 x 450 = 112.5 pt, seventy times this bound.
+            tc.verifyAndRecord(max(abs(edges(r) - edges(rendered))), ...
+                3 * tc.halfPixelPoints(), ...
+                "tiled axes rectangle vs its rendered pixels, layout on a fraction", ...
+                "points");
+            % THE PREMISE, so the point cannot go vacuous: MATLAB's own
+            % recursive read must still be off by about the layout's
+            % offset. The naive route loses 0.25 H and regains 0.4 of the
+            % axes' own padding fraction, which is under 0.1 H, so more
+            % than 0.15 H = 67.5 pt is guaranteed by construction.
+            naive = (getpixelposition(ax, true) - [1 1 0 0]) * s;
+            tc.verifyGreaterThan(abs(naive(2) - rendered(2)), 0.15 * 450, ...
+                "premise: getpixelposition now honours the layout box, " + ...
+                "so this point no longer tests the composition");
+        end
+
         function agreesWithMatlabsOwnUnitsConversion(tc)
             % ORACLE O21: MATLAB's units conversion, on an axes with NO
             % layout manager - the one configuration where the toggle
@@ -248,6 +306,29 @@ classdef TestG2_axesRect < GeoMapTestCase
                 "axes rectangle under a figure width change, x and w", ...
                 "points");
         end
+
+        function aLayoutFillingThePageReadsAsItAlwaysDid(tc)
+            % PV-211, the other half. The tiled composition and MATLAB's
+            % recursive read coincide exactly while the layout's
+            % OuterPosition is [0 0 1 1], which is every panel without a
+            % shared bar; so the repair may move nothing there. Two
+            % readings of one axes through the two routes, on a
+            % full-page layout. The bound is the half-pixel units
+            % convention the reference point derives, not a geometric
+            % allowance: the routes differ by that or by nothing.
+            figH = tc.figureFor([800 600]);
+            tl = tiledlayout(figH, 2, 2, 'Padding', 'compact');
+            ax = nexttile(tl);
+            nexttile(tl);
+            drawnow
+            s = 72 / get(groot, 'ScreenPixelsPerInch');
+            naive = (getpixelposition(ax, true) - [1 1 0 0]) * s;
+            tc.verifyAndRecord( ...
+                max(abs(geo.internal.axesRectPoints(ax) - naive)), ...
+                tc.halfPixelPoints(), ...
+                "tiled axes on a full-page layout, composed vs getpixelposition", ...
+                "points");
+        end
     end
 
     % ==================================================================
@@ -256,8 +337,10 @@ classdef TestG2_axesRect < GeoMapTestCase
         function anAxesInsideAUipanelIsMeasuredAgainstTheFigure(tc)
             % THE CASE THAT RULES OUT THE NAIVE ARITHMETIC. Multiplying a
             % normalized Position by the FIGURE size is right for an axes
-            % in a figure and in a tiledlayout, and wrong here, because
-            % the reference container is the panel. Measured on this
+            % in a figure and wrong here, because the reference container
+            % is the panel. (It is wrong under a tiledlayout too, once the
+            % layout is off the full page - PV-211, the reference point
+            % above - and that is where GETPIXELPOSITION itself is wrong.) Measured on this
             % geometry: the naive route says x = 105 pt where the truth is
             % 126. The assertion is against the panel-composed truth,
             % which is arithmetic this test does itself (O22), with the

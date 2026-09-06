@@ -1,8 +1,9 @@
-function page = panelPage(figH, rows, cols, tileSize)
+function page = panelPage(figH, rows, cols, options)
 %GEO.INTERNAL.PANELPAGE  The panel's page: rows x cols of one stated tile (D-052).
 %
 %   SYNTAX
-%     PAGE = GEO.INTERNAL.PANELPAGE(FIGH, ROWS, COLS, TILESIZE)
+%     PAGE = GEO.INTERNAL.PANELPAGE(FIGH, ROWS, COLS)
+%     PAGE = GEO.INTERNAL.PANELPAGE(FIGH, ROWS, COLS, TileSize = [w h])
 %
 %   DESCRIPTION
 %     PV-195. GEO.PANEL set no page - `figure('Color', 'w')` and nothing
@@ -39,15 +40,15 @@ function page = panelPage(figH, rows, cols, tileSize)
 %     the read-back, not the request.
 %
 %   INPUTS
-%     figH      (1,1) matlab.ui.Figure  Freshly created. Its Units are
-%                                       restored on return.
-%     rows      (1,1) double            The grid.
-%     cols      (1,1) double
-%     tileSize  [] | (1,2) double | (1,2) string
-%                                       One tile's [w h]. EMPTY is the
-%                                       default above; numbers are
-%                                       points; strings carry their unit
-%                                       (D-051) - "pt", "cm", "mm", "in".
+%     figH  (1,1) matlab.ui.Figure  Freshly created. Its Units are
+%                                   restored on return.
+%     rows  (1,1) double            The grid.
+%     cols  (1,1) double
+%
+%   OPTIONS
+%     TileSize  []  One tile's [w h]: EMPTY is the default above; a
+%                   (1,2) double is points; a (1,2) string carries its
+%                   unit (D-051) - "pt", "cm", "mm", "in".
 %
 %   OUTPUTS
 %     page  (1,2) double  [w h] in points, READ BACK from the figure after
@@ -73,7 +74,7 @@ function page = panelPage(figH, rows, cols, tileSize)
 %
 %   EXAMPLE
 %     figH = figure('Color', 'w');
-%     page = geo.internal.panelPage(figH, 2, 3, []);     % 1260 x 630 pt
+%     page = geo.internal.panelPage(figH, 2, 3);         % 1260 x 630 pt
 %
 %   LIMITATIONS
 %     Left and bottom are left where the host put the window; only the
@@ -91,10 +92,10 @@ arguments
     figH (1,1) matlab.ui.Figure
     rows (1,1) double {mustBePositive, mustBeInteger}
     cols (1,1) double {mustBePositive, mustBeInteger}
-    tileSize = []
+    options.TileSize = []
 end
 
-wh = tilePoints(tileSize);
+wh = tilePoints(options.TileSize);
 want = [cols * wh(1), rows * wh(2)];
 
 prior = get(figH, 'Units');

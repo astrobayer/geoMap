@@ -248,7 +248,7 @@ figH = figure('Color', 'w');
 % same figure on every host. What it inherited before was the host's
 % default figure - 1045.5 x 630 pt on the bridge, 420 x 315 on a hosted
 % runner - and every tile dimension, text scale and label budget followed.
-page = geo.internal.panelPage(figH, rows, cols, options.TileSize);
+page = geo.internal.panelPage(figH, rows, cols, TileSize = options.TileSize);
 tl = tiledlayout(figH, rows, cols, ...
     'TileSpacing', char(options.TileSpacing), ...
     'Padding', char(options.Padding));

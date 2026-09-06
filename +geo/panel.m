@@ -187,7 +187,7 @@ tl = tiledlayout(figH, rows, cols, ...
     'TileSpacing', char(options.TileSpacing), ...
     'Padding', char(options.Padding));
 
-cLim = sharedLimits(spec, isMap, options);
+cLim = geo.internal.panelSharedLimits(spec, isMap, options);
 shading = geo.internal.sharedShading(spec, isMap, options.SharedShading);
 tiles = cell(1, n);
 axList = gobjects(1, n);
@@ -283,51 +283,6 @@ if all(isfinite(wanted))
 end
 cols = ceil(sqrt(n));
 rows = ceil(n / cols);
-end
-
-function cLim = sharedLimits(spec, isMap, options)
-%SHAREDLIMITS  One colour scale across every map, unless told otherwise.
-%   Default ON for more than one map: a reader assumes panels are
-%   comparable unless told they are not, and four maps with four silent
-%   colour limits invite exactly the wrong conclusion.
-cLim = [NaN NaN];
-if isequal(options.SharedCLim, false) || nnz(isMap) < 2
-    if numel(options.SharedCLim) == 2
-        cLim = options.SharedCLim(:).';
-    end
-    return
-end
-if numel(options.SharedCLim) == 2
-    cLim = options.SharedCLim(:).';
-    return
-end
-% Collected and joined once (F13).
-parts = cell(1, numel(spec));
-for k = 1:numel(spec)
-    if ~isMap(k), continue, end
-    parts{k} = valuesOf(spec(k));
-end
-v = vertcat(parts{:});
-v = v(isfinite(v));
-if isempty(v)
-    return
-end
-cLim = geo.quantile(v, [2 98]);
-if cLim(1) == cLim(2)
-    cLim = cLim + [-1 1];
-end
-end
-
-function v = valuesOf(s)
-%VALUESOF  The field a map tile will colour by, as a column.
-d = s.Data;
-if isstruct(d) && isfield(d, 'Z')
-    v = double(d.Z(:));
-elseif isstruct(d) && isfield(d, 'Obs')
-    v = double(d.Obs(:));
-else
-    v = [];
-end
 end
 
 function bar = barFor(k, n, isMap, options)

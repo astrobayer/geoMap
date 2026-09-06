@@ -54,6 +54,14 @@ Thirteen points, each fault-injected in the round. geo.panel read 199
 of its 200 executable lines before the batch; two extractions later it
 reads 154.
 
+CI refuted the first shape of the page: the self-hosted runner's screen
+holds 704 px of an 840 px page, and the window manager clamps a SHOWN
+figure after the sizing set has read back, so three geometry points
+were red there and green on the bridge. A deterministic page is only
+MATLAB's while the figure is invisible: geo.panel now builds and
+exports invisible and shows last, with a Visible option, and the suite
+banner prints the screen.
+
 
 ## 2.0.712 — 2026-09-05
 

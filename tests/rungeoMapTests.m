@@ -114,6 +114,7 @@ fprintf(' machine: %s\n', geoMapMachineTag());
 prevHW = warning('off', 'MATLAB:graphics:HardwareUnavailable');
 restoreHW = onCleanup(@() warning(prevHW));                     %#ok<NASGU>
 fprintf(' renderer: %s\n', rendererDescription());
+fprintf(' screen: %s\n', screenDescription());
 
 % THE DATA FOLDER IS REPORTED FOR THE SAME REASON THE RENDERER IS, AND
 % THE RISK IS SHARPER (G.1c(ii)). TestC1_io used to name a drive letter,
@@ -528,6 +529,18 @@ catch err
         d = "(could not be determined: " + string(err.identifier) + ")";
     end
 end
+end
+
+function d = screenDescription()
+%SCREENDESCRIPTION  The screen is a fact the suite depends on (PV-195).
+%   A visible figure larger than the screen is clamped by the window
+%   manager after it is shown, and every rectangle read from it moves;
+%   the self-hosted runner drew a 630 pt page 102 pt short before anyone
+%   knew its screen was small. Printed on every run so a tier difference
+%   is read, not guessed.
+scr = get(groot, 'ScreenSize');
+d = sprintf('%d x %d px at %g px/in', scr(3), scr(4), ...
+    get(groot, 'ScreenPixelsPerInch'));
 end
 
 function d = rendererDescription()

@@ -82,6 +82,11 @@ function H = panel(spec, options)
 %                             factory figure at 96 dpi, so a panel is
 %                             the same page on every host (PV-195,
 %                             D-052). The page is rows x cols of it.
+%     Visible      []         "on" | "off" for the finished figure.
+%                             EMPTY is the root's DefaultFigureVisible.
+%                             The panel is BUILT invisible whatever this
+%                             says and shown last, so its geometry is
+%                             MATLAB's and not the window manager's.
 %     TileSpacing  "compact"
 %     Padding      "compact"
 %     SharedCLim   []         Empty means true when more than one tile
@@ -179,6 +184,17 @@ function H = panel(spec, options)
 %     no L3 element that draws one, so the Stage E rule says flag it.
 %     Put the letter in each tile's own Title meanwhile.
 %
+%     A PAGE LARGER THAN THE SCREEN IS CLAMPED ONCE SHOWN. The default
+%     tile makes a [2 3] panel 1680 x 840 px, which a 1920 x 1080 screen
+%     holds and a 1366 x 768 laptop or a 1024 x 768 runner does not; the
+%     window manager then shrinks the shown window and every tile with
+%     it, and GEO.EXPORT called AFTERWARDS reads that window's aspect.
+%     The panel itself is built and exported invisible, so Export = ...
+%     in this call is unaffected; on a small screen, export from this
+%     call or give GEO.EXPORT a Height, and read H.Page for what was
+%     built. Measured: the self-hosted runner held 704 px of a 840 px
+%     page (CI on PR #119).
+%
 %     The height correction matches a series to the map SHARING ITS ROW,
 %     found by nearest tile centre. A layout where that is ambiguous
 %     gets no correction rather than a guessed one.
@@ -203,6 +219,9 @@ arguments
     % and not by the host's DefaultFigurePosition. Numbers are points;
     % strings carry a unit (D-051). GEO.INTERNAL.PANELPAGE is the authority.
     options.TileSize = []
+    % EMPTY means the root's DefaultFigureVisible (R5). The figure is
+    % built INVISIBLE whatever this says and shown last - see the body.
+    options.Visible = []
     options.SharedCLim double = []
     % PV-190b. Same shape as SharedCLim, for the same reason: a reader
     % assumes tiles are comparable. EMPTY means on when more than one
@@ -242,7 +261,16 @@ isMap = arrayfun(@(s) typeOf(s) ~= "series", spec);
 % the refusal has to come from here.
 [rows, cols, seats] = geo.internal.panelSeats(spec, options.Layout, isMap);
 
-figH = figure('Color', 'w');
+% BUILT INVISIBLE, SHOWN LAST. A visible window belongs to the window
+% manager, which clamps it to the screen's work area AFTER the set that
+% sized it has read back correctly: the self-hosted runner's screen held
+% 704 px of a 840 px page, the figure ended 102 pt short of it, and every
+% rectangle read after that moved (CI on PR #119). An invisible figure
+% is laid out by MATLAB alone, so the page, the tiles, the strip and the
+% export are decided here and not by the host's screen; what happens
+% when the window is shown is the screen's business and is said in
+% LIMITATIONS.
+figH = figure('Color', 'w', 'Visible', 'off');
 % A FAILED CALL LEAVES NOTHING BEHIND (PV-149): from here on the figure
 % exists, and a refusal below - a bad TileSize was the one the census
 % caught, three figures from one point - must take it with it.
@@ -322,6 +350,11 @@ if strlength(options.Export) > 0
     nv = namedargs2cell(options.ExportOptions);
     geo.export(figH, options.Export, nv{:});
 end
+% Exported BEFORE it is shown, so the printed page is the page that was
+% built and not the window the screen allowed.
+vis = options.Visible;
+if isempty(vis), vis = get(groot, 'DefaultFigureVisible'); end
+set(figH, 'Visible', vis);
 catch err
     geo.internal.discardOnFailure(figH, true);
     rethrow(err);

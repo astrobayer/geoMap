@@ -425,7 +425,12 @@ classdef TestE4_panel < GeoMapTestCase
             s = struct('Data', G, 'CRS', crs, 'Options', {{'Title', "a"}});
             P = tc.keep(geo.panel([s s s s s], Layout = [2 3], ...
                 SharedCLim = [-30 30], Colorbar = "shared", ...
-                ColorbarLabel = "trend", Title = "five solutions"));
+                ColorbarLabel = "trend", Title = "five solutions", ...
+                Visible = "off"));
+            % INVISIBLE, because a shown window is the screen's: on the
+            % self-hosted runner the window manager clamped this page to
+            % its 768 px screen after the build and the premise read
+            % -102 pt. The geometry under test is the built one.
             drawnow
             u = get(P.Figure, 'Units');
             set(P.Figure, 'Units', 'points');
@@ -790,11 +795,12 @@ classdef TestE4_panel < GeoMapTestCase
             % PV-205. The default fill is the row-major one it always
             % was, and saying it out loud - Tile = 1..n, span [1 1] -
             % must give the same figure to the bit: same page, same
-            % rectangles, same seats.
+            % rectangles, same seats. Invisible, for the reason the
+            % host-default point gives: a shown window is the screen's.
             spec = struct('Data', {tc.field(50), tc.field(30), tc.field(40)});
-            a = tc.keep(geo.panel(spec, Layout = [2 2], Colorbar = "none"));
+            a = tc.keep(geo.panel(spec, Layout = [2 2], Colorbar = "none", Visible = "off"));
             [spec.Tile] = deal(1, 2, 3);
-            b = tc.keep(geo.panel(spec, Layout = [2 2], Colorbar = "none"));
+            b = tc.keep(geo.panel(spec, Layout = [2 2], Colorbar = "none", Visible = "off"));
             drawnow
             tc.verifyEqual(b.Page, a.Page);
             tc.verifyEqual(geo.internal.axesRectPoints(b.Axes), ...
@@ -809,7 +815,11 @@ classdef TestE4_panel < GeoMapTestCase
             % between two builds, which is exactly the fact the bridge
             % (1394 x 840 px) and a hosted runner (560 x 420) differ in.
             % Bitwise, because the page is a whole number of pixels and
-            % the read-back of a whole number of pixels is exact.
+            % the read-back of a whole number of pixels is exact. Both
+            % panels stay INVISIBLE: a shown window is clamped to the
+            % screen by the window manager at its own pace, and on the
+            % self-hosted runner the two rectangle sets were read on
+            % either side of that clamp.
             %
             % THE PREMISE IS ASSERTED TOO: on the old tree a bare
             % figure() under the odd default would be 225 x 150 pt, and
@@ -821,7 +831,7 @@ classdef TestE4_panel < GeoMapTestCase
             odd = [100 100 300 200];
             prior = get(groot, 'DefaultFigurePosition');
             tc.addTeardown(@() set(groot, 'DefaultFigurePosition', prior));
-            a = tc.keep(geo.panel(spec, Layout = [1 3], Colorbar = "none"));
+            a = tc.keep(geo.panel(spec, Layout = [1 3], Colorbar = "none", Visible = "off"));
             set(groot, 'DefaultFigurePosition', odd);
             bare = tc.figureFor();
             u = get(bare, 'Units');
@@ -830,7 +840,7 @@ classdef TestE4_panel < GeoMapTestCase
             set(bare, 'Units', u);
             tc.assertLessThan(bp(4), 0.9 * 315, ...
                 "the odd default did not change a bare figure; premise not built");
-            b = tc.keep(geo.panel(spec, Layout = [1 3], Colorbar = "none"));
+            b = tc.keep(geo.panel(spec, Layout = [1 3], Colorbar = "none", Visible = "off"));
             tc.verifyEqual(b.Page, a.Page, ...
                 'one panel, two host defaults, one page');
             tc.verifyEqual(geo.internal.axesRectPoints(b.Axes), ...

@@ -4354,8 +4354,7 @@ bridge (win64, R2026a, 16 threads), started 23:40. Two runs. The FIRST, on the t
 TestG2_axesRect (PV-211) and eleven in TestE4_panel (PV-195 three,
 PV-204 one, PV-205 seven). Audit on the final tree: PASS, 0 findings, 18 self-test fixtures.
 
-**CI verdict: outstanding at the time of writing.** The PR is opened
-draft on both tiers' terms; the record is amended when run ids exist.
+**CI verdict, run 34062882543 on `91625ac`: RED on the MATLAB suite, 718 + 3 + 5 with the count double-counting one point that both failed and did not complete; static gates and mirror green.** All three red points are TestE4_panel geometry points green on the bridge, and the bar point's premise read the figure 102 pt SHORTER than its page. Mechanism: the self-hosted runner's screen holds 704 px of an 840 px page and the window manager clamps a SHOWN figure after the sizing set has read back; the two rectangle sets of one metamorphic point were read on either side of that clamp. Repair in the same round: geo.panel builds and exports invisible and shows last (Visible option, EMPTY = the root default), the three points measure invisible figures, the suite banner prints the screen. Bridge after the repair: TestE4 35 of 35, audit 0 findings; the third detached gate and the second CI run are named below when they exist.
 
 **Pre-validation findings, measured on the bridge before code.** Seven
 probes, in order, because each one changed what the next asked.

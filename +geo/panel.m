@@ -143,6 +143,12 @@ function H = panel(spec, options)
 %                              tile have no single sigma to share; make
 %                              them the same, or set SharedShading = false.
 %
+%   WARNINGS
+%     geo:panel:BarStillClamped - the shared bar is still short of room
+%                              after the page was grown for it
+%                              (GEO.INTERNAL.PANELSHAREDBAR); it sits in
+%                              the label row rather than silently below.
+%
 %   EXAMPLE
 %     spec = struct('Type', {"map","map","series"}, ...
 %                   'Data', {G2003, G2016, stations});

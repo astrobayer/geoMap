@@ -386,6 +386,70 @@ classdef TestE4_panel < GeoMapTestCase
                 "the layout starts below the bottom of the page");
         end
 
+        function theSharedBarSitsUnderTheLabelsAndOnThePageMargin(tc)
+            % PV-204 (1) and (3), from the reader's side. The bar wants
+            % GEO.COLORBAR's gap under the lowest graticule label row
+            % and the page margin beneath itself; the strip the panel
+            % grows must be what is MISSING for that, not the bar's
+            % whole clearance measured from the layout box. On main the
+            % clearance-sized strip left the bar 8 pt under the labels
+            % with 30.5 pt of dead page beneath it, and before PV-211
+            % every reading of it was wrong by the strip anyway.
+            %
+            % The two literals are GEO.COLORBAR's own: gap = 8 and
+            % margin = 2 in its anchor arithmetic. They are repeated
+            % here on purpose - a change to either is a change to the
+            % contract this point states, and should be met here.
+            %
+            % THE POLAR TILES, NOT THE GLOBAL ONES: a global grid in a
+            % 420 x 315 tile letterboxes so deep that the bar fits under
+            % it without the page growing at all, and the first version
+            % of this point measured the bar 11.4 pt above the margin
+            % there - correctly, since no strip was needed - and learned
+            % nothing about the strip. The premise below says the page
+            % DID grow, so the path under test ran.
+            lon = -75:0.5:-10;
+            lat = (58:0.25:84).';
+            G = geo.grid(lon, lat, zeros(numel(lat), numel(lon)));
+            crs = geo.crs("polarstereographic", CenterLongitude = -45);
+            s = struct('Data', G, 'CRS', crs, 'Options', {{'Title', "a"}});
+            P = tc.keep(geo.panel([s s s s s], Layout = [2 3], ...
+                SharedCLim = [-30 30], Colorbar = "shared", ...
+                ColorbarLabel = "trend", Title = "five solutions"));
+            drawnow
+            u = get(P.Figure, 'Units');
+            set(P.Figure, 'Units', 'points');
+            fp = get(P.Figure, 'Position');
+            set(P.Figure, 'Units', u);
+            tc.assertGreaterThan(fp(4) - P.Page(2), 0, ...
+                "premise: the bar fitted without growing the page, so " + ...
+                "the strip was never taken and this point tests nothing");
+            D = geo.internal.layout("data", P.Axes(1), "colorbar");
+            tc.assertNotEmpty(D, "no shared bar was registered");
+            onePixel = 72 / get(groot, 'ScreenPixelsPerInch');
+            tc.verifyEqual(D.Deficit, 0, ...
+                'the bar must not be clamped once the page has grown');
+            % (1) ON THE MARGIN: at it, or above it by the pixel the
+            % strip was rounded up by - never floating on dead page.
+            tc.verifyAndRecord(D.Reserved(2) - 2, onePixel, ...
+                "shared bar bottom above the page margin", "points");
+            tc.verifyGreaterThanOrEqual(D.Reserved(2), 2 - 1e-9, ...
+                "the bar is below the page margin");
+            % (3) UNDER THE LABELS BY THE GAP: the distance from the
+            % lowest label row of any map tile to the bar's top.
+            maps = P.Axes(P.IsMap);
+            rowBottom = inf;
+            for a = maps
+                b = geo.internal.plottedBox(a);
+                o = geo.internal.labelOverhang(a);
+                rowBottom = min(rowBottom, b(2) - o(3));
+            end
+            barTop = D.Reserved(2) + D.Reserved(4);
+            tc.verifyAndRecord(abs((rowBottom - barTop) - 8), onePixel, ...
+                "shared bar top below the lowest label row, vs the bar's gap", ...
+                "points");
+        end
+
         function interiorTilesDropTheSharedAxis(tc)
             % PV-171. THE FEATURE WAS INERT AND LOOKED PRESENT. sharedAxes
             % tested isfield(G,'lon') where geo.grid returns Lon, so it

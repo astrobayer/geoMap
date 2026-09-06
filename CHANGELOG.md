@@ -9,6 +9,29 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.712 — 2026-09-05
+
+**Batch C — PV-187 and PV-188: one repair, opt-in (D-065).**
+
+GMT's illumination is available. geo.internal.illuminate moves the (s,v)
+pair toward COLOR_HSV_MIN_S/V = [1, 0.3] or MAX = [0.1, 1] by the
+intensity, never touching hue; geo.hillshade gains Range = signed, the
+Lambertian cosine recentred so LEVEL GROUND READS ZERO; geo.colormaps
+gains ShadeMode = hsv. Defaults are unchanged: lambert and multiply.
+
+**What the measurement found.** PV-187 said the shipped rgb .* Shade
+shifts hue where GMT does not. It does not: a scalar multiply preserves
+hue to 1.5e-12 degrees AND saturation to 1.4e-16, scaling V alone, and
+the row is amended rather than corrected silently. The real defect is
+PV-188's. The shade cannot lighten, so flat ground is darkened to 0.8096
+at the default light elevation: every colour sits 19 per cent below what
+the colormap promised before any relief is drawn, 32.5 per cent at 30
+degrees. End to end over flat ground the shipped mode moves a colour
+0.178 from the colormap's own; the hsv mode moves it 5e-16.
+
+Recoverability survives, which PV-187 required: the move inverts given
+the intensity at 1.1e-14, and zero intensity is the identity at 1.0e-15.
+
 ## 2.0.709 — 2026-09-05
 
 **PV-186b: the corner form, and with it the projections group closes.**

@@ -425,6 +425,142 @@ def check_against_gdal(seed=42):
     }
 
 
+# ----------------------------------------------------------------------
+# PV-187 / PV-188: GMT's illumination, and what the present path costs.
+#
+# GMT's COLOR_HSV_MIN_S / MIN_V and MAX_S / MAX_V.  A negative intensity
+# moves the colour toward (1, 0.3) - fully saturated and dark - and a
+# positive one toward (0.1, 1) - washed out and bright.  Hue is never
+# touched.  The pair are options here and in the toolbox, defaulting to
+# these, because they are GMT's defaults and not laws.
+HSV_MIN_SV = (1.0, 0.3)
+HSV_MAX_SV = (0.1, 1.0)
+
+
+def rgb_to_hsv(rgb):
+    """Plain HSV, so the mirror does not depend on a colour library."""
+    rgb = np.asarray(rgb, dtype=float)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    mx = rgb.max(-1)
+    mn = rgb.min(-1)
+    d = mx - mn
+    h = np.zeros_like(mx)
+    live = d > 0
+    i = (mx == r) & live
+    h[i] = ((g - b)[i] / d[i]) % 6.0
+    i = (mx == g) & live
+    h[i] = ((b - r)[i] / d[i]) + 2.0
+    i = (mx == b) & live
+    h[i] = ((r - g)[i] / d[i]) + 4.0
+    s = np.where(mx > 0, d / np.where(mx > 0, mx, 1.0), 0.0)
+    return np.stack([h * 60.0, s, mx], -1)
+
+
+def hsv_to_rgb(hsv):
+    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    c = v * s
+    hp = (h / 60.0) % 6.0
+    x = c * (1.0 - np.abs(hp % 2.0 - 1.0))
+    m = v - c
+    z = np.zeros_like(c)
+    seg = np.floor(hp).astype(int) % 6
+    pick = [seg == k for k in range(6)]
+    r = np.select(pick, [c, x, z, z, x, c])
+    g = np.select(pick, [x, c, c, x, z, z])
+    b = np.select(pick, [z, z, x, c, c, x])
+    return np.stack([r + m, g + m, b + m], -1)
+
+
+def illuminate(rgb, intensity, min_sv=HSV_MIN_SV, max_sv=HSV_MAX_SV):
+    """GMT's rule: move (s, v) toward a limit pair by |intensity|."""
+    hsv = rgb_to_hsv(rgb)
+    i = np.clip(np.asarray(intensity, dtype=float), -1.0, 1.0)
+    tgt_s = np.where(i >= 0, max_sv[0], min_sv[0])
+    tgt_v = np.where(i >= 0, max_sv[1], min_sv[1])
+    f = np.abs(i)
+    out = hsv.copy()
+    out[..., 1] = hsv[..., 1] + f * (tgt_s - hsv[..., 1])
+    out[..., 2] = hsv[..., 2] + f * (tgt_v - hsv[..., 2])
+    return hsv_to_rgb(out)
+
+
+def signed_intensity(slope_deg, aspect_deg, azimuth=315.0, elevation=45.0):
+    """PV-188: relief carried SYMMETRICALLY about the unshaded colour.
+
+    The Lambertian cosine, recentred so a surface lit exactly as flat
+    ground would be reads ZERO.  A slope toward the light is positive and
+    lightens; one away is negative and darkens.  Flat ground is left
+    alone, which the one-sided path cannot do at any elevation.
+    """
+    s = np.asarray(slope_deg, dtype=float) * D2R
+    a = np.asarray(aspect_deg, dtype=float) * D2R
+    az = azimuth * D2R
+    el = elevation * D2R
+    cang = np.sin(el) * np.cos(s) + np.cos(el) * np.sin(s) * np.cos(az - a)
+    flat = np.sin(el)                       # the cosine on level ground
+    hi = 1.0 - flat
+    lo = flat
+    out = np.where(cang >= flat, (cang - flat) / hi, (cang - flat) / lo)
+    return np.clip(out, -1.0, 1.0)
+
+
+def check_illumination(elevation=45.0, ambient=0.35):
+    """PV-187 and PV-188 measured together, including the row's own premise.
+
+    THE ROW'S STATED REASON FOR PV-187 IS WRONG AND THIS RECORDS IT: a
+    scalar multiply preserves hue AND saturation exactly - it scales V
+    alone - so "GMT never touches hue" is not what separates the two
+    paths.  What does: the present path has no positive half, so FLAT
+    GROUND IS DARKENED before any relief is drawn, by 19% at the default
+    elevation and 32.5% at 30 degrees.  GMT's signed intensity is zero
+    there and leaves the colour alone.
+    """
+    rng = np.random.default_rng(7)
+    rgb = rng.random((4000, 3))
+    k = rng.uniform(ambient, 1.0, 4000)[:, None]
+    h0 = rgb_to_hsv(rgb)
+    hs = rgb_to_hsv(rgb * k)
+    inten = rng.uniform(-1.0, 1.0, 4000)
+    lit = rgb_to_hsv(illuminate(rgb, inten))
+
+    pedestal = {}
+    for el in (30.0, 45.0, 60.0):
+        flat = float(lambert_shade(np.array([0.0]), np.array([0.0]),
+                                   315.0, el, ambient)[0])
+        pedestal[f"el{int(el)}"] = flat
+
+    zero = np.abs(illuminate(rgb, np.zeros(4000)) - rgb).max()
+    flat_signed = float(np.abs(signed_intensity(np.array([0.0]),
+                                                np.array([0.0]),
+                                                315.0, elevation)[0]))
+    # Invertibility: the transform is recoverable given the intensity,
+    # which is the virtue the present path was written for and which the
+    # HSV path keeps. Solve back for (s, v) and compare.
+    i = inten[np.abs(inten) < 0.99]
+    c = rgb[:i.size]
+    fwd = rgb_to_hsv(illuminate(c, i))
+    tgt_s = np.where(i >= 0, HSV_MAX_SV[0], HSV_MIN_SV[0])
+    tgt_v = np.where(i >= 0, HSV_MAX_SV[1], HSV_MIN_SV[1])
+    f = np.abs(i)
+    back = np.stack([fwd[..., 0],
+                     (fwd[..., 1] - f * tgt_s) / (1.0 - f),
+                     (fwd[..., 2] - f * tgt_v) / (1.0 - f)], -1)
+    inv = float(np.abs(hsv_to_rgb(back) - c).max())
+
+    return {
+        "multiply_max_hue_shift_deg": float(
+            np.abs((hs[..., 0] - h0[..., 0] + 180.0) % 360.0 - 180.0).max()),
+        "multiply_max_saturation_shift": float(
+            np.abs(hs[..., 1] - h0[..., 1]).max()),
+        "hsv_max_hue_shift_deg": float(
+            np.abs((lit[..., 0] - h0[..., 0] + 180.0) % 360.0 - 180.0).max()),
+        "one_sided_flat_shade": pedestal,
+        "signed_flat_intensity": flat_signed,
+        "hsv_zero_intensity_max_abs_change": float(zero),
+        "hsv_invertible_max_abs_error": inv,
+    }
+
+
 def measure():
     """Everything this module contributes to reference_values.json."""
     return {
@@ -433,6 +569,7 @@ def measure():
         "hillshade_vs_O8_gdal": check_against_gdal(),
         "hillshade_normalisation_pv189": check_normalisation(),
         "hillshade_shared_normalisation_pv190b": check_shared_normalisation(),
+        "hillshade_illumination_pv187_pv188": check_illumination(),
     }
 
 

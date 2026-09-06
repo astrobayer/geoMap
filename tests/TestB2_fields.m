@@ -36,6 +36,63 @@ classdef TestB2_fields < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function aSignedShadeLeavesFlatGroundAlone(tc)
+            % PV-188, and it is the whole of what this pair repairs. The
+            % shipped one-sided shade cannot rise above the unshaded
+            % colour, so LEVEL ground is darkened before any relief is
+            % drawn: 0.8096 at the default light elevation, 0.6750 at 30
+            % degrees. Every colour in the map is that far down, which is
+            % why the colormap's promise is not kept and why raising
+            % Ambient to 0.85 appeared to help in the G.6 reading.
+            lon = -5:0.25:5;
+            lat = (40:0.25:50).';
+            flat = zeros(numel(lat), numel(lon));
+            for el = [30 45 60]
+                s = geo.hillshade(lon, lat, flat, Elevation = el);
+                tc.verifyEqual(s(5, 5), 0.35 + 0.65 * sind(el), 'RelTol', 1e-12, ...
+                    sprintf("the one-sided pedestal moved at elevation %d", el));
+                z = geo.hillshade(lon, lat, flat, Elevation = el, Range = "signed");
+                tc.verifyEqual(z(5, 5), 0, 'AbsTol', 1e-15, ...
+                    "a signed shade must be zero on flat ground");
+            end
+            [LON, LAT] = meshgrid(lon, lat);
+            topo = 300 * exp(-(LON.^2 / 4 + (LAT - 45).^2 / 4));
+            r = geo.hillshade(lon, lat, topo, Range = "signed");
+            tc.verifyLessThan(min(r(:)), 0, "a signed shade must darken somewhere");
+            tc.verifyGreaterThan(max(r(:)), 0, "and lighten somewhere");
+            tc.verifyGreaterThanOrEqual(min(r(:)), -1);
+            tc.verifyLessThanOrEqual(max(r(:)), 1);
+        end
+
+        function illuminationMovesSaturationAndValueButNeverHue(tc)
+            % PV-187. The row said the multiply shifts hue where GMT does
+            % not; the mirror measured the multiply preserving hue to
+            % 1.5e-12 degrees AND saturation to 1.4e-16 - it scales V
+            % alone - so the row was amended. Asserted here is what is
+            % true of the new path: hue untouched, GMT's limits reached
+            % exactly, zero the identity, and the move invertible given
+            % the intensity, which is the property the multiply was
+            % chosen for and which had to survive.
+            m = tc.loadMirrorReference("hillshade_illumination_pv187_pv188");
+            tc.verifyLessThan(m.multiply_max_hue_shift_deg, 1e-9);
+            tc.verifyLessThan(m.hsv_invertible_max_abs_error, 1e-10);
+            rng(7);
+            rgb = rand(4000, 3);
+            inten = rand(4000, 1) * 2 - 1;
+            lit = geo.internal.illuminate(rgb, inten);
+            hue = @(c) rgb2hsv(c) * [360; 0; 0];
+            tc.verifyLessThan(max(abs(mod(hue(lit) - hue(rgb) + 180, 360) - 180)), ...
+                1e-9, "illumination moved the hue");
+            tc.verifyEqual(geo.internal.illuminate(rgb, zeros(4000, 1)), rgb, ...
+                'AbsTol', 1e-14, "zero intensity is not the identity");
+            dark = rgb2hsv(geo.internal.illuminate([0.2 0.4 0.8], -1));
+            bright = rgb2hsv(geo.internal.illuminate([0.2 0.4 0.8], 1));
+            tc.verifyEqual(dark(2:3), [1 0.3], 'AbsTol', 1e-12);
+            tc.verifyEqual(bright(2:3), [0.1 1], 'AbsTol', 1e-12);
+            tc.verifyError(@() geo.internal.illuminate(rgb, [1 2 3]), ...
+                'geo:illuminate:SizeMismatch');
+        end
+
         function theBiasedPercentileIsPinned(tc)
             % F10. v1 used round(p/100*n) as an INDEX, so it could not
             % return a value between two samples at all: the median of

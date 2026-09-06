@@ -37,6 +37,33 @@ classdef TestB3_colormaps < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function theTwoShadeModesDifferWhereTheRowSaysTheyDo(tc)
+            % The end-to-end claim (PV-187/PV-188). Over FLAT ground the
+            % shipped mode moves every colour 0.178 away from what the
+            % colormap promised - the pedestal - and the hsv mode moves
+            % it 5e-16. Asserted as that CONTRAST, because either number
+            % alone would also pass on a mode that did nothing at all.
+            lon = -5:0.25:5;
+            lat = (40:0.25:50).';
+            [LON, LAT] = meshgrid(lon, lat);
+            Z = 40 * sin(LON) .* cos(LAT / 3);
+            flat = zeros(size(Z));
+            cmap = geo.colormaps("get", "vik");
+            plain = geo.colormaps("truecolor", Z, cmap);
+            one = geo.colormaps("truecolor", Z, cmap, ...
+                Shade = geo.hillshade(lon, lat, flat));
+            sgn = geo.colormaps("truecolor", Z, cmap, ShadeMode = "hsv", ...
+                Shade = geo.hillshade(lon, lat, flat, Range = "signed"));
+            tc.verifyGreaterThan(max(abs(one(:) - plain(:))), 0.1, ...
+                "the premise: the shipped mode darkens flat ground");
+            tc.verifyLessThan(max(abs(sgn(:) - plain(:))), 1e-12, ...
+                "the hsv mode changed a colour over flat ground");
+            tc.verifyEqual(geo.colormaps("truecolor", Z, cmap, ...
+                Shade = geo.hillshade(lon, lat, flat), ...
+                ShadeMode = "multiply"), one, ...
+                "the default must still be the multiply (D-065)");
+        end
+
         function everyPresetBuildsAtAnySize(tc)
             for nm = geo.colormaps("names")
                 for n = [2 7 256]

@@ -74,6 +74,18 @@ function out = colormaps(cmd, a, b, options)
 %     NaNColor    (1,3) double   [1 1 1]
 %     Shade       double         []      Multiplicative shade in [0,1],
 %                                        same size as Z. From GEO.HILLSHADE.
+%     ShadeMode   "multiply" "multiply" | "hsv". The shipped path is
+%                            rgb .* Shade, which preserves hue and
+%                            saturation exactly and scales V. "hsv" is
+%                            GMT's illumination: a SIGNED shade in
+%                            [-1, 1] moves (s, v) toward a limit pair
+%                            and never touches hue, so a lit slope is
+%                            lightened rather than merely less darkened
+%                            (PV-187). Both are recoverable given the
+%                            shade. Opt-in; the default is unchanged.
+%     ShadeMinSV  [1 0.3]    (s, v) approached at shade = -1. GMT's
+%                            COLOR_HSV_MIN_S and MIN_V.
+%     ShadeMaxSV  [0.1 1]    (s, v) approached at shade = +1.
 %
 %   OUTPUTS
 %     "names"       (1,:) string
@@ -133,6 +145,16 @@ arguments
     options.MaskColor (1,3) double = [0.7 0.7 0.7]
     options.NaNColor (1,3) double = [1 1 1]
     options.Shade double = []
+    % PV-187. OPT-IN, default unchanged (D-065). "multiply" is the
+    % shipped rgb .* Shade; "hsv" is GMT's illumination, which takes a
+    % SIGNED intensity in [-1,1] and moves (s,v) toward a limit pair
+    % without touching hue. Both are recoverable given the shade, which
+    % is the property the multiply was chosen for and which the HSV
+    % move keeps - measured at 1.1e-14 through the inverse.
+    options.ShadeMode (1,1) string {mustBeMember(options.ShadeMode, ...
+        ["multiply" "hsv"])} = "multiply"
+    options.ShadeMinSV (1,2) double {mustBeInRange(options.ShadeMinSV, 0, 1)} = [1 0.3]
+    options.ShadeMaxSV (1,2) double {mustBeInRange(options.ShadeMaxSV, 0, 1)} = [0.1 1]
 end
 
 switch cmd
@@ -288,10 +310,20 @@ if ~isempty(options.Shade)
             'Shade is %s but Z is %s.', ...
             mat2str(size(options.Shade)), mat2str(size(Z)));
     end
-    % Exactly rgb .* Shade, broadcast. No gamma, no blend curve, no
-    % clamp: any of those would make the shade unrecoverable from the
-    % output. The Ambient floor lives in geo.hillshade.
-    rgb = rgb .* options.Shade;
+    if options.ShadeMode == "hsv"
+        % GMT's path. rgb here is N-by-3 per plane, so the shade is
+        % flattened to match; a signed intensity is what this mode
+        % expects, and geo.hillshade(Range = "signed") produces one.
+        sz = size(rgb);
+        flat = reshape(rgb, [], 3);
+        lit = geo.internal.illuminate(flat, options.Shade(:), ...
+            MinSV = options.ShadeMinSV, MaxSV = options.ShadeMaxSV);
+        rgb = reshape(lit, sz);
+    else
+        % Exactly rgb .* Shade, broadcast. No gamma, no blend curve, no
+        % clamp: any of those would make the shade unrecoverable.
+        rgb = rgb .* options.Shade;
+    end
 end
 end
 

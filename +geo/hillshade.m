@@ -59,6 +59,17 @@ function [shade, aux] = hillshade(lon, lat, topo, options)
 %     Azimuth    (1,1) double  [315]     Light direction, deg cw from N.
 %     Elevation  (1,1) double  [45]      Light height above the horizon.
 %     Ambient    (1,1) double  [0.35]    Floor, so shadows are not black.
+%     Range       "lambert"  "lambert" | "signed". The shipped shade is
+%                            one-sided, in [Ambient, 1], so it can only
+%                            darken - and it darkens LEVEL ground to
+%                            0.8096 at the default elevation, putting
+%                            every colour 19 per cent down before any
+%                            relief is drawn. "signed" is GMT's
+%                            intensity in [-1, 1], zero on flat ground,
+%                            so a slope toward the light LIGHTENS
+%                            (PV-188). Pair it with GEO.COLORMAPS'
+%                            ShadeMode = "hsv"; opt-in, and the default
+%                            is unchanged (D-065).
 %     ZFactor    (1,1)         ["auto"]  Vertical exaggeration, or "auto".
 %     Multi      (1,1) logical [false]   Blend four USGS azimuths.
 %     Radius     (1,1) double  [6371.0072] km.
@@ -133,6 +144,15 @@ arguments
     options.Azimuth (1,1) double {mustBeReal} = 315
     options.Elevation (1,1) double {mustBeReal} = 45
     options.Ambient (1,1) double {mustBeInRange(options.Ambient, 0, 1)} = 0.35
+    % PV-188. OPT-IN, and the default is unchanged (D-065, with D-063 as
+    % precedent). "lambert" is the shipped one-sided shade in [Ambient,1];
+    % "signed" is GMT's intensity in [-1,1], zero on ground lit exactly as
+    % flat ground is, so a slope toward the light LIGHTENS and one away
+    % darkens. The one-sided form cannot leave flat ground alone at any
+    % elevation: measured 0.8096 at 45 degrees, so every colour is 19 per
+    % cent down before any relief is drawn.
+    options.Range (1,1) string {mustBeMember(options.Range, ...
+        ["lambert" "signed"])} = "lambert"
     options.ZFactor = "auto"
     options.Multi (1,1) logical = false
     options.Radius (1,1) double {mustBePositive} = 6371.0072
@@ -193,7 +213,7 @@ end
 % hillshade.py, check_normalisation) and the points below cite them.
 if options.Normalize == "none"
     shadeFor = @(azDeg) lambert(gx, gy, azDeg, options.Elevation, ...
-        options.Ambient);
+    options.Ambient, options.Range);
 else
     shadeFor = @(azDeg) normalisedShade(gx, gy, azDeg, options);
 end
@@ -235,14 +255,26 @@ gx = conv2(p, rot90(kx, 2), 'valid') ./ dx;   % dx broadcasts per row
 gy = conv2(p, rot90(ky, 2), 'valid') / dy;
 end
 
-function s = lambert(gx, gy, azDeg, elevDeg, ambient)
+function s = lambert(gx, gy, azDeg, elevDeg, ambient, range)
 %LAMBERT  cos(incidence), clamped at zero, on an ambient floor.
 slope = atan(hypot(gx, gy));
 aspect = mod(atan2(-gx, -gy), 2*pi);
 zen = (90 - elevDeg) * pi / 180;
 cang = cos(zen) * cos(slope) + ...
        sin(zen) * sin(slope) .* cos(azDeg * pi / 180 - aspect);
-s = ambient + (1 - ambient) * max(cang, 0);
+if range == "signed"
+    % PV-188: recentred on the flat-ground cosine, so level ground reads
+    % 0 EXACTLY and each side uses its whole half. Vectorised - cang is
+    % the whole grid, and an if on it would test only its first element.
+    flat = cos(zen);
+    s = zeros(size(cang));
+    up = cang >= flat;
+    s(up) = (cang(up) - flat) / (1 - flat);
+    s(~up) = (cang(~up) - flat) / flat;
+    s = min(max(s, -1), 1);
+else
+    s = ambient + (1 - ambient) * max(cang, 0);
+end
 end
 
 function s = normalisedShade(gx, gy, azDeg, options)

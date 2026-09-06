@@ -45,6 +45,16 @@ function H = panel(spec, options)
 %     four maps with four silent colour limits invite exactly the wrong
 %     conclusion. The limits come from every map's data together.
 %
+%     THE PAGE IS DECIDED HERE, NOT BY THE HOST (PV-195, D-052). A panel
+%     used to inherit MATLAB's default figure, which is 1045.5 x 630 pt
+%     on one machine and 420 x 315 on another, and every tile dimension,
+%     text scale and label budget followed it - so one source drew two
+%     different panels on two tiers. The figure is now sized from rows,
+%     columns and TileSize before the layout exists, and H.Page reports
+%     what the window actually holds. GEO.EXPORT still owns the PRINTED
+%     page; this is the figure on screen, which is what the tiles are
+%     measured against.
+%
 %   INPUTS
 %     spec  (1,:) struct  One element per tile, with fields:
 %             Type     "map" | "trackmap" | "pointmap" | "series"
@@ -59,6 +69,12 @@ function H = panel(spec, options)
 %
 %   OPTIONS
 %     Layout       [NaN NaN]  [rows cols]. NaN fills a near-square grid.
+%     TileSize     []         One tile's [w h]. Numbers are points;
+%                             strings carry a unit, ["12cm" "9cm"]
+%                             (D-051). EMPTY is 420 x 315 pt, MATLAB's
+%                             factory figure at 96 dpi, so a panel is
+%                             the same page on every host (PV-195,
+%                             D-052). The page is rows x cols of it.
 %     TileSpacing  "compact"
 %     Padding      "compact"
 %     SharedCLim   []         Empty means true when more than one tile
@@ -70,20 +86,23 @@ function H = panel(spec, options)
 %                             that normalise share one tone scale and
 %                             the seam carries no step (PV-190b).
 %                             Inert unless a tile sets Basemap.Normalize.
-%     Colorbar     "last"     "last" | "each" | "none". With a shared
+%     Colorbar     "last"     "last" | "each" | "none" | "shared". With
+%                             a shared scale one bar describes every
+%                             map: "last" is that bar under the last map
+%                             tile, "shared" one bar spanning the panel.
 %     ColorbarLabel   ""         Label on the panel's bar.
 %     ColorbarArrows  "on"       "auto" | "on" | "off": the caps on a
 %                                shared bar. Both on by default, because
 %                                a bar under a panel stands alone with
 %                                no tile beside it to say where the
 %                                scale runs out.
-%                             scale one bar describes every map, and
-%                             "last" is that bar.
 %     LinkX        true       Link the x limits of the series tiles.
 %     EqualHeights   true       The correction above.
 %     Title        ""         Written to the layout's own Title.
 %     FontName     "Helvetica"
-%     FontSize     9
+%     FontSize     []         Empty lets each tile size its text to its
+%                             axes (GEO.INTERNAL.TILETEXTSCALE); a
+%                             number is obeyed by every tile.
 %     Export       ""
 %     ExportOptions   struct()
 %
@@ -95,6 +114,8 @@ function H = panel(spec, options)
 %          Tiles   (1,:) cell  Each front's own return value.
 %          IsMap   (1,:) logical
 %          CLim    (1,2) double  The shared scale, or NaN when not shared.
+%          Page    (1,2) double  The figure's [w h] in points, READ BACK
+%                                after the page was applied (PV-195).
 %
 %   ACCURACY
 %     One claim, and it is v1's own criterion carried forward
@@ -108,6 +129,10 @@ function H = panel(spec, options)
 %     geo:panel:NoTiles      - an empty spec
 %     geo:panel:UnknownType  - a Type that is not one of the four
 %     geo:panel:LayoutTooSmall - a Layout with fewer cells than tiles
+%     geo:panel:BadTileSize  - a TileSize that is not [w h] in points or
+%                              two strings with a unit
+%     geo:panel:PageNotApplied - the window would not take the page in
+%                              three attempts (GEO.INTERNAL.PANELPAGE)
 %     geo:panel:SharedBarNeedsOneScale - Colorbar = "shared" was asked for
 %                              while the map tiles carry different colour
 %                              limits. One bar cannot honestly label two
@@ -149,6 +174,11 @@ arguments
         options.ColorbarArrows, ["auto" "on" "off"])} = "on"
     options.TileSpacing (1,1) string = "compact"
     options.Padding (1,1) string = "compact"
+    % PV-195, D-052. EMPTY means the default tile, 420 x 315 pt - MATLAB's
+    % factory figure at 96 dpi - so the page is decided by the toolbox
+    % and not by the host's DefaultFigurePosition. Numbers are points;
+    % strings carry a unit (D-051). GEO.INTERNAL.PANELPAGE is the authority.
+    options.TileSize = []
     options.SharedCLim double = []
     % PV-190b. Same shape as SharedCLim, for the same reason: a reader
     % assumes tiles are comparable. EMPTY means on when more than one
@@ -183,6 +213,12 @@ isMap = arrayfun(@(s) typeOf(s) ~= "series", spec);
 [rows, cols] = gridFor(n, options.Layout);
 
 figH = figure('Color', 'w');
+% THE PAGE COMES BEFORE THE LAYOUT (PV-195, D-052): rows, columns and the
+% stated tile, in points, set after creation (PV-207), so a panel is the
+% same figure on every host. What it inherited before was the host's
+% default figure - 1045.5 x 630 pt on the bridge, 420 x 315 on a hosted
+% runner - and every tile dimension, text scale and label budget followed.
+page = geo.internal.panelPage(figH, rows, cols, options.TileSize);
 tl = tiledlayout(figH, rows, cols, ...
     'TileSpacing', char(options.TileSpacing), ...
     'Padding', char(options.Padding));
@@ -247,7 +283,7 @@ end
 
 H = struct('Figure', figH, 'Layout', tl, 'Axes', axList, ...
     'Tiles', {tiles}, 'IsMap', isMap, 'CLim', cLim, ...
-    'Colorbar', sharedBar, 'SharedShading', shading);
+    'Colorbar', sharedBar, 'SharedShading', shading, 'Page', page);
 
 if strlength(options.Export) > 0
     nv = namedargs2cell(options.ExportOptions);

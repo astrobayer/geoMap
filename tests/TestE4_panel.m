@@ -506,4 +506,94 @@ classdef TestE4_panel < GeoMapTestCase
         end
     end
 
+    % ==================================================================
+    methods (Test, TestTags = {'contract'})
+
+        function thePageIsRowsByColsOfTheStatedTile(tc)
+            % PV-195, D-052. The page is the tile times the grid, and
+            % H.Page is READ BACK from the window rather than echoed
+            % from the request. Two spellings: numbers in points, and
+            % strings carrying a unit (D-051), where 10 x 7.5 cm is
+            % 283.465 x 212.598 pt. Bitwise for the default and the
+            % points form, whose requests are whole pixels; the unit
+            % form is a fractional pixel, so it is asserted against the
+            % half-pixel bound a window can round by (0.375 pt at 96
+            % dpi), and the bridge read it back to the digit anyway.
+            spec = struct('Type', {"map", "map"}, ...
+                'Data', {tc.field(50), tc.field(30)});
+            byDefault = tc.keep(geo.panel(spec, Layout = [1 2], ...
+                Colorbar = "none"));
+            tc.verifyEqual(byDefault.Page, [2 * 420, 315], ...
+                'the default tile is 420 x 315 pt, MATLAB''s factory figure');
+            inPoints = tc.keep(geo.panel(spec, Layout = [2 1], ...
+                Colorbar = "none", TileSize = [200 150]));
+            tc.verifyEqual(inPoints.Page, [200, 2 * 150], ...
+                'a numeric TileSize is points, times the grid');
+            inCm = tc.keep(geo.panel(spec, Layout = [1 2], ...
+                Colorbar = "none", TileSize = ["10cm" "7.5cm"]));
+            halfPixel = 0.5 * 72 / get(groot, 'ScreenPixelsPerInch');
+            tc.verifyAndRecord( ...
+                max(abs(inCm.Page - [20, 7.5] * 72 / 2.54)), halfPixel, ...
+                "panel page from a TileSize in centimetres, vs the request", ...
+                "points");
+            % What the read-back is FOR: it is the figure's own size.
+            u = get(inCm.Figure, 'Units');
+            set(inCm.Figure, 'Units', 'points');
+            fp = get(inCm.Figure, 'Position');
+            set(inCm.Figure, 'Units', u);
+            tc.verifyEqual(inCm.Page, fp(3:4), ...
+                'H.Page must be what the window holds');
+        end
+
+        function aBadTileSizeSaysSo(tc)
+            spec = struct('Type', {"map"}, 'Data', {tc.field(50)});
+            tc.verifyError(@() geo.panel(spec, TileSize = 300), ...
+                'geo:panel:BadTileSize');
+            tc.verifyError(@() geo.panel(spec, TileSize = [300 -1]), ...
+                'geo:panel:BadTileSize');
+            tc.verifyError(@() geo.panel(spec, TileSize = ["10cm" "2 furlongs"]), ...
+                'geo:parseLength:UnknownUnit');
+        end
+    end
+
+    % ==================================================================
+    methods (Test, TestTags = {'metamorphic'})
+
+        function thePageDoesNotDependOnTheHostsDefaultFigure(tc)
+            % PV-195. THE PROPERTY D-052 BUYS: two hosts with different
+            % default figures draw one panel on one page. The host is
+            % simulated by changing the root's DefaultFigurePosition
+            % between two builds, which is exactly the fact the bridge
+            % (1394 x 840 px) and a hosted runner (560 x 420) differ in.
+            % Bitwise, because the page is a whole number of pixels and
+            % the read-back of a whole number of pixels is exact.
+            %
+            % THE PREMISE IS ASSERTED TOO: on the old tree a bare
+            % figure() under the odd default would be 225 x 150 pt, and
+            % a panel that still inherited it would read that page. If
+            % the odd default did not change a bare figure, this point
+            % would prove nothing.
+            spec = struct('Type', {"map", "map", "map"}, ...
+                'Data', {tc.field(50), tc.field(30), tc.field(10)});
+            odd = [100 100 300 200];
+            prior = get(groot, 'DefaultFigurePosition');
+            tc.addTeardown(@() set(groot, 'DefaultFigurePosition', prior));
+            a = tc.keep(geo.panel(spec, Layout = [1 3], Colorbar = "none"));
+            set(groot, 'DefaultFigurePosition', odd);
+            bare = tc.figureFor();
+            u = get(bare, 'Units');
+            set(bare, 'Units', 'points');
+            bp = get(bare, 'Position');
+            set(bare, 'Units', u);
+            tc.assertLessThan(bp(4), 0.9 * 315, ...
+                "the odd default did not change a bare figure; premise not built");
+            b = tc.keep(geo.panel(spec, Layout = [1 3], Colorbar = "none"));
+            tc.verifyEqual(b.Page, a.Page, ...
+                'one panel, two host defaults, one page');
+            tc.verifyEqual(geo.internal.axesRectPoints(b.Axes), ...
+                geo.internal.axesRectPoints(a.Axes), ...
+                'and therefore one set of tile rectangles');
+        end
+    end
+
 end

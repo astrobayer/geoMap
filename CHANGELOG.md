@@ -52,7 +52,7 @@ above the margin (0.749 rounding + 0.358 text-extent jitter), deficit 0.
 
 Thirteen points, each fault-injected in the round. geo.panel read 199
 of its 200 executable lines before the batch; two extractions later it
-reads 149.
+reads 154.
 
 
 ## 2.0.712 — 2026-09-05

@@ -227,7 +227,7 @@ batch is by file; same-file rows are sequential commits.
 | A the graticule's annotations | PV-170, PV-175, PV-179, PV-174 `inside` | graticule.m, frame.m |
 | B projections | PV-185a, PV-184, PV-183, PV-186 | crs.m, project.m |
 | C shading | PV-187, PV-188 | hillshade.m, colormaps.m - mirror first |
-| E the panel | PV-195, PV-204(1)(3), PV-205, and PV-211 found on the way | panel.m - extracted first (panelSharedLimits, panelSeats), the front reads 149 lines - DONE 06-Sep-2026, this PR |
+| E the panel | PV-195, PV-204(1)(3), PV-205, and PV-211 found on the way | panel.m - extracted first (panelSharedLimits, panelSeats), the front reads 154 lines - DONE 06-Sep-2026, this PR |
 | F fonts | PV-173 | eleven files - alone, by blast radius |
 | G residuals | PV-157, PV-180b | small, own PR |
 

@@ -4416,7 +4416,7 @@ probes, in order, because each one changed what the next asked.
 | after the deficit strip: strip, gap, bar above margin, deficit | 27.0, 8.0095, 1.107 = 0.749 + 0.358, 0 |
 | text-extent jitter under a 27 pt translation | 8.1687 -> 7.8086 pt |
 | pyramid centres, top pair / bottom trio | 523.9987 / 523.9987 pt |
-| geo.panel executable lines, before / after | 199 / 149 of 200 |
+| geo.panel executable lines, before / after | 199 / 154 of 200 (149 before the discard guard) |
 
 **Fault injection, one per row, all fired and all silent on the
 repaired tree.** PV-211: the old `getpixelposition` read, 103.9 pt

@@ -61,6 +61,13 @@ function H = panel(spec, options)
 %             Data     The grid, track, points or track array.
 %             CRS      Optional, for the three map types.
 %             Options  Optional cell of name-value pairs for that front.
+%             Tile     Optional seat (PV-205): an index into the grid,
+%                      row-major, or [index rowspan colspan]. Every
+%                      element or none, and with an explicit Layout.
+%                      Absent, the fill is row-major as it always was.
+%                      The pyramid - two over three - is Layout [2 6]
+%                      with seats [2 1 2], [4 1 2], [7 1 2], [9 1 2],
+%                      [11 1 2].
 %
 %           Built in one line:
 %             spec = struct('Type', {"map","series"}, ...
@@ -116,6 +123,8 @@ function H = panel(spec, options)
 %          CLim    (1,2) double  The shared scale, or NaN when not shared.
 %          Page    (1,2) double  The figure's [w h] in points, READ BACK
 %                                after the page was applied (PV-195).
+%          Seats   (1,:) struct  Per tile: Index, Span, and whether a map
+%                                tile sits Left of or Below it (PV-205).
 %
 %   ACCURACY
 %     One claim, and it is v1's own criterion carried forward
@@ -129,6 +138,15 @@ function H = panel(spec, options)
 %     geo:panel:NoTiles      - an empty spec
 %     geo:panel:UnknownType  - a Type that is not one of the four
 %     geo:panel:LayoutTooSmall - a Layout with fewer cells than tiles
+%     geo:panel:SeatsNeedLayout - Tile seats given with Layout left to
+%                              guess (GEO.INTERNAL.PANELSEATS, as are the
+%                              three below)
+%     geo:panel:PartialSeating - some elements carry Tile and some do not
+%     geo:panel:BadSeat      - a Tile that is not an index or
+%                              [index rowspan colspan] of positive integers
+%     geo:panel:SeatOutsideLayout - a seat or its span past the grid
+%     geo:panel:SeatsOverlap - two seats claim one cell; NEXTTILE would
+%                              have deleted the first axes silently
 %     geo:panel:BadTileSize  - a TileSize that is not [w h] in points or
 %                              two strings with a unit
 %     geo:panel:PageNotApplied - the window would not take the page in
@@ -216,7 +234,13 @@ if n == 0
         'The spec is empty. Give one element per tile.');
 end
 isMap = arrayfun(@(s) typeOf(s) ~= "series", spec);
-[rows, cols] = gridFor(n, options.Layout);
+% THE GRID AND EVERY SEAT IN IT, BEFORE ANY AXES EXISTS (PV-205): the
+% row-major fill unless a spec element says otherwise with Tile, and per
+% tile whether a map really sits beneath or beside it - measured from the
+% occupancy, since a row number is not a neighbour once there are holes
+% and spans. NEXTTILE deletes an axes silently on an overlapping seat, so
+% the refusal has to come from here.
+[rows, cols, seats] = geo.internal.panelSeats(spec, options.Layout, isMap);
 
 figH = figure('Color', 'w');
 % THE PAGE COMES BEFORE THE LAYOUT (PV-195, D-052): rows, columns and the
@@ -244,15 +268,13 @@ axList = gobjects(1, n);
 % one. That is why the bridge drew 29 labels and hosted CI drew enough
 % more to collide, on identical sources.
 for k = 1:n
-    axList(k) = nexttile(tl);
+    axList(k) = nexttile(tl, seats(k).Index, seats(k).Span);
 end
 drawnow;
 shared = sharedAxes(spec, isMap);
 for k = 1:n
-    r = ceil(k / cols);
-    place = struct('Row', r, 'Col', k - (r - 1) * cols, 'Rows', rows, 'Cols', cols);
     tiles{k} = fillTile(spec(k), axList(k), cLim, shading, ...
-        barFor(k, n, isMap, options), options, place, shared);
+        barFor(k, n, isMap, options), options, seats(k), shared);
 end
 
 if options.LinkX && nnz(~isMap) > 1
@@ -289,7 +311,8 @@ end
 
 H = struct('Figure', figH, 'Layout', tl, 'Axes', axList, ...
     'Tiles', {tiles}, 'IsMap', isMap, 'CLim', cLim, ...
-    'Colorbar', sharedBar, 'SharedShading', shading, 'Page', page);
+    'Colorbar', sharedBar, 'SharedShading', shading, 'Page', page, ...
+    'Seats', seats);
 
 if strlength(options.Export) > 0
     nv = namedargs2cell(options.ExportOptions);
@@ -309,22 +332,6 @@ if ~any(t == ["map" "trackmap" "pointmap" "series"])
         ['"%s" is not a tile type. The four are map, trackmap, ' ...
          'pointmap and series.'], t);
 end
-end
-
-function [rows, cols] = gridFor(n, wanted)
-%GRIDFOR  The caller's layout, or the nearest thing to a square.
-if all(isfinite(wanted))
-    rows = wanted(1);
-    cols = wanted(2);
-    if rows * cols < n
-        error('geo:panel:LayoutTooSmall', ...
-            'A %dx%d layout has %d cells for %d tiles.', ...
-            rows, cols, rows * cols, n);
-    end
-    return
-end
-cols = ceil(sqrt(n));
-rows = ceil(n / cols);
 end
 
 function bar = barFor(k, n, isMap, options)

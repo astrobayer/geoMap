@@ -10,7 +10,8 @@ function cb = panelSharedBar(tl, axList, isMap, options)
 %     shared bar existed. A front orchestrates public geo.* elements; the
 %     arithmetic of WHERE a panel-wide bar goes, and of growing the page
 %     under it, is not orchestration. The reasoning below is the original
-%     round's, unchanged.
+%     round's where it survived measurement; the strip and the growth
+%     were rewritten in PV-204, and the notes say what was refuted.
 %
 %   INPUTS
 %     tl       (1,1) TiledChartLayout  The panel's layout.
@@ -27,9 +28,12 @@ function cb = panelSharedBar(tl, axList, isMap, options)
 %     caption render at their requested sizes. Since PV-204 the page is
 %     grown by exactly the bar's reported deficit, rounded up to whole
 %     device pixels, so the bar sits GEO.COLORBAR's own gap under the
-%     lowest label row and at most one pixel above the page margin; the
-%     6.7 pt residual earlier versions carried was PV-211's misreading,
-%     not a clamp.
+%     lowest label row and within two device pixels above the page
+%     margin - one for the whole-pixel strip, one because a rendered
+%     text extent moves by up to a pixel when its tile is translated
+%     (measured 0.36 pt on the same labels) and the bar is anchored to
+%     that extent. The 6.7 pt residual earlier versions carried was
+%     PV-211's misreading, not a clamp.
 %
 %   ERRORS
 %     geo:panel:SharedBarNeedsOneScale - the map tiles carry different
@@ -144,8 +148,11 @@ cb = H.Axes;
 % the strip, to the pixel. The strip is rounded UP to whole device
 % pixels: a window holds an integer number of them, and a fractional
 % request would round down half the time and hand the remainder back to
-% the clamp. The bar may therefore sit up to one pixel above the margin,
-% never below the labels.
+% the clamp. The bar may therefore sit up to a pixel above the margin
+% from the rounding, and up to another from the rendered text extent it
+% is anchored to, which moves by a fraction of a pixel when the tile is
+% translated (measured 0.36 pt on the same labels) - never below the
+% labels.
 figH = ancestor(cb, 'figure');
 priorUnits = tl.Units;
 restore = onCleanup(@() set(tl, 'Units', priorUnits)); %#ok<NASGU>

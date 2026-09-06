@@ -28,10 +28,23 @@ function nv = outerTileLabels(nv, place, shared)
 %     LatLabelEdge in the tile's options is left exactly as it was, so an
 %     omission stays distinguishable from a decision.
 %
+%     A NEIGHBOUR IS A TILE THAT IS THERE, NOT A ROW NUMBER (PV-205).
+%     The first version derived "a tile below" from Row < Rows and "a
+%     tile to the left" from Col > 1, which is right only for a FULL
+%     grid: on five tiles in [2 3] the top-right tile has nothing beneath
+%     it and lost its longitude labels anyway - measured on the Greenland
+%     gallery panel, one text object where its neighbours carry six. And
+%     once a tile can be seated and can span (PV-205), the row-major
+%     Row and Col are not even where it is. GEO.INTERNAL.PANELSEATS now
+%     reads the occupancy grid and says, per tile, whether a MAP tile
+%     holds the cell immediately below or immediately left; this function
+%     drops a label only where that neighbour would repeat it.
+%
 %   INPUTS
 %     nv      (1,:) cell    The tile's name/value list, as GEO.MAP takes it.
-%     place   (1,1) struct  Fields Row, Col, Rows, Cols - the tile's seat
-%                           in the grid, all (1,1) double.
+%     place   (1,1) struct  Fields Left, Below (1,1) logical - a map tile
+%                           occupies the cell immediately left of, or
+%                           below, this one (GEO.INTERNAL.PANELSEATS).
 %     shared  (1,1) struct  Fields Lon, Lat (1,1) logical. True where
 %                           EVERY map tile carries the same limits on
 %                           that axis, measured by the caller.
@@ -41,9 +54,10 @@ function nv = outerTileLabels(nv, place, shared)
 %                     only where a label would have been a repeat.
 %
 %   ACCURACY
-%     Exact and discrete. A tile above the bottom row drops its longitude
-%     labels when Lon is shared; a tile right of the first column drops
-%     its latitude labels when Lat is shared; nothing else changes.
+%     Exact and discrete. A tile with a map tile below it drops its
+%     longitude labels when Lon is shared; a tile with a map tile to its
+%     left drops its latitude labels when Lat is shared; nothing else
+%     changes.
 %
 %   ERRORS
 %     (none raised) A Graticule that is false, or any non-struct value,
@@ -52,17 +66,20 @@ function nv = outerTileLabels(nv, place, shared)
 %
 %   EXAMPLE
 %     nv = geo.internal.outerTileLabels(nv, ...
-%              struct(Row = 1, Col = 2, Rows = 1, Cols = 3), ...
+%              struct(Left = true, Below = false), ...
 %              struct(Lon = true, Lat = true));
 %
 %   LIMITATIONS
-%     Row-major seating, which is what TILEDLAYOUT's NEXTTILE gives. A
-%     tile spanning several cells is placed by its first cell.
+%     "Below" and "left" are the only neighbours read, because bottom and
+%     left are where GEO.PANEL's tiles carry their labels by default; a
+%     tile whose caller has moved its labels to the top or right edge
+%     keeps them, since an explicit LonLabelEdge or LatLabelEdge is never
+%     overwritten.
 %
-%   See also GEO.PANEL, GEO.GRATICULE.
+%   See also GEO.PANEL, GEO.INTERNAL.PANELSEATS, GEO.GRATICULE.
 %
 %   ---------------------------------------------------------------------
-%   geoMap v2.0 | 28-Aug-2026 | Claude Opus 5 (Anthropic)
+%   geoMap v2.0 | 06-Sep-2026 | Claude Fable 5.1 (Anthropic)
 
 arguments
     nv (1,:) cell
@@ -70,8 +87,8 @@ arguments
     shared (1,1) struct
 end
 
-dropLon = shared.Lon && place.Row < place.Rows;
-dropLat = shared.Lat && place.Col > 1;
+dropLon = shared.Lon && place.Below;
+dropLat = shared.Lat && place.Left;
 if ~dropLon && ~dropLat
     return
 end

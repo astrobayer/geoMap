@@ -167,10 +167,16 @@ classdef TestE4_panel < GeoMapTestCase
 
         function theSeriesBoxMatchesTheMapItSharesARowWith(tc)
             % The correction the whole file is about. Exact, because the
-            % target IS the map's plotted height.
+            % target IS the map's plotted height - of the figure as BUILT.
+            % Invisible (PV-195): on the self-hosted runner's 1024 px
+            % screen the shown 1120 px window is clamped, the correction
+            % reruns on the resized figure, and the re-derived positions
+            % carry 6.4e-8 relative of rounding against this exact claim
+            % (CI run 34064025794). The claim is about the layout, not
+            % about the window manager.
             spec = struct('Type', {"map", "series"}, ...
                 'Data', {tc.field(50), tc.record()});
-            H = tc.keep(geo.panel(spec, Layout = [1 2]));
+            H = tc.keep(geo.panel(spec, Layout = [1 2], Visible = "off"));
             drawnow;
             want = tc.boxHeight(H.Axes(1));
             got = tc.seriesBoxHeight(H.Axes(2));
@@ -719,7 +725,10 @@ classdef TestE4_panel < GeoMapTestCase
             spec = struct('Data', {tc.field(50), tc.field(30), ...
                 tc.field(40), tc.field(20), tc.field(35)}, ...
                 'Tile', {[2 1 2], [4 1 2], [7 1 2], [9 1 2], [11 1 2]});
-            H = tc.keep(geo.panel(spec, Layout = [2 6], Colorbar = "none"));
+            % Invisible: the built layout is the claim, and a 3360 px
+            % page shown on a 1024 px screen is the window manager's.
+            H = tc.keep(geo.panel(spec, Layout = [2 6], Colorbar = "none", ...
+                Visible = "off"));
             drawnow
             r = geo.internal.axesRectPoints(H.Axes);
             centre = @(R) (min(R(:, 1)) + max(R(:, 1) + R(:, 3))) / 2;

@@ -566,6 +566,19 @@
       "sigma_east_over_west": 2.066912214494893,
       "per_tile_seam_is_visible": true
     },
+    "hillshade_illumination_pv187_pv188": {
+      "multiply_max_hue_shift_deg": 1.4779288903810084e-12,
+      "multiply_max_saturation_shift": 1.3877787807814457e-16,
+      "hsv_max_hue_shift_deg": 1.4210854715202004e-13,
+      "one_sided_flat_shade": {
+        "el30": 0.675,
+        "el45": 0.809619407771256,
+        "el60": 0.9129165124598851
+      },
+      "signed_flat_intensity": 0.0,
+      "hsv_zero_intensity_max_abs_change": 9.992007221626409e-16,
+      "hsv_invertible_max_abs_error": 1.0769163338864018e-14
+    },
     "stage_a_declared_domains": {
       "stereographic": {
         "v1_literal_cosc": -0.9,

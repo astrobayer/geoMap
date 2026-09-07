@@ -78,20 +78,12 @@ classdef TestE5_animate < GeoMapTestCase
                 barRect = sprintf("%s clearance %.3f deficit %.3f", ...
                     mat2str(cb.Reserved, 5), cb.Clearance, cb.Deficit);
             end
-            labRect = "none";
-            if ~isempty(g) && ~isempty(g.Labels)
-                L = geo.internal.textRects(reshape(g.Labels, 1, []));
-                labRect = sprintf("%d labels, x %.3f..%.3f, y %.3f..%.3f", size(L, 1), ...
-                    min(L(:, 1)), max(L(:, 1) + L(:, 3)), min(L(:, 2)), max(L(:, 2) + L(:, 4)));
-            end
-            barLab = "none";
-            if ~isempty(cb) && ~isempty(cb.Labels)
-                Lb = geo.internal.textRects(reshape(cb.Labels, 1, []));
-                barLab = sprintf("%d numbers, x %.3f..%.3f, y %.3f..%.3f", size(Lb, 1), ...
-                    min(Lb(:, 1)), max(Lb(:, 1) + Lb(:, 3)), min(Lb(:, 2)), max(Lb(:, 2) + Lb(:, 4)));
-            end
-            s = sprintf("fig %s px, axes %s pt, basis %.4f, label %.4f, bar %.4f, bar rect %s, labels %s, bar numbers %s", ...
-                mat2str(fp(3:4), 5), mat2str(r, 5), basis, fs, bs, barRect, labRect, barLab);
+            % NO textRects here: it calls drawnow, and a drawnow before the page
+            % is applied changed the frame sizes this instrument exists to
+            % observe (CI run 34093226612: SizeDisagrees, 48 against 50 rows).
+            % An instrument must not change the machine it measures.
+            s = sprintf("fig %s px, axes %s pt, basis %.4f, label %.4f, bar %.4f, bar rect %s", ...
+                mat2str(fp(3:4), 5), mat2str(r, 5), basis, fs, bs, barRect);
         end
     end
 

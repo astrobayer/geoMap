@@ -194,7 +194,7 @@ n = ["forbiddenFunctions" "shadowedBuiltins" "arrayGrowth" ...
      "functionLength" "positionalArity" "duplicateLocalFunctions" ...
      "versionAgreement" "contractExemption" "codeAnalyzer" ...
      "orchestrationPurity" "documentationSync" "packageClosure" ...
-     "optionsRendered"];
+     "optionsRendered" "unitsToggleReads"];
 end
 
 function f = runCheck(name, files, root)
@@ -215,6 +215,7 @@ switch name
     case "documentationSync",       f = checkDocSync(root);
     case "optionsRendered",         f = checkOptionsRendered(root);
     case "packageClosure",          f = checkPackageClosure(files, root);
+    case "unitsToggleReads",        f = checkUnitsToggle(files);
 end
 end
 
@@ -907,6 +908,146 @@ for i = 1:numel(files)
         end
     end
 end
+end
+
+function f = checkUnitsToggle(files)
+%CHECKUNITSTOGGLE  A rectangle read by SETTING Units, which is PV-157.
+%   The four-line idiom - save Units, set 'points', read Position, put
+%   them back - looks free and is not. Setting Units on an axes that a
+%   TILEDLAYOUT manages FLUSHES a pending relayout, and the axes being
+%   read keeps the stale rectangle while its siblings get the new one:
+%   measured at PV-157, one tile's first read came back 62.214 pt
+%   against its siblings' 52.679, on a 0.02 relative bound.
+%   GEO.INTERNAL.AXESRECTPOINTS is the one authority and does not touch
+%   what it measures.
+%
+%   WHY AN INSTRUMENT AND NOT ANOTHER SWEEP. The sweep was done and the
+%   idiom came back, three times: PV-193 found an eighth copy in
+%   TILETEXTSCALE after the repair shipped; PV-173 retired GRATICULE's
+%   RESOLVEFONTSIZE for exactly this and left LABELBUDGET and
+%   MINIMUMGAP alive in the same file; STIPPLE's AXESINCHES was never
+%   in the repair's diff at all. Nothing looked for them, so nine
+%   copies sat on a green gate for a fortnight. A rule with no
+%   instrument is a rule that leaks.
+%
+%   A FIGURE IS EXEMPT AND HAS TO SAY SO IN THE CODE. A figure is not
+%   positioned by a layout manager, so toggling ITS units is safe - but
+%   the exemption is earned by DECLARING the handle matlab.ui.Figure in
+%   an arguments block, never by what the variable is called. R3: a name
+%   is not a type, and this defect is precisely a handle that was
+%   assumed to be one thing and was another.
+%
+%   IT LOOKS FOR A POSITION READ, NOT FOR THE TOGGLE. A text object's
+%   Units are set to read its EXTENT (GEO.INTERNAL.TEXTRECTS,
+%   GEO.TITLE), a layout's to read its OUTERPOSITION, and both are
+%   safe; a Position WRITE after a Units write is how a rectangle is
+%   applied and is the point of GEO.COLORBAR:977. None of those match.
+%
+%   IT READS THE RAW LINES AND GUARDS THEM WITH THE STRIPPED ONES.
+%   STRIPCOMMENTS blanks string LITERALS as well as comments, so in the
+%   stripped text 'Units' is gone and this check matched nothing at all
+%   - which the self-test caught on its first run, on its own fixture.
+%   Every other check keys on a function NAME, which survives stripping;
+%   this one keys on an argument, which does not. The stripped line is
+%   still what says whether line k is code: a comment is blank there.
+f = emptyFinding();
+for i = 1:numel(files)
+    if ~files(i).inGeo
+        continue
+    end
+    code = files(i).code;
+    raw = files(i).lines;
+    exempt = figureNamesByLine(code);
+    for k = 1:numel(code)
+        if strtrim(code(k)) == ""
+            continue
+        end
+        h = unitsWriteTarget(raw(k));
+        if h == "" || any(exempt{k} == h)
+            continue
+        end
+        % Ten lines: the idiom's own span is four, and the widest real
+        % copy found - GRATICULE's LABELBUDGET, with the probe text and
+        % its cleanup between the write and the read - was six.
+        for j = k:min(k + 10, numel(code))
+            if strtrim(code(j)) == "" || ~positionIsRead(raw(j), h)
+                continue
+            end
+            f(end+1) = finding("unitsToggleReads", files(i).rel, k, ...
+                ['%s''s Units are set here and its Position is read at ' ...
+                 'line %d. That read is not free on a layout-managed ' ...
+                 'axes (PV-157): the write flushes a pending relayout ' ...
+                 'and the rectangle that comes back is the stale one. ' ...
+                 'Read it with geo.internal.axesRectPoints, which does ' ...
+                 'not touch what it measures. A FIGURE is exempt, but ' ...
+                 'must be DECLARED matlab.ui.Figure in an arguments ' ...
+                 'block - a name is not a type.'], h, j); %#ok<AGROW>
+            break
+        end
+    end
+end
+end
+
+function names = figureNamesByLine(code)
+%FIGURENAMESBYLINE  Identifiers DECLARED matlab.ui.Figure, per line.
+%   Scoped to the INNERMOST function containing the line, so a local
+%   function does not inherit an exemption its neighbour earned.
+spans = functionSpans(code);
+declared = cell(1, numel(spans));
+for s = 1:numel(spans)
+    d = strings(1, 0);
+    for r = spans(s).first:spans(s).last
+        t = regexp(code(r), ...
+            '^\s*(\w+)\s*\([^)]*\)\s*matlab\.ui\.Figure', 'tokens', 'once');
+        if ~isempty(t)
+            d(end+1) = string(t{1});                          %#ok<AGROW>
+        end
+    end
+    declared{s} = d;
+end
+names = repmat({strings(1, 0)}, 1, numel(code));
+for r = 1:numel(code)
+    width = inf;
+    for s = 1:numel(spans)
+        if r < spans(s).first || r > spans(s).last
+            continue
+        end
+        if spans(s).last - spans(s).first < width
+            width = spans(s).last - spans(s).first;
+            names{r} = declared{s};
+        end
+    end
+end
+end
+
+function h = unitsWriteTarget(line)
+%UNITSWRITETARGET  The handle whose Units this line WRITES, or "".
+h = "";
+t = regexp(line, '(?<![\w.])set\s*\(\s*([\w.]+)\s*,\s*[''"]Units[''"]', ...
+    'tokens', 'once');
+if ~isempty(t)
+    h = string(t{1});
+    return
+end
+t = regexp(line, '^\s*([\w.]+)\.Units\s*=[^=]', 'tokens', 'once');
+if ~isempty(t)
+    h = string(t{1});
+end
+end
+
+function tf = positionIsRead(line, h)
+%POSITIONISREAD  Does this line READ H's Position? A write does not count.
+q = regexptranslate('escape', char(h));
+tf = ~isempty(regexp(line, ...
+    ['(?<![\w.])get\s*\(\s*' q '\s*,\s*[''"]Position[''"]'], 'once'));
+if tf
+    return
+end
+if ~isempty(regexp(line, ['^\s*' q '\.Position\s*=[^=]'], 'once'))
+    tf = false;
+    return
+end
+tf = ~isempty(regexp(line, ['(?<![\w.])' q '\.Position(?!\s*=)'], 'once'));
 end
 
 function f = checkVersion(root)

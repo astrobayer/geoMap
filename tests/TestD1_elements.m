@@ -687,6 +687,52 @@ classdef TestD1_elements < GeoMapTestCase
             end
         end
 
+        function aDomainLimitedExtentIsRefusedRatherThanFramed(tc)
+            % PV-180b, D-068 - and the row was refuted before it was
+            % decided. Its stated defect, "the ribbon drops any segment
+            % whose sub-samples do not all project, which shows as a gap
+            % in the band", describes something that cannot happen:
+            % mapBoundary densifies each edge with the same sampling and
+            % sets Complete false if any sample fails, so a failing
+            % sample has already made the whole boundary incomplete
+            % before the ribbon is built. There were never gaps; there
+            % was no band.
+            %
+            % GMT: "For some map projections (e.g., Oblique Mercator),
+            % plain is the only option even if fancy is set as default."
+            % Here not even plain is. Measured on a global orthographic:
+            % 2 of 16 boundary vertices project, and the densified ring
+            % collapses to 18 points at x = 0 with radius exactly 1 -
+            % the visible sliver of the +/-180 meridian, 180 degrees of
+            % bearing with a 180-degree gap. A frame drawn on that is a
+            % line down the middle of the map, which is why the answer
+            % is a refusal and not a fallback (R4).
+            for name = ["orthographic" "gnomonic" "stereographic" ...
+                        "azimuthalequidistant"]
+                B = geo.internal.mapBoundary(geo.crs(name), ...
+                    -180:60:180, -90:30:90, Densify = 12);
+                tc.assertFalse(B.Complete, sprintf( ...
+                    "%s: the premise - this extent must leave the domain", ...
+                    name));
+                ax = tc.mapAxes(name);
+                for ty = ["fancy" "plain" "inside"]
+                    tc.verifyError(@() geo.frame(ax, Type = ty, ...
+                        StepLon = 60, StepLat = 30), ...
+                        'geo:frame:DomainLimitedBoundary', sprintf( ...
+                        "%s, Type = %s: a frame was put on a boundary " + ...
+                        "that is not a closed curve", name, ty));
+                end
+            end
+            % AND IT IS NOT BLANKET, which is the half a refusal test
+            % usually skips: the same projection with an extent inside
+            % its own domain must still be framed. Measured: 8 patches.
+            axIn = tc.mapAxes("orthographic");
+            Hin = geo.frame(axIn, LonLimit = [-30 30], ...
+                LatLimit = [-30 30], StepLon = 30, StepLat = 30);
+            tc.verifyNotEmpty(Hin.Patches, ...
+                "an extent inside the domain must still be framed");
+        end
+
         function noLightingCallsSurvivedTheRewrite(tc)
             % D-009 is enforced statically by the audit; this asserts the
             % OBSERVABLE consequence, which a static check cannot see: the

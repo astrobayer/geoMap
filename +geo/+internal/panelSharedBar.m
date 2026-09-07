@@ -213,6 +213,18 @@ function makeRoomBelow(tl, figH, strip)
 %   read back after a DRAWNOW and set again, up to three times; a window
 %   that still disagrees is refused, because a bar placed on a page of
 %   unknown height is the clamp coming back by another door.
+%
+%   THE TYPES ARE DECLARED BECAUSE THE UNITS TOGGLE BELOW DEPENDS ON
+%   ONE OF THEM. A figure is not positioned by a layout manager, so
+%   reading ITS Position after setting its Units is safe where the same
+%   four lines on an AXES are PV-157. The audit's unitsToggleReads
+%   check earns that exemption from this declaration rather than from
+%   the variable's name, so the claim is stated where it is relied on.
+arguments
+    tl (1,1) matlab.graphics.layout.TiledChartLayout
+    figH (1,1) matlab.ui.Figure
+    strip (1,1) double
+end
 opFrac0 = normalisedOuter(tl);
 set(figH, 'Units', 'points');
 fp = get(figH, 'Position');

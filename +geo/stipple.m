@@ -244,11 +244,13 @@ end
 
 function inches = axesInches(axH)
 %AXESINCHES  The axes width in inches, for a points-to-data conversion.
-u = get(axH, 'Units');
-set(axH, 'Units', 'inches');
-pos = get(axH, 'Position');
-set(axH, 'Units', u);
-inches = pos(3);
+%   PV-157, fifth leak. Read through the one non-mutating authority and
+%   converted here: 72 points is an inch by definition, so this is
+%   arithmetic on one measured quantity rather than a second way of
+%   measuring it (R1). The old form set the axes' Units to inches to
+%   read Position, which is the toggle PV-157 removed everywhere else.
+pos = geo.internal.axesRectPoints(axH);
+inches = pos(3) / 72;
 if ~isfinite(inches) || inches <= 0
     inches = 6;
 end

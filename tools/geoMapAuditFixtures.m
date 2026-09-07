@@ -135,6 +135,8 @@ reg = [ ...
       "PV-209: an OPTIONS row written with one space after its name is absorbed into the row above; hash and completeness both stay green") ...
     r("escapes", "packageClosure", ...
       "PV-127: +geo calling a tools/ helper - green here, undefined once installed") ...
+    r("unitstoggle", "unitsToggleReads", ...
+      "PV-157: an axes rectangle read by SETTING Units - the write flushes a pending relayout and the rectangle read back is the stale one; nine copies outlived two sweeps because nothing looked for them") ...
     ];
 end
 
@@ -219,6 +221,19 @@ switch name
         % the front is a plotter; 3413 lines of them and it is F8.
         appendToBody(fullfile(d, '+geo', 'frontish.m'), ...
             "text(0, 0, 'a label the front drew itself');");
+    case "unitstoggle"
+        % The idiom verbatim, in the shape it kept coming back in: not
+        % a clever construction, just the obvious way to ask an axes how
+        % big it is. Nothing here is a parse error, nothing is banned,
+        % and on an axes with no layout manager it returns the right
+        % answer - which is exactly why it survived PV-157's sweep,
+        % PV-193's, and PV-173's pass through the very file that held
+        % two of the copies.
+        appendToBody(fullfile(d, '+geo', 'healthy.m'), ...
+            join(["axH = gca;"
+                  "set(axH, 'Units', 'points');"
+                  "pos = get(axH, 'Position');"
+                  "y = y + pos(3);"], newline));
     case "escapes"
         % The defect exactly as it occurred: a helper in tools/, called
         % unqualified from inside the package. Nothing here is a parse

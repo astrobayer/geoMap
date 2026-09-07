@@ -139,6 +139,12 @@ function H = frame(axH, crs, options)
 %                               from
 %     geo:frame:NothingToDraw - fewer than three boundary vertices
 %                               project, so there is no outline
+%     geo:frame:DomainLimitedBoundary - the projection's domain cuts
+%                               this extent, so its boundary is not a
+%                               closed curve and no frame of any Type
+%                               can follow it (D-068). Limit the extent
+%                               to the domain, or use a projection whose
+%                               boundary closes over it.
 %     geo:frame:ThicknessTooWide - a width in points that the axes
 %                               cannot hold two of. A bad unit is
 %                               refused by GEO.INTERNAL.PARSELENGTH.
@@ -151,26 +157,36 @@ function H = frame(axH, crs, options)
 %     H.ThicknessPt
 %
 %   LIMITATIONS
-%     The ribbon variant drops any segment whose sub-samples do not all
-%     project, rather than drawing a partial one. On a projection whose
-%     boundary leaves the domain mid-segment that shows as a gap in the
-%     band.
+%     NO FRAME IS DRAWN WHERE THE PROJECTION'S DOMAIN CUTS THE EXTENT,
+%     and the call is REFUSED rather than left empty (D-068,
+%     geo:frame:DomainLimitedBoundary). A global extent under
+%     orthographic, gnomonic, stereographic or azimuthal-equidistant is
+%     the case: the boundary the frame would follow is not a closed
+%     curve. Measured on a global orthographic - 2 of 16 boundary
+%     vertices project, and the densified ring collapses to 18 points at
+%     x = 0 with radius exactly 1, the visible sliver of the +/-180
+%     meridian, covering 180 degrees of bearing with a 180-degree gap.
+%     A frame drawn on that would be a line down the middle of the map.
 %
-%     THE REASON THIS WAS ACCEPTABLE HAS EXPIRED (PV-180a). It read
-%     *drawing half a ribbon would need a clip this toolbox does not
-%     have, and a wrong half is worse than a gap*. The toolbox has had
-%     that clip since PV-136: GEO.INTERNAL.CLIPTOBOUNDARY exists and
-%     its own help describes the identical symptom it was built to
-%     remove. So the gap is no longer a limit of what can be drawn -
-%     it is work not yet done, which is a different statement and is
-%     the one a reader is owed.
+%     THE PREVIOUS LIMITATION HERE - *the ribbon drops any segment whose
+%     sub-samples do not all project, which shows as a gap in the band* -
+%     described something that CANNOT HAPPEN. The drop is unreachable:
+%     GEO.INTERNAL.MAPBOUNDARY densifies each edge with the same
+%     sampling and sets Complete false if any sample fails, so a failing
+%     sample has already made the whole boundary incomplete before the
+%     ribbon is built. There were never gaps in a band; there was no
+%     band. Refuted 07-Sep-2026 (R-063).
 %
-%     D-055 decided the ribbon STAYS and gets finished: GMT refuses a
-%     fancy frame wherever projected x and y do not parallel longitude
-%     and latitude, but the band here indexes by graticule interval, so
-%     it reads as a SCALE along a meridian boundary - which a plain
-%     frame does not give. Drawing the partial segment through the clip
-%     is PV-180b.
+%     D-055 STANDS WHEREVER THE BOUNDARY CLOSES: the ribbon is kept on
+%     mollweide, robinson, hammer, sinusoidal and a regional polar
+%     stereographic, because the band indexes by graticule interval and
+%     so reads as a SCALE along a curved boundary, which a plain frame
+%     does not give. D-068 narrows it to the domain-limited case, where
+%     GMT's refusal is right and not even plain can draw.
+%
+%     A boundary that follows the projection's HORIZON rather than the
+%     extent is what would frame these projections, and nothing computes
+%     one. That is PV-216, filed rather than approximated here.
 %
 %   See also GEO.BASEMAP, GEO.GRATICULE, GEO.INTERNAL.LAYOUT.
 %
@@ -344,6 +360,41 @@ if options.ReserveOnly
         'Style', style, 'Type', options.Type, 'All', gobjects(1, 0), ...
         'Reserved', true);
     return
+end
+
+% PV-180b, D-068. THE DOMAIN-LIMITED CASE IS REFUSED HERE, ONCE, FOR
+% EVERY TYPE. Where the projection's domain cuts the extent, the
+% boundary is not a closed curve and there is nothing for any frame to
+% follow: measured on a global orthographic, 2 of 16 boundary vertices
+% project and the densified ring collapses to 18 points at x = 0 with
+% radius exactly 1 - the visible sliver of the +/-180 meridian, a line
+% down the middle rather than an outline, covering 180 degrees of
+% bearing with a 180-degree gap. stereographic and azimuthalequidistant
+% give the same shape.
+%
+% GMT'S RULE, ADOPTED FOR THIS CASE ONLY: "For some map projections
+% (e.g., Oblique Mercator), plain is the only option even if fancy is
+% set as default." Here not even plain is: the neatline has the same
+% nothing to follow, which is why all three types threw before this.
+% D-055 stands wherever the boundary IS closed - the ribbon is kept on
+% mollweide, robinson, hammer, sinusoidal and a regional polar
+% stereographic, all of which come back Complete.
+%
+% AND IT IS A REFUSAL, NOT A FALLBACK. Drawing a frame that follows 18
+% points of debris would be the silent degradation R4 forbids, and a
+% frame is a statement about where the map ENDS. The real capability -
+% a boundary that follows the projection's HORIZON rather than the
+% extent - is PV-216, filed rather than smuggled in here.
+B = geo.internal.mapBoundary(crs, lonBreaks, latBreaks, Densify = 12);
+if ~B.Complete
+    error('geo:frame:DomainLimitedBoundary', ...
+        ['%s''s domain cuts this extent, so its boundary is not a ' ...
+         'closed curve and no frame can follow it: %d of %d boundary ' ...
+         'vertices project. Limit the extent to the projection''s ' ...
+         'domain - %s reaches %g degrees from its %s - or use a ' ...
+         'projection whose boundary closes over the extent you want.'], ...
+        crs.Name, nnz(isfinite(B.X)), numel(B.X), crs.Name, ...
+        crs.Domain.MaxAngularDistanceDeg, crs.Domain.MaxAngularDistanceFrom);
 end
 
 % PV-174. PLAIN IS A SUBTRACTION: the same boundary, the checkerboard
@@ -525,13 +576,9 @@ function patches = ribbonFrame(axH, crs, lonBreaks, latBreaks, t, options)
 %RIBBONFRAME  A mitred band around a boundary that is not a rectangle.
 B = geo.internal.mapBoundary(crs, lonBreaks, latBreaks, ...
     Densify = 12);
-if ~B.Complete
-    % No drawable ring: the extent's boundary does not project inside
-    % this projection's domain. Draw nothing, as this function did
-    % before the boundary was promoted out of it (PV-137).
-    patches = gobjects(1, 0);
-    return
-end
+% D-068: the incomplete boundary is refused in DRAWFRAME, once, for
+% every Type. No second decision here - three copies of one rule is
+% what R1 forbids, and the one that reaches a caller is the refusal.
 V = [B.Lon, B.Lat];
 colourIdx = B.ColourIdx;
 xv = B.X;
@@ -677,10 +724,9 @@ if style == "rectangle"
     return
 end
 B = geo.internal.mapBoundary(crs, lonBreaks, latBreaks, Densify = 12);
-if ~B.Complete
-    x = []; y = []; nx = []; ny = [];
-    return
-end
+% D-068: the incomplete boundary is refused in DRAWFRAME, once, for
+% every Type. No second decision here - three copies of one rule is
+% what R1 forbids, and the one that reaches a caller is the refusal.
 x = B.X;  y = B.Y;
 ok = isfinite(x) & isfinite(y);
 [nx, ny] = outwardNormals(x, y, mean(x(ok)), mean(y(ok)), B.Tolerance);
@@ -701,10 +747,9 @@ else
     % Densified between the breaks as RIBBONFRAME does, so a curved
     % boundary draws as a curve and not as a chord between graticules.
     B = geo.internal.mapBoundary(crs, lonBreaks, latBreaks, Densify = 12);
-    if ~B.Complete
-        h = gobjects(1, 0);
-        return
-    end
+    % D-068: the incomplete boundary is refused in DRAWFRAME, once, for
+    % every Type. No second decision here - three copies of one rule is
+    % what R1 forbids, and the one that reaches a caller is the refusal.
     V = [B.Lon, B.Lat];
     nV = size(V, 1);
     nSub = 12;

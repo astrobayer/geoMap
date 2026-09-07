@@ -105,6 +105,9 @@ check.
 | D-063 | hillshade normalisation opt-in; GMT's `-Ne0.6` is advice, not behaviour |
 | D-064 | `equirectangular` stays the default projection — changing it rebaselines every frozen image and the PV-143 diagnostics at once |
 | D-065 | signed intensity and HSV illumination ship opt-in; current defaults stand |
+| D-066 | one text authority, `geo.internal.textStyle`; a size derived per role is a WHOLE point |
+| D-067 | the colour bar makes room by shrinking the MAP, not by growing the FIGURE |
+| D-068 | no frame where the projection's domain cuts the extent — **refused**, not given a plain one. GMT's rule for that case only; D-055 stands wherever the boundary closes |
 
 **The pattern in D-063/064/065:** measurement can say a new path is better; that
 argues for making it *available*. Making it *automatic* is a separate decision,
@@ -135,13 +138,16 @@ because a default reaches every stored figure.
 
 ## Status (7 Sep 2026)
 
-`main` at **2.0.725** (PR #119, batch E, merged green on both tiers).
+`main` at **2.0.739** (PR #123, D-067, green on six runs across both tiers).
 Forty-plus rows closed. Complete: the placement grammar (PV-168, five elements), the
 projections group (PV-183/184/185/186, eighteen projections), the graticule
 annotations (PV-170/174/175/179), obstacle collisions (PV-169b/172/199/202), the
-measurement rows (PV-181/206/207/208), shading (PV-187/188), and now the panel
-(PV-195/204/205), which also found PV-211: `axesRectPoints` misread every tiled axes
-off the full page - read the row before trusting any shared-bar number older than R-060.
+measurement rows (PV-181/206/207/208), shading (PV-187/188), the panel
+(PV-195/204/205), the font authority (PV-173, batch F, D-066), and the colour bar's
+page (PV-214, D-067: the bar makes room by shrinking the MAP, because an invisible
+figure grown mid-draw does not keep the growth). Batch E also found PV-211:
+`axesRectPoints` misread every tiled axes off the full page - read the row before
+trusting any shared-bar number older than R-060.
 
 Since the MATLAB suite moved to the **self-hosted Windows runner**, CI and the bridge
 report the *same* counts — 721 + 0 + 4 = 725 on both. The runner's screen is
@@ -157,8 +163,11 @@ different ground, so a Linux-only defect would now go unseen.
 
 | batch | rows |
 |---|---|
-| **F** | PV-173 — font authority, eleven files, alone by blast radius |
-| **G** | PV-157, PV-180b, PV-210 |
+| **PV-215** | `textRects` scales a normalized extent by the wrong rectangle. Alone: it feeds the colour bar's `Deficit`, the graticule's collisions, the scalebar and eight points |
+| **PV-216** | A domain-limited projection's real boundary is its HORIZON, and nothing computes one. `geo.crs` already carries `Domain.MaxAngularDistanceDeg`; `mapBoundary` follows the extent instead. It is a new boundary kind, not a repair |
+
+Batches F (PV-173) and G (PV-157, PV-180b, PV-210) are closed. Two of batch G's three
+rows closed by REFUTATION, not by repair: read R-063 before re-opening either.
 
 Not yet committed, and **not mine to commit**: the `BEST_PRACTICE_v4.md` deletion and
 `docs/references/` in the working tree are Matthias's move to Claude Code. Commit them
@@ -193,6 +202,17 @@ PV-197 (a rate, not a fix).
 - A figure created with an explicit **pixel** `Position` alternates inner/outer size
   on Windows (PV-207). Size *after* creation, or in points. `figureFor(tc, [w h])` is
   the one place tests size a figure.
+- **`geo.internal.textRects` is WRONG on a letterboxed axes until PV-215 lands.** It
+  scales a normalized extent by the axes *Position* rectangle; MATLAB's normalized
+  units are relative to the letterboxed *plot box*. Measured: a 1.178 vertical stretch
+  on one world map, so a label drawn 14 pt inside the map is reported 3 pt outside it.
+  Any claim of the form "this text box escapes the plotted box" is that error until it
+  is fixed — PV-210 was filed on it, and refuted. `plottedBox` itself is confirmed
+  correct against the raster.
+- **A rectangle read by setting `Units` is PV-157**, and the audit now says so
+  (`unitsToggleReads`). `geo.internal.axesRectPoints` is the authority. A figure is
+  exempt but must be *declared* `matlab.ui.Figure` in an arguments block — a name is
+  not a type.
 
 **Help and docs**
 - **An OPTIONS row needs two spaces after the option name** or it is absorbed into

@@ -89,13 +89,15 @@ classdef TestD4_textStyle < GeoMapTestCase
             % ONE CALL, ONE KNOWN ANSWER, three times: below the floor,
             % between, above the cap. The height is read through the
             % rectangle authority rather than assumed from the request,
-            % so the comparison is the closed form min(max(0.026 h, 6), 9)
-            % on the same h the function sees. TolGeom: floating
-            % rounding of one multiply and two comparisons.
+            % so the comparison is the closed form
+            % round(min(max(0.026 h, 6), 9)) on the same h the function
+            % sees - whole points, because the self-hosted runner
+            % rendered identical figures differently at 6.7225 pt (CI on
+            % PR #121). TolGeom: floating rounding of one multiply.
             for hPt = [100 300 500]
                 ax = tc.axesOfHeight(hPt);
                 r = geo.internal.axesRectPoints(ax);
-                want = min(max(0.026 * r(4), 6), 9);
+                want = round(min(max(0.026 * r(4), 6), 9));
                 got = geo.internal.textStyle(ax, "annotation");
                 tc.verifyAndRecord(abs(got - want), tc.TolGeom, ...
                     sprintf("annotation size vs closed form, axes %d pt tall", hPt), ...
@@ -120,17 +122,23 @@ classdef TestD4_textStyle < GeoMapTestCase
 
         function everyRoleScalesWithTheAnnotation(tc)
             % Two axes of different heights, both between floor and cap:
-            % the role-to-annotation ratios must be the same on both,
-            % which is the property PV-173 exists for - a tile's title is
-            % 13/9 of ITS labels. Eps-level: two divisions.
+            % the role-to-annotation ratios must hold on both, which is
+            % the property PV-173 exists for - a tile's title is 13/9 of
+            % ITS labels. Within HALF A POINT over the basis, because a
+            % derived size is a whole point (the runner's renderer, CI on
+            % PR #121): |round(r b)/b - r| <= 0.5/b exactly, and that is
+            % the bound, derived and not chosen. A wrong ratio is off by
+            % 1/9 or more.
             a = tc.sizesFor(tc.axesOfHeight(250));
             b = tc.sizesFor(tc.axesOfHeight(320));
             tc.assertGreaterThan(b(1), a(1), ...
                 "premise: the two axes must give different bases");
-            tc.verifyAndRecord(max(abs(a / a(1) - b / b(1))), 8 * eps, ...
-                "role ratios on a 250 pt axes vs a 320 pt axes", "-");
-            tc.verifyAndRecord(max(abs(a / a(1) - tc.Ratios)), 8 * eps, ...
-                "role ratios vs the stated 1, 8/9, 11/9, 13/9", "-");
+            tc.verifyAndRecord(max(abs(a / a(1) - tc.Ratios)), 0.5 / a(1), ...
+                "role ratios on a 250 pt axes vs the stated 1, 8/9, 11/9, 13/9", "-");
+            tc.verifyAndRecord(max(abs(b / b(1) - tc.Ratios)), 0.5 / b(1), ...
+                "role ratios on a 320 pt axes vs the stated 1, 8/9, 11/9, 13/9", "-");
+            tc.verifyEqual(a, round(a), 'every derived size is a whole point');
+            tc.verifyEqual(b, round(b), 'every derived size is a whole point');
         end
 
         function theBasisIsFixedAtTheFirstAskOnAnAxes(tc)
@@ -150,7 +158,7 @@ classdef TestD4_textStyle < GeoMapTestCase
             tc.assertGreaterThan(0.026 * r(4), first * 1.2, ...
                 "premise: the resize did not move the rectangle enough to tell");
             second = geo.internal.textStyle(ax, "title");
-            tc.verifyEqual(second, 13 / 9 * first, ...
+            tc.verifyEqual(second, round(13 / 9 * first), ...
                 'the second ask must derive from the FIRST basis, not the new rectangle');
             tc.verifyEqual(geo.internal.textStyle(ax, "annotation", FontSize = 7), 7, ...
                 'an explicit size still wins over the stored basis');

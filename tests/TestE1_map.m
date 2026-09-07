@@ -233,7 +233,10 @@ classdef TestE1_map < GeoMapTestCase
             % default figure that is 9 and 13, on a smaller one it is
             % smaller in proportion, and either way the RATIO holds.
             % Before, each had its own literal and a tile could carry
-            % 6 pt labels under a 13 pt title. Eps-level: one division.
+            % 6 pt labels under a 13 pt title. Within half a point over
+            % the basis: a derived size is a whole point (CI on PR #121),
+            % so |round(13/9 b)/b - 13/9| <= 0.5/b exactly; the old
+            % literal on a below-cap host is off by 1/9 or more.
             H = geo.map(tc.worldGrid(), geo.crs("mollweide"), ...
                 Graticule = true, Colorbar = true, Title = "one basis");
             tc.addTeardown(@() close(H.Figure));
@@ -243,7 +246,7 @@ classdef TestE1_map < GeoMapTestCase
             tc.verifyEqual(string(H.Title.Text.FontName), ...
                 string(H.Graticule.Labels(1).FontName), 'and its face');
             tc.verifyAndRecord(abs(H.Title.Text.FontSize / annot - 13 / 9), ...
-                8 * eps, "title size over annotation size vs 13/9, one map", "-");
+                0.5 / annot, "title size over annotation size vs 13/9, one map", "-");
         end
 
         function aCrsStructIsAcceptedAsWellAsAName(tc)

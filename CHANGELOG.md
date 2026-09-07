@@ -44,6 +44,13 @@ axes and kept in the layout registry; every later element on that axes
 derives from the stored number. One text scale per axes is only true
 if it is computed once.
 
+And a derived size is a whole point. CI then showed identical figures
+rendering differently in the colour-bar strip once its numbers were
+6.7225 pt, where 9 pt had rendered identically for every run before;
+the basis is rounded, then each role, so at the cap 9, 8, 11 and 13
+stand unchanged and below it a role is within half a point of its
+ratio times the basis.
+
 ## 2.0.725 — 2026-09-06
 
 **Batch E — the panel: PV-195, PV-204 (1)(3), PV-205, and PV-211 found

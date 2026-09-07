@@ -79,10 +79,15 @@ function [fontSize, fontName] = textStyle(axH, role, options)
 %     fontName  (1,1) string
 %
 %   ACCURACY
-%     Exact by construction: ratio x min(max(0.026 h, 6), 9) for an axes
-%     of height h points, and ratio x 9 for a degenerate axes of
-%     non-positive height, which is what a caller measuring before the
-%     layout has placed the axes gets rather than a NaN.
+%     Whole points, by construction: the basis is
+%     round(min(max(0.026 h, 6), 9)) for an axes of height h points, so
+%     6, 7, 8 or 9, and each role is round(ratio x basis); a degenerate
+%     axes of non-positive height gets the cap basis 9 rather than a
+%     NaN. At the cap the four roles are 9, 8, 11 and 13 exactly. Below
+%     it a role stands within half a point of its ratio times the basis,
+%     which is the bound the ratio points assert. Rounded because the
+%     self-hosted runner rendered identical figures differently at
+%     6.7225 pt and identically at 9 pt (CI on PR #121).
 %
 %   ERRORS
 %     Input:
@@ -145,10 +150,19 @@ if isempty(stored)
     else
         basis = min(max(0.026 * rect(4), 6), 9);
     end
+    % WHOLE POINTS. The self-hosted runner rendered two figures of
+    % identical geometry differently - 827 of 3950 pixels, all in the
+    % colour-bar strip - once that bar's numbers were 6.7225 pt, and had
+    % rendered them identically at 9 pt for every run before (CI on PR
+    % #121, both animation frame points). Text engines are deterministic
+    % at the sizes typesetting uses; a derived size is therefore rounded
+    % to a whole point, the basis first and each role after, which is
+    % what GMT's FONT_* defaults are too. At the cap nothing moves.
+    basis = round(basis);
     geo.internal.layout("register", axH, "textbasis", @(~) []);
     geo.internal.layout("setData", axH, "textbasis", struct('Basis', basis));
 else
     basis = stored.Basis;
 end
-fontSize = ratio * basis;
+fontSize = round(ratio * basis);
 end

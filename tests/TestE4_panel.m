@@ -817,9 +817,13 @@ classdef TestE4_panel < GeoMapTestCase
                 tc.assertLessThan(annot, 9, ...
                     "premise: the tile's labels are at the cap, where " + ...
                     "the old literal and the derived size agreed anyway");
+                % Half a point over the basis: a derived size is a whole
+                % point (CI on PR #121), so |round(13/9 b)/b - 13/9| is
+                % at most 0.5/b; the old literal 13 over 7 pt labels is
+                % off by 0.41.
                 tc.verifyAndRecord( ...
                     abs(P.Tiles{k}.Title.Text.FontSize / annot - 13 / 9), ...
-                    8 * eps, sprintf("tile %d: title over labels vs 13/9", k), "-");
+                    0.5 / annot, sprintf("tile %d: title over labels vs 13/9", k), "-");
             end
         end
     end

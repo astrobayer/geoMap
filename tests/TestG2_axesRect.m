@@ -22,7 +22,8 @@ classdef TestG2_axesRect < GeoMapTestCase
 %   geoMap v2.0 | 23-Aug-2026 | Claude Opus 5 (Anthropic)
 
     properties (Constant)
-        CoveredFunctions = "geo.internal.axesRectPoints"
+        CoveredFunctions = ["geo.internal.axesRectPoints" ...
+                            "geo.internal.plotBoxPoints"]
     end
 
     methods (Access = private)
@@ -87,6 +88,60 @@ classdef TestG2_axesRect < GeoMapTestCase
 
     % ==================================================================
     methods (Test, TestTags = {'contract'})
+
+        function aFreeAspectAxesIsItsOwnPlotBox(tc)
+            % PV-215, the half that was wrong in the OTHER direction.
+            % GEO.INTERNAL.PLOTTEDBOX letterboxed unconditionally, from
+            % diff(xlim)/diff(ylim), which is right on a map - where the
+            % axes holds exactly that aspect - and wrong on an axes
+            % holding none. Measured on a colorbar-shaped axes, 300 by
+            % 14 points with limits 0..1 both ways: it came back 14 by
+            % 14, a rectangle the axes does not occupy in either
+            % dimension. The function's own LIMITATIONS said the
+            % opposite - "on an axes with a free aspect ratio the
+            % plotted box IS the axes box, and that is what comes back"
+            % - which is how it survived: true of the intent, false of
+            % the code, and every caller passed a map.
+            f = tc.figureFor([500 300]);
+            ax = axes('Parent', f, 'Units', 'points', ...
+                'Position', [60 40 300 14]);
+            set(ax, 'XLim', [0 1], 'YLim', [0 1]);
+            tc.assertEqual(string(ax.DataAspectRatioMode), "auto", ...
+                "the premise: this axes must hold no aspect");
+            box = geo.internal.plotBoxPoints(ax);
+            tc.verifyEqual(box, [60 40 300 14], ...
+                'an axes holding no aspect draws in all of itself', ...
+                AbsTol = tc.TolGeom);
+            tc.verifyEqual(box, geo.internal.plottedBox(ax), ...
+                'and the two authorities agree', AbsTol = tc.TolGeom);
+        end
+
+        function thePlotBoxIsRightBeforeTheFirstDrawnow(tc)
+            % PV-215's second finding, and the reason this function does
+            % not read PlotBoxAspectRatio. MATLAB derives that property
+            % from the data aspect LAZILY: on a square axes carrying a
+            % 2:1 map it reads [400 400 200] - the FIGURE's pixel size -
+            % until the next DRAWNOW, and [3.14159 1.5708 1] after.
+            % PlotBoxAspectRatioMode says "manual" the whole time, so the
+            % mode is no guard, and the stale ratio is 1.0: plausible,
+            % and it letterboxes a 2:1 map into a square. The first
+            % version of PLOTBOXPOINTS read it and did exactly that.
+            %
+            % No DRAWNOW here, deliberately. A point that settled the
+            % graphics first would pass on the implementation this one
+            % exists to refuse.
+            f = tc.figureFor([400 400]);
+            ax = axes('Parent', f, 'Units', 'points', ...
+                'Position', [50 50 300 300]);
+            geo.basemap(tc.demoGrid(), "equirectangular", Parent = ax, ...
+                Hillshade = "off");
+            box = geo.internal.plotBoxPoints(ax);
+            tc.verifyEqual(box(3), 300, ...
+                'a 2:1 map in a square axes is width-limited', ...
+                AbsTol = tc.TolGeom);
+            tc.verifyEqual(box(4), 150, ...
+                'and half as tall, before any drawnow', RelTol = 0.02);
+        end
 
         function oneRowPerHandleOfDoubles(tc)
             ax = [tc.plainAxes(), tc.plainAxes([0 0 0.5 0.5])];

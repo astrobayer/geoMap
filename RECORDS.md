@@ -4446,7 +4446,7 @@ silent - the shape of a rule right only where it was tested.
 ## R-061 — Stage G, batch F the font authority, 07-Sep-2026, **tier A (bridge live), CI outstanding**
 
 **Confirming run.** `preflight()` in a DETACHED `matlab -batch` on the
-bridge (win64, R2026a, 16 threads, screen 2560 x 1440). FIRST run, on the tree before the bump and the doc build: 726 + 4 + 6 = 736 as the runner counts, suite size 734; the four failures were the twelve unbuilt pages (TestF2, TestStage03) and ONE real defect - geo.panel set its overall title's face from the option, and an empty face is no longer a face (`MATLAB:class:MATLABConversionError` in two shared-bar points); repaired through the authority. Version chain 725 against 734 as D-062 expects mid-batch; census 0. SECOND run, named below when it exists.
+bridge (win64, R2026a, 16 threads, screen 2560 x 1440). FIRST run, on the tree before the bump and the doc build: 726 + 4 + 6 = 736 as the runner counts, suite size 734; the four failures were the twelve unbuilt pages (TestF2, TestStage03) and ONE real defect - geo.panel set its overall title's face from the option, and an empty face is no longer a face (`MATLAB:class:MATLABConversionError` in two shared-bar points); repaired through the authority. Version chain 725 against 734 as D-062 expects mid-batch; census 0. SECOND run, on the repaired and bumped tree (`c4854cc`): 730 + 0 + 4 = 734, every condition green but the MANIFEST - `altered: RECORDS.md` - because this record's numbering was edited while that run was in flight, an instrument reading its author's own hand; not the tree. THIRD run, same tree, nothing touched: **GREEN GATE PASS, 730 + 0 + 4 = 734, all eight conditions**, 561 s.
 **PREDICTED 734, EXECUTED 734, first run** - 725 + 9: seven in
 TestD4_textStyle, one each in TestE1_map and TestE4_panel. Audit on the final tree after build_help: PASS, 0 findings.
 
@@ -4500,6 +4500,6 @@ bites too, which is a tier difference worth having.
    PV-193 retired it from `tileTextScale`**, because the two copies of
    one rule were never compared. R1's cost, measured in days.
 3. **One interactive failure that did not reproduce**: `TestE4_panel/thePageDoesNotDependOnTheHostsDefaultFigure` read the second panel's tile rectangles about 1 per cent larger than the first's (354.3 against 350.6 pt wide, y 76.3 against 62.0) in ONE full interactive run of three, immediately after `clear functions`; alone it passed twice, in the next full interactive run it passed, and every detached gate passed it. Not this round's row and not a tolerance question - the point is bitwise on purpose - but written down as a watch item in the PV-207 family: something in an interactive session's first layout pass after a clear is not the same as the second.
-4. 3. **The MCP bridge timed out twice** on combined suite runs (E4 + G2,
+4. **The MCP bridge timed out twice** on combined suite runs (E4 + G2,
    then E1 + E4); every suite was rerun alone and the detached gate is
    the verdict. Two suites per call is the limit on this machine.

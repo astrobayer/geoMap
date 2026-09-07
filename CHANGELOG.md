@@ -41,6 +41,11 @@ rather than the page taller. It never fires where the bar already fits.
 Six other repairs were tried first and every one is refuted in R-062,
 which is the record of the whole hunt.
 
+Debt V18 is discharged on its own condition: the three animation points
+read green on the self-hosted runner over four consecutive executions,
+735 + 0 + 4 = 739 with zero failures each time, where six runs in a row
+had been red before the repair.
+
 ## 2.0.736 — 2026-09-07
 
 **The animation render race: the mechanism, and two refuted repairs

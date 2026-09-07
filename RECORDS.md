@@ -4691,6 +4691,18 @@ map geometry changed - 732 + 0 + 4 = 736 before the new points - which is
 worth stating plainly: nothing in the acceptance set had been depending
 on the page growing.
 
+
+**V18 IS DISCHARGED, on the condition it set itself.** Run 34148124273
+on `a9cefa0`, executed four consecutive times on the self-hosted runner:
+**735 + 0 + 4 = 739 with zero failures every time**, all eight gate
+conditions, the three render-identity points passing in each. Three of
+the four were green on all three jobs; the odd one's mirror job was
+cancelled by the workflow's own concurrency rule, which touches neither
+the MATLAB suite nor these points, and a fourth run was taken rather
+than argue the case. The bridge agrees at the same count. Six red runs
+on the branch that raised this became four green in a row on the tree
+that repaired it.
+
 **What shipped from the forensic half of this round.** The forensics: `frameReport` now
 prints the amplitude and its histogram beside the count and the box, so
 a difference of one level and a difference of 191 can never again be

@@ -4540,4 +4540,4 @@ Reverted; the instruments stay.
 **Discharge condition, named:** PV-212 lands with a mechanism that
 survives the window manager, and the three points read green on both
 tiers over three consecutive CI runs. Until then the deviation is
-V18: red intermittently on CI, green on every bridge gate.
+V18: red intermittently on CI, green on every bridge gate. **Final CI run on this branch, 34096385357 on `72ddbd4`: 728 + 3 + 4 = 735 - exactly the three named points and nothing else; static gates and mirror green.** The version chain, manifest, warning inventory, speed, coverage and census read ok there; V18 is the whole difference between the tiers.

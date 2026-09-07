@@ -9,6 +9,44 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.742 — 2026-09-08
+
+**A text rectangle is measured against the box the axes DRAWS in, not
+the box it was given (PV-215).**
+
+`geo.internal.textRects` read each extent normalized to the axes and
+scaled it by the axes Position rectangle. MATLAB's normalized units are
+relative to the letterboxed PLOT BOX, so every text rectangle on a map
+came back stretched — 1.178 vertically on a world map, which reported a
+label drawn 14 points inside the map as 3 points outside it. Verified
+against the raster: the figure printed with the label and without it,
+and the differing pixels are the glyphs.
+
+What that was costing: the colour bar reserved room for label overhang
+that was never there. The map now keeps up to **42 points** of height it
+was giving away — 25.4 pt on a 703 × 420 page, where the bar now fits
+with no shrink at all, and 38.0 pt on 480 × 300. Its top edge and width
+are unchanged, as D-067 requires. No public interface moves.
+
+`geo.internal.plotBoxPoints` is the new authority for that rectangle,
+and `geo.internal.plottedBox` delegates to it. That fixes a second
+defect in the same geometry: `plottedBox` letterboxed unconditionally,
+so an axes holding no aspect ratio — a colorbar's own axes, 300 by 14
+points — came back as 14 by 14. Its own LIMITATIONS promised the
+opposite, which is how it survived; every caller passed a map, where the
+two agree. Every map-axes answer is unchanged to the bit.
+
+The aspect is read from `DataAspectRatio` and not from
+`PlotBoxAspectRatio`, which MATLAB fills in lazily: on a square axes
+carrying a 2:1 map it reads `[400 400 200]` — the figure's pixel size —
+until the next `drawnow`, while its Mode already says `manual`. A stale
+ratio of 1.0 is plausible, and it letterboxes a 2:1 map into a square.
+
+**`geo.graticule`'s help no longer claims two labels stay outside an
+inside frame.** They never did; the measurement did. All twenty go in.
+
+---
+
 ## 2.0.740 — 2026-09-07
 
 **No frame where the projection's domain cuts the extent, and the call

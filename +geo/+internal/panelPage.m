@@ -8,7 +8,7 @@ function page = panelPage(figH, rows, cols, options)
 %   DESCRIPTION
 %     PV-195. GEO.PANEL set no page - `figure('Color', 'w')` and nothing
 %     more - so every tile dimension, and with it the text scale
-%     GEO.INTERNAL.TILETEXTSCALE derives and the label budget
+%     GEO.INTERNAL.TEXTSTYLE derives and the label budget
 %     GEO.NICETICKS takes from it, was a function of the HOST's default
 %     figure. Measured: the bridge's default figure is 1045.5 x 630 pt
 %     (a DefaultFigurePosition of 1394 x 840 px), a hosted runner's is

@@ -160,7 +160,13 @@ classdef TestIntegration < GeoMapTestCase
 
             [f2, ax2, base2] = geo.basemap(G, crs);
             tc.addTeardown(@() close(f2));
-            geo.graticule(ax2, crs, FontName = "Helvetica", FontSize = 9);
+            % Nothing said about fonts on either side (PV-173): the front
+            % derives every size from the axes through one authority and
+            % so must the hand composition, or the two differ on any
+            % host whose axes sits below the 9 pt cap - and the front
+            % now registers the basis it derived, which the kinds below
+            % compare.
+            geo.graticule(ax2, crs);
             geo.coastline(ax2, crs);
             geo.frame(ax2, crs);
 

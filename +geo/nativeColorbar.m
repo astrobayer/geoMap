@@ -52,8 +52,9 @@ function H = nativeColorbar(axH, options)
 %                                    equal blocks instead of MATLAB's
 %                                    automatic ones. NaN leaves them
 %                                    alone.
-%     FontName        "Helvetica"
-%     FontSize        9
+%     FontName        ""  Empty: Helvetica.
+%     FontSize        []  Empty: derived from the axes by
+%                GEO.INTERNAL.TEXTSTYLE (PV-173); a number is obeyed.
 %
 %   OUTPUTS
 %     H  (1,1) struct  Fields:
@@ -102,9 +103,14 @@ arguments
         = "southoutside"
     options.Label (1,1) string = ""
     options.DiscreteLevels (1,1) double = NaN
-    options.FontName (1,1) string = "Helvetica"
-    options.FontSize (1,1) double {mustBePositive} = 9
+    % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
+    % from the axes unless the caller names them; a number or a face is obeyed.
+    options.FontName string {mustBeScalarOrEmpty} = ""
+    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
+
+[options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
+    FontSize = options.FontSize, FontName = options.FontName);
 
 % UNQUALIFIED ON PURPOSE. Inside a package an unqualified name resolves
 % against the PATH and not the package, so this reaches MATLAB's builtin

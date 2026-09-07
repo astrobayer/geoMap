@@ -40,8 +40,9 @@ function H = title(axH, str, options)
 %     str  (1,:) string  One element per line. Empty removes the title.
 %
 %   OPTIONS
-%     FontName    "Helvetica"
-%     FontSize    13
+%     FontName    ""  Empty: Helvetica.
+%     FontSize    []  Empty: derived from the axes by
+%                GEO.INTERNAL.TEXTSTYLE (PV-173); a number is obeyed.
 %     FontWeight  "bold"      "normal" | "bold"
 %     Color       [0 0 0]
 %     Gap         0.03        Clearance from the map along the axes the
@@ -97,8 +98,10 @@ function H = title(axH, str, options)
 arguments
     axH (1,1) matlab.graphics.axis.Axes
     str (1,:) string
-    options.FontName (1,1) string = "Helvetica"
-    options.FontSize (1,1) double {mustBePositive} = 13
+    % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
+    % from the axes unless the caller names them; a number or a face is obeyed.
+    options.FontName string {mustBeScalarOrEmpty} = ""
+    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
     options.FontWeight (1,1) string {mustBeMember(options.FontWeight, ["normal" "bold"])} = "bold"
     options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = [0 0 0]
     options.Gap (1,1) double {mustBeNonnegative} = 0.03
@@ -115,6 +118,9 @@ arguments
     options.Offset (1,2) double {mustBeFinite} = [0 0]
     options.Outside {mustBeScalarOrEmpty} = []
 end
+
+[options.FontSize, options.FontName] = geo.internal.textStyle(axH, "title", ...
+    FontSize = options.FontSize, FontName = options.FontName);
 
 [~, ~, ~, ~, ~, ~, diag] = geo.internal.elementExtent(axH, [], ...
     ErrorId = "geo:title:NoBasemap");

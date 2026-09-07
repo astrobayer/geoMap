@@ -9,6 +9,55 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.735 — 2026-09-07
+
+**Batch F — PV-173: one authority for every text size and face (D-066).**
+
+Twelve files carried their own font defaults - "Helvetica" a literal
+in eleven and a bare 8 in the wiggle key, sizes hardcoded at 8, 9, 11
+and 13 - while geo.graticule derived its size from the axes (PV-164)
+and geo.panel handed one derived size to every front on a tile. A tile
+could carry 6 pt labels under a 13 pt title, each right by its own
+authority and wrong together.
+
+geo.internal.textStyle is the one authority: PV-164's basis unchanged
+(2.6 per cent of the axes height, floor 6 pt, cap 9 pt) and a ratio per
+role - annotation 1, inline 8/9, emblem 11/9, title 13/9 - chosen so a
+full-size figure at the cap is unchanged to the bit. GMT's 4/3 and 2
+were read and not adopted: moving the defaults is a second decision.
+Every public FontSize and FontName default is now EMPTY; an explicit
+value is obeyed. The panel hands down only what its caller said, so
+every element on a tile derives from the same axes. Retired:
+geo.internal.tileTextScale and graticule's own resolver, which still
+toggled Units.
+
+Ten points, fault-injected with the old fixed 13 restored for the
+title role: the tile point reads 1.78 against 13/9; the map point and
+the cap point stay silent on a host whose default figure sits at the
+cap, which is the asymmetry the row was filed on.
+
+CI found the rest: on the self-hosted runner each element reading the
+axes rectangle at its own moment put a tile's title 17 per cent over
+13/9 of its labels, because the rectangle moves between one element's
+draw and the next. The basis is now computed at the first ask on an
+axes and kept in the layout registry; every later element on that axes
+derives from the stored number. One text scale per axes is only true
+if it is computed once.
+
+And a derived size is a whole point. CI then showed identical figures
+rendering differently in the colour-bar strip once its numbers were
+6.7225 pt, where 9 pt had rendered identically for every run before;
+the basis is rounded, then each role, so at the cap 9, 8, 11 and 13
+stand unchanged and below it a role is within half a point of its
+ratio times the basis.
+
+One thing stays red, on one machine: the three animation render-identity
+points are red intermittently on the self-hosted runner and green on
+every bridge gate, with identical geometry and the differing pixels in
+the colour-bar strip. Registered as debt V18 under D-049; PV-212, the
+frame's own page, was attempted, refuted by the Windows window manager
+and opened as a row; the forensic trail is R-061.
+
 ## 2.0.725 — 2026-09-06
 
 **Batch E — the panel: PV-195, PV-204 (1)(3), PV-205, and PV-211 found

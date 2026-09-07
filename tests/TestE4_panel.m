@@ -795,6 +795,37 @@ classdef TestE4_panel < GeoMapTestCase
             tc.verifyEqual([P.Seats.Left], [false true false true true]);
             tc.verifyEqual([P.Seats.Below], [true true false false false]);
         end
+
+        function aTilesTitleIsThirteenNinthsOfItsLabels(tc)
+            % PV-173, the case the row was filed on: a tile whose labels
+            % derive to less than 9 pt used to carry a 13 pt title, each
+            % size right by its own authority and wrong together. The
+            % panel no longer hands a derived size down; every element
+            % on the tile asks the one authority on the same axes, so
+            % the title is 13/9 of the labels by construction. The
+            % premise asserts the tile is BELOW the cap, where the two
+            % rules used to disagree.
+            lon = -75:0.5:-10;
+            lat = (58:0.25:84).';
+            G = geo.grid(lon, lat, zeros(numel(lat), numel(lon)));
+            crs = geo.crs("polarstereographic", CenterLongitude = -45);
+            s = struct('Data', G, 'CRS', crs, 'Options', {{'Title', "a"}});
+            P = tc.keep(geo.panel([s s s], Layout = [1 3], ...
+                Colorbar = "none", Visible = "off"));
+            for k = 1:3
+                annot = P.Tiles{k}.Graticule.Labels(1).FontSize;
+                tc.assertLessThan(annot, 9, ...
+                    "premise: the tile's labels are at the cap, where " + ...
+                    "the old literal and the derived size agreed anyway");
+                % Half a point over the basis: a derived size is a whole
+                % point (CI on PR #121), so |round(13/9 b)/b - 13/9| is
+                % at most 0.5/b; the old literal 13 over 7 pt labels is
+                % off by 0.41.
+                tc.verifyAndRecord( ...
+                    abs(P.Tiles{k}.Title.Text.FontSize / annot - 13 / 9), ...
+                    0.5 / annot, sprintf("tile %d: title over labels vs 13/9", k), "-");
+            end
+        end
     end
 
     % ==================================================================

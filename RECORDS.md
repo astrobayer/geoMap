@@ -4441,3 +4441,103 @@ silent - the shape of a rule right only where it was tested.
 3. **The bridge's MCP reply timed out once** on a combined
    TestE4 + TestG2 run; the suites were rerun separately and the
    detached gate is the verdict.
+
+
+## R-061 — Stage G, batch F the font authority, 07-Sep-2026, **tier A (bridge live), CI outstanding**
+
+**Confirming run.** `preflight()` in a DETACHED `matlab -batch` on the
+bridge (win64, R2026a, 16 threads, screen 2560 x 1440). FIRST run, on the tree before the bump and the doc build: 726 + 4 + 6 = 736 as the runner counts, suite size 734; the four failures were the twelve unbuilt pages (TestF2, TestStage03) and ONE real defect - geo.panel set its overall title's face from the option, and an empty face is no longer a face (`MATLAB:class:MATLABConversionError` in two shared-bar points); repaired through the authority. Version chain 725 against 734 as D-062 expects mid-batch; census 0. SECOND run, on the repaired and bumped tree (`c4854cc`): 730 + 0 + 4 = 734, every condition green but the MANIFEST - `altered: RECORDS.md` - because this record's numbering was edited while that run was in flight, an instrument reading its author's own hand; not the tree. THIRD run, same tree, nothing touched: **GREEN GATE PASS, 730 + 0 + 4 = 734, all eight conditions**, 561 s.
+**PREDICTED 734, EXECUTED 734, first run** - 725 + 9: seven in
+TestD4_textStyle, one each in TestE1_map and TestE4_panel. Audit on the final tree after build_help: PASS, 0 findings.
+
+**CI verdict, run 34081562947 on `92c6dd3` (self-hosted runner, screen 1024 x 768, 8 threads): RED, 726 + 4 + 4 = 734 - four points red there and green on every bridge gate.** The two new ratio points read the title's basis LARGER than the labels': 0.07 per cent on one map, **17 per cent in a [1 3] tile** (ratio 1.684 against 1.444); and two TestE5_animate points saw frames differ between identical stacks. Mechanism, from the numbers: each element read the axes rectangle at its own moment, and on that machine the rectangle moves between the graticule's draw and the title's - limits reserved, a colour bar's room - by amounts the bridge never showed. **Repair: the basis is computed at the FIRST ask on an axes and kept in the layout registry; every later element on that axes derives from the stored number** (an explicit size bypasses the store - nothing was derived). One text scale per axes is only true if it is computed once. One point added, `theBasisIsFixedAtTheFirstAskOnAnAxes`: the axes resized 1.3x between two asks, the second returns 13/9 of the first bitwise. `TestIntegration/composedEqualsFront` followed: its hand composition said `FontSize = 9` where the front now derives and registers a basis, so it says nothing about fonts, as the front does. Suite size moves to 735. **FOURTH bridge gate on `a40f797`, pre-bump: 730 + 1 + 4 = 735, predicted 735**, the one failure `TestE1_map/oneCallEqualsTheElementsCalledByHand` for the same reason as the integration point - its hand composition named `FontSize = 9` and so registered one kind fewer than the front; it and the E1 speed pair now derive as the front does. Version set to 2.0.735 from the measurement. **FIFTH gate on the bumped tree `3aec64d`: GREEN GATE PASS, 731 + 0 + 4 = 735, all eight conditions.** **CI run 34083749506 on the same tree: RED on two points only, both `TestE5_animate` - `reversingTheStackReversesTheFrames` and `theStackWideScaleIsWhatEveryFrameIsDrawnUnder` - identical stacks rendering different frames; the ratio points are green there now, so the basis-once repair holds on that machine.** Measured on the bridge with the runner's default figure (560 x 420 px) set on the root: HEADLESS, both the pre-batch tree (2.0.725) and this one pass the two points twice of twice; INTERACTIVELY, both trees are nondeterministic at that size - `print -RGBImage` of ONE figure five times reads [0 2533 2533 2533 2533] differing pixels on the old tree and [0 2750 2750 2750 2750] on this one, fresh identical figures [0 237 237 2551 237] and [0 240 0 2807 0], an explicit integer FontSize = 7 no better ([0 2809 2752 2809 2752]). So the first render of a figure at that size differs from every later render in an interactive session, on a tree this batch never touched: a PV-207-family platform finding, recorded, not this row's. Its geometry is identical frame to frame (basis 6.6749, rect to the digit) and the pixels that differ sit in the bottom strip - the bar and the longitude labels. What CI does with it is unknown from here, so the two points now carry the instrument: each frame's figure size, axes rectangle, basis and label sizes travel in the diagnostic with the count and box of the differing pixels. The next CI run read it - **run 34089089320 on `01d3053`: geometry IDENTICAL on both sides (fig 703 x 442 px, basis 6.7225, rectangles to the digit) and 827 of 3950 pixels differing, rows 32..49 of 50, cols 16..65 - the colour-bar strip, whose numbers were 6.7225 pt.** Before this batch that text was 9 pt and the runner rendered every run identically; at a fractional size it does not. **Repair: a derived size is a WHOLE POINT** - the basis rounded, then each role - which is what typesetting and GMT's FONT_* defaults use; at the cap 9, 8, 11 and 13 stand unchanged, and below it a role is within half a point over the basis of its ratio, |round(r b)/b - r| <= 0.5/b, which is now the bound the three ratio points assert, derived rather than chosen (the old literal 13 over 7 pt labels is off by 0.41 against a bound of 0.071). Bridge after: D4 8 of 8, E1 and E4 ratio points, E5 10 of 10; tenth detached gate on `d402a4d` GREEN, 731 + 0 + 4 = 735, all eight. **CI run 34090406873 on the same tree REFUTES the whole-point hypothesis as the mechanism: basis 7.0000 on both sides, geometry identical, and 829 of 3950 pixels still differ in rows 32..49, cols 16..65 - the colour-bar strip, nearly all of it, which is a bar shifted or sized differently between two figures of identical axes geometry, not glyph noise.** The whole point stays (it is the right typographic unit and the tests are written to it), but it is not the repair. The instrument now carries the bar's own Reserved rectangle, clearance and deficit per frame; the next CI run reads it.
+
+**Pre-validation, from reading rather than running, because the row is
+a design consolidation with no numeric claim to mirror.** Measured
+facts it rested on, re-read before code: the row counted eleven files
+and there were twelve - `geo.overlayTrack`'s wiggle key carried a bare
+`'Helvetica', 8` outside any option; and `geo.graticule`'s own
+`resolveFontSize` still toggled the axes' Units to points, the PV-157
+idiom that `tileTextScale` had removed from its copy. Both retired.
+
+**What was decided, and where it is written.** D-066: the basis is
+PV-164's, unchanged (2.6% of the axes height, floor 6, cap 9), and the
+per-role ratios - annotation 1, inline 8/9, emblem 11/9, title 13/9 -
+reproduce the 9, 8, 11 and 13 pt the toolbox shipped, so a figure at
+the cap is unchanged to the bit. GMT's 4/3 and 2 were read and not
+adopted; moving the defaults would be a second decision under the
+D-063 rule. Every public FontSize and FontName default is EMPTY (R5),
+the panel hands down only what its caller said, and one literal
+"Helvetica" remains, in the authority.
+
+**Numbers measured this round.**
+
+| what | value |
+|---|---|
+| role sizes at the cap (500 pt axes) | 9, 8, 11, 13 pt, at TolGeom |
+| basis on 100 / 300 / 500 pt axes | 6 (floor) / 7.8 / 9 (cap) |
+| [1 3] polar tile: labels / title | 7.31 / 10.56 pt, ratio 13/9 to 8 eps |
+| one map on the bridge: labels / bar numbers / title | 9 / 9 / 13 pt |
+| fault injection, title fixed at 13: tile point | 1.78 against 13/9, reads 0.362 over |
+| the same on the map point and the cap point, this host | silent - the default figure sits at the cap |
+| suites rerun on the bridge before the gate | D1, D2, D3a, D3b, D4, E1, E2, E3, E4, E5, G6: 0 failures |
+
+**Fault injection.** The title role's ratio replaced by the old
+literal 13. The tile point fires on all three tiles (0.362 and 0.335
+over 13/9); `everyTextOnAMapStandsInTheRoleRatios` and
+`theRatiosReproduceTheShippedSizesAtTheCap` stay silent on the bridge,
+whose default figure reaches the cap where 13 and 13/9 x 9 coincide.
+That is the asymmetry PV-173 was filed on and why the tile point
+exists; on the self-hosted runner's 420 x 315 figure the map point
+bites too, which is a tier difference worth having.
+
+**Findings from the round.**
+
+1. **Twelve files, not eleven.** A literal outside an arguments block
+   is invisible to a count of option defaults; the grep that found it
+   looked for the face, not the option.
+2. **A PV-157 idiom survived in `geo.graticule` for ten days after
+   PV-193 retired it from `tileTextScale`**, because the two copies of
+   one rule were never compared. R1's cost, measured in days.
+3. **One interactive failure that did not reproduce**: `TestE4_panel/thePageDoesNotDependOnTheHostsDefaultFigure` read the second panel's tile rectangles about 1 per cent larger than the first's (354.3 against 350.6 pt wide, y 76.3 against 62.0) in ONE full interactive run of three, immediately after `clear functions`; alone it passed twice, in the next full interactive run it passed, and every detached gate passed it. Not this round's row and not a tolerance question - the point is bitwise on purpose - but written down as a watch item in the PV-207 family: something in an interactive session's first layout pass after a clear is not the same as the second.
+4. **The MCP bridge timed out twice** on combined suite runs (E4 + G2,
+   then E1 + E4); every suite was rerun alone and the detached gate is
+   the verdict. Two suites per call is the limit on this machine.
+
+**The animation points, closed as a NAMED DEVIATION under D-049, debt
+V18.** Six CI runs on this branch, one thing left: TestE5_animate's
+three render-identity points - `reRenderingAFrameIsByteIdentical`,
+`reversingTheStackReversesTheFrames`,
+`theStackWideScaleIsWhatEveryFrameIsDrawnUnder` - are red on the
+self-hosted runner INTERMITTENTLY, one or two of three per run, never
+the same set, and green on every bridge gate (eleven) and headless on
+the bridge at the runner's own figure size on both the pre-batch and
+this tree. What the instrument established on the runner, run by run:
+geometry identical to the digit on both sides (figure 703 x 442 px,
+axes, basis 7, the bar's rectangle, clearance and deficit), and 827 to
+829 of 3950 pixels differing in the colour-bar strip - nearly all of
+it; whole-point sizes did not change it; a `drawnow` added to the
+instrument changed the frame heights it was there to observe (48
+against 50 rows) and was removed. What the bridge established: at the
+runner's figure size, interactively, the FIRST render of a figure
+differs from every later one on the pre-batch tree as much as on this
+one, and the first figure of a process lays its graticule labels out
+differently from the second, headless, on both trees. So the runner
+has a render path this batch's smaller bar text falls into and 9 pt
+did not; which path is unknown from here.
+
+**PV-212 was attempted in this round and REFUTED, which is why it is a
+row and not a commit.** Building every frame on one tile's page
+through `panelPage` (the panel's authority, 560 x 420 px on every
+host) made the frames flip: interactively on Windows a figure sized
+AFTER creation alternates between 560 and 576 px on fresh figures
+(6 of 6 alternating), settles at the OUTER 576 x 459 on a figure that
+is reused and reset each frame (6 of 6), and a figure created with its
+Position in points reads 576.33 x 459 one time in six. Only the
+default-sized figure never flips - which is what `geo.animate` had.
+Reverted; the instruments stay.
+
+**Discharge condition, named:** PV-212 lands with a mechanism that
+survives the window manager, and the three points read green on both
+tiers over three consecutive CI runs. Until then the deviation is
+V18: red intermittently on CI, green on every bridge gate. **Final CI run on this branch, 34096385357 on `72ddbd4`: 728 + 3 + 4 = 735 - exactly the three named points and nothing else; static gates and mirror green.** The version chain, manifest, warning inventory, speed, coverage and census read ok there; V18 is the whole difference between the tiers.

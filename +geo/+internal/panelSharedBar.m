@@ -107,7 +107,10 @@ end
 % as the strip it actually needs, in points, which is what the layout is
 % shortened by. The tiles then move, so the bar is repositioned through
 % the registry it is already registered in; nobody sets its Position.
-fs = geo.internal.tileTextScale(axList(first), options.FontSize);
+% Nothing derived here (PV-173): an empty size lets GEO.COLORBAR resolve
+% its own from the map axes it is anchored to - the authority every tile
+% uses - so the bar and the labels share one basis by construction.
+fs = options.FontSize;
 maps = axList(isMap);
 maps = maps(isgraphics(maps));
 H = geo.colorbar(maps(1), Anchor = maps, Label = options.ColorbarLabel, ...

@@ -34,6 +34,57 @@ classdef TestE5_animate < GeoMapTestCase
             p = string(fullfile(tempdir, name));
             tc.addTeardown(@() delete(p + "*"));
         end
+
+        function s = frameReport(~, A, B)
+            %FRAMEREPORT  Where two frames differ, for a log that has to
+            %   be the instrument. The self-hosted runner is the only
+            %   machine where identical stacks have rendered different
+            %   frames (CI on PR #121); a count and a box say whether it
+            %   is text, the bar, or the whole page that moved.
+            d = any(A ~= B, 3);
+            n = nnz(d);
+            if n == 0
+                s = "identical";
+                return
+            end
+            [r, c] = find(d);
+            s = sprintf("%d of %d px differ, rows %d..%d, cols %d..%d", ...
+                n, numel(d), min(r), max(r), min(c), max(c));
+        end
+
+        function s = frameGeometry(~, ax)
+            %FRAMEGEOMETRY  What a frame was built on, read from inside
+            %   GEO.ANIMATE's loop through FrameFcn.
+            fig = ancestor(ax, 'figure');
+            fp = getpixelposition(fig);
+            r = geo.internal.axesRectPoints(ax);
+            g = geo.internal.layout("data", ax, "graticule");
+            cb = geo.internal.layout("data", ax, "colorbar");
+            tb = geo.internal.layout("data", ax, "textbasis");
+            fs = NaN;
+            if ~isempty(g) && ~isempty(g.Labels)
+                fs = g.Labels(1).FontSize;
+            end
+            bs = NaN;
+            if ~isempty(cb) && ~isempty(cb.Labels)
+                bs = cb.Labels(1).FontSize;
+            end
+            basis = NaN;
+            if ~isempty(tb)
+                basis = tb.Basis;
+            end
+            barRect = "none";
+            if ~isempty(cb)
+                barRect = sprintf("%s clearance %.3f deficit %.3f", ...
+                    mat2str(cb.Reserved, 5), cb.Clearance, cb.Deficit);
+            end
+            % NO textRects here: it calls drawnow, and a drawnow before the page
+            % is applied changed the frame sizes this instrument exists to
+            % observe (CI run 34093226612: SizeDisagrees, 48 against 50 rows).
+            % An instrument must not change the machine it measures.
+            s = sprintf("fig %s px, axes %s pt, basis %.4f, label %.4f, bar %.4f, bar rect %s", ...
+                mat2str(fp(3:4), 5), mat2str(r, 5), basis, fs, bs, barRect);
+        end
     end
 
     methods (Test, TestTags = {'contract'})
@@ -148,16 +199,37 @@ classdef TestE5_animate < GeoMapTestCase
             % even when their pixels are identical. Same property,
             % unambiguous reader: identical RGB input gives identical
             % MJPEG bytes per frame, hence identical decodes, bitwise.
+            %
+            % THE LOG IS THE INSTRUMENT. On the self-hosted runner and
+            % nowhere else, identical stacks rendered different frames
+            % (CI on PR #121); headless on the bridge at the runner's
+            % own figure size both the old and the new tree pass this
+            % twice. So each frame records what it was built on, and a
+            % mismatch says where the pixels differ and what each of the
+            % two frames saw.
+            geomA = strings(1, 3);
+            geomB = strings(1, 3);
             s = tc.smallStack(3);
             fa = tc.scratch("e5_fwd.avi");
             fb = tc.scratch("e5_rev.avi");
-            geo.animate(s, fa, Width = 4, Resolution = 50);
-            geo.animate(fliplr(s), fb, Width = 4, Resolution = 50);
+            geo.animate(s, fa, Width = 4, Resolution = 50, ...
+                FrameFcn = @(ax, k) grabA(ax, k));
+            geo.animate(fliplr(s), fb, Width = 4, Resolution = 50, ...
+                FrameFcn = @(ax, k) grabB(ax, k));
             va = VideoReader(char(fa));
             vb = VideoReader(char(fb));
             for k = 1:3
-                tc.verifyEqual(read(vb, 4 - k), read(va, k), ...
-                    "frame " + k);
+                A = read(va, k);
+                B = read(vb, 4 - k);
+                tc.verifyEqual(B, A, sprintf( ...
+                    "frame %d: %s | fwd frame %d: %s | rev frame %d: %s", ...
+                    k, tc.frameReport(A, B), k, geomA(k), 4 - k, geomB(4 - k)));
+            end
+            function grabA(ax, k)
+                geomA(k) = tc.frameGeometry(ax);
+            end
+            function grabB(ax, k)
+                geomB(k) = tc.frameGeometry(ax);
             end
         end
 
@@ -169,16 +241,30 @@ classdef TestE5_animate < GeoMapTestCase
             % stack's file.
             s = tc.smallStack(3);
             full = tc.scratch("e5_full.avi");
-            H = geo.animate(s, full, Width = 4, Resolution = 50);
+            geomF = strings(1, 3);
+            geomO = strings(1, 1);
+            H = geo.animate(s, full, Width = 4, Resolution = 50, ...
+                FrameFcn = @(ax, k) grabF(ax, k));
             one = tc.scratch("e5_one.avi");
             geo.animate(s(2), one, CLim = H.CLim, ...
-                Width = 4, Resolution = 50);
+                Width = 4, Resolution = 50, FrameFcn = @(ax, k) grabO(ax, k));
             % AVI, not GIF, for the same reason as the reversal point:
             % VideoReader hands back RGB and leaves no palette to argue
-            % about (run 32755903272).
+            % about (run 32755903272). The geometry each frame was built
+            % on travels in the diagnostic, as in the reversal point.
             vf = VideoReader(char(full));
             vo = VideoReader(char(one));
-            tc.verifyEqual(read(vo, 1), read(vf, 2));
+            A = read(vf, 2);
+            B = read(vo, 1);
+            tc.verifyEqual(B, A, sprintf( ...
+                "%s | full frame 2: %s | single frame: %s", ...
+                tc.frameReport(A, B), geomF(2), geomO(1)));
+            function grabF(ax, k)
+                geomF(k) = tc.frameGeometry(ax);
+            end
+            function grabO(ax, k)
+                geomO(k) = tc.frameGeometry(ax);
+            end
         end
     end
 

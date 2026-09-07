@@ -77,8 +77,9 @@ function H = scalebar(axH, crs, options)
 %     Colors      [0 0 0; 1 1 1]
 %     Thickness   0.012       Bar height, as a fraction of the map
 %                             diagonal - the same unit GEO.FRAME uses.
-%     FontName    "Helvetica"
-%     FontSize    9
+%     FontName    ""  Empty: Helvetica.
+%     FontSize    []  Empty: derived from the axes by
+%                GEO.INTERNAL.TEXTSTYLE (PV-173); a number is obeyed.
 %     WarnAbove   1.05        Scale-variation ratio that triggers the
 %                             warning. From Stage 0's measured table
 %                             (V8), not from judgement.
@@ -163,10 +164,15 @@ arguments
     options.Outside {mustBeScalarOrEmpty} = []
     options.Colors (2,3) double {mustBeInRange(options.Colors, 0, 1)} = [0 0 0; 1 1 1]
     options.Thickness (1,1) double {mustBePositive} = 0.012
-    options.FontName (1,1) string = "Helvetica"
-    options.FontSize (1,1) double {mustBePositive} = 9
+    % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
+    % from the axes unless the caller names them; a number or a face is obeyed.
+    options.FontName string {mustBeScalarOrEmpty} = ""
+    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
     options.WarnAbove (1,1) double {mustBePositive} = 1.05
 end
+
+[options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
+    FontSize = options.FontSize, FontName = options.FontName);
 
 options.Place = geo.internal.placementOf(options, ...
     Sugar = struct('southwest', "BL", 'south', "BC", 'southeast', "BR", ...

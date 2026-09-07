@@ -54,8 +54,9 @@ function H = overlayContours(axH, G, crs, options)
 %                            What keeps a short closed mascon contour
 %                            from getting no label while a long one gets
 %                            a crowd. One of the two, never both.
-%     FontName      "Helvetica"
-%     FontSize      8
+%     FontName      ""  Empty: Helvetica.
+%     FontSize      []  Empty: derived from the axes by
+%                GEO.INTERNAL.TEXTSTYLE (PV-173); a number is obeyed.
 %
 %   OUTPUTS
 %     H  (1,1) struct  Fields:
@@ -112,9 +113,14 @@ arguments
     % from getting no label while a long one gets a crowd. Both EMPTY
     % (R5): nothing said is a spacing of 0.35, two said is refused.
     options.LabelCount double {mustBeScalarOrEmpty, mustBePositive, mustBeInteger} = []
-    options.FontName (1,1) string = "Helvetica"
-    options.FontSize (1,1) double {mustBePositive} = 8
+    % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
+    % from the axes unless the caller names them; a number or a face is obeyed.
+    options.FontName string {mustBeScalarOrEmpty} = ""
+    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
+
+[options.FontSize, options.FontName] = geo.internal.textStyle(axH, "inline", ...
+    FontSize = options.FontSize, FontName = options.FontName);
 
 if ~isempty(options.LabelSpacing) && ~isempty(options.LabelCount)
     error('geo:overlayContours:LabelsOverspecified', ...

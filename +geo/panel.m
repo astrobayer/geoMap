@@ -45,12 +45,29 @@ function H = panel(spec, options)
 %     four maps with four silent colour limits invite exactly the wrong
 %     conclusion. The limits come from every map's data together.
 %
+%     THE PAGE IS DECIDED HERE, NOT BY THE HOST (PV-195, D-052). A panel
+%     used to inherit MATLAB's default figure, which is 1045.5 x 630 pt
+%     on one machine and 420 x 315 on another, and every tile dimension,
+%     text scale and label budget followed it - so one source drew two
+%     different panels on two tiers. The figure is now sized from rows,
+%     columns and TileSize before the layout exists, and H.Page reports
+%     what the window actually holds. GEO.EXPORT still owns the PRINTED
+%     page; this is the figure on screen, which is what the tiles are
+%     measured against.
+%
 %   INPUTS
 %     spec  (1,:) struct  One element per tile, with fields:
 %             Type     "map" | "trackmap" | "pointmap" | "series"
 %             Data     The grid, track, points or track array.
 %             CRS      Optional, for the three map types.
 %             Options  Optional cell of name-value pairs for that front.
+%             Tile     Optional seat (PV-205): an index into the grid,
+%                      row-major, or [index rowspan colspan]. Every
+%                      element or none, and with an explicit Layout.
+%                      Absent, the fill is row-major as it always was.
+%                      The pyramid - two over three - is Layout [2 6]
+%                      with seats [2 1 2], [4 1 2], [7 1 2], [9 1 2],
+%                      [11 1 2].
 %
 %           Built in one line:
 %             spec = struct('Type', {"map","series"}, ...
@@ -59,6 +76,17 @@ function H = panel(spec, options)
 %
 %   OPTIONS
 %     Layout       [NaN NaN]  [rows cols]. NaN fills a near-square grid.
+%     TileSize     []         One tile's [w h]. Numbers are points;
+%                             strings carry a unit, ["12cm" "9cm"]
+%                             (D-051). EMPTY is 420 x 315 pt, MATLAB's
+%                             factory figure at 96 dpi, so a panel is
+%                             the same page on every host (PV-195,
+%                             D-052). The page is rows x cols of it.
+%     Visible      []         "on" | "off" for the finished figure.
+%                             EMPTY is the root's DefaultFigureVisible.
+%                             The panel is BUILT invisible whatever this
+%                             says and shown last, so its geometry is
+%                             MATLAB's and not the window manager's.
 %     TileSpacing  "compact"
 %     Padding      "compact"
 %     SharedCLim   []         Empty means true when more than one tile
@@ -70,20 +98,23 @@ function H = panel(spec, options)
 %                             that normalise share one tone scale and
 %                             the seam carries no step (PV-190b).
 %                             Inert unless a tile sets Basemap.Normalize.
-%     Colorbar     "last"     "last" | "each" | "none". With a shared
+%     Colorbar     "last"     "last" | "each" | "none" | "shared". With
+%                             a shared scale one bar describes every
+%                             map: "last" is that bar under the last map
+%                             tile, "shared" one bar spanning the panel.
 %     ColorbarLabel   ""         Label on the panel's bar.
 %     ColorbarArrows  "on"       "auto" | "on" | "off": the caps on a
 %                                shared bar. Both on by default, because
 %                                a bar under a panel stands alone with
 %                                no tile beside it to say where the
 %                                scale runs out.
-%                             scale one bar describes every map, and
-%                             "last" is that bar.
 %     LinkX        true       Link the x limits of the series tiles.
 %     EqualHeights   true       The correction above.
 %     Title        ""         Written to the layout's own Title.
 %     FontName     "Helvetica"
-%     FontSize     9
+%     FontSize     []         Empty lets each tile size its text to its
+%                             axes (GEO.INTERNAL.TILETEXTSCALE); a
+%                             number is obeyed by every tile.
 %     Export       ""
 %     ExportOptions   struct()
 %
@@ -95,6 +126,10 @@ function H = panel(spec, options)
 %          Tiles   (1,:) cell  Each front's own return value.
 %          IsMap   (1,:) logical
 %          CLim    (1,2) double  The shared scale, or NaN when not shared.
+%          Page    (1,2) double  The figure's [w h] in points, READ BACK
+%                                after the page was applied (PV-195).
+%          Seats   (1,:) struct  Per tile: Index, Span, and whether a map
+%                                tile sits Left of or Below it (PV-205).
 %
 %   ACCURACY
 %     One claim, and it is v1's own criterion carried forward
@@ -108,6 +143,19 @@ function H = panel(spec, options)
 %     geo:panel:NoTiles      - an empty spec
 %     geo:panel:UnknownType  - a Type that is not one of the four
 %     geo:panel:LayoutTooSmall - a Layout with fewer cells than tiles
+%     geo:panel:SeatsNeedLayout - Tile seats given with Layout left to
+%                              guess (GEO.INTERNAL.PANELSEATS, as are the
+%                              three below)
+%     geo:panel:PartialSeating - some elements carry Tile and some do not
+%     geo:panel:BadSeat      - a Tile that is not an index or
+%                              [index rowspan colspan] of positive integers
+%     geo:panel:SeatOutsideLayout - a seat or its span past the grid
+%     geo:panel:SeatsOverlap - two seats claim one cell; NEXTTILE would
+%                              have deleted the first axes silently
+%     geo:panel:BadTileSize  - a TileSize that is not [w h] in points or
+%                              two strings with a unit
+%     geo:panel:PageNotApplied - the window would not take the page in
+%                              three attempts (GEO.INTERNAL.PANELPAGE)
 %     geo:panel:SharedBarNeedsOneScale - Colorbar = "shared" was asked for
 %                              while the map tiles carry different colour
 %                              limits. One bar cannot honestly label two
@@ -117,6 +165,12 @@ function H = panel(spec, options)
 %                              normalisations. A Laplace and a Cauchy
 %                              tile have no single sigma to share; make
 %                              them the same, or set SharedShading = false.
+%
+%   WARNINGS
+%     geo:panel:BarStillClamped - the shared bar is still short of room
+%                              after the page was grown for it
+%                              (GEO.INTERNAL.PANELSHAREDBAR); it sits in
+%                              the label row rather than silently below.
 %
 %   EXAMPLE
 %     spec = struct('Type', {"map","map","series"}, ...
@@ -129,6 +183,17 @@ function H = panel(spec, options)
 %     than improvised. A corner annotation is not a title and there is
 %     no L3 element that draws one, so the Stage E rule says flag it.
 %     Put the letter in each tile's own Title meanwhile.
+%
+%     A PAGE LARGER THAN THE SCREEN IS CLAMPED ONCE SHOWN. The default
+%     tile makes a [2 3] panel 1680 x 840 px, which a 1920 x 1080 screen
+%     holds and a 1366 x 768 laptop or a 1024 x 768 runner does not; the
+%     window manager then shrinks the shown window and every tile with
+%     it, and GEO.EXPORT called AFTERWARDS reads that window's aspect.
+%     The panel itself is built and exported invisible, so Export = ...
+%     in this call is unaffected; on a small screen, export from this
+%     call or give GEO.EXPORT a Height, and read H.Page for what was
+%     built. Measured: the self-hosted runner held 704 px of a 840 px
+%     page (CI on PR #119).
 %
 %     The height correction matches a series to the map SHARING ITS ROW,
 %     found by nearest tile centre. A layout where that is ambiguous
@@ -149,6 +214,14 @@ arguments
         options.ColorbarArrows, ["auto" "on" "off"])} = "on"
     options.TileSpacing (1,1) string = "compact"
     options.Padding (1,1) string = "compact"
+    % PV-195, D-052. EMPTY means the default tile, 420 x 315 pt - MATLAB's
+    % factory figure at 96 dpi - so the page is decided by the toolbox
+    % and not by the host's DefaultFigurePosition. Numbers are points;
+    % strings carry a unit (D-051). GEO.INTERNAL.PANELPAGE is the authority.
+    options.TileSize = []
+    % EMPTY means the root's DefaultFigureVisible (R5). The figure is
+    % built INVISIBLE whatever this says and shown last - see the body.
+    options.Visible = []
     options.SharedCLim double = []
     % PV-190b. Same shape as SharedCLim, for the same reason: a reader
     % assumes tiles are comparable. EMPTY means on when more than one
@@ -180,14 +253,39 @@ if n == 0
         'The spec is empty. Give one element per tile.');
 end
 isMap = arrayfun(@(s) typeOf(s) ~= "series", spec);
-[rows, cols] = gridFor(n, options.Layout);
+% THE GRID AND EVERY SEAT IN IT, BEFORE ANY AXES EXISTS (PV-205): the
+% row-major fill unless a spec element says otherwise with Tile, and per
+% tile whether a map really sits beneath or beside it - measured from the
+% occupancy, since a row number is not a neighbour once there are holes
+% and spans. NEXTTILE deletes an axes silently on an overlapping seat, so
+% the refusal has to come from here.
+[rows, cols, seats] = geo.internal.panelSeats(spec, options.Layout, isMap);
 
-figH = figure('Color', 'w');
+% BUILT INVISIBLE, SHOWN LAST. A visible window belongs to the window
+% manager, which clamps it to the screen's work area AFTER the set that
+% sized it has read back correctly: the self-hosted runner's screen held
+% 704 px of a 840 px page, the figure ended 102 pt short of it, and every
+% rectangle read after that moved (CI on PR #119). An invisible figure
+% is laid out by MATLAB alone, so the page, the tiles, the strip and the
+% export are decided here and not by the host's screen; what happens
+% when the window is shown is the screen's business and is said in
+% LIMITATIONS.
+figH = figure('Color', 'w', 'Visible', 'off');
+% A FAILED CALL LEAVES NOTHING BEHIND (PV-149): from here on the figure
+% exists, and a refusal below - a bad TileSize was the one the census
+% caught, three figures from one point - must take it with it.
+try
+% THE PAGE COMES BEFORE THE LAYOUT (PV-195, D-052): rows, columns and the
+% stated tile, in points, set after creation (PV-207), so a panel is the
+% same figure on every host. What it inherited before was the host's
+% default figure - 1045.5 x 630 pt on the bridge, 420 x 315 on a hosted
+% runner - and every tile dimension, text scale and label budget followed.
+page = geo.internal.panelPage(figH, rows, cols, TileSize = options.TileSize);
 tl = tiledlayout(figH, rows, cols, ...
     'TileSpacing', char(options.TileSpacing), ...
     'Padding', char(options.Padding));
 
-cLim = sharedLimits(spec, isMap, options);
+cLim = geo.internal.panelSharedLimits(spec, isMap, options);
 shading = geo.internal.sharedShading(spec, isMap, options.SharedShading);
 tiles = cell(1, n);
 axList = gobjects(1, n);
@@ -202,15 +300,13 @@ axList = gobjects(1, n);
 % one. That is why the bridge drew 29 labels and hosted CI drew enough
 % more to collide, on identical sources.
 for k = 1:n
-    axList(k) = nexttile(tl);
+    axList(k) = nexttile(tl, seats(k).Index, seats(k).Span);
 end
 drawnow;
 shared = sharedAxes(spec, isMap);
 for k = 1:n
-    r = ceil(k / cols);
-    place = struct('Row', r, 'Col', k - (r - 1) * cols, 'Rows', rows, 'Cols', cols);
     tiles{k} = fillTile(spec(k), axList(k), cLim, shading, ...
-        barFor(k, n, isMap, options), options, place, shared);
+        barFor(k, n, isMap, options), options, seats(k), shared);
 end
 
 if options.LinkX && nnz(~isMap) > 1
@@ -247,11 +343,21 @@ end
 
 H = struct('Figure', figH, 'Layout', tl, 'Axes', axList, ...
     'Tiles', {tiles}, 'IsMap', isMap, 'CLim', cLim, ...
-    'Colorbar', sharedBar, 'SharedShading', shading);
+    'Colorbar', sharedBar, 'SharedShading', shading, 'Page', page, ...
+    'Seats', seats);
 
 if strlength(options.Export) > 0
     nv = namedargs2cell(options.ExportOptions);
     geo.export(figH, options.Export, nv{:});
+end
+% Exported BEFORE it is shown, so the printed page is the page that was
+% built and not the window the screen allowed.
+vis = options.Visible;
+if isempty(vis), vis = get(groot, 'DefaultFigureVisible'); end
+set(figH, 'Visible', vis);
+catch err
+    geo.internal.discardOnFailure(figH, true);
+    rethrow(err);
 end
 end
 
@@ -266,67 +372,6 @@ if ~any(t == ["map" "trackmap" "pointmap" "series"])
     error('geo:panel:UnknownType', ...
         ['"%s" is not a tile type. The four are map, trackmap, ' ...
          'pointmap and series.'], t);
-end
-end
-
-function [rows, cols] = gridFor(n, wanted)
-%GRIDFOR  The caller's layout, or the nearest thing to a square.
-if all(isfinite(wanted))
-    rows = wanted(1);
-    cols = wanted(2);
-    if rows * cols < n
-        error('geo:panel:LayoutTooSmall', ...
-            'A %dx%d layout has %d cells for %d tiles.', ...
-            rows, cols, rows * cols, n);
-    end
-    return
-end
-cols = ceil(sqrt(n));
-rows = ceil(n / cols);
-end
-
-function cLim = sharedLimits(spec, isMap, options)
-%SHAREDLIMITS  One colour scale across every map, unless told otherwise.
-%   Default ON for more than one map: a reader assumes panels are
-%   comparable unless told they are not, and four maps with four silent
-%   colour limits invite exactly the wrong conclusion.
-cLim = [NaN NaN];
-if isequal(options.SharedCLim, false) || nnz(isMap) < 2
-    if numel(options.SharedCLim) == 2
-        cLim = options.SharedCLim(:).';
-    end
-    return
-end
-if numel(options.SharedCLim) == 2
-    cLim = options.SharedCLim(:).';
-    return
-end
-% Collected and joined once (F13).
-parts = cell(1, numel(spec));
-for k = 1:numel(spec)
-    if ~isMap(k), continue, end
-    parts{k} = valuesOf(spec(k));
-end
-v = vertcat(parts{:});
-v = v(isfinite(v));
-if isempty(v)
-    return
-end
-cLim = geo.quantile(v, [2 98]);
-if cLim(1) == cLim(2)
-    cLim = cLim + [-1 1];
-end
-end
-
-function v = valuesOf(s)
-%VALUESOF  The field a map tile will colour by, as a column.
-d = s.Data;
-if isstruct(d) && isfield(d, 'Z')
-    v = double(d.Z(:));
-elseif isstruct(d) && isfield(d, 'Obs')
-    v = double(d.Obs(:));
-else
-    v = [];
 end
 end
 

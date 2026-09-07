@@ -4344,3 +4344,100 @@ tells the next reader the wrong thing.
    like a crashed bridge.
 4. **The patch component is the passed count. Measure it; do not
    increment it.** Incrementing is what let 619 stand against 620.
+
+
+## R-060 — Stage G, batch E the panel, 06-Sep-2026, **tier A (bridge live), CI outstanding**
+
+**Confirming run.** `preflight()` in a DETACHED `matlab -batch` on the
+bridge (win64, R2026a, 16 threads), started 23:40. Two runs. The FIRST, on the tree before the version bump and the doc build, read 719 + 2 + 4 = 725 with the two failures the unbuilt page (TestF2_docbuild/theSyncGateCatchesAStalePage, TestStage03_audit/theRealTreeIsClean), the census reporting ONE leaking method (TestE4_panel/aBadTileSizeSaysSo, +3 figures) and the version chain at 712 against 725, which D-062 expects mid-batch; manifest, warning inventory, speed (27 of 27) and coverage ok. The SECOND, after the leak repair, the bump to 2.0.725 and build_help: **GREEN GATE PASS, all eight conditions, 721 + 0 + 4 = 725**, reconciled three ways, figure census 0, static audit 0 findings, version chain 725 = 725, 542.1 s wall. The four filters are the v1-tree-absent set, unchanged.
+**PREDICTED 725, EXECUTED 725, both runs** - 712 + 13: two points in
+TestG2_axesRect (PV-211) and eleven in TestE4_panel (PV-195 three,
+PV-204 one, PV-205 seven). Audit on the final tree: PASS, 0 findings, 18 self-test fixtures.
+
+**CI verdict, run 34062882543 on `91625ac`: RED on the MATLAB suite, 718 + 3 + 5 with the count double-counting one point that both failed and did not complete; static gates and mirror green.** All three red points are TestE4_panel geometry points green on the bridge, and the bar point's premise read the figure 102 pt SHORTER than its page. Mechanism: the self-hosted runner's screen holds 704 px of an 840 px page and the window manager clamps a SHOWN figure after the sizing set has read back; the two rectangle sets of one metamorphic point were read on either side of that clamp. Repair in the same round: geo.panel builds and exports invisible and shows last (Visible option, EMPTY = the root default), the three points measure invisible figures, the suite banner prints the screen. Bridge after the repair: TestE4 35 of 35, audit 0 findings; the THIRD detached gate on that tree (`07ee62e`): **GREEN GATE PASS, 721 + 0 + 4 = 725**, all eight conditions, the banner now reading `screen: 2560 x 1440 px at 96 px/in`. **Second CI run, 34064025794 on `07ee62e`: the runner's banner reads `screen: 1024 x 768 px at 96 px/in`, the three geometry points are green there, and ONE older point is red on CI alone - `theSeriesBoxMatchesTheMapItSharesARowWith` at 6.36e-8 relative against its exact 1e-12 claim: its [1 2] page is 1120 px wide, the shown window is clamped, the height correction reruns on the resized figure and the re-derived positions carry rounding.** The claim is about the built layout, so that point and the pyramid point measure invisible figures like the other geometry points; no tolerance moved. **Fourth detached bridge gate on `f8b4914`: GREEN GATE PASS, 721 + 0 + 4 = 725, all eight conditions.** **Third CI run, 34064875366 on `f8b4914`: GREEN on all three jobs - MATLAB suite 721 + 0 + 4 = 725, all eight conditions on the self-hosted runner (`screen: 1024 x 768 px at 96 px/in`), static gates and mirror green.** Both tiers green on the same tree, which is the verdict; CI's four filters are the same v1-tree-absent set.
+
+**Pre-validation findings, measured on the bridge before code.** Seven
+probes, in order, because each one changed what the next asked.
+
+1. **The bridge's default figure is 1045.5 x 630 pt** (a
+   DefaultFigurePosition of 1394 x 840 px), a hosted runner's is 420 x
+   315. On the [1 3] polar test panel that is 285 x 230 pt tiles here
+   and 140 x 315 there: PV-195's premise, confirmed. A Position set
+   AFTER creation in points read back exactly, 9 of 9 at three sizes,
+   including 1680 x 945 pt on a 1440 px screen.
+2. **`nexttile(tl, index, span)` seats and centres the pyramid
+   exactly** (523.9987 against 523.9987), raises on a seat past the
+   grid, and on an OVERLAPPING seat raises nothing and DELETES the
+   earlier axes - a valid handle array with an invalid entry. PV-205
+   refuses overlap itself.
+3. **The Greenland panel's top-right tile had one text object where
+   its neighbours carry six**: PV-171's Row < Rows rule dropped its
+   longitude labels with nothing beneath it. A defect already present,
+   independent of seats.
+4. **The shared bar was still clamped after the room was made**:
+   Reserved [50 2 948 36.5], Deficit 21.6 pt. And the readings
+   disagreed with each other: `axesRectPoints` gave a tile 250 pt tall
+   where a Units toggle gave 230, before and after a drawnow and after
+   a resize nudge.
+5. **Rendered pixels settled it.** `getframe` on the same panel: the
+   map fill of the bottom tile spans y 87.4 .. 297.4 pt where every
+   axes reading put its plotted bottom at 43.7 - 37.7 pt apart - while
+   the Colorbar = "none" control agreed with its render to a pixel. The
+   overhang the bar clears rendered at 6.8 pt against a reading of
+   18.9. And the figure was STILL 630 pt tall although the code had
+   grown it by 50.3.
+6. **The growth is dropped by the window manager on an interactive
+   Windows session**: a plain visible figure asked to grow 630 to 680
+   read back 630; a tiledlayout figure and a geo.map figure grew; the
+   panel's first set read 630 and the identical second set 684.67. The
+   invisible build grew to 675 and reported Deficit 0. PV-207's race at
+   a second site.
+7. **Isolated on a plain layout, with and without a window**: at
+   OuterPosition [0 0.25 1 0.75] on a 600 x 400 pt figure,
+   `getpixelposition(ax, true)` reads y = 19.0, the rendered box starts
+   at 113.6, the axes' fraction composed with the layout's OUTER box
+   gives 114.25; `getpixelposition(tl, true)` returns the layout's
+   INNER box. **This is PV-211**, the mechanism under 4 and 5, and
+   under every "not refreshed" note in panelSharedBar.
+
+**Numbers measured this round.**
+
+| what | value |
+|---|---|
+| default figure, bridge / hosted runner | 1045.5 x 630 / 420 x 315 pt |
+| panel page default, tile | 420 x 315 pt, MATLAB's factory 560 x 420 px at 96 dpi |
+| [1 3] polar panel tiles, before / after the page | 285 x 230 pt at 6.00 pt text / 348 x 281 at 7.31; labels 11, 6, 6 both |
+| tiled axes: getpixelposition / rendered / composed, y | 19.0 / 113.6 / 114.25 pt |
+| Greenland panel bottom tile: read / rendered plotted bottom | 43.7 / 87.4 pt (shared bar); 44.5 / 44.6 (none) |
+| label overhang: read / rendered | 18.9 / 6.8 pt |
+| bar Clearance / Deficit at the default page | 55.6 / 25.6 pt |
+| dead page under the bar, clearance strip | 30.5 pt (fault injection reads 30.54) |
+| after the deficit strip: strip, gap, bar above margin, deficit | 27.0, 8.0095, 1.107 = 0.749 + 0.358, 0 |
+| text-extent jitter under a 27 pt translation | 8.1687 -> 7.8086 pt |
+| pyramid centres, top pair / bottom trio | 523.9987 / 523.9987 pt |
+| geo.panel executable lines, before / after | 199 / 154 of 200 (149 before the discard guard) |
+
+**Fault injection, one per row, all fired and all silent on the
+repaired tree.** PV-211: the old `getpixelposition` read, 103.9 pt
+against a 1.125 bound, full-page point silent both ways. PV-195: the
+page authority bypassed, the host-default point reads 225 x 150
+against 1045.5 x 630. PV-204: the clearance strip restored, 30.54 pt
+against 1.5. PV-205: the Row < Rows and Col > 1 rules restored, both
+neighbour points read one text object, the PV-171 full-grid point
+silent - the shape of a rule right only where it was tested.
+
+**Findings from the run.**
+
+1. **The audit caught a fourth positional argument** on the new page
+   authority (F7's limit is three) before any push; TileSize became an
+   option. The other two findings were the unbuilt page, cleared by
+   `build_help` after the bump.
+2. **The PV-204 margin bound moved from one device pixel to two during
+   the round, and the reason is written down**: PV-205's label
+   correction moved the strip by a pixel and exposed that a rendered
+   text extent moves by a fraction of a pixel under a translation. A
+   bound derived from one mechanism had passed by luck; two mechanisms,
+   both measured, are the bound now.
+3. **The bridge's MCP reply timed out once** on a combined
+   TestE4 + TestG2 run; the suites were rerun separately and the
+   detached gate is the verdict.

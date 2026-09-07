@@ -98,7 +98,6 @@ become false is a finding.
 | build_help | speed | It runs once per release, takes a few seconds, and its cost is dominated by `checkcode` on the examples — which is MATLAB's, not ours. A budget here would measure the Code Analyzer. |
 | geo.internal.hasParallelPool | precision | It returns a logical. There is no number and therefore no error to bound. |
 | geo.internal.hasParallelPool | vectorisation | One question, one answer. |
-| geo.panel | precision | Its two numbers — the map heights agreeing and the series box matching — are asserted under `reference`, the first at v1's 2% visual threshold and the second at 1e-12. The 2% is deliberately not tightened: it is the point at which a reader stops seeing two panels as the same size, not a measurement. |
 | geo.panel | vectorisation | One call draws one figure; the per-tile loop is the layout. |
 | geo.series | precision | Its one numerical claim — the drawn ordinate is Obs plus Offset — is asserted under `reference` at exactly 0, on the stack `geo.timeseries` builds, because that is where an offset means anything. A precision test here would assert the same addition through one less layer. |
 | geo.series | vectorisation | Draws one series. The band's per-run loop IS the interface: a run is a stretch with data in it, and there is no batched form of "one station". |

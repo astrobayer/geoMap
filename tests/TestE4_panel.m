@@ -73,6 +73,16 @@ classdef TestE4_panel < GeoMapTestCase
             r = axH.PlotBoxAspectRatio;
             h = p(3) * r(2) / r(1);
         end
+
+        function n = textCounts(~, P)
+            %TEXTCOUNTS  Text objects per tile - the label census the
+            %   PV-171 and PV-205 points compare between neighbours.
+            n = zeros(1, numel(P.Axes));
+            for a = 1:numel(P.Axes)
+                ch = get(P.Axes(a), 'Children');
+                n(a) = nnz(arrayfun(@(h) isgraphics(h, 'text'), ch));
+            end
+        end
     end
 
     % ==================================================================
@@ -157,10 +167,16 @@ classdef TestE4_panel < GeoMapTestCase
 
         function theSeriesBoxMatchesTheMapItSharesARowWith(tc)
             % The correction the whole file is about. Exact, because the
-            % target IS the map's plotted height.
+            % target IS the map's plotted height - of the figure as BUILT.
+            % Invisible (PV-195): on the self-hosted runner's 1024 px
+            % screen the shown 1120 px window is clamped, the correction
+            % reruns on the resized figure, and the re-derived positions
+            % carry 6.4e-8 relative of rounding against this exact claim
+            % (CI run 34064025794). The claim is about the layout, not
+            % about the window manager.
             spec = struct('Type', {"map", "series"}, ...
                 'Data', {tc.field(50), tc.record()});
-            H = tc.keep(geo.panel(spec, Layout = [1 2]));
+            H = tc.keep(geo.panel(spec, Layout = [1 2], Visible = "off"));
             drawnow;
             want = tc.boxHeight(H.Axes(1));
             got = tc.seriesBoxHeight(H.Axes(2));
@@ -386,6 +402,82 @@ classdef TestE4_panel < GeoMapTestCase
                 "the layout starts below the bottom of the page");
         end
 
+        function theSharedBarSitsUnderTheLabelsAndOnThePageMargin(tc)
+            % PV-204 (1) and (3), from the reader's side. The bar wants
+            % GEO.COLORBAR's gap under the lowest graticule label row
+            % and the page margin beneath itself; the strip the panel
+            % grows must be what is MISSING for that, not the bar's
+            % whole clearance measured from the layout box. On main the
+            % clearance-sized strip left the bar 8 pt under the labels
+            % with 30.5 pt of dead page beneath it, and before PV-211
+            % every reading of it was wrong by the strip anyway.
+            %
+            % The two literals are GEO.COLORBAR's own: gap = 8 and
+            % margin = 2 in its anchor arithmetic. They are repeated
+            % here on purpose - a change to either is a change to the
+            % contract this point states, and should be met here.
+            %
+            % THE POLAR TILES, NOT THE GLOBAL ONES: a global grid in a
+            % 420 x 315 tile letterboxes so deep that the bar fits under
+            % it without the page growing at all, and the first version
+            % of this point measured the bar 11.4 pt above the margin
+            % there - correctly, since no strip was needed - and learned
+            % nothing about the strip. The premise below says the page
+            % DID grow, so the path under test ran.
+            lon = -75:0.5:-10;
+            lat = (58:0.25:84).';
+            G = geo.grid(lon, lat, zeros(numel(lat), numel(lon)));
+            crs = geo.crs("polarstereographic", CenterLongitude = -45);
+            s = struct('Data', G, 'CRS', crs, 'Options', {{'Title', "a"}});
+            P = tc.keep(geo.panel([s s s s s], Layout = [2 3], ...
+                SharedCLim = [-30 30], Colorbar = "shared", ...
+                ColorbarLabel = "trend", Title = "five solutions", ...
+                Visible = "off"));
+            % INVISIBLE, because a shown window is the screen's: on the
+            % self-hosted runner the window manager clamped this page to
+            % its 768 px screen after the build and the premise read
+            % -102 pt. The geometry under test is the built one.
+            drawnow
+            u = get(P.Figure, 'Units');
+            set(P.Figure, 'Units', 'points');
+            fp = get(P.Figure, 'Position');
+            set(P.Figure, 'Units', u);
+            tc.assertGreaterThan(fp(4) - P.Page(2), 0, ...
+                "premise: the bar fitted without growing the page, so " + ...
+                "the strip was never taken and this point tests nothing");
+            D = geo.internal.layout("data", P.Axes(1), "colorbar");
+            tc.assertNotEmpty(D, "no shared bar was registered");
+            onePixel = 72 / get(groot, 'ScreenPixelsPerInch');
+            tc.verifyEqual(D.Deficit, 0, ...
+                'the bar must not be clamped once the page has grown');
+            % (1) ON THE MARGIN: at it, or above it by TWO device pixels
+            % - never floating on dead page. Two, derived: one is the
+            % strip rounded up to a whole pixel; the other is the
+            % rendered text extent, which moves by up to a pixel when
+            % the tile is translated (measured: the bottom overhang read
+            % 8.1687 pt before the strip and 7.8086 after, on the same
+            % labels), and the bar is anchored to that extent. Measured
+            % excess on the bridge 1.107 = 0.749 + 0.358. The defect
+            % this catches read 30.5.
+            tc.verifyAndRecord(D.Reserved(2) - 2, 2 * onePixel, ...
+                "shared bar bottom above the page margin", "points");
+            tc.verifyGreaterThanOrEqual(D.Reserved(2), 2 - 1e-9, ...
+                "the bar is below the page margin");
+            % (3) UNDER THE LABELS BY THE GAP: the distance from the
+            % lowest label row of any map tile to the bar's top.
+            maps = P.Axes(P.IsMap);
+            rowBottom = inf;
+            for a = maps
+                b = geo.internal.plottedBox(a);
+                o = geo.internal.labelOverhang(a);
+                rowBottom = min(rowBottom, b(2) - o(3));
+            end
+            barTop = D.Reserved(2) + D.Reserved(4);
+            tc.verifyAndRecord(abs((rowBottom - barTop) - 8), onePixel, ...
+                "shared bar top below the lowest label row, vs the bar's gap", ...
+                "points");
+        end
+
         function interiorTilesDropTheSharedAxis(tc)
             % PV-171. THE FEATURE WAS INERT AND LOOKED PRESENT. sharedAxes
             % tested isfield(G,'lon') where geo.grid returns Lon, so it
@@ -503,6 +595,266 @@ classdef TestE4_panel < GeoMapTestCase
             tc.verifyEqual(bad, 0, sprintf( ...
                 "%d label pair(s) collide across tiles:\n  %s", ...
                 bad, strjoin(detail, "\n  ")));
+        end
+    end
+
+    % ==================================================================
+    methods (Test, TestTags = {'contract'})
+
+        function thePageIsRowsByColsOfTheStatedTile(tc)
+            % PV-195, D-052. The page is the tile times the grid, and
+            % H.Page is READ BACK from the window rather than echoed
+            % from the request. Two spellings: numbers in points, and
+            % strings carrying a unit (D-051), where 10 x 7.5 cm is
+            % 283.465 x 212.598 pt. Bitwise for the default and the
+            % points form, whose requests are whole pixels; the unit
+            % form is a fractional pixel, so it is asserted against the
+            % half-pixel bound a window can round by (0.375 pt at 96
+            % dpi), and the bridge read it back to the digit anyway.
+            spec = struct('Type', {"map", "map"}, ...
+                'Data', {tc.field(50), tc.field(30)});
+            byDefault = tc.keep(geo.panel(spec, Layout = [1 2], ...
+                Colorbar = "none"));
+            tc.verifyEqual(byDefault.Page, [2 * 420, 315], ...
+                'the default tile is 420 x 315 pt, MATLAB''s factory figure');
+            inPoints = tc.keep(geo.panel(spec, Layout = [2 1], ...
+                Colorbar = "none", TileSize = [200 150]));
+            tc.verifyEqual(inPoints.Page, [200, 2 * 150], ...
+                'a numeric TileSize is points, times the grid');
+            inCm = tc.keep(geo.panel(spec, Layout = [1 2], ...
+                Colorbar = "none", TileSize = ["10cm" "7.5cm"]));
+            halfPixel = 0.5 * 72 / get(groot, 'ScreenPixelsPerInch');
+            tc.verifyAndRecord( ...
+                max(abs(inCm.Page - [20, 7.5] * 72 / 2.54)), halfPixel, ...
+                "panel page from a TileSize in centimetres, vs the request", ...
+                "points");
+            % What the read-back is FOR: it is the figure's own size.
+            u = get(inCm.Figure, 'Units');
+            set(inCm.Figure, 'Units', 'points');
+            fp = get(inCm.Figure, 'Position');
+            set(inCm.Figure, 'Units', u);
+            tc.verifyEqual(inCm.Page, fp(3:4), ...
+                'H.Page must be what the window holds');
+        end
+
+        function aBadTileSizeSaysSo(tc)
+            spec = struct('Type', {"map"}, 'Data', {tc.field(50)});
+            tc.verifyError(@() geo.panel(spec, TileSize = 300), ...
+                'geo:panel:BadTileSize');
+            tc.verifyError(@() geo.panel(spec, TileSize = [300 -1]), ...
+                'geo:panel:BadTileSize');
+            tc.verifyError(@() geo.panel(spec, TileSize = ["10cm" "2 furlongs"]), ...
+                'geo:parseLength:UnknownUnit');
+        end
+    end
+
+    % ==================================================================
+    methods (Test, TestTags = {'contract'})
+
+        function aSeatedTileLandsOnItsSeat(tc)
+            % PV-205. The pyramid: two tiles centred over three, on a
+            % doubled grid, which is how MATLAB's own NEXTTILE spells
+            % it. Each axes reports where the layout put it, and H.Seats
+            % reports what the panel asked for; both must be the spec.
+            spec = struct('Data', {tc.field(50), tc.field(30), ...
+                tc.field(40), tc.field(20), tc.field(35)}, ...
+                'Tile', {[2 1 2], [4 1 2], [7 1 2], [9 1 2], [11 1 2]});
+            H = tc.keep(geo.panel(spec, Layout = [2 6], Colorbar = "none"));
+            for k = 1:5
+                tc.verifyEqual(H.Axes(k).Layout.Tile, spec(k).Tile(1), ...
+                    sprintf('tile %d landed on the wrong seat', k));
+                tc.verifyEqual(H.Axes(k).Layout.TileSpan, spec(k).Tile(2:3), ...
+                    sprintf('tile %d has the wrong span', k));
+                tc.verifyEqual([H.Seats(k).Index, H.Seats(k).Span], ...
+                    spec(k).Tile, sprintf('tile %d reports another seat', k));
+            end
+        end
+
+        function aSeatOutsideOrOverlappingIsRefused(tc)
+            % NEXTTILE raises on a seat past the grid but DELETES the
+            % earlier axes on an overlap, silently - measured: after
+            % nexttile(tl, 3, [1 2]) over a tile seated at 2 spanning
+            % two, the first handle was invalid and nothing was said.
+            % Both are refused before any axes exists.
+            s = struct('Data', {tc.field(50), tc.field(30)}, 'Tile', {2, 7});
+            tc.verifyError(@() geo.panel(s, Layout = [2 3]), ...
+                'geo:panel:SeatOutsideLayout');
+            s = struct('Data', {tc.field(50), tc.field(30)}, ...
+                'Tile', {1, [6 1 2]});
+            tc.verifyError(@() geo.panel(s, Layout = [2 3]), ...
+                'geo:panel:SeatOutsideLayout');
+            s = struct('Data', {tc.field(50), tc.field(30)}, ...
+                'Tile', {3, [2 1 2]});
+            tc.verifyError(@() geo.panel(s, Layout = [2 3]), ...
+                'geo:panel:SeatsOverlap');
+        end
+
+        function aPartialOrUnplacedSeatingIsRefused(tc)
+            % All or none (R5): a mixed fill order is two statements of
+            % where the tiles go. A seat without a Layout has no grid to
+            % be a seat in. A seat that is not an index or a triple of
+            % positive integers is not a seat.
+            s = struct('Data', {tc.field(50), tc.field(30)}, 'Tile', {1, []});
+            tc.verifyError(@() geo.panel(s, Layout = [1 2]), ...
+                'geo:panel:PartialSeating');
+            s = struct('Data', {tc.field(50), tc.field(30)}, 'Tile', {1, 2});
+            tc.verifyError(@() geo.panel(s), 'geo:panel:SeatsNeedLayout');
+            for bad = {[1 2], 0, 1.5, [1 0 1]}
+                s = struct('Data', {tc.field(50), tc.field(30)}, ...
+                    'Tile', {bad{1}, 2});
+                tc.verifyError(@() geo.panel(s, Layout = [1 2]), ...
+                    'geo:panel:BadSeat', ...
+                    "Tile = " + mat2str(bad{1}) + " was accepted");
+            end
+        end
+    end
+
+    % ==================================================================
+    methods (Test, TestTags = {'precision'})
+
+        function thePyramidIsCentred(tc)
+            % ONE CALL, ONE KNOWN ANSWER: the top pair's union is centred
+            % on the bottom trio's union, because seats 2 and 4 spanning
+            % two columns of six are symmetric about the same axis as
+            % seats 7, 9 and 11. TolGeom, 1e-6 pt: the positions are the
+            % layout's normalized fractions times a 1260 pt page and the
+            % two centres are the same fraction, so only floating
+            % rounding remains; measured 523.9987 against 523.9987 on
+            % the bridge. A wrong seating puts the pair a full cell off,
+            % 200 pt.
+            spec = struct('Data', {tc.field(50), tc.field(30), ...
+                tc.field(40), tc.field(20), tc.field(35)}, ...
+                'Tile', {[2 1 2], [4 1 2], [7 1 2], [9 1 2], [11 1 2]});
+            % Invisible: the built layout is the claim, and a 3360 px
+            % page shown on a 1024 px screen is the window manager's.
+            H = tc.keep(geo.panel(spec, Layout = [2 6], Colorbar = "none", ...
+                Visible = "off"));
+            drawnow
+            r = geo.internal.axesRectPoints(H.Axes);
+            centre = @(R) (min(R(:, 1)) + max(R(:, 1) + R(:, 3))) / 2;
+            tc.verifyAndRecord(abs(centre(r(1:2, :)) - centre(r(3:5, :))), ...
+                tc.TolGeom, ...
+                "pyramid: centre of the top pair vs centre of the bottom trio", ...
+                "points");
+        end
+    end
+
+    % ==================================================================
+    methods (Test, TestTags = {'robustness'})
+
+        function aTileWithNothingBeneathKeepsItsLongitudeLabels(tc)
+            % PV-205, the neighbour rule. Five tiles in [2 3] leave the
+            % last cell empty, so the top-right tile has NOTHING beneath
+            % it - and the row-based rule dropped its longitude labels
+            % anyway: measured on the Greenland gallery panel, one text
+            % object (its title) where the tile beside it carries six.
+            % Occupancy says a tile below must actually be there.
+            lon = -75:0.5:-10;
+            lat = (58:0.25:84).';
+            G = geo.grid(lon, lat, zeros(numel(lat), numel(lon)));
+            crs = geo.crs("polarstereographic", CenterLongitude = -45);
+            s = struct('Data', G, 'CRS', crs, 'Options', {{'Title', "a"}});
+            P = tc.keep(geo.panel([s s s s s], Layout = [2 3], ...
+                Colorbar = "none"));
+            n = tc.textCounts(P);
+            tc.verifyGreaterThan(n(3), n(2), ...
+                "the top-right tile has no tile beneath it and must " + ...
+                "keep its longitude labels; the top-middle one drops them");
+            tc.verifyGreaterThan(n(1), n(2), ...
+                "the top-left tile keeps the latitude labels the " + ...
+                "top-middle one repeats");
+            tc.verifyEqual(P.Seats(3).Below, false, ...
+                'the seat itself must say nothing is beneath tile 3');
+        end
+
+        function seatedTilesReportTheirRealNeighbours(tc)
+            % PV-205, the interaction the row named: a seated tile must
+            % report its real seat or interior tiles suppress the wrong
+            % labels. In the pyramid the top-left seat starts at column
+            % 2 with nothing to its left, so Col > 1 would have dropped
+            % latitude labels a reader needs; the bottom trio all have
+            % nothing beneath and keep longitude; the bottom-left alone
+            % keeps both.
+            lon = -75:0.5:-10;
+            lat = (58:0.25:84).';
+            G = geo.grid(lon, lat, zeros(numel(lat), numel(lon)));
+            crs = geo.crs("polarstereographic", CenterLongitude = -45);
+            mk = @(seat) struct('Data', G, 'CRS', crs, ...
+                'Options', {{'Title', "a"}}, 'Tile', seat);
+            P = tc.keep(geo.panel([mk([2 1 2]), mk([4 1 2]), mk([7 1 2]), ...
+                mk([9 1 2]), mk([11 1 2])], Layout = [2 6], Colorbar = "none"));
+            n = tc.textCounts(P);
+            tc.verifyGreaterThan(n(1), n(2), ...
+                "the top-left seat has no tile to its left and keeps " + ...
+                "its latitude labels; the top-right seat drops them");
+            tc.verifyGreaterThan(n(3), n(4), ...
+                "the bottom-left seat keeps both axes; bottom-middle " + ...
+                "drops latitude");
+            tc.verifyEqual(n(4), n(5), ...
+                'the two interior bottom seats must agree');
+            tc.verifyEqual([P.Seats.Left], [false true false true true]);
+            tc.verifyEqual([P.Seats.Below], [true true false false false]);
+        end
+    end
+
+    % ==================================================================
+    methods (Test, TestTags = {'metamorphic'})
+
+        function seatingEveryTileAtItsRowMajorIndexChangesNothing(tc)
+            % PV-205. The default fill is the row-major one it always
+            % was, and saying it out loud - Tile = 1..n, span [1 1] -
+            % must give the same figure to the bit: same page, same
+            % rectangles, same seats. Invisible, for the reason the
+            % host-default point gives: a shown window is the screen's.
+            spec = struct('Data', {tc.field(50), tc.field(30), tc.field(40)});
+            a = tc.keep(geo.panel(spec, Layout = [2 2], Colorbar = "none", Visible = "off"));
+            [spec.Tile] = deal(1, 2, 3);
+            b = tc.keep(geo.panel(spec, Layout = [2 2], Colorbar = "none", Visible = "off"));
+            drawnow
+            tc.verifyEqual(b.Page, a.Page);
+            tc.verifyEqual(geo.internal.axesRectPoints(b.Axes), ...
+                geo.internal.axesRectPoints(a.Axes));
+            tc.verifyEqual(b.Seats, a.Seats);
+        end
+
+        function thePageDoesNotDependOnTheHostsDefaultFigure(tc)
+            % PV-195. THE PROPERTY D-052 BUYS: two hosts with different
+            % default figures draw one panel on one page. The host is
+            % simulated by changing the root's DefaultFigurePosition
+            % between two builds, which is exactly the fact the bridge
+            % (1394 x 840 px) and a hosted runner (560 x 420) differ in.
+            % Bitwise, because the page is a whole number of pixels and
+            % the read-back of a whole number of pixels is exact. Both
+            % panels stay INVISIBLE: a shown window is clamped to the
+            % screen by the window manager at its own pace, and on the
+            % self-hosted runner the two rectangle sets were read on
+            % either side of that clamp.
+            %
+            % THE PREMISE IS ASSERTED TOO: on the old tree a bare
+            % figure() under the odd default would be 225 x 150 pt, and
+            % a panel that still inherited it would read that page. If
+            % the odd default did not change a bare figure, this point
+            % would prove nothing.
+            spec = struct('Type', {"map", "map", "map"}, ...
+                'Data', {tc.field(50), tc.field(30), tc.field(10)});
+            odd = [100 100 300 200];
+            prior = get(groot, 'DefaultFigurePosition');
+            tc.addTeardown(@() set(groot, 'DefaultFigurePosition', prior));
+            a = tc.keep(geo.panel(spec, Layout = [1 3], Colorbar = "none", Visible = "off"));
+            set(groot, 'DefaultFigurePosition', odd);
+            bare = tc.figureFor();
+            u = get(bare, 'Units');
+            set(bare, 'Units', 'points');
+            bp = get(bare, 'Position');
+            set(bare, 'Units', u);
+            tc.assertLessThan(bp(4), 0.9 * 315, ...
+                "the odd default did not change a bare figure; premise not built");
+            b = tc.keep(geo.panel(spec, Layout = [1 3], Colorbar = "none", Visible = "off"));
+            tc.verifyEqual(b.Page, a.Page, ...
+                'one panel, two host defaults, one page');
+            tc.verifyEqual(geo.internal.axesRectPoints(b.Axes), ...
+                geo.internal.axesRectPoints(a.Axes), ...
+                'and therefore one set of tile rectangles');
         end
     end
 

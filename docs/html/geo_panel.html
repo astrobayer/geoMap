@@ -16,27 +16,30 @@
 <p>DO NOT &quot;FIX&quot; THIS WITH POSITION. It will look like it works.</p>
 <p>THE TARGET HEIGHT IS THE MAP'S PLOTTED BOX, measured by GEO.INTERNAL.PLOTTEDBOX - the same function the colorbar, the inset, the frame and the title use. v1 carried its own copy of that computation here, one of the five copies the duplicate-local check exists to prevent (F6).</p>
 <p>A SHARED COLOUR SCALE IS THE DEFAULT WHEN THERE IS MORE THAN ONE MAP, because panels that are not comparable are worse than no panels: a reader assumes a shared scale unless told otherwise, and four maps with four silent colour limits invite exactly the wrong conclusion. The limits come from every map's data together.</p>
+<p>THE PAGE IS DECIDED HERE, NOT BY THE HOST (PV-195, D-052). A panel used to inherit MATLAB's default figure, which is 1045.5 x 630 pt on one machine and 420 x 315 on another, and every tile dimension, text scale and label budget followed it - so one source drew two different panels on two tiers. The figure is now sized from rows, columns and TileSize before the layout exists, and H.Page reports what the window actually holds. GEO.EXPORT still owns the PRINTED page; this is the figure on screen, which is what the tiles are measured against.</p>
 
 <h2>Inputs</h2>
-<table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>spec</code></td><td>(1,:) struct</td><td>One element per tile, with fields: Type     &quot;map&quot; | &quot;trackmap&quot; | &quot;pointmap&quot; | &quot;series&quot; Data     The grid, track, points or track array. CRS      Optional, for the three map types. Options  Optional cell of name-value pairs for that front. Built in one line: spec = struct('Type', {&quot;map&quot;,&quot;series&quot;}, ... 'Data', {G, T}, ... 'Options', {{'Title',&quot;a&quot;}, {'YLabel',&quot;cm&quot;}});</td></tr></table>
+<table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>spec</code></td><td>(1,:) struct</td><td>One element per tile, with fields: Type     &quot;map&quot; | &quot;trackmap&quot; | &quot;pointmap&quot; | &quot;series&quot; Data     The grid, track, points or track array. CRS      Optional, for the three map types. Options  Optional cell of name-value pairs for that front. Tile     Optional seat (PV-205): an index into the grid, row-major, or [index rowspan colspan]. Every element or none, and with an explicit Layout. Absent, the fill is row-major as it always was. The pyramid - two over three - is Layout [2 6] with seats [2 1 2], [4 1 2], [7 1 2], [9 1 2], [11 1 2]. Built in one line: spec = struct('Type', {&quot;map&quot;,&quot;series&quot;}, ... 'Data', {G, T}, ... 'Options', {{'Title',&quot;a&quot;}, {'YLabel',&quot;cm&quot;}});</td></tr></table>
 <h2>Options</h2>
 <table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>Layout</code></td><td>[NaN NaN]</td><td>[rows cols]. NaN fills a near-square grid.</td></tr>
+<tr><td><code>TileSize</code></td><td>[]</td><td>One tile's [w h]. Numbers are points; strings carry a unit, [&quot;12cm&quot; &quot;9cm&quot;] (D-051). EMPTY is 420 x 315 pt, MATLAB's factory figure at 96 dpi, so a panel is the same page on every host (PV-195, D-052). The page is rows x cols of it.</td></tr>
+<tr><td><code>Visible</code></td><td>[]</td><td>&quot;on&quot; | &quot;off&quot; for the finished figure. EMPTY is the root's DefaultFigureVisible. The panel is BUILT invisible whatever this says and shown last, so its geometry is MATLAB's and not the window manager's.</td></tr>
 <tr><td><code>TileSpacing</code></td><td></td><td>&quot;compact&quot;</td></tr>
 <tr><td><code>Padding</code></td><td></td><td>&quot;compact&quot;</td></tr>
 <tr><td><code>SharedCLim</code></td><td>[]</td><td>Empty means true when more than one tile is a map. A vector sets the limits.</td></tr>
 <tr><td><code>SharedShading</code></td><td>[]</td><td>Empty means true when more than one tile is a map: the normalisation offset and sigma are derived ONCE from every tile's derivative and handed to each, so tiles that normalise share one tone scale and the seam carries no step (PV-190b). Inert unless a tile sets Basemap.Normalize.</td></tr>
-<tr><td><code>Colorbar</code></td><td>&quot;last&quot;</td><td>&quot;last&quot; | &quot;each&quot; | &quot;none&quot;. With a shared</td></tr>
+<tr><td><code>Colorbar</code></td><td>&quot;last&quot;</td><td>&quot;last&quot; | &quot;each&quot; | &quot;none&quot; | &quot;shared&quot;. With a shared scale one bar describes every map: &quot;last&quot; is that bar under the last map tile, &quot;shared&quot; one bar spanning the panel.</td></tr>
 <tr><td><code>ColorbarLabel</code></td><td>&quot;&quot;</td><td>Label on the panel's bar.</td></tr>
-<tr><td><code>ColorbarArrows</code></td><td>&quot;on&quot;</td><td>&quot;auto&quot; | &quot;on&quot; | &quot;off&quot;: the caps on a shared bar. Both on by default, because a bar under a panel stands alone with no tile beside it to say where the scale runs out. scale one bar describes every map, and &quot;last&quot; is that bar.</td></tr>
+<tr><td><code>ColorbarArrows</code></td><td>&quot;on&quot;</td><td>&quot;auto&quot; | &quot;on&quot; | &quot;off&quot;: the caps on a shared bar. Both on by default, because a bar under a panel stands alone with no tile beside it to say where the scale runs out.</td></tr>
 <tr><td><code>LinkX</code></td><td>true</td><td>Link the x limits of the series tiles.</td></tr>
 <tr><td><code>EqualHeights</code></td><td>true</td><td>The correction above.</td></tr>
 <tr><td><code>Title</code></td><td>&quot;&quot;</td><td>Written to the layout's own Title.</td></tr>
 <tr><td><code>FontName</code></td><td></td><td>&quot;Helvetica&quot;</td></tr>
-<tr><td><code>FontSize</code></td><td></td><td>9</td></tr>
+<tr><td><code>FontSize</code></td><td>[]</td><td>Empty lets each tile size its text to its axes (GEO.INTERNAL.TILETEXTSCALE); a number is obeyed by every tile.</td></tr>
 <tr><td><code>Export</code></td><td></td><td>&quot;&quot;</td></tr>
 <tr><td><code>ExportOptions</code></td><td></td><td>struct()</td></tr></table>
 <h2>Outputs</h2>
-<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Fields: Figure  (1,1) matlab.ui.Figure Layout  (1,1) matlab.graphics.layout.TiledChartLayout Axes    (1,:) matlab.graphics.axis.Axes  One per tile. Tiles   (1,:) cell  Each front's own return value. IsMap   (1,:) logical CLim    (1,2) double  The shared scale, or NaN when not shared.</td></tr></table>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Fields: Figure  (1,1) matlab.ui.Figure Layout  (1,1) matlab.graphics.layout.TiledChartLayout Axes    (1,:) matlab.graphics.axis.Axes  One per tile. Tiles   (1,:) cell  Each front's own return value. IsMap   (1,:) logical CLim    (1,2) double  The shared scale, or NaN when not shared. Page    (1,2) double  The figure's [w h] in points, READ BACK after the page was applied (PV-195). Seats   (1,:) struct  Per tile: Index, Span, and whether a map tile sits Left of or Below it (PV-205).</td></tr></table>
 <h2>Accuracy</h2>
 <div class="accuracy"><p>One claim, and it is v1's own criterion carried forward deliberately: the plotted heights of the map tiles agree within 2%. That is a VISUAL-EQUALITY threshold, not a numerical one - it is the point at which a reader stops seeing two panels as the same size - and it is stated as such rather than tightened to look rigorous.</p>
 </div>
@@ -44,9 +47,17 @@
 <dl class="errors"><dt><code>geo:panel:NoTiles</code></dt><dd>an empty spec</dd>
 <dt><code>geo:panel:UnknownType</code></dt><dd>a Type that is not one of the four</dd>
 <dt><code>geo:panel:LayoutTooSmall</code></dt><dd>a Layout with fewer cells than tiles</dd>
+<dt><code>geo:panel:SeatsNeedLayout</code></dt><dd>Tile seats given with Layout left to guess (GEO.INTERNAL.PANELSEATS, as are the three below)</dd>
+<dt><code>geo:panel:PartialSeating</code></dt><dd>some elements carry Tile and some do not</dd>
+<dt><code>geo:panel:BadSeat</code></dt><dd>a Tile that is not an index or [index rowspan colspan] of positive integers</dd>
+<dt><code>geo:panel:SeatOutsideLayout</code></dt><dd>a seat or its span past the grid</dd>
+<dt><code>geo:panel:SeatsOverlap</code></dt><dd>two seats claim one cell; NEXTTILE would have deleted the first axes silently</dd>
+<dt><code>geo:panel:BadTileSize</code></dt><dd>a TileSize that is not [w h] in points or two strings with a unit</dd>
+<dt><code>geo:panel:PageNotApplied</code></dt><dd>the window would not take the page in three attempts (GEO.INTERNAL.PANELPAGE)</dd>
 <dt><code>geo:panel:SharedBarNeedsOneScale</code></dt><dd>Colorbar = &quot;shared&quot; was asked for while the map tiles carry different colour limits. One bar cannot honestly label two scales: set SharedCLim, or use &quot;each&quot; so every tile states its own.</dd>
 <dt><code>geo:panel:MixedNormalization</code></dt><dd>tiles ask for different normalisations. A Laplace and a Cauchy tile have no single sigma to share; make them the same, or set SharedShading = false.</dd></dl>
-
+<h2>Warnings</h2>
+<dl class="errors"><dt><code>geo:panel:BarStillClamped</code></dt><dd>the shared bar is still short of room after the page was grown for it (GEO.INTERNAL.PANELSHAREDBAR); it sits in the label row rather than silently below.</dd></dl>
 <h2>Example</h2>
 <pre class="example">spec = struct(<span class="str">'Type'</span>, {<span class="str">&quot;map&quot;</span>,<span class="str">&quot;map&quot;</span>,<span class="str">&quot;series&quot;</span>}, ...
               <span class="str">'Data'</span>, {G2003, G2016, stations});
@@ -54,10 +65,11 @@ H = geo.panel(spec, Layout = [1 3], Title = <span class="str">&quot;Mass change&
               Export = <span class="str">&quot;figure4.pdf&quot;</span>);</pre>
 <h2>Limitations</h2>
 <p>NO PANEL LABELS - (a), (b), (c) - and they are left out rather than improvised. A corner annotation is not a title and there is no L3 element that draws one, so the Stage E rule says flag it. Put the letter in each tile's own Title meanwhile.</p>
+<p>A PAGE LARGER THAN THE SCREEN IS CLAMPED ONCE SHOWN. The default tile makes a [2 3] panel 1680 x 840 px, which a 1920 x 1080 screen holds and a 1366 x 768 laptop or a 1024 x 768 runner does not; the window manager then shrinks the shown window and every tile with it, and GEO.EXPORT called AFTERWARDS reads that window's aspect. The panel itself is built and exported invisible, so Export = ... in this call is unaffected; on a small screen, export from this call or give GEO.EXPORT a Height, and read H.Page for what was built. Measured: the self-hosted runner held 704 px of a 840 px page (CI on PR #119).</p>
 <p>The height correction matches a series to the map SHARING ITS ROW, found by nearest tile centre. A layout where that is ambiguous gets no correction rather than a guessed one.</p>
 
 <h2>See also</h2>
 <p><a href="geo_map.html"><code>geo.map</code></a>, <a href="geo_trackmap.html"><code>geo.trackmap</code></a>, <a href="geo_pointmap.html"><code>geo.pointmap</code></a>, <a href="geo_timeseries.html"><code>geo.timeseries</code></a></p>
 <footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
 </body></html>
-<!-- helpsha256: 818c1d16cb76e38eb2b6cee63dcfcc0736eb11d3d7b68066f9c0a897ab64d223 -->
+<!-- helpsha256: 0a8ecc953991aabc62e2d3799316fb393bea8ce19d58a9d9b6723fdf1d4bd85b -->

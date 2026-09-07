@@ -9,6 +9,39 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.736 — 2026-09-07
+
+**The animation render race: the mechanism, and two refuted repairs
+(PV-214, R-062).**
+
+Three TestE5_animate points have been red intermittently on the
+self-hosted runner since 2.0.735, registered as debt V18. This round
+found what they were reporting, and it is not what the row assumed.
+
+geoMap draws the same scene both times, exactly. Dumped from inside the
+frame loop: figure size, axes rectangle, text basis, the twelve
+graticule labels with their strings, the three bar numbers with theirs,
+the bar's rectangle, clearance, deficit, cap count, colour limits, the
+surface's data and the meridian and parallel counts. All identical. What
+differs is the raster: 181 pixels of a 79 by 50 frame, the colour bar
+and nothing else, amplitude up to 191 of 255. The video codec spreads
+that over the 827 pixels CI reports; a GIF palette spreads it over 669.
+
+It reaches geo.export: one written PNG of eight carried the same odd
+bar. That is a user-visible defect and is now PV-214.
+
+Two repairs were tried and refuted, both measured. A settle at the end
+of geo.internal.figurePage fixed a hand-rolled loop and made
+geo.animate's own figure lifecycle worse. A settle before the print
+bought nothing. Neither ships. The lever that remains is that the race
+needs the colour bar to resize the figure mid-draw, which never happens
+at the developer machine's own figure size.
+
+What ships is the forensics: the frame report now carries the amplitude
+and its histogram, so one level and 191 levels can no longer read as the
+same event, and a premise point asserts with no geoMap drawing in it
+that this machine returns the same pixels for the same figure twice.
+
 ## 2.0.735 — 2026-09-07
 
 **Batch F — PV-173: one authority for every text size and face (D-066).**

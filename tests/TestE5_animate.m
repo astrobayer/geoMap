@@ -48,8 +48,69 @@ classdef TestE5_animate < GeoMapTestCase
                 return
             end
             [r, c] = find(d);
-            s = sprintf("%d of %d px differ, rows %d..%d, cols %d..%d", ...
-                n, numel(d), min(r), max(r), min(c), max(c));
+            % THE AMPLITUDE IS THE DISCRIMINATOR. A frame here is 79 x 50
+            % pixels for a 527 pt figure, so 7 pt text renders at about one
+            % pixel and lands on the raster as a near-white antialiased
+            % smear. If the differing pixels are off by one or two levels
+            % the two frames are the same drawing rasterised differently;
+            % if they are off by tens, something moved. The count and the
+            % box alone cannot tell those apart, and six CI runs were spent
+            % not knowing which it was.
+            D = max(abs(double(A) - double(B)), [], 3);
+            v = D(d);
+            darkest = min(min(A, [], 3), min(B, [], 3));
+            near = nnz(darkest(d) >= 250);
+            s = sprintf("%d of %d px differ, rows %d..%d, cols %d..%d; " + ...
+                "amplitude max %d median %d, buckets 1:%d 2-5:%d 6-20:%d " + ...
+                "21-80:%d >80:%d; %d of them near-white in both", ...
+                n, numel(d), min(r), max(r), min(c), max(c), ...
+                max(v), median(v), nnz(v == 1), nnz(v >= 2 & v <= 5), ...
+                nnz(v >= 6 & v <= 20), nnz(v >= 21 & v <= 80), nnz(v > 80), near);
+        end
+
+        function [twice, onceEach] = printControl(tc, res)
+            %PRINTCONTROL  Does PRINT repeat itself here? No geoMap drawn.
+            %   Returns two reports: one figure printed twice, and two
+            %   identically built figures printed once each, both paged
+            %   the way an animation frame is - a 4 cm page of the
+            %   figure's own aspect, rendered at RES dots per inch.
+            A1 = tc.printBare(res);
+            A2 = tc.printBare(res, A1.Figure);
+            B = tc.printBare(res);
+            twice = tc.frameReport(A1.Image, A2.Image);
+            onceEach = tc.frameReport(A1.Image, B.Image);
+            if ~isequal(size(A1.Image), size(B.Image))
+                onceEach = sprintf("frame sizes differ: %s vs %s", ...
+                    mat2str(size(A1.Image, 1:2)), mat2str(size(B.Image, 1:2)));
+            end
+        end
+
+        function out = printBare(tc, res, reuse)
+            %PRINTBARE  One plain MATLAB figure, paged and printed.
+            arguments
+                tc
+                res (1,1) double
+                reuse = []
+            end
+            if isempty(reuse)
+                fig = tc.figureFor();
+                ax = axes('Parent', fig);
+                surface(ax, peaks(20), 'EdgeColor', 'none');
+                text(ax, 10, 10, "0123456789", 'FontName', 'Helvetica', ...
+                    'FontSize', 7, 'Clipping', 'off');
+                % The page, by hand: what GEO.INTERNAL.FIGUREPAGE would do,
+                % written out so no geoMap code is in the control arm.
+                onScreen = getpixelposition(fig);
+                fig.PaperUnits = 'centimeters';
+                fig.PaperPositionMode = 'manual';
+                h = 4 * onScreen(4) / onScreen(3);
+                fig.PaperPosition = [0 0 4 h];
+                fig.PaperSize = [4 h];
+            else
+                fig = reuse;
+            end
+            out = struct('Figure', fig, ...
+                'Image', print(fig, '-RGBImage', sprintf('-r%d', res)));
         end
 
         function s = frameGeometry(~, ax)
@@ -88,6 +149,44 @@ classdef TestE5_animate < GeoMapTestCase
     end
 
     methods (Test, TestTags = {'contract'})
+
+        function theRendererRepeatsItselfOnThisMachine(tc)
+            % THE PREMISE OF EVERY IDENTITY POINT IN THIS CLASS, and it is
+            % asserted rather than assumed because on one machine it may
+            % not hold. Three points here compare rendered frames for
+            % EXACT equality; that measures GEO.ANIMATE only if PRINT
+            % itself returns the same pixels for the same figure. This
+            % point draws NO geoMap - a bare axes, a surface and one text
+            % object at the same 7 pt the frames use - and pages it the
+            % way GEO.INTERNAL.FIGUREPAGE does, by hand, so nothing of the
+            % toolbox is in the control arm.
+            %
+            % TWO ARMS, because they fail for different reasons. One
+            % figure printed twice isolates the RENDERER; two identically
+            % built figures printed once each also covers anything that
+            % differs between one figure's lifetime and the next - which
+            % is what an animation actually does, a fresh figure per
+            % frame. A third arm repeats the second at four times the
+            % raster density, because at 79 x 50 px a 7 pt glyph is about
+            % one pixel and lands as a near-white smear; if identity holds
+            % at 200 dpi and fails at 50, the frames differ in
+            % antialiasing and not in what was drawn.
+            arm = @(res) tc.printControl(res);
+            [twice, onceEach] = arm(50);
+            [twiceHi, onceEachHi] = arm(200);
+            tc.log(1, sprintf("renderer control at 50 dpi: same figure twice %s; " + ...
+                "two figures once each %s", twice, onceEach));
+            tc.log(1, sprintf("renderer control at 200 dpi: same figure twice %s; " + ...
+                "two figures once each %s", twiceHi, onceEachHi));
+            tc.verifyEqual(twice, "identical", ...
+                "this machine does not return the same pixels for one " + ...
+                "figure printed twice, so exact frame identity is a claim " + ...
+                "about its renderer and not about geo.animate");
+            tc.verifyEqual(onceEach, "identical", ...
+                "this machine does not return the same pixels for two " + ...
+                "identically built figures, which is what every animation " + ...
+                "frame is");
+        end
 
         function aGifReadsBackToExactlyWhatWasAsked(tc)
             % O18. Frame count, pixel dimensions and the per-frame

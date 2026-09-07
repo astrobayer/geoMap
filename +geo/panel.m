@@ -316,7 +316,12 @@ if options.LinkX && nnz(~isMap) > 1
 end
 if strlength(options.Title) > 0
     tl.Title.String = char(options.Title);
-    tl.Title.FontName = char(options.FontName);
+    % The face through the one authority (PV-173): an empty option is
+    % an omission, not an empty face. The size stays MATLAB's layout
+    % title default, as it always was - a panel caption is not a tile's.
+    [~, face] = geo.internal.textStyle(axList(1), "title", ...
+        FontName = options.FontName);
+    tl.Title.FontName = char(face);
 end
 if options.EqualHeights && any(isMap) && any(~isMap)
     geo.internal.matchTileHeights(axList, isMap);

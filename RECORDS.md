@@ -4441,3 +4441,65 @@ silent - the shape of a rule right only where it was tested.
 3. **The bridge's MCP reply timed out once** on a combined
    TestE4 + TestG2 run; the suites were rerun separately and the
    detached gate is the verdict.
+
+
+## R-061 — Stage G, batch F the font authority, 07-Sep-2026, **tier A (bridge live), CI outstanding**
+
+**Confirming run.** `preflight()` in a DETACHED `matlab -batch` on the
+bridge (win64, R2026a, 16 threads, screen 2560 x 1440). FIRST run, on the tree before the bump and the doc build: 726 + 4 + 6 = 736 as the runner counts, suite size 734; the four failures were the twelve unbuilt pages (TestF2, TestStage03) and ONE real defect - geo.panel set its overall title's face from the option, and an empty face is no longer a face (`MATLAB:class:MATLABConversionError` in two shared-bar points); repaired through the authority. Version chain 725 against 734 as D-062 expects mid-batch; census 0. SECOND run, named below when it exists.
+**PREDICTED 734, EXECUTED 734, first run** - 725 + 9: seven in
+TestD4_textStyle, one each in TestE1_map and TestE4_panel. Audit on the final tree after build_help: PASS, 0 findings.
+
+**CI verdict:** outstanding at the time of writing; the PR is opened draft.
+
+**Pre-validation, from reading rather than running, because the row is
+a design consolidation with no numeric claim to mirror.** Measured
+facts it rested on, re-read before code: the row counted eleven files
+and there were twelve - `geo.overlayTrack`'s wiggle key carried a bare
+`'Helvetica', 8` outside any option; and `geo.graticule`'s own
+`resolveFontSize` still toggled the axes' Units to points, the PV-157
+idiom that `tileTextScale` had removed from its copy. Both retired.
+
+**What was decided, and where it is written.** D-066: the basis is
+PV-164's, unchanged (2.6% of the axes height, floor 6, cap 9), and the
+per-role ratios - annotation 1, inline 8/9, emblem 11/9, title 13/9 -
+reproduce the 9, 8, 11 and 13 pt the toolbox shipped, so a figure at
+the cap is unchanged to the bit. GMT's 4/3 and 2 were read and not
+adopted; moving the defaults would be a second decision under the
+D-063 rule. Every public FontSize and FontName default is EMPTY (R5),
+the panel hands down only what its caller said, and one literal
+"Helvetica" remains, in the authority.
+
+**Numbers measured this round.**
+
+| what | value |
+|---|---|
+| role sizes at the cap (500 pt axes) | 9, 8, 11, 13 pt, at TolGeom |
+| basis on 100 / 300 / 500 pt axes | 6 (floor) / 7.8 / 9 (cap) |
+| [1 3] polar tile: labels / title | 7.31 / 10.56 pt, ratio 13/9 to 8 eps |
+| one map on the bridge: labels / bar numbers / title | 9 / 9 / 13 pt |
+| fault injection, title fixed at 13: tile point | 1.78 against 13/9, reads 0.362 over |
+| the same on the map point and the cap point, this host | silent - the default figure sits at the cap |
+| suites rerun on the bridge before the gate | D1, D2, D3a, D3b, D4, E1, E2, E3, E4, E5, G6: 0 failures |
+
+**Fault injection.** The title role's ratio replaced by the old
+literal 13. The tile point fires on all three tiles (0.362 and 0.335
+over 13/9); `everyTextOnAMapStandsInTheRoleRatios` and
+`theRatiosReproduceTheShippedSizesAtTheCap` stay silent on the bridge,
+whose default figure reaches the cap where 13 and 13/9 x 9 coincide.
+That is the asymmetry PV-173 was filed on and why the tile point
+exists; on the self-hosted runner's 420 x 315 figure the map point
+bites too, which is a tier difference worth having.
+
+**Findings from the round.**
+
+1. **Twelve files, not eleven.** A literal outside an arguments block
+   is invisible to a count of option defaults; the grep that found it
+   looked for the face, not the option.
+2. **A PV-157 idiom survived in `geo.graticule` for ten days after
+   PV-193 retired it from `tileTextScale`**, because the two copies of
+   one rule were never compared. R1's cost, measured in days.
+3. **One interactive failure that did not reproduce**: `TestE4_panel/thePageDoesNotDependOnTheHostsDefaultFigure` read the second panel's tile rectangles about 1 per cent larger than the first's (354.3 against 350.6 pt wide, y 76.3 against 62.0) in ONE full interactive run of three, immediately after `clear functions`; alone it passed twice, in the next full interactive run it passed, and every detached gate passed it. Not this round's row and not a tolerance question - the point is bitwise on purpose - but written down as a watch item in the PV-207 family: something in an interactive session's first layout pass after a clear is not the same as the second.
+4. 3. **The MCP bridge timed out twice** on combined suite runs (E4 + G2,
+   then E1 + E4); every suite was rerun alone and the detached gate is
+   the verdict. Two suites per call is the limit on this machine.

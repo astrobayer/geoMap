@@ -4541,3 +4541,108 @@ Reverted; the instruments stay.
 survives the window manager, and the three points read green on both
 tiers over three consecutive CI runs. Until then the deviation is
 V18: red intermittently on CI, green on every bridge gate. **Final CI run on this branch, 34096385357 on `72ddbd4`: 728 + 3 + 4 = 735 - exactly the three named points and nothing else; static gates and mirror green.** The version chain, manifest, warning inventory, speed, coverage and census read ok there; V18 is the whole difference between the tiers.
+
+## R-062 — Stage G, the animation render race, 07-Sep-2026, **tier A (bridge live) + CI**
+
+**What this round set out to do.** #121 was merged with three
+`TestE5_animate` render-identity points red on the self-hosted runner
+under D-049 and debt V18, mechanism unknown. This round found the
+mechanism, refuted two candidate repairs - including one of its own that
+was briefly committed and reverted - and left the repair itself
+undecided, because the two candidates that reach it are refuted and the
+third is a promise-level decision.
+
+**FINDING 1: geoMap draws the same scene both times, exactly.** Through
+`FrameFcn`, inside `geo.animate`'s loop, both animations of one grid
+were dumped in full: figure size, axes rectangle, text basis 7.0000, the
+twelve graticule labels WITH THEIR STRINGS, their font size, the three
+bar numbers with their strings and size, the bar's rectangle, clearance
+and deficit, the cap count, `CLim`, the basemap surface's CData sum, and
+the meridian and parallel counts. **Every one identical.** What differs
+is the raster, not the drawing. That kills the whole family of
+explanations this project had been carrying - a label budget read from a
+warm-up-sensitive probe, a tick count on a knife edge, a stale
+rectangle - and it is the finding the six earlier CI rounds could not
+reach, because a count and a bounding box cannot tell a different
+drawing from a different rasterisation.
+
+**FINDING 2: the difference is the COLOUR BAR, and the codec spreads
+it.** Raw `print -RGBImage` output, compared before any encoder: **181
+pixels of a 79 x 50 frame, rows 45..49, cols 23..60 - the bar and
+nothing else - amplitude max 191 of 255, median 86.** The AVI points on
+CI report 827-829 pixels over rows 32..49, cols 16..65: that is the
+16 x 16 chroma-subsampled MJPEG macroblock footprint of the same bar
+region, not a bigger defect. The GIF point amplifies differently - the
+two files get different 256-colour palettes, so the reconstruction
+differs over 669 pixels. One small difference, three different-looking
+numbers.
+
+**FINDING 3: it reaches `geo.export`, so it is not a test artefact.**
+Eight exported PNGs of one map, same conditions: **one of the eight
+carried the odd bar**, same region, same amplitude. A published figure
+can have it. Recorded as PV-214 - it is the part of this that is a
+user-visible defect rather than a test disagreement.
+
+**FINDING 4: a deterministic observable, and what it did not buy.**
+After `geo.internal.figurePage` returns, the map axes STILL moves on the
+next `drawnow` - 6 builds of 6. The figure is rasterised with a relayout
+queued: `geo.colorbar`'s `makeRoom` grows the figure, that queues the
+SizeChanged listener the layout registry attaches, and it runs at the
+next flush. **The obvious repair was tried and is REFUTED.** A `drawnow`
+at the end of `figurePage` stabilised a hand-rolled render loop (12 of
+12 identical where the baseline gave 2 groups), and then, on
+`geo.animate`'s own figure lifecycle - create the next figure, then
+close the previous - it made the FIRST render differ from the following
+nineteen where the unpatched tree was clean 20 of 20. It was committed,
+measured, and reverted the same round. A second candidate, the same
+settle inside `geo.animate` before `print`, showed no measurable benefit:
+0 bad comparisons in 80 on the unpatched tree, the patched tree and the
+pre-batch tree alike.
+
+**FINDING 5: batch F did not introduce it.** The pre-batch tree
+(2.0.725) and this one behave identically in every local experiment,
+including at the runner's own default figure size. What batch F changed
+is the odds: the bar's numbers went from a fixed 9 pt to a derived 7 pt,
+which changes the bar's height and therefore how far `makeRoom` grows
+the figure.
+
+**FINDING 6: the strongest lever for a future repair.** The bridge at
+its own default figure (1394 x 840 px) has never shown it: there the bar
+fits and `makeRoom` does not resize the figure at all (deficit 0). At
+the runner's 703 x 420 the bar grows the figure on every frame (deficit
+14.767) and the race appears. **The race needs geoMap to resize the
+figure mid-draw**, which is PV-153's clamp seen from a third side.
+
+**Numbers measured this round.**
+
+| what | value |
+|---|---|
+| raw bar difference, when it occurs | 181 px of 3950, rows 45..49, amp max 191 median 86 |
+| the same through MJPEG (what CI compares) | 827-829 px, rows 32..49, cols 16..65 |
+| the same through a GIF palette | 669 px, different palettes |
+| rate with a prior 50 dpi print in the process | 1 odd render in 8 to 12 |
+| rate without it | 0 in 80 comparisons, three trees |
+| `geo.export` written files carrying it | 1 of 8 |
+| axes moves on a drawnow after `figurePage` | 6 of 6 |
+| settle in `figurePage`, animate's lifecycle | 2 distinct of 20 (unpatched: 1 of 20) - REFUTED |
+| settle in `geo.animate` before print | 0 of 80 both ways - no measurable benefit |
+| bar growth: bridge default / runner default | deficit 0 / deficit 14.767 |
+
+**CI, and the merge.** #121 was merged accidentally at 12:58 with the
+deviation standing. **The merge commit's own run, 34124827291 on
+`93cb1c8`, is GREEN: 731 + 0 + 4 = 735, all eight conditions, zero
+failures**, so `main` is not in a broken state - but the same tree was
+red in seven consecutive `pull_request` runs on the branch. Identical
+sources, different event: worth holding beside the `pull_request`
+-versus-`push` nondeterminism this project already recorded at PV-194,
+and not yet explained.
+
+**What ships from this round.** The forensics only: `frameReport` now
+prints the amplitude and its histogram beside the count and the box, so
+a difference of one level and a difference of 191 can never again be
+read as the same event; and a premise point asserts, with no geoMap
+drawing in it, that this machine returns the same pixels for one figure
+printed twice and for two identically built figures. **No repair**: the
+two candidates that reach the mechanism are refuted above, and the third
+- restating what an animation may promise about its frames - is a
+promise, so it is Matthias's.

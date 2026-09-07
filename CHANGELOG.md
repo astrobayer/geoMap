@@ -9,6 +9,49 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.740 — 2026-09-07
+
+**No frame where the projection's domain cuts the extent, and the call
+is refused rather than left empty (PV-180b, D-068).**
+
+`geo.frame` on a global extent under orthographic, gnomonic,
+stereographic or azimuthal-equidistant now raises
+`geo:frame:DomainLimitedBoundary`, naming how many boundary vertices
+projected and how far the projection reaches from its centre. It raised
+`geo:frame:NothingToDraw` before, which said nothing a caller could act
+on.
+
+The boundary such a frame would follow is not a closed curve. Measured on
+a global orthographic: 2 of 16 boundary vertices project, and the
+densified ring collapses to 18 points at x = 0 with radius exactly 1 -
+the visible sliver of the ±180 meridian, covering 180 degrees of bearing
+with a 180-degree gap. A frame drawn on that is a line down the middle of
+the map, so GMT's rule is adopted for this case: the fancy ribbon is
+dropped, and not even a plain neatline is substituted, because it has the
+same nothing to follow. D-055 stands wherever the boundary closes - the
+ribbon is unchanged on mollweide, robinson, hammer, sinusoidal and a
+regional polar stereographic, and an orthographic extent inside its own
+domain still draws its band.
+
+The limitation this replaces described something that cannot happen. It
+read *the ribbon drops any segment whose sub-samples do not all project,
+which shows as a gap in the band*; `geo.internal.mapBoundary` densifies
+each edge with the same sampling and marks the whole boundary incomplete
+if any sample fails, so the drop is unreachable. There were never gaps in
+a band - there was no band.
+
+**The Units-toggle rectangle read has an instrument (PV-157).**
+
+`geo.internal.axesRectPoints` has been the single authority for an axes
+rectangle since 2.0.557, and three copies of the idiom it replaced were
+still live in `geo.graticule` and `geo.stipple`. They are routed through
+it, and `geoMapAudit` now carries `unitsToggleReads`, which refuses a
+`Units` write followed by a `Position` read of the same handle inside
+`+geo`. A figure is exempt and earns the exemption by being declared
+`matlab.ui.Figure` in an arguments block.
+
+---
+
 ## 2.0.739 — 2026-09-07
 
 **The colour bar makes room by shrinking the map, not by growing the

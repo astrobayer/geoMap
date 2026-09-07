@@ -372,10 +372,13 @@ probe = text('Parent', axH, 'String', "180" + char(176) + "W", ...
     'Units', 'points', 'Position', [0 0], 'Visible', 'off');
 cleanup = onCleanup(@() delete(probe));
 e = get(probe, 'Extent');
-oldUnits = get(axH, 'Units');
-restore = onCleanup(@() set(axH, 'Units', oldUnits)); %#ok<NASGU>
-set(axH, 'Units', 'points');
-pos = get(axH, 'Position');
+% PV-157, third leak. This read used to set the AXES' Units to points
+% and put them back; on a TILEDLAYOUT-managed axes that toggle flushes
+% a pending relayout and the axes being read keeps the stale rectangle,
+% so the first tile measured came back a different size from its
+% siblings. GEO.MAP dispatches this function and GEO.PANEL builds tiles
+% of maps, so this site runs in exactly that case.
+pos = geo.internal.axesRectPoints(axH);
 % 1.6 x the label pitch: the label itself plus a clear gap. Below that
 % two labels read as one word, which is what a 12 x 24 panel showed.
 nLon = floor(pos(3) / max(1.6 * e(3), eps));
@@ -608,10 +611,11 @@ function gap = minimumGap(axH, options)
 %   in DATA units, derived from the rendered text height rather than
 %   declared (R3). Half a text height clears the baseline, plus the
 %   frame's own band, plus a hair so the two never touch.
-oldUnits = get(axH, 'Units');
-cleanup = onCleanup(@() set(axH, 'Units', oldUnits));
-set(axH, 'Units', 'points');
-pos = get(axH, 'Position');
+%
+%   PV-157, fourth leak, and the same repair as LABELBUDGET's: the
+%   rectangle is read without touching the axes, so a tile cannot be
+%   left a different size from its siblings by having been measured.
+pos = geo.internal.axesRectPoints(axH);
 yl = ylim(axH);
 if pos(4) <= 0 || diff(yl) <= 0
     gap = 0;

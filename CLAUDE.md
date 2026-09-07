@@ -133,16 +133,20 @@ because a default reaches every stored figure.
 
 ---
 
-## Status (6 Sep 2026)
+## Status (7 Sep 2026)
 
-`main` at **2.0.709**; **PR #118 open and green on both tiers at 2.0.712** (batch C).
+`main` at **2.0.725** (PR #119, batch E, merged green on both tiers).
 Forty-plus rows closed. Complete: the placement grammar (PV-168, five elements), the
 projections group (PV-183/184/185/186, eighteen projections), the graticule
 annotations (PV-170/174/175/179), obstacle collisions (PV-169b/172/199/202), the
-measurement rows (PV-181/206/207/208), and now shading (PV-187/188).
+measurement rows (PV-181/206/207/208), shading (PV-187/188), and now the panel
+(PV-195/204/205), which also found PV-211: `axesRectPoints` misread every tiled axes
+off the full page - read the row before trusting any shared-bar number older than R-060.
 
 Since the MATLAB suite moved to the **self-hosted Windows runner**, CI and the bridge
-report the *same* counts — 708 + 0 + 4 = 712 on both. That removes the CI/bridge
+report the *same* counts — 721 + 0 + 4 = 725 on both. The runner's screen is
+1024 x 768 (printed in the suite banner since batch E): a shown figure larger than it is
+clamped by the window manager, which is why `geo.panel` builds invisible. That removes the CI/bridge
 disagreements that used to be findings in their own right (label budgets, warning
 inventories), but it also removes a second platform: the two tiers no longer cover
 different ground, so a Linux-only defect would now go unseen.
@@ -153,7 +157,6 @@ different ground, so a Linux-only defect would now go unseen.
 
 | batch | rows |
 |---|---|
-| **E** | PV-195, PV-204(1)(3), PV-205 — the panel. `geo.panel` is at its line budget; **extract before adding** |
 | **F** | PV-173 — font authority, eleven files, alone by blast radius |
 | **G** | PV-157, PV-180b, PV-210 |
 

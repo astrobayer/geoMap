@@ -4637,6 +4637,10 @@ sources, different event: worth holding beside the `pull_request`
 -versus-`push` nondeterminism this project already recorded at PV-194,
 and not yet explained.
 
+**FINDING 7, from CI run 34128273030, and it settles the biggest question: THE RUNNER'S RENDERER IS NOT THE PROBLEM.** The premise point shipped in this round draws no geoMap at all - a bare figure with a surface and one 7 pt text object, paged by hand - and on that machine one figure printed twice, and two identically built figures printed once each, come back IDENTICAL at 50 and at 200 dpi. So byte-identical frames ARE deliverable there, the three identity points are asserting a property the platform can keep, and the race is geoMap's to fix. The amplitude the same run reports on the failing comparison is the codec's signature and not a second defect: max 210 but median 4, with 547 of 829 pixels inside five levels and 185 of them near-white in both.
+
+**FINDING 8: a THIRD settle placement, refuted the same day.** Settling where the disturbance is created - a DRAWNOW in GEO.COLORBAR's MAKEROOM, immediately after it grows the figure and moves the axes - halved the observable (the print before and after a settle differed 2 builds of 6 where it had differed 4, and the axes stopped moving in 1 of 6) and then FAILED for a worse reason: frame sizes varied, 44, 48 and 50 rows for one source, which GEO.ANIMATE refuses outright. Adding the FIGUREPAGE settle on top of it did the same. **Every settle tried so far - at the rasteriser, before the print, and at the disturbance - is refuted, and the third is the one that says why: the pending relayout cannot be applied from inside the drawing path without moving the geometry the page is then computed from.** What remains untried is removing the disturbance itself, which is PV-153's open repair.
+
 **What ships from this round.** The forensics only: `frameReport` now
 prints the amplitude and its histogram beside the count and the box, so
 a difference of one level and a difference of 191 can never again be

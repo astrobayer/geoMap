@@ -322,7 +322,10 @@ classdef TestE1_map < GeoMapTestCase
             H = geo.map(G, crs, Colorbar = false, ScaleBar = false);
 
             [f2, ax2, base2] = geo.basemap(G, crs);
-            geo.graticule(ax2, crs, FontName = "Helvetica", FontSize = 9);
+            % Nothing said about fonts on either side (PV-173): the front
+            % derives and registers a basis; a hand composition that names
+            % 9 matches it only at the cap and registers one kind fewer.
+            geo.graticule(ax2, crs);
             geo.coastline(ax2, crs);
             geo.frame(ax2, crs);
             tc.addTeardown(@() close([H.Figure f2]));
@@ -535,7 +538,7 @@ classdef TestE1_map < GeoMapTestCase
             end
             function drawByHand(G, crs)
                 [fh, ax] = geo.basemap(G, crs);
-                geo.graticule(ax, crs, FontName = "Helvetica", FontSize = 9);
+                geo.graticule(ax, crs);   % derived, as the front derives (PV-173)
                 geo.coastline(ax, crs);
                 geo.frame(ax, crs);
                 close(fh);

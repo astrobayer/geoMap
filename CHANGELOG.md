@@ -9,7 +9,7 @@ It moves when the evidence moves.
 
 ---
 
-## 2.0.734 — 2026-09-07
+## 2.0.735 — 2026-09-07
 
 **Batch F — PV-173: one authority for every text size and face (D-066).**
 

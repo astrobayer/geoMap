@@ -134,8 +134,9 @@ function H = colorbar(axH, options)
 %     DiscreteLevels   NaN   Draw N blocks with separators.
 %     SecondCLim  []       "dual" only: the second field's limits.
 %     SecondLabel   ""       "dual" only.
-%     FontName   "Helvetica"
-%     FontSize   9
+%     FontName   ""  Empty: Helvetica.
+%     FontSize   []  Empty: derived from the axes by
+%                GEO.INTERNAL.TEXTSTYLE (PV-173); a number is obeyed.
 %
 %   OUTPUTS
 %     H  (1,1) struct  Fields:
@@ -229,9 +230,14 @@ arguments
     options.DiscreteLevels (1,1) double = NaN
     options.SecondCLim double = []
     options.SecondLabel (1,1) string = ""
-    options.FontName (1,1) string = "Helvetica"
-    options.FontSize (1,1) double {mustBePositive} = 9
+    % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
+    % from the axes unless the caller names them; a number or a face is obeyed.
+    options.FontName string {mustBeScalarOrEmpty} = ""
+    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
+
+[options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
+    FontSize = options.FontSize, FontName = options.FontName);
 
 % PV-168. One resolver for every caller (geo.internal.placementOf); the
 % identifiers stay literals here so the audit sees them beside the help

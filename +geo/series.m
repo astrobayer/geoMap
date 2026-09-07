@@ -60,8 +60,9 @@ function H = series(axH, T, options)
 %                           colour to a name across the figure, which is
 %                           the task stacking was meant to remove.
 %     LabelSide    "right"  "right" | "left".
-%     FontName     "Helvetica"
-%     FontSize     9
+%     FontName     ""  Empty: Helvetica.
+%     FontSize     []  Empty: derived from the axes by
+%                GEO.INTERNAL.TEXTSTYLE (PV-173); a number is obeyed.
 %     ZLevel       0        Base z. The band sits 0.1 below it.
 %
 %   OUTPUTS
@@ -115,10 +116,15 @@ arguments
     options.GapFactor (1,1) double {mustBePositive} = 5
     options.Label (1,1) string = ""
     options.LabelSide (1,1) string {mustBeMember(options.LabelSide, ["right" "left"])} = "right"
-    options.FontName (1,1) string = "Helvetica"
-    options.FontSize (1,1) double {mustBePositive} = 9
+    % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
+    % from the axes unless the caller names them; a number or a face is obeyed.
+    options.FontName string {mustBeScalarOrEmpty} = ""
+    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
     options.ZLevel (1,1) double = 0
 end
+
+[options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
+    FontSize = options.FontSize, FontName = options.FontName);
 
 T = geo.track(T);
 if isempty(T.Time)

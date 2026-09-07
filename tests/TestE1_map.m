@@ -225,6 +225,27 @@ classdef TestE1_map < GeoMapTestCase
             tc.verifyEqual(H.Graticule.Labels(1).FontSize, 14);
         end
 
+        function everyTextOnAMapStandsInTheRoleRatios(tc)
+            % PV-173, end to end. With nothing said about size, the
+            % graticule labels, the colour bar's numbers and the title
+            % come from ONE authority on ONE axes: the first two are the
+            % annotation basis, the title is 13/9 of it - on this host's
+            % default figure that is 9 and 13, on a smaller one it is
+            % smaller in proportion, and either way the RATIO holds.
+            % Before, each had its own literal and a tile could carry
+            % 6 pt labels under a 13 pt title. Eps-level: one division.
+            H = geo.map(tc.worldGrid(), geo.crs("mollweide"), ...
+                Graticule = true, Colorbar = true, Title = "one basis");
+            tc.addTeardown(@() close(H.Figure));
+            annot = H.Graticule.Labels(1).FontSize;
+            tc.verifyEqual(H.Colorbar.Labels(1).FontSize, annot, ...
+                'the colour bar''s numbers share the graticule''s basis');
+            tc.verifyEqual(string(H.Title.Text.FontName), ...
+                string(H.Graticule.Labels(1).FontName), 'and its face');
+            tc.verifyAndRecord(abs(H.Title.Text.FontSize / annot - 13 / 9), ...
+                8 * eps, "title size over annotation size vs 13/9, one map", "-");
+        end
+
         function aCrsStructIsAcceptedAsWellAsAName(tc)
             % geo.crs is the ONE constructor in this toolbox that is not
             % idempotent: it takes a name and rejects its own output. A

@@ -111,9 +111,9 @@ function H = panel(spec, options)
 %     LinkX        true       Link the x limits of the series tiles.
 %     EqualHeights   true       The correction above.
 %     Title        ""         Written to the layout's own Title.
-%     FontName     "Helvetica"
+%     FontName     ""  Empty: Helvetica.
 %     FontSize     []         Empty lets each tile size its text to its
-%                             axes (GEO.INTERNAL.TILETEXTSCALE); a
+%                             axes (GEO.INTERNAL.TEXTSTYLE); a
 %                             number is obeyed by every tile.
 %     Export       ""
 %     ExportOptions   struct()
@@ -238,7 +238,9 @@ arguments
     options.LinkX (1,1) logical = true
     options.EqualHeights (1,1) logical = true
     options.Title (1,1) string = ""
-    options.FontName (1,1) string = "Helvetica"
+    % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
+    % from the axes unless the caller names them; a number or a face is obeyed.
+    options.FontName string {mustBeScalarOrEmpty} = ""
     % EMPTY, not 9 (R5, PV-164): the fronts must not hand a hard
     % size down, or geo.graticule can never size the labels to the
     % axes. Empty travels as 'nothing was said'; a number is obeyed.
@@ -394,8 +396,8 @@ nv = tileOptions(s);
 if typeOf(s) ~= "series"
     nv = geo.internal.outerTileLabels(nv, place, shared);
 end
-nv = [nv, {'Parent'}, {axH}, {'FontName'}, {char(options.FontName)}, ...
-      {'FontSize'}, {geo.internal.tileTextScale(axH, options.FontSize)}];
+nv = [nv, {'Parent'}, {axH}, {'FontName'}, {options.FontName}, ...
+      {'FontSize'}, {options.FontSize}];
 t = typeOf(s);
 if t == "series"
     out = geo.timeseries(s.Data, nv{:});

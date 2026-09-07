@@ -54,6 +54,9 @@ become false is a finding.
 | geo.frame | precision | Geometric, asserted under `contract` by patch count and under `metamorphic` by the resize invariant. |
 | geo.frame | vectorisation | One call draws into one axes. |
 | geo.internal.layout | precision | A registry stores and returns rectangles unchanged. There is no arithmetic to bound; that it does not alter them is asserted under `contract`. |
+| geo.internal.textStyle | reference | The basis (2.6% of the axes height, floor 6, cap 9) and the role ratios (1, 8/9, 11/9, 13/9) are this toolbox's own stated choices (PV-164, D-066); the one external authority, GMT's FONT_ANNOT/LABEL/TITLE defaults of 12/16/24p, was read and deliberately not adopted, so agreement with it is not a claim to assert. |
+| geo.internal.textStyle | vectorisation | One axes and one role per call, which is how every element asks; there is no array-of-roles form and adding one to satisfy a category would be inventing an interface nothing calls. |
+| geo.internal.textStyle | speed | One rectangle read (GEO.INTERNAL.AXESRECTPOINTS, which carries its own budget) and a switch; a ratio budget here would time that read again. |
 | geo.internal.layout | vectorisation | Its interface is one command at a time by construction. |
 | geo.internal.layout | reference | No external authority certifies a figure resize registry. |
 | geo.internal.layout | speed | Its cost is a struct-array append against a graphics redraw that dominates it by orders of magnitude; a ratio would measure MATLAB's renderer. |

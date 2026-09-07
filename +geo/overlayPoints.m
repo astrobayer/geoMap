@@ -67,8 +67,9 @@ function H = overlayPoints(axH, P, crs, options)
 %     LegendLabel     ""
 %     LegendLocation  "southeast"
 %     LabelColor      [0 0 0]
-%     FontName        "Helvetica"
-%     FontSize        9
+%     FontName        ""  Empty: Helvetica.
+%     FontSize        []  Empty: derived from the axes by
+%                GEO.INTERNAL.TEXTSTYLE (PV-173); a number is obeyed.
 %
 %   OUTPUTS
 %     H  (1,1) struct  Fields:
@@ -121,9 +122,14 @@ arguments
     options.LegendLabel (1,1) string = ""
     options.LegendLocation (1,1) string = "southeast"
     options.LabelColor (1,3) double {mustBeInRange(options.LabelColor, 0, 1)} = [0 0 0]
-    options.FontName (1,1) string = "Helvetica"
-    options.FontSize (1,1) double {mustBePositive} = 9
+    % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
+    % from the axes unless the caller names them; a number or a face is obeyed.
+    options.FontName string {mustBeScalarOrEmpty} = ""
+    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
+
+[options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
+    FontSize = options.FontSize, FontName = options.FontName);
 
 P = geo.points(P);
 [crs, lonLim, latLim, base] = geo.internal.elementExtent(axH, crs, ...

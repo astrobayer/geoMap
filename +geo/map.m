@@ -91,8 +91,8 @@ function H = map(G, crs, Z, options)
 %
 %     And four of its own:
 %
-%     FontName    "Helvetica"  Given to every element that draws text,
-%     FontSize    9            unless that element's own struct says
+%     FontName    ""           Given to every element that draws text,
+%     FontSize    []           unless that element's own struct says
 %                              otherwise. One typeface per figure was
 %                              v1's Style preset and is now the default
 %                              behaviour rather than a bundle.
@@ -179,7 +179,9 @@ arguments
     options.Inset = false
     options.Export (1,1) string = ""
     options.ExportOptions struct = struct()
-    options.FontName (1,1) string = "Helvetica"
+    % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
+    % from the axes unless the caller names them; a number or a face is obeyed.
+    options.FontName string {mustBeScalarOrEmpty} = ""
     % EMPTY, not 9 (R5, PV-164): the fronts must not hand a hard
     % size down, or geo.graticule can never size the labels to the
     % axes. Empty travels as 'nothing was said'; a number is obeyed.

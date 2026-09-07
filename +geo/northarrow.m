@@ -59,8 +59,9 @@ function H = northarrow(axH, crs, options)
 %                             outline and the label.
 %     LineWidth  1
 %     Label      "N"          Set to "" to omit it.
-%     FontName   "Helvetica"
-%     FontSize   11
+%     FontName   ""  Empty: Helvetica.
+%     FontSize   []  Empty: derived from the axes by
+%                GEO.INTERNAL.TEXTSTYLE (PV-173); a number is obeyed.
 %
 %   OUTPUTS
 %     H  (1,1) struct  Fields:
@@ -121,9 +122,14 @@ arguments
     options.Colors (2,3) double {mustBeInRange(options.Colors, 0, 1)} = [1 1 1; 0 0 0]
     options.LineWidth (1,1) double {mustBePositive} = 1
     options.Label (1,1) string = "N"
-    options.FontName (1,1) string = "Helvetica"
-    options.FontSize (1,1) double {mustBePositive} = 11
+    % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
+    % from the axes unless the caller names them; a number or a face is obeyed.
+    options.FontName string {mustBeScalarOrEmpty} = ""
+    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
+
+[options.FontSize, options.FontName] = geo.internal.textStyle(axH, "emblem", ...
+    FontSize = options.FontSize, FontName = options.FontName);
 
 options.Place = geo.internal.placementOf(options, ...
     Sugar = struct('southwest', "BL", 'south', "BC", 'southeast', "BR", ...

@@ -61,9 +61,18 @@ classdef TestE5_animate < GeoMapTestCase
             g = geo.internal.layout("data", ax, "graticule");
             cb = geo.internal.layout("data", ax, "colorbar");
             tb = geo.internal.layout("data", ax, "textbasis");
-            fs = NaN; if ~isempty(g) && ~isempty(g.Labels), fs = g.Labels(1).FontSize; end
-            bs = NaN; if ~isempty(cb) && ~isempty(cb.Labels), bs = cb.Labels(1).FontSize; end
-            basis = NaN; if ~isempty(tb), basis = tb.Basis; end
+            fs = NaN;
+            if ~isempty(g) && ~isempty(g.Labels)
+                fs = g.Labels(1).FontSize;
+            end
+            bs = NaN;
+            if ~isempty(cb) && ~isempty(cb.Labels)
+                bs = cb.Labels(1).FontSize;
+            end
+            basis = NaN;
+            if ~isempty(tb)
+                basis = tb.Basis;
+            end
             s = sprintf("fig %s px, axes %s pt, basis %.4f, label %.4f, bar %.4f", ...
                 mat2str(fp(3:4), 5), mat2str(r, 5), basis, fs, bs);
         end
@@ -207,8 +216,12 @@ classdef TestE5_animate < GeoMapTestCase
                     "frame %d: %s | fwd frame %d: %s | rev frame %d: %s", ...
                     k, tc.frameReport(A, B), k, geomA(k), 4 - k, geomB(4 - k)));
             end
-            function grabA(ax, k), geomA(k) = tc.frameGeometry(ax); end
-            function grabB(ax, k), geomB(k) = tc.frameGeometry(ax); end
+            function grabA(ax, k)
+                geomA(k) = tc.frameGeometry(ax);
+            end
+            function grabB(ax, k)
+                geomB(k) = tc.frameGeometry(ax);
+            end
         end
 
         function theStackWideScaleIsWhatEveryFrameIsDrawnUnder(tc)
@@ -237,8 +250,12 @@ classdef TestE5_animate < GeoMapTestCase
             tc.verifyEqual(B, A, sprintf( ...
                 "%s | full frame 2: %s | single frame: %s", ...
                 tc.frameReport(A, B), geomF(2), geomO(1)));
-            function grabF(ax, k), geomF(k) = tc.frameGeometry(ax); end
-            function grabO(ax, k), geomO(k) = tc.frameGeometry(ax); end
+            function grabF(ax, k)
+                geomF(k) = tc.frameGeometry(ax);
+            end
+            function grabO(ax, k)
+                geomO(k) = tc.frameGeometry(ax);
+            end
         end
     end
 

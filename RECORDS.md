@@ -4780,3 +4780,36 @@ Every complete ring has zero droppable edges and every case with droppable edges
 | global-extent projections `geo.frame` throws on | 4 | orthographic, gnomonic, stereographic, azimuthalequidistant |
 
 **The lesson this round paid for.** Diagnosis order is configuration, then criterion, then code. PV-210 was read as a placement defect for a fortnight; it is a criterion defect, and the criterion was one function converting between two rectangles. The row's own numbers came out of the instrument it was filed against. Two of batch G's three rows died on measurement, and neither would have died on reading.
+
+### R-063 addendum — PV-180b decided, 07-Sep-2026, **tier A (bridge live)**
+
+Finding 6 above left PV-180b as a decision rather than a repair. Matthias decided, with the measurement in hand: **drop the fancy ribbon for the domain-limited case.** That is D-068, and it narrows D-055 rather than reversing it — the ribbon is kept wherever the boundary closes.
+
+**The plain fallback was measured before it was assumed, and it is refuted too.** GMT's own rule falls back from fancy to plain. Here plain has the same nothing to follow. `B.RingX`/`RingY` is documented as *"finite throughout"*, which made it look like a usable outline; it is the surviving subset of the densified extent boundary, and on a domain-limited projection that subset is debris:
+
+| projection | ring pts | radius | bearings covered | shape |
+|---|---|---|---|---|
+| orthographic | 18 | 1.0000 .. 1.0000 (spread 0) | 180° of 360, one 180° gap | x ≡ 0, y −1..+1 |
+| stereographic | 94 | 2.0000 .. 8.2441 | 180°, one 180° gap | x ≡ 0 |
+| azimuthalequidistant | 130 | 1.5708 .. 3.0940 | 180°, one 180° gap | x ≡ 0 |
+| mollweide (control) | 132 | — | closed | complete |
+
+All three collapse onto the line x = 0: the visible sliver of the ±180 meridian. A neatline drawn on that is a line down the middle of the map. Meanwhile `geo.basemap` on the same grid succeeds and returns a square plotted box of 256.73 × 256.73 — the visible disc — so **the map has an edge and the boundary authority does not know where it is.** That is PV-216, filed rather than approximated: `geo.crs` already carries `Domain.MaxAngularDistanceDeg` (orthographic 90, stereographic 154, azimuthalequidistant 178) and `MaxAngularDistanceFrom = "centre"`, so the horizon is computable — but a horizon ring changes what `Complete` means, what `ColourIdx` indexes (a horizon arc spans no graticule interval, so a fancy band has nothing to alternate on there) and what `insideExtent` tests. That is a new boundary kind, not a repair.
+
+**So the answer is a refusal, and R4 is why.** Drawing a frame on 18 points of debris is the silent degradation the rule forbids, and a frame is a statement about where the map *ends*. `geo.frame` now raises `geo:frame:DomainLimitedBoundary`, naming the projection, how many of its boundary vertices project, and how far it reaches from its centre — where it raised the generic `geo:frame:NothingToDraw` before, which told a caller nothing they could act on. Both identifiers stay: `NothingToDraw` keeps its own remaining cause, and ERRORS groups by cause.
+
+**One authority, replacing three.** The `~B.Complete` early returns in `ribbonFrame`, `boundaryAnchors` and `neatline` are deleted. The decision is taken once, in `drawFrame`, before the style is chosen — three copies of one rule is what R1 forbids, and the copy that reaches a caller is the refusal.
+
+**Measured after (bridge, R2026a Update 4).**
+
+| case | before | after |
+|---|---|---|
+| orthographic / gnomonic / stereographic / azimuthalequidistant × fancy / plain / inside | `geo:frame:NothingToDraw`, 12 of 12 | `geo:frame:DomainLimitedBoundary`, 12 of 12 |
+| orthographic, `LonLimit` [−30 30] `LatLimit` [−30 30] | 8 patches | **8 patches** |
+| mollweide, global | 12 patches | **12 patches** |
+
+The two controls are the half a refusal test usually skips: the refusal must not be blanket, and the projections whose boundary closes must be untouched.
+
+**One point**, `aDomainLimitedExtentIsRefusedRatherThanFramed` in `TestD1_elements`, `contract` — it asserts its own premise (`B.Complete` is false for each of the four), the refusal for all twelve combinations, and both controls. Declared suite size **740**, measured by `TestSuite.fromFolder` before the version was written, per D-058.
+
+**What the round changed in the documentation.** `frame.m`'s LIMITATIONS described a gap that cannot occur, and had done since Stage D.1; it now states D-068 and names PV-216 as the missing capability. `docs/html/geo_frame.html` regenerated — and it was the only page that moved, which is the doc-sync check working: the version was bumped first, then the generator ran.

@@ -101,18 +101,31 @@ for k = 1:numel(handles)
     % its siblings. The text extent is relative to the axes either way,
     % so the arithmetic below is unchanged.
     % THE EXTENT IS READ NORMALIZED TO THE AXES, then scaled by the
-    % axes rectangle, so that NOTHING here straddles two units
-    % conventions. Reading it in points instead mixes MATLAB's child
-    % conversion - which rounds the figure's pixel size to an integer -
-    % with this function's unrounded one, and the sum is wrong by up to
-    % half a pixel. Measured: 0.042 pt on a world map's label, against
-    % a 0.5 pt collision bound. Scaling a normalized extent keeps the
-    % text rect a pure function of the axes rect.
+    % PLOT BOX, so that NOTHING here straddles two units conventions.
+    % Reading it in points instead mixes MATLAB's child conversion -
+    % which rounds the figure's pixel size to an integer - with this
+    % function's unrounded one, and the sum is wrong by up to half a
+    % pixel. Measured: 0.042 pt on a world map's label, against a
+    % 0.5 pt collision bound.
+    %
+    % PV-215: THE PLOT BOX, NOT THE POSITION RECTANGLE. Normalized
+    % units are relative to the box the axes DRAWS in, and an axes
+    % under `axis equal` letterboxes inside the box it was given, so
+    % scaling by Position stretched every rectangle this function
+    % returned by the letterbox ratio - 1.178 on a world map, which
+    % put a label drawn 14 pt inside the map 3 pt outside it. PV-210
+    % was filed on that output and refuted by the raster.
+    %
+    % NOT A RETURN TO THE APPROACH REFUTED ABOVE, which read the
+    % extent in DATA units and scaled it by the axes LIMITS. Those
+    % limits go stale the moment GEO.FRAME widens them. A normalized
+    % extent is computed by MATLAB against whatever limits are
+    % current, so there is no second reading of them here to drift.
     priorT = get(t, 'Units');
     restore = onCleanup(@() set(t, 'Units', priorT));
     set(t, 'Units', 'normalized');
     e = get(t, 'Extent');
-    ap = geo.internal.axesRectPoints(ax);
+    ap = geo.internal.plotBoxPoints(ax);
     rects(k, :) = [ap(1) + e(1) * ap(3), ap(2) + e(2) * ap(4), ...
                    e(3) * ap(3), e(4) * ap(4)];
     clear restore

@@ -66,20 +66,14 @@ end
 % rectangle, so whichever tile was measured FIRST came back a
 % different size from its siblings. One authority now, and it does
 % not touch the object it measures.
-pos = geo.internal.axesRectPoints(axH);
-
-dataAspect = diff(xlim(axH)) / diff(ylim(axH));
-boxAspect = pos(3) / pos(4);
-if ~isfinite(dataAspect) || dataAspect <= 0 || ~isfinite(boxAspect)
-    box = pos;
-    return
-end
-if dataAspect > boxAspect
-    w = pos(3);
-    h = w / dataAspect;
-else
-    h = pos(4);
-    w = h * dataAspect;
-end
-box = [pos(1) + (pos(3) - w) / 2, pos(2) + (pos(4) - h) / 2, w, h];
+% PV-215. THE LETTERBOX ARITHMETIC MOVED TO
+% GEO.INTERNAL.PLOTBOXPOINTS, and with it the rule it used. This
+% function inferred the aspect from diff(xlim)/diff(ylim), which is
+% right on a map - where the axes holds exactly that aspect - and
+% wrong on any axes that holds none: a colorbar's own axes, 300 by
+% 14 points with limits 0..1 both ways, came back 14 by 14. This
+% file's LIMITATIONS said the opposite of what it did, which is how
+% it survived. The aspect is now READ from the axes (R3), and the
+% answer on every map axes is unchanged to the bit.
+box = geo.internal.plotBoxPoints(axH);
 end

@@ -132,6 +132,29 @@ classdef TestD4_textStyle < GeoMapTestCase
             tc.verifyAndRecord(max(abs(a / a(1) - tc.Ratios)), 8 * eps, ...
                 "role ratios vs the stated 1, 8/9, 11/9, 13/9", "-");
         end
+
+        function theBasisIsFixedAtTheFirstAskOnAnAxes(tc)
+            % Two asks on ONE axes, the axes resized between them: the
+            % second returns the first's basis, bitwise, because an axes
+            % has one text scale and every element on it must get the
+            % same one whatever the rectangle reads at its moment. On
+            % the self-hosted runner, elements reading for themselves
+            % put a tile's title 17 per cent over 13/9 of its labels
+            % (CI on PR #121). An explicit size is not stored: it was
+            % not derived.
+            ax = tc.axesOfHeight(250);
+            first = geo.internal.textStyle(ax, "annotation");
+            ax.Position(4) = ax.Position(4) * 1.3;
+            drawnow
+            r = geo.internal.axesRectPoints(ax);
+            tc.assertGreaterThan(0.026 * r(4), first * 1.2, ...
+                "premise: the resize did not move the rectangle enough to tell");
+            second = geo.internal.textStyle(ax, "title");
+            tc.verifyEqual(second, 13 / 9 * first, ...
+                'the second ask must derive from the FIRST basis, not the new rectangle');
+            tc.verifyEqual(geo.internal.textStyle(ax, "annotation", FontSize = 7), 7, ...
+                'an explicit size still wins over the stored basis');
+        end
     end
 
     % ==================================================================

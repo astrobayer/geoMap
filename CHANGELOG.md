@@ -31,10 +31,18 @@ every element on a tile derives from the same axes. Retired:
 geo.internal.tileTextScale and graticule's own resolver, which still
 toggled Units.
 
-Nine points, fault-injected with the old fixed 13 restored for the
+Ten points, fault-injected with the old fixed 13 restored for the
 title role: the tile point reads 1.78 against 13/9; the map point and
 the cap point stay silent on a host whose default figure sits at the
 cap, which is the asymmetry the row was filed on.
+
+CI found the rest: on the self-hosted runner each element reading the
+axes rectangle at its own moment put a tile's title 17 per cent over
+13/9 of its labels, because the rectangle moves between one element's
+draw and the next. The basis is now computed at the first ask on an
+axes and kept in the layout registry; every later element on that axes
+derives from the stored number. One text scale per axes is only true
+if it is computed once.
 
 ## 2.0.725 — 2026-09-06
 

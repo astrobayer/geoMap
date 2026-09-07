@@ -53,6 +53,16 @@ function [fontSize, fontName] = textStyle(axH, role, options)
 %     this rule toggled Units to points, the PV-157 idiom, and is retired
 %     with it.
 %
+%     AND IT IS READ ONCE PER AXES. The basis is computed at the first
+%     ask on an axes and kept in the layout registry; every later element
+%     on that axes derives from the stored number. The rectangle an axes
+%     reports moves between one element's draw and the next - limits are
+%     reserved, a colour bar makes room - and on the self-hosted runner
+%     those moves put a tile's title 17 per cent over 13/9 of its labels
+%     when each element read for itself. One text scale per axes is only
+%     true if it is computed once; an explicit FontSize bypasses the
+%     store, since nothing was derived.
+%
 %   INPUTS
 %     axH   (1,1) matlab.graphics.axis.Axes  The axes the text belongs
 %                                            to: the MAP axes for a
@@ -116,11 +126,29 @@ switch role
     case "title",   ratio = 13 / 9;
     otherwise,      ratio = 1;
 end
-rect = geo.internal.axesRectPoints(axH);
-if rect(4) <= 0
-    basis = 9;
+% THE BASIS IS FIXED AT THE FIRST ASK ON AN AXES, and every later element
+% on that axes reads the stored number rather than the rectangle again.
+% Measured on the self-hosted runner (CI on PR #121, screen 1024 x 768):
+% with each element reading the rectangle at its own moment, a [1 3]
+% tile's title came out 17 per cent larger than its labels and a map's
+% title 0.07 per cent off - the rectangle an axes reports moves between
+% one element's draw and the next as limits, frames and a colour bar's
+% room change it, and on that machine the moves are large. A tile has
+% ONE text scale (PV-164); that is only true if it is computed once.
+% The registry is the one place per-axes facts live (R1), and an axes
+% without a figure store gets one, as the graticule's own entry does.
+stored = geo.internal.layout("data", axH, "textbasis");
+if isempty(stored)
+    rect = geo.internal.axesRectPoints(axH);
+    if rect(4) <= 0
+        basis = 9;
+    else
+        basis = min(max(0.026 * rect(4), 6), 9);
+    end
+    geo.internal.layout("register", axH, "textbasis", @(~) []);
+    geo.internal.layout("setData", axH, "textbasis", struct('Basis', basis));
 else
-    basis = min(max(0.026 * rect(4), 6), 9);
+    basis = stored.Basis;
 end
 fontSize = ratio * basis;
 end

@@ -105,6 +105,9 @@ check.
 | D-063 | hillshade normalisation opt-in; GMT's `-Ne0.6` is advice, not behaviour |
 | D-064 | `equirectangular` stays the default projection — changing it rebaselines every frozen image and the PV-143 diagnostics at once |
 | D-065 | signed intensity and HSV illumination ship opt-in; current defaults stand |
+| D-066 | one text authority, `geo.internal.textStyle`; a size derived per role is a WHOLE point |
+| D-067 | the colour bar makes room by shrinking the MAP, not by growing the FIGURE |
+| D-068 | no frame where the projection's domain cuts the extent — **refused**, not given a plain one. GMT's rule for that case only; D-055 stands wherever the boundary closes |
 
 **The pattern in D-063/064/065:** measurement can say a new path is better; that
 argues for making it *available*. Making it *automatic* is a separate decision,
@@ -161,7 +164,7 @@ different ground, so a Linux-only defect would now go unseen.
 | batch | rows |
 |---|---|
 | **PV-215** | `textRects` scales a normalized extent by the wrong rectangle. Alone: it feeds the colour bar's `Deficit`, the graticule's collisions, the scalebar and eight points |
-| **decision** | PV-180b. `geo.frame` **throws** on a global orthographic/gnomonic/stereographic/azimuthal-equidistant extent. Making it draw a clipped band is a behaviour change and D-055's own risk is what it turns on — Matthias's call, not a repair to take |
+| **PV-216** | A domain-limited projection's real boundary is its HORIZON, and nothing computes one. `geo.crs` already carries `Domain.MaxAngularDistanceDeg`; `mapBoundary` follows the extent instead. It is a new boundary kind, not a repair |
 
 Batches F (PV-173) and G (PV-157, PV-180b, PV-210) are closed. Two of batch G's three
 rows closed by REFUTATION, not by repair: read R-063 before re-opening either.

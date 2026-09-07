@@ -4647,7 +4647,63 @@ and not yet explained.
 
 **Route 1 is therefore EXHAUSTED, and the count of refutations is the finding.** Six placements tried against this: a `drawnow` at the end of `figurePage` (animate's lifecycle got worse), one in `geo.animate` before the print (nothing measurable), one in `makeRoom` (frame sizes varied 44, 48, 50), `drawnow nocallbacks` in `makeRoom` (still lost the growth, and the lifecycle regressed), a SYNCHRONOUS `layout("update")` in `makeRoom` (harmless - frame sizes stayed put, 20 of 20 - but the growth is still discarded), and growing the figure without touching its Units, which is PV-157's rule applied where it had been missed (also no change). Nothing that settles or re-settles the queue can help, because the queue is not the mechanism: the figure resize itself is what does not stick.
 
-**What ships from this round.** The forensics only: `frameReport` now
+
+**THE REPAIR, and it is the one PV-153 named three months ago (D-067).**
+Matthias took the decision on the measurement above: the colour bar makes
+room by shrinking the MAP from its bottom edge, and the figure is left
+alone. Nothing is resized, so nothing is queued, and there is no growth
+to be lost. The geometry is RECOMPUTED after the shrink rather than
+patched - the bar's length is a fraction of the map's width and its
+clearance is measured from the map's labels, so a map that just moved
+invalidates both - which is why `layoutOf` was split into a pure
+`computeGeom` and a bounded loop around it. How much the map gives up
+follows `plottedBox` read backwards: a map fitted by its HEIGHT moves its
+plotted bottom by everything the axes gives up, a map fitted by its WIDTH
+is re-centred in what is left and moves by half, so the ask is the
+deficit or twice it. The loop is capped at four passes, the map may not
+lose more than half its height, and a residual is still reported through
+`H.Deficit` exactly as the clamp always did (R4).
+
+**Measured after, on the bridge, at the runner's own figure size.**
+
+| what | before | after |
+|---|---|---|
+| figure after the page vs after the raster | 439.689 px then 420 px, 3 builds of 6 | 420 px both, 6 of 6 |
+| axes movement across the raster | 11.5 pt where the growth was lost | 0, 6 of 6 |
+| two rasters of one map | differ 1 render in 8 to 12, 181 px, amplitude 191 | identical, 6 of 6 |
+| animation comparisons | 1 bad in 45 locally, 2-3 per CI run | **0 bad of 80** |
+| `geo.export` written files | 2 distinct of 8 | 1 distinct of 8 |
+| the map's axes at 703 x 420 px | [68.54 49.38 408.62 256.54] | [68.54 64.18 408.62 227.19] |
+
+The map gives up 29.35 pt of height - twice the 14.767 pt deficit,
+because this map is width-bound and re-centres - and keeps its top edge,
+its width and its position. That is the cost D-067 accepted, and it is
+paid only where the bar did not fit: at the developer machine's own
+default figure this never fires at all.
+
+**Three points in TestD2b, each fault-injected against the old growth in
+the same round.** The figure handed in is the figure given back and the
+deficit closes (injected: the figure was resized and the deficit read
+12.686); the map keeps its top edge and its width (injected: it lost
+height from the top); two rasters of one map agree, before and after a
+DRAWNOW (injected: both differ). The whole local suite is green with the
+map geometry changed - 732 + 0 + 4 = 736 before the new points - which is
+worth stating plainly: nothing in the acceptance set had been depending
+on the page growing.
+
+
+**V18 IS DISCHARGED, on the condition it set itself.** Run 34148124273
+on `a9cefa0`, executed four consecutive times on the self-hosted runner:
+**735 + 0 + 4 = 739 with zero failures every time**, all eight gate
+conditions, the three render-identity points passing in each. Three of
+the four were green on all three jobs; the odd one's mirror job was
+cancelled by the workflow's own concurrency rule, which touches neither
+the MATLAB suite nor these points, and a fourth run was taken rather
+than argue the case. The bridge agrees at the same count. Six red runs
+on the branch that raised this became four green in a row on the tree
+that repaired it.
+
+**What shipped from the forensic half of this round.** The forensics: `frameReport` now
 prints the amplitude and its histogram beside the count and the box, so
 a difference of one level and a difference of 191 can never again be
 read as the same event; and a premise point asserts, with no geoMap

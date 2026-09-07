@@ -327,7 +327,7 @@ H = struct('Axes', cbAx, 'Strip', strip, 'Ticks', ticks, ...
     'All', [cbAx, strip, box, ticks, labels, caps, extra]);
 end
 
-function geom = layoutOf(axH, options, allowGrow)
+function geom = computeGeom(axH, options)
 %LAYOUTOF  Every position this bar needs, in points, derived from content.
 %   v1 reserved a flat 34 points below the bar and then drew tick numbers
 %   and the axis label into overlapping bands. Here each row of content
@@ -391,16 +391,28 @@ else
     geom.BarX = [numberBand + labelBand, numberBand + labelBand + options.Thickness];
     geom.BarY = [padLo, padLo + barLen];
 end
-[geom.Position, posRaw, geom.Clearance, geom.Deficit] = ...
+[geom.Position, ~, geom.Clearance, geom.Deficit] = ...
     anchorBox(box, over, geom, options);
-wantedY = posRaw(2);
-% A CALLER THAT NAMED AN ANCHOR OWNS THE PAGE. Growing someone else's
-% figure underneath their layout is worse than the overlap, which is the
-% judgement MAKEROOM already makes about a tiled parent; an explicit
-% anchor is the same statement said out loud.
-if allowGrow && isempty(options.Anchor)
-    geom = makeRoom(axH, geom, wantedY, options);
 end
+
+function geom = layoutOf(axH, options, allowGrow)
+%LAYOUTOF  The bar's geometry, after making room for it if it may.
+%   COMPUTEGEOM is a pure reading of the axes as it stands. Making room
+%   changes the axes, so the geometry is COMPUTED AGAIN rather than
+%   patched: the bar's length is a fraction of the map's width and its
+%   clearance is measured from the map's labels, so a map that just moved
+%   invalidates both. The old code adjusted the layout and then wrote the
+%   bar's y by hand, which was right only because growing the page moved
+%   the map by exactly the deficit and changed nothing else about it.
+geom = computeGeom(axH, options);
+% A CALLER THAT NAMED AN ANCHOR OWNS THE LAYOUT. Reshaping someone else's
+% map underneath them is worse than the overlap, which is the judgement
+% MAKEROOM already makes about a tiled parent; an explicit anchor is the
+% same statement said out loud.
+if ~allowGrow || ~isempty(options.Anchor)
+    return
+end
+geom = makeRoom(axH, geom, options);
 end
 
 % RENAMED FROM ANCHORRECT (PV-168). GEO.INTERNAL.ANCHORRECT now answers
@@ -469,49 +481,52 @@ lo = base.HasUnder;
 hi = base.HasOver;
 end
 
-function geom = makeRoom(axH, geom, wantedY, options)
-%MAKEROOM  Grow the figure rather than squeeze the bar into the labels.
+function geom = makeRoom(axH, geom, options)
+%MAKEROOM  Shrink the map rather than squeeze the bar into the labels.
 %   PV-153. ANCHORBOX clamps the bar onto the figure, and when the bar
 %   does not fit below the map that clamp silently undoes the clearance
 %   GEO.INTERNAL.LABELOVERHANG computed - putting the bar's numbers back
 %   through the graticule's label row. Measured: the bar wanted y = -39.8
 %   at FontSize 9 on a 700x400 figure and was clamped to 2.0.
 %
-%   THE FIGURE GROWS AND THE MAP DOES NOT MOVE RELATIVE TO ITS OWN BOX.
-%   Shrinking the map was the other candidate and was rejected: it would
-%   change plotted heights, title clearance and panel tile geometry in
-%   the ORDINARY case, to fix a case that only arises when the figure is
-%   too short. Growing the figure changes nothing anyone measures about
-%   the map, and it is what a person does by hand when a caption will not
-%   fit.
+%   THE MAP GIVES UP THE ROOM, AND THAT IS D-067, DECIDED ON A
+%   MEASUREMENT. Until 2.0.736 this grew the FIGURE instead and moved the
+%   map up inside it, on the reasoning that growing the page changes
+%   nothing anyone measures about the map. The reasoning was sound and
+%   the mechanism was not: an invisible figure grown mid-draw does not
+%   reliably keep the growth. Measured six builds of one map at 703 x 420
+%   px, reading the figure after the page was applied and again after the
+%   raster - 703 x 439.689 px before it every time, and 703 x 420 after
+%   it in THREE OF SIX, which is the size before this function grew it by
+%   the 14.767 pt deficit. Where the growth was lost the map axes moved
+%   11.5 pt between the page and the raster and the bar was drawn for a
+%   page that was no longer there: 181 pixels of a 79 x 50 frame,
+%   amplitude up to 191 of 255, in GEO.ANIMATE's frames and in one PNG of
+%   eight that GEO.EXPORT had written (PV-214, R-062).
 %
-%   IT RUNS ON THE FIRST DRAW ONLY, NEVER ON A REPOSITION (PV-156).
-%   GEO.EXPORT resizes the figure to the requested paper size, which
-%   fires every registered reposition callback - and this function
-%   growing the figure and moving the axes DURING that resize left the
-%   caller's axes somewhere else afterwards. Measured: the map axes came
-%   back at [2.88 9.58 15.24 10.53] where it had been
-%   [3.09 10.39 14.82 8.93], and geo.export's promise to hand the figure
-%   back unchanged was broken by a colorbar. The panel tiles lost their
-%   equal plotted heights the same way, spread 0.153 against a 0.02
-%   bound.
+%   THE CONTROL IS WHAT DECIDED IT. The same six builds with the growth
+%   never attempted - an ANCHOR named, so this function returns early -
+%   gave ZERO variance: the axes did not move, the figure did not change,
+%   and two rasters of it were byte-identical, 6 of 6. Six ways of
+%   settling or re-applying the growth were tried first and every one is
+%   refuted in R-062. What is left is not to grow.
 %
-%   It surfaced only when the data folder was configured, because the
-%   full products changed the fixture geometry enough to make the bar
-%   not fit - which is worth recording: this defect was latent in every
-%   run since PV-153 and needed a bigger figure to show.
+%   THE COST IS REAL AND IS THE DECISION: where the bar does not fit, the
+%   map is now SMALLER rather than the page TALLER. It changes what a
+%   stored figure looks like wherever this fires, which is small figures -
+%   it never fires where the bar already fits, and the developer
+%   machine's own default figure is such a case.
 %
-%   It does nothing when the caller supplied the axes inside a layout
-%   they control - a panel tile - because resizing someone else's figure
-%   underneath them is worse than the overlap.
-%   WANTEDY IS PASSED IN, AND THAT IS THE WHOLE POINT. The first version
-%   of this function read geom.Position(2) - which ANCHORBOX has already
-%   clamped to the margin - so it always saw exactly the margin, always
-%   returned early, and the figure never grew. The clamp destroys the
-%   evidence this function needs, so the unclamped value travels
-%   separately.
-margin = 2;
-if wantedY >= margin || ~options.Place.Outside || options.Place.Code ~= "BC"
+%   THE GEOMETRY IS RECOMPUTED, NOT PATCHED. Shrinking the map changes
+%   the bar's length, which is a fraction of the map's width, and its
+%   clearance, which is measured from the map's labels; so the pure
+%   computation is run again on the new axes rather than the bar's y
+%   being written by hand. The loop is bounded: one pass closes it in
+%   every case measured, the second exists because letterboxing can move
+%   the plotted box by half of what the axes gave up, and a residual
+%   after the last pass is REPORTED through H.Deficit exactly as the
+%   clamp always did (R4) rather than shrinking the map away.
+if geom.Deficit <= 0 || ~options.Place.Outside || options.Place.Code ~= "BC"
     return
 end
 %   THE GUARD IS THE PARENT'S TYPE, NOT THE FIGURE'S TAG. The first
@@ -527,24 +542,66 @@ end
 if ~isa(axH.Parent, 'matlab.ui.Figure')
     return
 end
-figH = axH.Parent;
-deficit = margin - wantedY;
+%   NOT BELOW HALF THE MAP. A figure too short to hold both cannot be
+%   rescued by taking the map apart, and a map shrunk past this is worse
+%   than a clamped bar. The floor is stated here and the remainder is
+%   reported, never absorbed.
+floorFraction = 0.5;
+ap0 = geo.internal.axesRectPoints(axH);
+for pass = 1:4
+    if geom.Deficit <= 0
+        break
+    end
+    if ~shrinkFromBottom(axH, geom.Deficit, ap0, floorFraction)
+        break
+    end
+    geom = computeGeom(axH, options);
+end
+end
 
-%   THE READ IS NON-MUTATING; ONLY THE WRITE SETS UNITS (PV-157). This
-%   is reached only when the axes' immediate Parent IS a figure - the
-%   guard above - so setting Units to write is safe here. The READ still
-%   goes through the one authority, because a second way of asking where
-%   an axes is is what the whole round removed.
+function moved = shrinkFromBottom(axH, deficit, ap0, floorFraction)
+%SHRINKFROMBOTTOM  Raise the axes' bottom edge, keeping its top.
+%   HOW MUCH THE MAP MUST GIVE UP DEPENDS ON WHICH DIRECTION BINDS, and
+%   that is the arithmetic of GEO.INTERNAL.PLOTTEDBOX read backwards. A
+%   map fitted by its HEIGHT moves its plotted bottom by everything the
+%   axes gives up. A map fitted by its WIDTH keeps its plotted height and
+%   is re-centred in what is left, so it moves by HALF - and asking for
+%   the deficit alone would close only half the gap, which is what the
+%   later passes are for when the binding direction changes underneath.
 ap = geo.internal.axesRectPoints(axH);
-priorF = get(figH, 'Units');
-priorA = get(axH, 'Units');
-restore = onCleanup(@() set([figH axH], {'Units'}, {priorF; priorA}));
-set(figH, 'Units', 'points');
+dataAspect = diff(xlim(axH)) / diff(ylim(axH));
+give = deficit;
+if isfinite(dataAspect) && dataAspect > 0 && ap(4) > 0 && ...
+        dataAspect > ap(3) / ap(4)
+    give = 2 * deficit;                 % width-bound: the map re-centres
+end
+lowest = ap0(2) + ap0(4) - floorFraction * ap0(4);
+if ap(2) + give > lowest
+    give = lowest - ap(2);
+end
+moved = give > 0;
+if ~moved
+    return
+end
+%   THE READ IS NON-MUTATING; ONLY THE WRITE SETS UNITS (PV-157). This is
+%   reached only when the axes' immediate Parent IS a figure - the guard
+%   in MAKEROOM - so setting Units to write is safe here. The READ goes
+%   through the one authority, because a second way of asking where an
+%   axes is is what that round removed. The FIGURE's units are not
+%   touched at all: that round trip is the one PV-157 measured as not
+%   being the identity, and PV-214 measured what it cost here.
+prior = get(axH, 'Units');
+restore = onCleanup(@() set(axH, 'Units', prior));
 set(axH, 'Units', 'points');
-fp = get(figH, 'Position');
-set(figH, 'Position', [fp(1), fp(2), fp(3), fp(4) + deficit]);
-set(axH, 'Position', [ap(1), ap(2) + deficit, ap(3), ap(4)]);
-geom.Position(2) = margin;
+set(axH, 'Position', [ap(1), ap(2) + give, ap(3), ap(4) - give]);
+%   AND EVERY ELEMENT ALREADY ON THE MAP IS PUT WHERE THE NEW MAP PUTS
+%   IT. The frame's band is derived from the axes rectangle, so a map
+%   that just changed height wants it recomputed; the registry is the one
+%   place that knows who is on this axes and how each redraws. This is
+%   synchronous and renders nothing - a DRAWNOW here moves the geometry
+%   the page is later computed from, measured at 44, 48 and 50 rows for
+%   one source (R-062).
+geo.internal.layout("update", ancestor(axH, 'figure'));
 end
 
 function h = measuredLineHeight(axH, fontName, fontSize)

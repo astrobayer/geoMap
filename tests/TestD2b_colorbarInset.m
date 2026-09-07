@@ -603,4 +603,100 @@ classdef TestD2b_colorbarInset < GeoMapTestCase
         end
     end
 
+
+    % ==================================================================
+    methods (Test, TestTags = {'contract'})
+
+        function theBarMakesRoomWithoutResizingTheFigure(tc)
+            % PV-214 and D-067. Until 2.0.736 a bar that did not fit grew
+            % the FIGURE and moved the map up inside it. An invisible
+            % figure grown mid-draw does not reliably keep the growth:
+            % measured six builds of one map, the figure read
+            % 703 x 439.689 px after the page was applied and 703 x 420
+            % after the raster in THREE of the six, so the bar had been
+            % placed for a page that was gone and the map axes moved
+            % 11.5 pt underneath it. The room now comes out of the map.
+            %
+            % THREE CLAIMS, and the first is the one that closes the
+            % defect: the figure this function was handed is the figure
+            % it gives back. The second is that the bar actually got its
+            % room, so the repair is not just "stopped growing". The
+            % third is the premise - the bar must really not have fit
+            % here, or the point proves nothing.
+            fig = tc.figureFor([703 420]);
+            before = getpixelposition(fig);
+            ax = axes('Parent', fig);
+            H = geo.map(tc.demoGrid(), "equirectangular", Parent = ax);
+            after = getpixelposition(fig);
+            tc.verifyEqual(after, before, ...
+                'the colour bar resized the figure it was given');
+            cb = geo.internal.layout("data", ax, "colorbar");
+            tc.assertNotEmpty(cb, "no colour bar was drawn");
+            tc.verifyEqual(cb.Deficit, 0, ...
+                'the bar did not get the room it asked for');
+            tc.verifyGreaterThanOrEqual(cb.Reserved(2), 2 - tc.TolGeom, ...
+                'the bar sits below the page margin');
+            % The premise: this figure is small enough that the bar did
+            % not fit, so making room was exercised. A map drawn on an
+            % axes that never shrank would pass the three above for the
+            % wrong reason.
+            tc.verifyLessThan(geo.internal.axesRectPoints(ax) * [0; 0; 0; 1], ...
+                0.98 * before(4) * 0.75, ...
+                "premise: the map gave up no height, so the bar fitted " + ...
+                "already and this point exercised nothing");
+            tc.verifyTrue(isfield(H, 'Colorbar'));
+        end
+
+        function theMapKeepsItsTopEdgeAndItsWidth(tc)
+            % The room comes off the BOTTOM. A map that lost height from
+            % the top, or width, would be a different figure rather than
+            % a shorter one - and the title, which anchors above the map,
+            % would move for no reason the reader can see.
+            fig = tc.figureFor([703 420]);
+            ax = axes('Parent', fig);
+            geo.map(tc.demoGrid(), "equirectangular", Parent = ax, ...
+                Colorbar = false);
+            wide = geo.internal.axesRectPoints(ax);
+            fig2 = tc.figureFor([703 420]);
+            ax2 = axes('Parent', fig2);
+            geo.map(tc.demoGrid(), "equirectangular", Parent = ax2);
+            withBar = geo.internal.axesRectPoints(ax2);
+            tc.verifyEqual(withBar(1), wide(1), ...
+                'the map moved sideways', AbsTol = tc.TolGeom);
+            tc.verifyEqual(withBar(3), wide(3), ...
+                'the map lost width', AbsTol = tc.TolGeom);
+            tc.verifyEqual(withBar(2) + withBar(4), wide(2) + wide(4), ...
+                'the map lost height from the top', AbsTol = tc.TolGeom);
+            tc.verifyLessThan(withBar(4), wide(4), ...
+                'the map gave up no height at all');
+        end
+    end
+
+    % ==================================================================
+    methods (Test, TestTags = {'metamorphic'})
+
+        function twoRastersOfOneMapAreIdentical(tc)
+            % THE PROPERTY THE WHOLE REPAIR EXISTS FOR (PV-214). Before
+            % it, this figure rasterised differently about one time in
+            % eight - 181 pixels, the colour bar and nothing else,
+            % amplitude up to 191 of 255 - because the bar had been
+            % placed for a page the print did not keep. Asserted on the
+            % pixels because that is where it showed, and on a figure
+            % small enough that the bar has to be given room.
+            fig = tc.figureFor([703 420]);
+            ax = axes('Parent', fig);
+            geo.map(tc.demoGrid(), "equirectangular", Parent = ax);
+            geo.internal.figurePage(fig, struct('Width', 4, ...
+                'Height', [], 'Units', "centimeters", 'BackgroundColor', []));
+            first = print(fig, '-RGBImage', '-r50');
+            second = print(fig, '-RGBImage', '-r50');
+            drawnow
+            third = print(fig, '-RGBImage', '-r50');
+            tc.verifyEqual(second, first, ...
+                'two rasters of one settled figure differ');
+            tc.verifyEqual(third, first, ...
+                'a raster taken after a drawnow differs from one before it');
+        end
+    end
+
 end

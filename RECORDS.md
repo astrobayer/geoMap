@@ -4503,3 +4503,41 @@ bites too, which is a tier difference worth having.
 4. **The MCP bridge timed out twice** on combined suite runs (E4 + G2,
    then E1 + E4); every suite was rerun alone and the detached gate is
    the verdict. Two suites per call is the limit on this machine.
+
+**The animation points, closed as a NAMED DEVIATION under D-049, debt
+V18.** Six CI runs on this branch, one thing left: TestE5_animate's
+three render-identity points - `reRenderingAFrameIsByteIdentical`,
+`reversingTheStackReversesTheFrames`,
+`theStackWideScaleIsWhatEveryFrameIsDrawnUnder` - are red on the
+self-hosted runner INTERMITTENTLY, one or two of three per run, never
+the same set, and green on every bridge gate (eleven) and headless on
+the bridge at the runner's own figure size on both the pre-batch and
+this tree. What the instrument established on the runner, run by run:
+geometry identical to the digit on both sides (figure 703 x 442 px,
+axes, basis 7, the bar's rectangle, clearance and deficit), and 827 to
+829 of 3950 pixels differing in the colour-bar strip - nearly all of
+it; whole-point sizes did not change it; a `drawnow` added to the
+instrument changed the frame heights it was there to observe (48
+against 50 rows) and was removed. What the bridge established: at the
+runner's figure size, interactively, the FIRST render of a figure
+differs from every later one on the pre-batch tree as much as on this
+one, and the first figure of a process lays its graticule labels out
+differently from the second, headless, on both trees. So the runner
+has a render path this batch's smaller bar text falls into and 9 pt
+did not; which path is unknown from here.
+
+**PV-212 was attempted in this round and REFUTED, which is why it is a
+row and not a commit.** Building every frame on one tile's page
+through `panelPage` (the panel's authority, 560 x 420 px on every
+host) made the frames flip: interactively on Windows a figure sized
+AFTER creation alternates between 560 and 576 px on fresh figures
+(6 of 6 alternating), settles at the OUTER 576 x 459 on a figure that
+is reused and reset each frame (6 of 6), and a figure created with its
+Position in points reads 576.33 x 459 one time in six. Only the
+default-sized figure never flips - which is what `geo.animate` had.
+Reverted; the instruments stay.
+
+**Discharge condition, named:** PV-212 lands with a mechanism that
+survives the window manager, and the three points read green on both
+tiers over three consecutive CI runs. Until then the deviation is
+V18: red intermittently on CI, green on every bridge gate.

@@ -51,6 +51,13 @@ the basis is rounded, then each role, so at the cap 9, 8, 11 and 13
 stand unchanged and below it a role is within half a point of its
 ratio times the basis.
 
+One thing stays red, on one machine: the three animation render-identity
+points are red intermittently on the self-hosted runner and green on
+every bridge gate, with identical geometry and the differing pixels in
+the colour-bar strip. Registered as debt V18 under D-049; PV-212, the
+frame's own page, was attempted, refuted by the Windows window manager
+and opened as a row; the forensic trail is R-061.
+
 ## 2.0.725 — 2026-09-06
 
 **Batch E — the panel: PV-195, PV-204 (1)(3), PV-205, and PV-211 found

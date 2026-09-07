@@ -4813,3 +4813,76 @@ The two controls are the half a refusal test usually skips: the refusal must not
 **One point**, `aDomainLimitedExtentIsRefusedRatherThanFramed` in `TestD1_elements`, `contract` — it asserts its own premise (`B.Complete` is false for each of the four), the refusal for all twelve combinations, and both controls. Declared suite size **740**, measured by `TestSuite.fromFolder` before the version was written, per D-058.
 
 **What the round changed in the documentation.** `frame.m`'s LIMITATIONS described a gap that cannot occur, and had done since Stage D.1; it now states D-068 and names PV-216 as the missing capability. `docs/html/geo_frame.html` regenerated — and it was the only page that moved, which is the doc-sync check working: the version was bumped first, then the generator ran.
+
+## R-064 — Stage G, PV-215 the text rectangle's frame, 08-Sep-2026, **tier A (bridge live)**
+
+**What this round set out to do.** R-063 refuted PV-210 by raster and named `geo.internal.textRects` as the cause: it scales a normalized extent by the axes POSITION rectangle where MATLAB's normalized units are relative to the letterboxed PLOT BOX. The row was filed rather than fixed, because it feeds the colour bar's `Deficit` and D-067 had just changed that geometry for another reason. This round measured which numbers move, and the answer is small: **one test point, and it fails because the repair removed its premise.**
+
+**FINDING 1: the one-line fix proposed at the end of R-063 was WRONG, and measurement caught it before it was written.** That fix was "scale by `geo.internal.plottedBox` instead". `plottedBox` letterboxes unconditionally, inferring the aspect from `diff(xlim)/diff(ylim)`, so it is right on a map — where the axes holds exactly that aspect — and badly wrong on an axes holding none. Ground truth again by raster difference (print with the text, print without it, the differing pixels ARE the glyphs), on four axes:
+
+| axes | glyphs drawn | via axes rect (today) | via `plottedBox` | via the plot box |
+|---|---|---|---|---|
+| map, basemap only | y 450..459 | 482.3..496.6 ✗ | 449.4..460.6 ✓ | ✓ |
+| map, framed | y 441..450 | 462.3..475.7 ✗ | 440.7..452.0 ✓ | ✓ |
+| plain axes, free aspect | x 490..502 | ✓ | 538.1..538.9 ✗ | ✓ |
+| colorbar-shaped, 300 × 14 pt | x 204..216 | ✓ | 209.7..210.3 ✗ | ✓ |
+
+So `plottedBox` reports a 300 × 14 point axes as **14 × 14**. Its own LIMITATIONS says the opposite — *"On an axes with a free aspect ratio the plotted box IS the axes box, and that is what comes back"* — which is how it survived: the claim was true of the intent and false of the code, and every caller passes a map axes, where the two agree.
+
+**FINDING 2: `PlotBoxAspectRatio` IS NOT READY WHEN IT IS ASKED, and the stale value it holds is plausible.** The first implementation of `geo.internal.plotBoxPoints` read it, because it is the property that names the plot box. Measured on a square axes carrying a 2:1 map:
+
+```
+immediately    PBARMode manual  PBAR 400 400 200     <- the FIGURE's pixel size
+after drawnow  PBARMode manual  PBAR 3.14159 1.5708 1
+```
+
+`PlotBoxAspectRatioMode` reads `manual` throughout, so the mode is no guard, and the stale ratio is **1.0** — which letterboxes a 2:1 map into a square and looks entirely reasonable. `DataAspectRatio` ([1 1 1]) and the limits are correct immediately. The suite caught it on `thePlottedBoxIsTheMapNotTheAxes`, which exists for exactly that geometry — a 2:1 map in a 300 × 300 axes, *"where the two answers differ by construction"* — and reported 300 where it wanted 150. A property that EXISTS is not a property that is CURRENT, which is PV-157's lesson arriving through another door.
+
+**The repair.** `geo.internal.plotBoxPoints` reads whether the axes holds an aspect at all — `DataAspectRatioMode` manual — and letterboxes by (x-range / `DataAspectRatio(1)`) over (y-range / `DataAspectRatio(2)`), falling back to a caller-set `PlotBoxAspectRatio` and then to Position. `plottedBox` delegates to it, which leaves every map-axes answer unchanged **to the bit** (verified: `plotBox new == plotBox old` on both a bare and a framed map axes) and makes its own free-aspect claim true for the first time. `textRects` scales by it.
+
+**FINDING 3: the blast radius is ONE POINT.** Full gate, fresh process: 735 + 1 + 4 = 740, and the single failure is `TestD2b_colorbarInset/theMapKeepsItsTopEdgeAndItsWidth` — on its last claim, *the map gave up no height at all*. It gave up none because the bar now fits. What the map surrenders to the colour bar, measured across seven pages before and after:
+
+| page | before | after | |
+|---|---|---|---|
+| 703 × 420 | 25.3715 | **0** | the bar fits |
+| 703 × 380 | 27.0000 | 11.6784 | −15.32 |
+| 703 × 340 | 16.2412 | 16.2412 | unchanged |
+| 703 × 300 | 19.4536 | 19.4536 | unchanged |
+| 703 × 260 | 22.6627 | 22.6627 | unchanged |
+| 560 × 420 | 29.8889 | **0** | the bar fits |
+| 480 × 300 | 42.0700 | 4.1047 | −37.97 |
+
+The map keeps up to **42 points** of height it was giving away to label overhang that was never there. Where the number does not move — 340, 300, 260 — the deficit is the page margin rather than the labels, which is why 703 × 300 is what both D-067 points now use: it tests the same geometry in both worlds. And the map's top edge and width are unchanged in every row, before and after, so D-067's contract holds either way.
+
+PV-174's exemption goes to zero as predicted: **escaped 0 of 20 through the plot box against 2 of 20 through the axes rect**, on the same figure, in one run. The fancy-frame premise is untouched at 20 of 20 outside.
+
+**FINDING 4, my own defect from the D-067 round: a premise that could not fire.** `theBarMakesRoomWithoutResizingTheFigure` asserted its premise as `axes height < 0.98 × page height`. A default axes occupies 81.5% of its page, so that passed whether or not the bar had taken anything — in the round that wrote it, and every round since. It now compares against the same map drawn on the same page with no bar on it, which is the quantity it was always about. A premise that cannot fail is not a premise, and this one was mine.
+
+**FINDING 5, and it cost two wrong diagnoses in one session: the bridge's function cache goes stale after edits, and the stale geometry is plausible.** In-session, the bridge reported a map that got WIDER and TALLER when a colour bar was added — 417.92 × 280.56 against 408.62 × 256.73 — which looked exactly like the repair breaking the layout. The same tree in a detached `matlab -batch` gave the correct numbers, with the map only ever shrinking from the bottom. `clear functions; rehash` at the top of a probe fixes it; `preflight` and `rungeoMapTests` do not do it, so an in-session SUITE run after edits is unreliable too. Every number in this record is from a fresh process.
+
+**The new authority's own coverage, and both fault injections.** `geo.internal.plotBoxPoints` joins `TestG2_axesRect`, the suite that owns rectangle authorities, with one point per failure mode this round found — `aFreeAspectAxesIsItsOwnPlotBox` (a 300 by 14 colorbar-shaped axes must come back 300 by 14, and the two authorities must agree) and `thePlotBoxIsRightBeforeTheFirstDrawnow` (a 2:1 map in a square axes, read with no `drawnow` first, must be 300 by 150). The second deliberately does not settle the graphics, because a point that did would pass on the implementation it exists to refuse.
+
+Injected separately, and each fires only its own:
+
+| injection | free-aspect point | before-drawnow point |
+|---|---|---|
+| letterbox unconditionally (the old `plottedBox` rule) | **FAIL** | pass |
+| fall through to `PlotBoxAspectRatio` (the first version) | pass | **FAIL** |
+
+And the tightened `anInsideFrameKeepsEverythingWithinTheDataExtent` was injected by putting `textRects` back on the axes rectangle: red with it, green without. Its exempt set is gone — it now asserts `verifyEmpty(find(escaped))` outright, which is the one-character edit PV-210 predicted its own repair would earn, arriving from PV-215 instead. The tick test and the premise stay, because they are what makes the point name WHICH labels it is about rather than counting them.
+
+**Numbers measured this round.**
+
+| quantity | value |
+|---|---|
+| `textRects` vertical over-report on a world map | 13.5 .. 17.0 pt, a stretch of 1.178 |
+| `plottedBox` on a 300 × 14 colorbar-shaped axes | 14 × 14, before; 300 × 14, after |
+| stale `PlotBoxAspectRatio` | [400 400 200] until the next drawnow |
+| labels escaping an inside frame | 2 of 20 before, **0 of 20** after |
+| height the map keeps, worst page | 42.07 pt (480 × 300) |
+| pages where the bar now fits without taking room | 2 of 7 |
+| test points that moved | **1**, plus one premise of mine that never fired |
+| test points added | 2, for the new authority's two failure modes |
+| declared suite size | 740 -> **742**, measured before the version was written |
+
+**The lesson this round paid for.** Two authorities disagreed about one rectangle and each was right in the case its author had in front of them: `plottedBox` on a map, `textRects` on anything else. Neither was checked against the thing itself. The raster settled it in one measurement, and the same measurement then caught the first repair being wrong for a completely different reason.

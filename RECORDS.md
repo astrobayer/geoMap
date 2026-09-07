@@ -4712,3 +4712,71 @@ printed twice and for two identically built figures. **No repair**: the
 two candidates that reach the mechanism are refuted above, and the third
 - restating what an animation may promise about its frames - is a
 promise, so it is Matthias's.
+
+## R-063 — Stage G, batch G the residuals, 07-Sep-2026, **tier A (bridge live)**
+
+**What this round set out to do.** Close batch G: PV-157's remainder, PV-180b's clipped ribbon, PV-210's corner normal. One of the three was work; the other two are refuted by measurement, and one of the two refutations found a defect in a measuring instrument that several rows have been reading.
+
+**FINDING 1: PV-157's two stated debts are PAID, on evidence rather than on "CI has been green since".** (a) The regenerated `docs/html/geo_export.html` exists and its embedded `helpsha256` 381b700e75b97f8b16bed25aeed0fd3fe7c5223afbb3cb61a12923cfac84b974 equals the digest recomputed from `+geo/export.m`'s help block by the project's own algorithm (`docbuild/build_help.m:206`, `tools/geoMapAudit.m:591`) — a CONTENT comparison, not a version stamp. The replication was validated across all 51 `geo.*` rows in `Contents.m`, 51 of 51 matching, and it took reproducing MATLAB's `uint8()` Latin-1 byte truncation to get there: a first attempt in UTF-8 mismatched on exactly the six `+geo/*.m` files containing non-ASCII characters (`region`, `greatCircle`, `hillshade`, `cache`, `basemap`, `particles`), which would have been read as six stale pages. (b) The CI leg: `d02ed9b` is an ancestor of `main`, and run 34157908646 on `d996fe4` is green on all three jobs including the MATLAB suite, which runs `geoMapAudit()` and `rungeoMapTests('all')`; `tests/TestG2_axesRect.m` (15 points, PV-157's own regression suite) is collected by `TestSuite.fromFolder` and appears in neither `FILTERS.md` nor `EXEMPTIONS.md`. **Honest limit:** the run on that specific 23-Aug push does not exist and never will, so read literally the debt is undischargeable; what is paid is the same code plus its regression instrument, green on CI today.
+
+**FINDING 2: the PV-157 REPAIR was incomplete — three copies alive in library code.** `+geo/graticule.m:375-378` (`labelBudget`, called from `graticule.m:285`), `+geo/graticule.m:611-614` (`minimumGap`, from `:504`) and `+geo/stipple.m:247-250` (`axesInches`, from `:196`). All three read Position after mutating Units, which is precisely what PV-157 removed, and all three run under the condition PV-157 measured: `geo.map` dispatches `geo.graticule` at `map.m:305` and `geo.panel` builds tiles of maps, so `labelBudget` and `minimumGap` execute on layout-managed axes — the case `d02ed9b` recorded as reading 62.214 pt against its siblings' 52.679. They were never in the repair's diff: `d02ed9b` touched `plottedBox`, `textRects`, `colorbar`, `frame`, `panel`, `title`, `TestE1_map`, `TestE4_panel` and the new `axesRectPoints.m`; `graticule.m` and `stipple.m` are not in it. Six more copies survive in `tests/TestD2b_colorbarInset.m` (:124-127, :150-151, :159-160, :172-173, :176-177, :488-491), on a colorbar's `H.Axes`; left for their own round and recorded here.
+
+**FINDING 3: nothing in the audit looked for the idiom, which is why it leaked three times.** `grep` for "Units" over `tools/geoMapAudit.m` returned zero hits; `checkForbidden`'s banned list has no entry for it. PV-193 found an eighth copy in `tileTextScale` after the sweep; PV-173 retired `graticule`'s `resolveFontSize` for exactly this reason on 07-Sep and left the two copies above alive in the same file the same day. **Repair: `unitsToggleReads`**, the audit's seventeenth check. It flags a Units WRITE followed within ten lines by a Position READ of the same handle inside `+geo`. It needs no list of safe cases: a text object's Units are set to read its `Extent`, a layout's to read its `OuterPosition`, and a Position WRITE after a Units write is how a rectangle is applied (`colorbar.m:977`) — none match. A FIGURE is exempt and earns it by DECLARING the handle `matlab.ui.Figure` in an arguments block, never by its name (R3); `panelSharedBar`'s `makeRoomBelow` now declares its two handles for that reason.
+
+**Fault-injected twice, and the first injection failed usefully.** `stripComments` blanks string LITERALS as well as comments, so in the stripped text `'Units'` is gone and the first version of the check matched nothing at all. The audit's own self-test said so on its first run — *"unitsToggleReads FAILED ... A CHECK IS NOT PROVED - its claims are void"* — which is the harness doing exactly its job. Every other check keys on a function NAME, which survives stripping; this one keys on an argument, which does not. It now reads the raw lines and uses the stripped line only to decide whether line k is code. Second injection, on the REAL tree: the pre-repair `+geo/stipple.m` reinstated, and the check named `+geo\stipple.m:248` with the read at 249. Silent on the healthy control, on the healthy fixture and on the repaired tree, 173 files scanned, 102 of them in `+geo`.
+
+**FINDING 4: PV-210's defect DOES NOT EXIST, and the instrument that reported it is wrong.** The row states that at a boundary corner `outwardNormal` returns a sign that is not the outward one, and that two labels pay for it: *"with an inside frame, 18 of 20 labels move in and 90N/90S stay out, at y 544.4..556.8 against a map top of 542.1"*. Measured on the demo grid (`GeoMapTestCase.demoGrid`, cell-registered, extent exactly ±180 × ±90), `StepLon = StepLat = 30`, inside frame:
+
+| | measured |
+|---|---|
+| labels | 20 — 13 meridians on the bottom edge, 7 parallels on the left |
+| anchored on a corner | **4**, not 2: lon ±180 and lat ±90 |
+| reported as escaping by `textRects` vs `plottedBox` | 2 — the parallels only |
+| normal returned at 90N | (-1, 0) — which IS outward. The row's "wrong sign" is not reproduced |
+| why the meridians do not escape | they are justified against `lonSpan` (PV-198); a parallel is passed `[]` and has no such bound |
+
+Then the raster, which settles it. Two prints of the same figure, one with the label visible and one with it hidden, differenced: the differing pixels ARE the glyphs.
+
+| label | glyphs DRAWN | `textRects` says | plotted box |
+|---|---|---|---|
+| 90N | y **253..258** | y 266.5..275.3 | 54.04..271.99 |
+| 90S | y **69..74** | y 50.7..59.6 | 54.04..271.99 |
+
+**Both labels are drawn 14 and 15 points INSIDE the plotted box.** They have never escaped. `geo.internal.textRects` over-reports by 13.5 to 17 points vertically, and PV-174's exemption, PV-210's whole premise and the row's 544.4/542.1 numbers are its output.
+
+**FINDING 5, and the one that matters most: PV-215, the conversion in `geo.internal.textRects` is wrong on any letterboxed axes.** It reads the extent normalized to the axes and scales it by `geo.internal.axesRectPoints` — the axes POSITION rectangle — and MATLAB's normalized units are relative to the letterboxed PLOT BOX. Measured on this figure: axes rect y 34.65..291.375 (height 256.725), plotted box y 54.04..271.99 (height 217.95), so the vertical stretch is 256.725/217.95 = **1.178**, and for the label at data y = 1.509028 rad the plotted-box conversion predicts a glyph top of 258.32 against 258 drawn, while the axes-rect conversion gives 275.31. Horizontally it is right here only because this axes letterboxes vertically only — the width binds, so `plottedBox(1)` and `(3)` equal the axes rect's. `plottedBox` itself is CONFIRMED CORRECT against the raster: basemap alone, drawn ink x 69..478 y 60..266 against `plottedBox` 68.54..477.16 × 60.86..265.17.
+
+**What PV-215 reaches.** `textRects` is called by `geo.internal.labelOverhang` (which feeds the colorbar's `Deficit`, so it reaches D-067's shrink), by `geo.graticule`'s collision pass, by `geo.overlayContours`, `geo.overlayTrack` and `geo.scalebar`, and by eight test points. The error is anisotropic, so it does not cancel even where rectangles are compared to each other. **Not repaired in this batch, deliberately:** it moves colorbar geometry, label collisions and several frozen numbers at once, one week after D-067 changed the colorbar's geometry for a different reason, and WORKFLOW_GUIDE Part 6b is explicit that a substantial change is not mixed with an unrelated repair.
+
+**FINDING 6: PV-180b's premise is refuted — the drop it exists to remove is UNREACHABLE.** `frame.m:558-560` (*"a gap beats a wrong half"*) can never execute. `ribbonFrame` calls `mapBoundary` with `Densify = 12` at `:526`, and `densifiedRing` (`mapBoundary.m:243-278`) samples each edge with the identical `linspace(lonA, lonB, nSub)` after the identical `abs(lonA-lonB) > 180` unwrap and the identical `Window = "closed"`, setting `complete = complete && all(good)`. So any sub-sample that fails to project has already made `B.Complete` false, and `ribbonFrame` returns at `:533` before the loop. Probed on a global extent, `-180:60:180 / -90:30:90`:
+
+| projection | `B.Complete` | edges | edges that would drop | `geo.frame` today |
+|---|---|---|---|---|
+| orthographic | 0 | 22 | 18 | **throws `geo:frame:NothingToDraw`** |
+| gnomonic | 0 | 22 | 18 | throws |
+| stereographic | 0 | 12 | 4 | throws |
+| azimuthalequidistant | 0 | 12 | 4 | throws |
+| orthographic, regional | 1 | 12 | 0 | 8 patches |
+| mollweide | 1 | 12 | 0 | 12 patches |
+| polarstereographic | 1 | 16 | 0 | 6 patches |
+
+Every complete ring has zero droppable edges and every case with droppable edges is incomplete. **So the symptom is not a gap in the band; it is no band at all, and an error.** The row's stated regression — *"a non-rectangular projection whose band today shows a break must show none"* — has no subject: no such projection exists. The before-state is a throw.
+
+**And the clip is a fit for the wrong half.** `clipToBoundary` takes lon/lat POLYLINES and returns NaN-separated open parts; it has no closing, no walk along the boundary between an exit and the next entry, and no polygon semantics, so it cannot clip a ribbon QUAD — half of whose vertices are projected-space offsets with no lon/lat pre-image, and the other half of which lie exactly ON the extent limit. It IS an exact fit for the ribbon's INNER edge, whose `lonS`/`latS` is already its input type and whose fractional `SourceIndex` is the documented mechanism (PV-144) for carrying the per-vertex mitre weight across a cut. **Incidental finding:** `clipToBoundary.m:39-43` says *"AN INCOMPLETE RING IS DECLINED ... the input is returned untouched"*. The body never reads `B.Complete`, and `TestD1_elements.m:1142` (`anIncompleteRingDoesNotStopTheClip`) asserts the opposite and passes. The capability PV-180b needs is present and its own documentation denies it.
+
+**Numbers measured this round.**
+
+| quantity | value | where |
+|---|---|---|
+| corner-anchored labels on the demo grid | 4 of 20 | probe, inside frame |
+| labels reported escaping | 2 | `textRects` vs `plottedBox` |
+| labels ACTUALLY escaping | **0** | raster difference |
+| `textRects` vertical over-report | 13.5 .. 17.0 pt | raster difference |
+| letterbox stretch on that axes | 1.178 | 256.725 / 217.95 |
+| `plottedBox` against the raster | 68.54..477.16 × 60.86..265.17 vs ink 69..478 × 60..266 | basemap alone |
+| Units-toggle copies left in `+geo` after this round | 0 | `unitsToggleReads`, 102 files |
+| copies left in `tests/` | 6 | `TestD2b_colorbarInset` |
+| audit fixtures | 19, every check proved | self-test |
+| global-extent projections `geo.frame` throws on | 4 | orthographic, gnomonic, stereographic, azimuthalequidistant |
+
+**The lesson this round paid for.** Diagnosis order is configuration, then criterion, then code. PV-210 was read as a placement defect for a fortnight; it is a criterion defect, and the criterion was one function converting between two rectangles. The row's own numbers came out of the instrument it was filed against. Two of batch G's three rows died on measurement, and neither would have died on reading.

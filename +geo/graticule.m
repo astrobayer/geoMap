@@ -103,16 +103,15 @@ function H = graticule(axH, crs, options)
 %                            takes its labels in with it, which is the
 %                            whole point of that type - and an explicit
 %                            value is obeyed either way (PV-174).
-%                            KNOWN AND MEASURED: a tick that coincides
-%                            with the extent BOUNDARY - a pole on a
-%                            cell-registered global grid, whose extent
-%                            is exactly +/-90 - anchors at the map's
-%                            corner, where the edge geometry degenerates
-%                            and the outward normal is not reliable.
-%                            Those labels keep their outward placement:
-%                            18 of 20 move in, 2 do not. Stated rather
-%                            than clamped, because a clamp would hide
-%                            the geometry this option is about.
+%                            EVERY label goes in, including one whose
+%                            tick coincides with the extent boundary -
+%                            a pole on a cell-registered global grid,
+%                            whose extent is exactly +/-90, so its
+%                            anchor IS the map's corner. This help used
+%                            to record two such labels as staying out.
+%                            They never did: the raster puts them 14
+%                            points inside the map, and what was outside
+%                            was the MEASUREMENT (PV-215).
 %     LabelFormat  "auto"    "auto" | "decimal" | "dm" | "dms" - GMT's
 %                            FORMAT_GEO_MAP as a form. "auto" picks the
 %                            coarsest form that writes EVERY tick exactly,

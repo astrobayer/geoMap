@@ -73,8 +73,13 @@ classdef TestE5_animate < GeoMapTestCase
             if ~isempty(tb)
                 basis = tb.Basis;
             end
-            s = sprintf("fig %s px, axes %s pt, basis %.4f, label %.4f, bar %.4f", ...
-                mat2str(fp(3:4), 5), mat2str(r, 5), basis, fs, bs);
+            barRect = "none";
+            if ~isempty(cb)
+                barRect = sprintf("%s clearance %.3f deficit %.3f", ...
+                    mat2str(cb.Reserved, 5), cb.Clearance, cb.Deficit);
+            end
+            s = sprintf("fig %s px, axes %s pt, basis %.4f, label %.4f, bar %.4f, bar rect %s", ...
+                mat2str(fp(3:4), 5), mat2str(r, 5), basis, fs, bs, barRect);
         end
     end
 

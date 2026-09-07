@@ -9,6 +9,38 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.739 — 2026-09-07
+
+**The colour bar makes room by shrinking the map, not by growing the
+figure (PV-214, D-067).**
+
+Where the bar did not fit below the map, geoMap grew the figure and moved
+the map up inside it. An invisible figure grown in the middle of drawing
+does not reliably keep the growth: measured six builds of one map, the
+figure read 703 by 439.689 pixels after the page was applied and 703 by
+420 after the raster in three of them, which is the size before the bar
+grew it. Where the growth was lost the map moved 11.5 points underneath a
+bar that had been placed for a page that was gone - 181 pixels of a 79 by
+50 frame, amplitude up to 191 of 255, in animation frames and in one
+exported PNG of eight.
+
+The room now comes out of the map. Its axes gives up height from its
+bottom edge, keeps its top edge, its width and its position, and the
+figure is never touched. The bar's geometry is recomputed afterwards
+rather than patched, because its length is a fraction of the map's width
+and its clearance is measured from the map's labels.
+
+After: the figure handed in is the figure given back, the axes does not
+move across the raster, two rasters of one map are identical six times of
+six, animation comparisons are clean eighty of eighty, and geo.export
+writes one distinct file of eight where it wrote two.
+
+The cost is the decision: where the bar does not fit, the map is smaller
+rather than the page taller. It never fires where the bar already fits.
+
+Six other repairs were tried first and every one is refuted in R-062,
+which is the record of the whole hunt.
+
 ## 2.0.736 — 2026-09-07
 
 **The animation render race: the mechanism, and two refuted repairs

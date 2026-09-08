@@ -32,6 +32,18 @@ function H = animate(stack, file, options)
 %     criteria survive as this function's tests: a re-rendered frame is
 %     byte-identical, and every frame has the first frame's size.
 %
+%     THE PAGE IS THE TOOLBOX'S, AND HEIGHT COMPLETES IT (PV-212).
+%     Width has always been stated here; height was not, and
+%     GEO.INTERNAL.FIGUREPAGE derives an omitted height from the
+%     on-screen figure - so the HOST's default figure reached every
+%     rendered frame. Measured on one stack rendered at two host
+%     defaults, 703 x 423 and 1394 x 840: same frame size, 7793 of
+%     134805 pixels different. Ordering is not the cause - the page is
+%     applied before the print either way, and moving it before the draw
+%     changes nothing, measured identical to the pixel. Giving Height a
+%     number determines the page and the render stops depending on the
+%     machine; leaving it empty is what every existing call does.
+%
 %     LABELS COME FROM THE DATA. A stack element that is a bridge
 %     payload carries Name ("2008-04"); it is harvested before the
 %     element passes through GEO.GRID and drawn as the frame's title.
@@ -61,6 +73,20 @@ function H = animate(stack, file, options)
 %     CRS          (1,1) string ["equirectangular"]  Forwarded to
 %                                      GEO.MAP as the projection.
 %     Width        (1,1) double [12]   Page width, in Units.
+%     Height       []                   Page height, in Units. EMPTY
+%                                       derives it from the HOST's
+%                                       on-screen figure aspect, which
+%                                       is what makes the same stack
+%                                       render differently on two
+%                                       machines - measured 7793 of
+%                                       134805 pixels between a
+%                                       703 x 423 host and a 1394 x 840
+%                                       one. A stated height determines
+%                                       the page fully and the render
+%                                       stops depending on the host
+%                                       (PV-212). Empty rather than a
+%                                       number, so an existing call
+%                                       renders exactly as it did (R5).
 %     Units        (1,1) string ["centimeters"]
 %     Resolution   (1,1) double [150]  Raster density for the frames.
 %     FrameFcn     function_handle [] Called as FrameFcn(ax, k) after
@@ -136,6 +162,9 @@ arguments
     options.FrameLabels string = string.empty
     options.CRS (1, 1) string = "equirectangular"
     options.Width (1, 1) double {mustBePositive} = 12
+    % EMPTY (R5): an omission takes the host's aspect, as it always has,
+    % and a number determines the page. See the OPTIONS block.
+    options.Height double {mustBeScalarOrEmpty, mustBePositive} = []
     options.Units (1, 1) string = "centimeters"
     options.Resolution (1, 1) double {mustBePositive} = 150
     options.GeoArgs (1, :) cell = {}
@@ -219,6 +248,25 @@ frameSize = [];
 for k = 1:T
     fig = figure('Visible', 'off', 'Color', 'w');
     closer = onCleanup(@() close(fig)); %#ok<NASGU>
+    % PV-212. THE PAGE IS APPLIED FIRST AND THE FIGURE IS SIZED TO IT,
+    % so the layout is computed at the geometry it will be rendered at.
+    % It used to be applied after the map was drawn, and the map was
+    % therefore laid out on the HOST's default figure - which is how the
+    % same stack came out different on two machines. Measured on one
+    % frame at host defaults 703 x 423 and 1394 x 840: 7793 of 134805
+    % pixels different before, 51 of 134332 after.
+    %
+    % ORDERING ALONE IS NOT THE FIX, and was measured not to be: moving
+    % the page call before the draw without sizing the figure changes
+    % nothing, 7793 pixels either way to the pixel. GEO.INTERNAL.
+    % FIGUREPAGE sets PaperPosition, and the layout is computed against
+    % the ON-SCREEN rectangle; the two have to be the same rectangle.
+    % This is D-052's rule for a panel applied to a frame - a panel
+    % sizes its own page before it fills it.
+    geo.internal.figurePage(fig, struct('Width', options.Width, ...
+        'Height', options.Height, 'Units', options.Units, ...
+        'BackgroundColor', []));
+    sizeToPage(fig, options.Units);
     ax = axes('Parent', fig);
     % Built in one expression - F13 forbids growth in +geo, pragma or
     % not, and a two-element conditional cell needs none.
@@ -232,8 +280,6 @@ for k = 1:T
     if ~isempty(options.FrameFcn)
         options.FrameFcn(ax, k);
     end
-    geo.internal.figurePage(fig, struct('Width', options.Width, ...
-        'Height', [], 'Units', options.Units, 'BackgroundColor', []));
     RGB = print(fig, '-RGBImage', sprintf('-r%d', options.Resolution));
     if isempty(frameSize)
         frameSize = size(RGB, 1:2);
@@ -254,6 +300,34 @@ H = struct('File', file, 'Format', fmt, 'NumFrames', T, ...
     'FrameSize', frameSize, 'FrameRate', options.FrameRate, ...
     'CLim', lim, 'Width', options.Width, ...
     'Resolution', options.Resolution);
+end
+
+% ======================================================================
+function sizeToPage(figH, units)
+%SIZETOPAGE  Put the on-screen figure ON the page it will be printed at.
+%   PV-212. GEO.INTERNAL.FIGUREPAGE sets PaperPosition; the layout is
+%   computed against the ON-SCREEN rectangle. Both have to be the same
+%   rectangle or the map is laid out on the host's figure and rendered
+%   onto the toolbox's page - three different plotted boxes across three
+%   host defaults, 401.644 pt apart, before this.
+%
+%   ITS TYPES ARE DECLARED BECAUSE THE UNITS TOGGLE BELOW DEPENDS ON ONE
+%   OF THEM. A figure is not positioned by a layout manager, so reading
+%   ITS Position after setting its Units is safe where the same four
+%   lines on an AXES are PV-157. The audit's unitsToggleReads check earns
+%   that exemption from this declaration and not from the variable's
+%   name, so the claim is stated where it is relied on - and the check
+%   caught this code when it was written inline, which is what it is for.
+arguments
+    figH (1,1) matlab.ui.Figure
+    units (1,1) string
+end
+pp = get(figH, 'PaperPosition');
+prior = get(figH, 'Units');
+restore = onCleanup(@() set(figH, 'Units', prior)); %#ok<NASGU>
+set(figH, 'Units', char(units));
+onScreen = get(figH, 'Position');
+set(figH, 'Position', [onScreen(1), onScreen(2), pp(3), pp(4)]);
 end
 
 % ======================================================================

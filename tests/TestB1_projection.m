@@ -1,5 +1,5 @@
 classdef TestB1_projection < GeoMapTestCase
-%TESTB1_PROJECTION  Stage B.1: the sixteen projections, forward and back.
+%TESTB1_PROJECTION  Stage B.1: the nineteen projections, forward and back.
 %
 %   DESCRIPTION
 %     The stage the toolbox's credibility rests on, and the one where the
@@ -248,7 +248,7 @@ classdef TestB1_projection < GeoMapTestCase
         end
 
         function equalEarthAgreesWithProjAndIsEqualArea(tc)
-            % PV-184. Oracle O4: PROJ 9.5.1's own eqearth, through the
+            % PV-184. Oracle O4: PROJ's own eqearth, through the
             % mirror, which compared 4000 random points and recorded the
             % worst disagreement. That number is loaded rather than
             % restated - no number this project asserts comes from a

@@ -194,7 +194,8 @@ n = ["forbiddenFunctions" "shadowedBuiltins" "arrayGrowth" ...
      "functionLength" "positionalArity" "duplicateLocalFunctions" ...
      "versionAgreement" "contractExemption" "codeAnalyzer" ...
      "orchestrationPurity" "documentationSync" "packageClosure" ...
-     "optionsRendered" "unitsToggleReads"];
+     "optionsRendered" "unitsToggleReads" "projectionCount" ...
+     "projectionGuide"];
 end
 
 function f = runCheck(name, files, root)
@@ -216,6 +217,8 @@ switch name
     case "optionsRendered",         f = checkOptionsRendered(root);
     case "packageClosure",          f = checkPackageClosure(files, root);
     case "unitsToggleReads",        f = checkUnitsToggle(files);
+    case "projectionCount",         f = checkProjectionCount(files, root);
+    case "projectionGuide",         f = checkProjectionGuide(root);
 end
 end
 
@@ -1416,6 +1419,151 @@ end
 % ======================================================================
 % Self-test
 % ======================================================================
+function names = projectionsDeclaredIn(root)
+%PROJECTIONSDECLAREDIN  The projection authority, READ FROM THE TREE.
+%   Not called: parsed. The audit must read the tree it was pointed at,
+%   so a fixture tree is audited as itself rather than as whatever
+%   happens to be on the path (the reason SOURCEOF exists too).
+names = strings(1, 0);
+p = fullfile(root, "+geo", "+internal", "projectionNames.m");
+if ~isfile(p), return, end
+txt = string(fileread(p));
+body = extractAfter(txt, "names = [");
+if strlength(body) == 0, return, end
+body = extractBefore(body, "]");
+names = string(regexp(body, '"([a-z]+)"', 'tokens'));
+names = reshape(names, 1, []);
+end
+
+function f = checkProjectionCount(files, root)
+%CHECKPROJECTIONCOUNT  A stated number of projections is the number there
+%   are (PV-220).
+%
+%   A COUNT IN PROSE IS A CLAIM AND NOTHING COMPARED IT TO ANYTHING.
+%   PV-219 found geo.crs's help understating the count by two and fixed
+%   THAT FILE. This round found the same sentence, wrong the same way, in
+%   five more places - including the first line of the authority itself,
+%   which understated it by three while holding the list it was counting,
+%   and two ACCURACY blocks whose count was part of a measured claim. One
+%   file was repaired; the fact lived in six.
+%
+%   THE RULE IS DELIBERATELY BLUNT: the number written next to the word
+%   "projections" is the number of projections. That forces a historical
+%   claim to name its subject - "13 of the 16 that existed at R-002"
+%   passes, a bare "13 of 16" before the word does not - which is what a
+%   reader needs anyway, because a past count with no owner is
+%   indistinguishable from a wrong present one. This paragraph obeys its
+%   own rule; the first draft did not, and the check said so.
+%
+%   THE SINGULAR IS NOT MATCHED, on purpose. "six projection parameters"
+%   in GEO.NORTHARROW counts v1's options, not projections, and a check
+%   that fires there would be trained away within a week.
+%
+%   records/ IS EXCLUDED. It holds the audit probes and the v1 inventory,
+%   which describe the toolbox AS IT WAS at a dated measurement. The
+%   history files - CHANGELOG, RECORDS, HANDOVER - are not .m and are
+%   never scanned; rewriting a changelog to agree with today is the
+%   opposite of keeping a record.
+f = emptyFinding();
+have = projectionsDeclaredIn(root);
+if isempty(have), return, end
+n = numel(have);
+
+words = ["one" "two" "three" "four" "five" "six" "seven" "eight" ...
+         "nine" "ten" "eleven" "twelve" "thirteen" "fourteen" ...
+         "fifteen" "sixteen" "seventeen" "eighteen" "nineteen" "twenty"];
+% (?![a-z]) AND NOT \b. MATLAB regexp has no \b: its word
+% boundaries are \< and \>, and a pattern written with \b matches
+% NOTHING while reporting a clean tree. Measured, not assumed - the
+% first draft of this check was silent on its own fixture.
+pat = "(\d+|" + strjoin(words, "|") + ")[- ]+(supported +)?projections(?![a-z])";
+
+surfaces = struct('rel', {}, 'lines', {});
+for i = 1:numel(files)
+    if contains(files(i).rel, "records"), continue, end
+    % THE FIXTURE FILE IS THE ONE FILE WHOSE JOB IS TO BE WRONG. It
+    % writes MATLAB source as double-quoted string data - which is why
+    % STRIPCOMMENTS exists at all - so its planted counts are specimens,
+    % not claims. They ARE checked, in the tree the fixture builds, where
+    % they are real comments in a real file.
+    if files(i).name == "geoMapAuditFixtures", continue, end
+    surfaces(end+1) = struct('rel', files(i).rel, ...
+        'lines', {files(i).lines});                             %#ok<AGROW>
+end
+readme = fullfile(root, "README.md");
+if isfile(readme)
+    surfaces(end+1) = struct('rel', "README.md", ...
+        'lines', {string(splitlines(fileread(readme)))});
+end
+
+for s = surfaces
+    L = s.lines;
+    for k = 1:numel(L)
+        tok = regexpi(L(k), pat, 'tokens');
+        for t = 1:numel(tok)
+            said = wordToNumber(string(tok{t}{1}), words);
+            if isnan(said) || said == n, continue, end
+            f(end+1) = finding("projectionCount", s.rel, k, ...
+                ['this says %s projections and there are %d. The ' ...
+                 'authority is geo.internal.projectionNames; if the ' ...
+                 'number is historical, name whose it is ("13 of the ' ...
+                 '16 that existed at R-002") rather than writing a ' ...
+                 'bare count the reader will read as current.'], ...
+                string(tok{t}{1}), n);                          %#ok<AGROW>
+        end
+    end
+end
+end
+
+function v = wordToNumber(s, words)
+%WORDTONUMBER  A digit string or an English number word, as a double.
+v = str2double(s);
+if ~isnan(v), return, end
+i = find(lower(s) == words, 1);
+if isempty(i), v = NaN; else, v = i; end
+end
+
+function f = checkProjectionGuide(root)
+%CHECKPROJECTIONGUIDE  The built guide names every projection (PV-220).
+%
+%   THE GUIDE IS THE PAGE A NEW USER READS FIRST and it is the one page
+%   in docs/html that is not derived from a help block, so
+%   DOCUMENTATIONSYNC - which compares a hash of the help a page was
+%   built from - cannot see it at all. Regenerating the manual does not
+%   help either: the prose IS the generator, so a stale recommendation
+%   rebuilds byte-identically and stale.
+%
+%   It was stale. The page recommended mollweide and hammer for a global
+%   mass field, which is this toolbox's whole purpose, and never
+%   mentioned equalearth - built for exactly that and shipped two batches
+%   before. Eight of nineteen projections were missing, the DEFAULT one
+%   among them.
+%
+%   THE BUILDER REFUSES TO WRITE A DRIFTED GUIDE (build_help raises
+%   geo:docbuild:ProjectionGuideDrift) and this reads the ARTEFACT the
+%   repository ships. Two instruments, deliberately: the first cannot
+%   fire on a tree nobody rebuilt, and the shipped page is what a user
+%   reads.
+%
+%   The absence of the manual is not a finding, for the same reason as
+%   in CHECKDOCSYNC: a fresh clone has no pages to be wrong.
+f = emptyFinding();
+have = projectionsDeclaredIn(root);
+if isempty(have), return, end
+page = fullfile(root, "docs", "html", "projections.html");
+if ~isfile(page), return, end
+html = string(fileread(page));
+for k = 1:numel(have)
+    if ~contains(html, "<code>" + have(k) + "</code>")
+        f(end+1) = finding("projectionGuide", "docs/html/projections.html", ...
+            0, ['%s is a projection and the guide never names it. A ' ...
+                'projection missing from the guide is one the reader ' ...
+                'does not learn exists. Add a row in ' ...
+                'docbuild/build_help.m and rebuild.'], have(k));    %#ok<AGROW>
+    end
+end
+end
+
 function [ok, report] = runSelfTest(verbose)
 %RUNSELFTEST  Every check fires on its own defect, and none on the control.
 reg = geoMapAuditFixtures("list");

@@ -19,8 +19,12 @@ function H = graticule(axH, crs, options)
 %     is bisected only where its PROJECTED segments exceed 1/200 of the
 %     map diagonal, so points land where the projection bends and nowhere
 %     else. The criterion is a property of the drawn result rather than
-%     of the input, and it is met by all sixteen projections at about
-%     1 800 points for a whole graticule.
+%     of the input, and it is met by all nineteen projections. Measured
+%     on a 2-degree global grid: a whole graticule costs a median of 913
+%     points, 633 on equirectangular where nothing bends and 1533 on the
+%     projection that bends most. The unqualified "about 1 800" this
+%     paragraph used to give named no extent, so it could not be checked
+%     and was not - PV-220.
 %
 %     A SEGMENT THAT WILL NOT SHRINK UNDER BISECTION IS A BRANCH CUT, and
 %     is broken with a NaN rather than drawn across. That is what stops a
@@ -173,9 +177,12 @@ function H = graticule(axH, crs, options)
 %     projects to x = 0 exactly and its label anchor with it; that is
 %     asserted at 1e-9 rather than at a drawing tolerance, because it is
 %     arithmetic and not appearance. MaxSegment is asserted at or below
-%     1/200 of the diagonal for ALL SIXTEEN projections. An earlier
-%     version of this function excluded transverse Mercator from that
-%     claim; the exclusion was wrong and is recorded in RECORDS.md
+%     1/200 of the diagonal for ALL NINETEEN projections. Re-measured
+%     PV-220: the worst is oblique Mercator at 0.0049973, which clears
+%     1/200 = 0.005 by 0.05 per cent - the criterion is MET and it is
+%     met narrowly, which the bare word "asserted" did not say. An
+%     earlier version of this function excluded transverse Mercator from
+%     that claim; the exclusion was wrong and is recorded in RECORDS.md
 %     R-011 rather than quietly dropped.
 %
 %   ERRORS

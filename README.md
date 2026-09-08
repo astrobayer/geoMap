@@ -19,17 +19,20 @@ at fifteen sites.
 |---|---|---|
 | **0** | Test harness, Python mirror, static audit, runner | **green** |
 | **A** | Data model, CRS, longitude topology | **green** |
-| **B** | 16 projections forward and inverse, regrid, hillshade | **green** |
+| **B** | 19 projections forward and inverse, regrid, hillshade | **green** |
 | **C** | Coastline and grid readers, caching | **green** |
 | **D** | Basemap, graticule, frame, overlays | **green** |
 | **E** | One-call fronts, export | **green** |
 | F | Documentation, packaging, release, independent audit | **in progress** |
 
-**544 test points**, reconciled three ways on every run, across seven
-categories. Fourteen static checks, each proved against a planted defect
-before it reports. The version's patch component IS the test-point count,
-so the number above and the one in [`Contents.m`](Contents.m) cannot
-drift apart.
+Test points, reconciled three ways on every run, across seven
+categories; static checks, each proved against a planted defect before
+it reports. **Neither count is written here.** The version's patch
+component IS the test-point count, so [`Contents.m`](Contents.m) states
+it and this file does not; the audit prints its own check count when it
+runs. This paragraph used to give both figures, and said in the same
+breath that they could not drift apart - while reading 544 against a
+version of 748, and fourteen against seventeen (PV-220).
 
 The authoritative status lives in [`HANDOVER.md`](HANDOVER.md) Part 1 and
 nowhere else. **This table is a courtesy and may lag.**
@@ -79,7 +82,7 @@ figure depend on something nobody set deliberately.
 
 The predecessor toolbox passed its own test suite. Those tests asserted
 that functions ran without erroring; none compared a projection against a
-published value or an independent implementation. Sixteen projections
+published value or an independent implementation. Sixteen of them
 shipped for four years without once being checked against something not
 built here.
 

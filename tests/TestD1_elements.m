@@ -1071,8 +1071,13 @@ classdef TestD1_elements < GeoMapTestCase
                 H = geo.graticule(ax);
                 worst = max(worst, H.MaxSegment);
             end
+            % THE DIAGNOSTIC IS DERIVED, NOT WRITTEN (R3). It said "all
+            % 16" while this loop ran over nineteen of them, because
+            % a literal in a diagnostic is a claim nothing compares to
+            % the run that made it (PV-220).
             tc.verifyAndRecord(worst, 1 / 200, ...
-                "worst graticule segment, all 16 projections", ...
+                "worst graticule segment, all " + ...
+                    numel(geo.internal.projectionNames()) + " projections", ...
                 "fraction of map diagonal");
         end
 

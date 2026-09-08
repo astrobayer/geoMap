@@ -5,16 +5,50 @@
 <nav><a href="index.html">geoMap</a></nav>
 <h1>Choosing a projection</h1>
 <div class="warn"><p><strong>The model is a SPHERE, not an ellipsoid.</strong> Every projection here uses the authalic radius 6371.0072 km. The resulting geometric error is at most about 0.3%, which is invisible in a figure and unacceptable in a survey. <strong>This is a visualisation tool, not a survey tool.</strong> If you need coordinates to hold on the ground, use a projection library with an ellipsoid.</p></div>
+<h2>Start from what the reader will measure</h2>
 <table class="args"><tr><th>What you are showing</th><th>Projection</th><th>Why</th></tr>
-<tr><td>Global anomaly or mass field</td><td><code>mollweide, hammer</code></td><td>Equal-area. Area is the quantity being read, so it must not be distorted.</td></tr>
-<tr><td>Global, general purpose</td><td><code>robinson, winkeltripel</code></td><td>Compromise. Neither equal-area nor conformal; chosen because it looks right.</td></tr>
+<tr><td>Global mass field, anomaly, basin total</td><td><code>equalearth, mollweide, hammer</code></td><td>Equal-area, and area is the quantity being read. equalearth is the modern choice: equal-area with the least shape distortion of the three.</td></tr>
+<tr><td>Global, area compared across a band of latitude</td><td><code>cylindricalequalarea</code></td><td>Equal-area with a standard parallel you choose - 0 Lambert, 30 Behrmann, 45 Gall-Peters - so the band you care about is the band drawn true.</td></tr>
+<tr><td>Global, general purpose</td><td><code>robinson, winkeltripel</code></td><td>Compromise. Neither equal-area nor conformal; chosen because it looks right. Robinson inflates area 1.92x at 80N against 0.82 at the equator - a 2.35x swing a mass field inherits.</td></tr>
+<tr><td>Global, a quick look at data on a lon/lat grid</td><td><code>equirectangular</code></td><td>The DEFAULT (D-064). Neither equal-area nor conformal, and nothing is projected at all - it plots degrees. Honest for inspection, wrong for publication.</td></tr>
+<tr><td>Global, interrupted-free equal-area lobes</td><td><code>sinusoidal</code></td><td>Equal-area, and true along every parallel; shape collapses at the outer meridians.</td></tr>
 <tr><td>Regional, mid-latitude</td><td><code>lambertconformal, albers</code></td><td>Conformal for shape and angle; albers for area. Both need standard parallels.</td></tr>
 <tr><td>Polar</td><td><code>polarstereographic</code></td><td>Conformal, and the only sane choice above about 70 degrees.</td></tr>
 <tr><td>Narrow north-south strip, ground tracks</td><td><code>transversemercator</code></td><td>Conformal along the central meridian; diverges 90 degrees away from it.</td></tr>
+<tr><td>A strip along ANY great circle - a satellite pass</td><td><code>obliquemercator</code></td><td>Conformal along the oblique equator you define, which is what makes it the track projection.</td></tr>
 <tr><td>Navigation, small equatorial areas</td><td><code>mercator</code></td><td>Conformal, straight rhumb lines, and areas near the poles that lie.</td></tr>
 <tr><td>One hemisphere, a globe view</td><td><code>orthographic, lambert</code></td><td>Orthographic looks like a photograph; lambert is equal-area.</td></tr>
+<tr><td>Distance or bearing from one place</td><td><code>azimuthalequidistant</code></td><td>Distance and direction are true FROM THE CENTRE and from nowhere else.</td></tr>
+<tr><td>Great circles as straight lines</td><td><code>gnomonic</code></td><td>Every great circle is a straight line, which is its whole purpose; less than a hemisphere fits, and distortion is severe.</td></tr>
+<tr><td>Conformal, centred anywhere</td><td><code>stereographic</code></td><td>Conformal at every point, the general-centre form of the polar case.</td></tr>
 </table>
 <h2>The rule behind the table</h2><p>Ask what the reader will MEASURE off the figure. If they will compare areas - a mass anomaly, a basin total, an ice loss - the projection must be equal-area or the comparison is wrong before it starts. If they will read angles or shapes, it must be conformal. No projection is both, and a compromise projection is neither.</p>
+<p><strong>The property is not a matter of opinion and you can check it yourself.</strong> <code>geo.scaleFactors</code> returns the scale along the meridian <em>h</em> and along the parallel <em>k</em> at any point. Equal-area means <code>h*k = 1</code> everywhere; conformal means <code>h = k</code>. The suite asserts both, per projection, rather than quoting them.</p>
+<h2>Every projection in the toolbox</h2>
+<p>All 19 of them. This table is generated against <code>geo.internal.projectionNames</code>, so it cannot omit one.</p>
+<table class="args"><tr><th>Name</th><th>Class</th><th>Distortion</th><th>Note</th></tr>
+<tr><td><code>equirectangular</code></td><td>cylindrical</td><td>neither</td><td>Plots degrees. Equidistant along meridians only.</td></tr>
+<tr><td><code>mercator</code></td><td>cylindrical</td><td>conformal</td><td>Area at 80N is 33x area at the equator.</td></tr>
+<tr><td><code>transversemercator</code></td><td>cylindrical</td><td>conformal</td><td>True along the central meridian.</td></tr>
+<tr><td><code>robinson</code></td><td>pseudocylindrical</td><td>compromise</td><td>Table-defined; area swings 2.35x pole to equator.</td></tr>
+<tr><td><code>mollweide</code></td><td>pseudocylindrical</td><td>equal-area</td><td>The classic global equal-area ellipse.</td></tr>
+<tr><td><code>hammer</code></td><td>pseudocylindrical</td><td>equal-area</td><td>Mollweide's ellipse with less shape strain at the rim.</td></tr>
+<tr><td><code>winkeltripel</code></td><td>pseudocylindrical</td><td>compromise</td><td>The National Geographic world projection.</td></tr>
+<tr><td><code>sinusoidal</code></td><td>pseudocylindrical</td><td>equal-area</td><td>True along every parallel; the rim shears.</td></tr>
+<tr><td><code>lambert</code></td><td>azimuthal</td><td>equal-area</td><td>Lambert azimuthal. A hemisphere, or the world.</td></tr>
+<tr><td><code>stereographic</code></td><td>azimuthal</td><td>conformal</td><td>Conformal at every point, centre anywhere.</td></tr>
+<tr><td><code>orthographic</code></td><td>azimuthal</td><td>neither</td><td>The view from infinity; a hemisphere at most.</td></tr>
+<tr><td><code>azimuthalequidistant</code></td><td>azimuthal</td><td>neither</td><td>Distance true FROM THE CENTRE only.</td></tr>
+<tr><td><code>gnomonic</code></td><td>azimuthal</td><td>neither</td><td>Great circles are straight lines. Under a hemisphere.</td></tr>
+<tr><td><code>polarstereographic</code></td><td>azimuthal</td><td>conformal</td><td>The polar case, with a standard parallel.</td></tr>
+<tr><td><code>lambertconformal</code></td><td>conic</td><td>conformal</td><td>Two standard parallels; the aviation chart.</td></tr>
+<tr><td><code>albers</code></td><td>conic</td><td>equal-area</td><td>Two standard parallels; the census map.</td></tr>
+<tr><td><code>equalearth</code></td><td>pseudocylindrical</td><td>equal-area</td><td>Savric, Patterson &amp; Jenny (2018). The modern choice.</td></tr>
+<tr><td><code>cylindricalequalarea</code></td><td>cylindrical</td><td>equal-area</td><td>One formula; the standard parallel names the member.</td></tr>
+<tr><td><code>obliquemercator</code></td><td>cylindrical</td><td>conformal</td><td>Conformal along an oblique equator you define.</td></tr>
+</table>
 <p>Every projection's exact domain, singularities and clip limits are queryable: <code>geo.crs(name).Domain</code>.</p>
+<h2>Where these come from</h2>
+<p>Snyder, J. P. (1987). <em>Map Projections - A Working Manual</em>. USGS Professional Paper 1395. &middot; Snyder, J. P. &amp; Voxland, P. M. (1989). <em>An Album of Map Projections</em>. USGS Professional Paper 1453. &middot; Savric, B., Patterson, T. &amp; Jenny, B. (2018). The Equal Earth map projection. <em>International Journal of Geographical Information Science</em>, 32(12), 2153-2165.</p>
 <footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
 </body></html>

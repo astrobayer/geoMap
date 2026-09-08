@@ -61,7 +61,9 @@ classdef GeoMapTestCase < matlab.unittest.TestCase
 
     properties (Constant)
         % Round-trip forward->inverse, degrees. Measured in the mirror at
-        % <= 4e-12 for 13 of 16 projections (RECORDS R-002).
+        % <= 4e-12 for 13 of the 16 that existed at R-002. The count is
+        % R-002 own and is left that way; the toolbox has nineteen now,
+        % and the bound below is unchanged by that (PV-220).
         TolRoundTrip = 1e-9
 
         % Lambert azimuthal equal-area only: asin conditioning at the

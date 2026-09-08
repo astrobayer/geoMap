@@ -137,6 +137,10 @@ reg = [ ...
       "PV-127: +geo calling a tools/ helper - green here, undefined once installed") ...
     r("unitstoggle", "unitsToggleReads", ...
       "PV-157: an axes rectangle read by SETTING Units - the write flushes a pending relayout and the rectangle read back is the stale one; nine copies outlived two sweeps because nothing looked for them") ...
+    r("projectioncount", "projectionCount", ...
+      "PV-220: a help block stating a number of projections that is not the number there are - the shape PV-219 fixed in ONE file while the same sentence sat wrong in five others, including the authority own first line") ...
+    r("projectionguide", "projectionGuide", ...
+      "PV-220: the built guide omits a projection. Nothing else can see it: documentationSync hashes help blocks and this page has none, and rebuilding reproduces the omission byte for byte because the prose IS the generator") ...
     ];
 end
 
@@ -164,6 +168,15 @@ writeText(fullfile(d, 'README.md'), ...
 writeText(fullfile(d, 'HANDOVER.md'), ...
     "# fixture handover" + newline);
 writeText(fullfile(d, 'tests', 'EXEMPTIONS.md'), exemptionsSource(false));
+% THE PROJECTION AUTHORITY AND THE PAGE THAT MUST AGREE WITH IT. Both
+% are in the CONTROL tree, not only in the two defect fixtures, so the
+% healthy run proves the checks are silent on a correct tree instead of
+% merely dormant on one that gives them nothing to read.
+mkdir(fullfile(d, 'docs', 'html'));
+writeText(fullfile(d, '+geo', '+internal', 'projectionNames.m'), ...
+    projectionNamesSource());
+writeText(fullfile(d, 'docs', 'html', 'projections.html'), ...
+    projectionGuideSource(["aitoff" "briesemeister"]));
 
 switch name
     case "healthy"
@@ -254,7 +267,6 @@ switch name
         % that no longer exists. Nothing else in the tree is wrong -
         % which is the point: this is the defect that a test suite
         % cannot see, because the page is not code.
-        mkdir(fullfile(d, 'docs', 'html'));
         writeText(fullfile(d, 'docs', 'html', 'geo_healthy.html'), ...
             join(["<!DOCTYPE html><html><body><h1>geo.healthy</h1>"
                   "<p>Scale a vector, as a control for the static audit.</p>"
@@ -269,7 +281,6 @@ switch name
         % Other's cell and there is no row for Scale at all. The hash is
         % irrelevant here - documentationSync may fire too - because the
         % defect is in the RENDERING, which no hash sees.
-        mkdir(fullfile(d, 'docs', 'html'));
         writeText(fullfile(d, 'docs', 'html', 'geo_healthy.html'), ...
             join(["<!DOCTYPE html><html><body><h1>geo.healthy</h1>"
                   "<h2>Options</h2><table>"
@@ -280,6 +291,20 @@ switch name
                   "<!-- helpsha256: " + repmat('a', 1, 64) + " -->"], newline));
         appendToContents(fullfile(d, 'Contents.m'), ...
             "%     geo.healthy  - Scale a vector, as a control for the static audit.");
+    case "projectioncount"
+        % A COUNT IN PROSE, AND NOTHING COMPARES IT TO ANYTHING. The
+        % tree holds two projections and the help block says three.
+        % That is exactly the shipped defect: geo.crs said sixteen
+        % against eighteen, and the authority own H1 line said sixteen
+        % against nineteen.
+        appendToHelp(fullfile(d, '+geo', 'healthy.m'), ...
+            "%     Drawn on any of the three supported projections.");
+    case "projectionguide"
+        % THE GUIDE OMITS ONE. Rebuilding the manual does not find this
+        % and neither does the hash: the page has no help block behind
+        % it, so it is stale and self-consistent at the same time.
+        writeText(fullfile(d, 'docs', 'html', 'projections.html'), ...
+            projectionGuideSource("aitoff"));
     case "puritylength"
         % No forbidden call anywhere - only length. A front can violate
         % the rule without ever naming a primitive, by accumulating
@@ -590,6 +615,59 @@ s = join([
 ], newline);
 end
 
+function s = projectionNamesSource()
+%PROJECTIONNAMESSOURCE  A two-name projection authority for the fixtures.
+%   TWO, not nineteen. The check reads the tree it is pointed at, so the
+%   fixture states its own truth and the real toolbox count never leaks
+%   into a test of the instrument.
+s = join([
+"function names = projectionNames()"
+"%GEO.INTERNAL.PROJECTIONNAMES  The two supported projections, once."
+"%"
+"%   SYNTAX"
+"%     names = GEO.INTERNAL.PROJECTIONNAMES()"
+"%"
+"%   DESCRIPTION"
+"%     The fixture authority on which projections exist."
+"%"
+"%   INPUTS"
+"%     (none)"
+"%"
+"%   OUTPUTS"
+"%     names  (1,:) string  The projection names."
+"%"
+"%   ACCURACY"
+"%     Exact: a name is in the list or it is not."
+"%"
+"%   ERRORS"
+"%     (none raised)"
+"%"
+"%   EXAMPLE"
+"%     names = geo.internal.projectionNames();"
+"%"
+"%   LIMITATIONS"
+"%     A fixture stub."
+"%"
+"%   See also GEOMAPAUDIT."
+"%"
+"%   ---------------------------------------------------------------------"
+"%   geoMap v2.0 | 08-Sep-2026 | Claude Opus 5 (Anthropic)"
+""
+"names = [""aitoff"" ""briesemeister""];"
+"end"
+], newline);
+end
+
+function s = projectionGuideSource(named)
+%PROJECTIONGUIDESOURCE  A built guide naming exactly the projections given.
+rows = "<tr><td><code>" + named(:) + "</code></td><td>a fixture row</td></tr>";
+s = join([
+"<!DOCTYPE html><html><body><h1>Choosing a projection</h1>"
+"<table class=""args"">"
+rows
+"</table></body></html>"], newline);
+end
+
 function s = contentsSource(ver)
 s = join([
 "% geoMap fixture toolbox"
@@ -625,6 +703,21 @@ function appendToContents(p, row)
 %APPENDTOCONTENTS  One catalogue row, so the doc check has a subject.
 lines = string(splitlines(string(fileread(p))));
 writeText(p, join([lines; row], newline));
+end
+
+function appendToHelp(p, row)
+%APPENDTOHELP  One line into the DESCRIPTION block.
+%   Into the help and not the body: a count is a documentation claim, and
+%   a fixture that planted it in code would prove the check reads the
+%   wrong half of the file.
+lines = string(splitlines(string(fileread(p))));
+k = find(startsWith(strtrim(lines), "%   INPUTS"), 1);
+if isempty(k)
+    error('geo:auditFixtures:NoDescription', ...
+        'No INPUTS section in %s to insert ahead of.', p);
+end
+lines = [lines(1:k-1); row; "%"; lines(k:end)];
+writeText(p, join(lines, newline));
 end
 
 function appendToBody(p, snippet)

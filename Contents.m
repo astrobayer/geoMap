@@ -42,8 +42,8 @@
 %     geo.region           - Resolve an area of interest into a padded box and outline.
 %
 %   L2 — numerics, no graphics
-%     geo.project          - Forward projection, sixteen ways, NaN outside the domain.
-%     geo.unproject        - Inverse projection for all sixteen. New in v2.
+%     geo.project          - Forward projection, nineteen ways, NaN outside the domain.
+%     geo.unproject        - Inverse projection for all nineteen. New in v2.
 %     geo.scaleFactors     - Point distortion: h, k, area scale, max angular error.
 %     geo.greatCircle      - Spherical distance, bearing and destination.
 %     geo.splitAntimeridian - Break paths at the antimeridian, at the edge.

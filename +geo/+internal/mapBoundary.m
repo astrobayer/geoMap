@@ -116,6 +116,23 @@ arguments
 end
 
 [V, colourIdx] = traceExtent(lonBreaks, latBreaks);
+% PV-228. ON A POLAR PROJECTION THE TWO MERIDIONAL EDGES ARE THE SAME
+% LINE. A full turn of longitude puts the extent's eastern and western
+% edges on -180 and +180, which a polar azimuthal projection sends to
+% ONE radial line; the traced rectangle then runs out along it, round
+% the inner parallel and back in along it. Measured on the shipped
+% gallery: 68 of the polar stereographic ring's 330 vertices sat exactly
+% on another vertex of the same ring, and the frame drew a needle from
+% the rim to the centre and back.
+%
+% IT IS DETECTED, NOT DECLARED (R3). Whether the two meridians coincide
+% is a fact about the PROJECTION, not about the extent: on mollweide the
+% same two meridians are the left and right halves of the ellipse and
+% are the whole outline. So both edges are projected and compared, and
+% the ring is rebuilt from the outer parallel alone only when they land
+% on top of each other.
+[V, colourIdx] = dropDegenerateMeridians(V, colourIdx, ...
+    lonBreaks, latBreaks, crs);
 
 % THE RING IS A MAP EDGE, so it is projected in the CLOSED window. A
 % global extent runs -180 .. 180 since registration (PV-140), and the
@@ -273,6 +290,81 @@ B = struct('Lon', V(:, 1), 'Lat', V(:, 2), 'X', xv, 'Y', yv, ...
     'Complete', false, 'Kind', "extent", 'Tolerance', 0, ...
     'Crs', crs, 'LonLim', [min(lonBreaks) max(lonBreaks)], ...
     'LatLim', [min(latBreaks) max(latBreaks)]);
+end
+
+% ======================================================================
+function [V, colourIdx] = dropDegenerateMeridians(V, colourIdx, ...
+        lonBreaks, latBreaks, crs)
+%DROPDEGENERATEMERIDIANS  Rebuild the ring when the two meridians coincide.
+%   Returns the input untouched unless the extent spans a full turn AND
+%   this projection maps its first and last meridian onto the same curve.
+%   In that case the boundary is the two parallels, and the OUTER one is
+%   the map's outline; the inner is a hole in the data, not a map edge.
+span = abs(lonBreaks(end) - lonBreaks(1));
+if abs(span - 360) > 1e-9 || numel(latBreaks) < 2
+    return
+end
+lat = linspace(latBreaks(1), latBreaks(end), 24);
+[xW, yW] = geo.project(repmat(lonBreaks(1), 1, 24), lat, crs, ...
+    Window = "closed");
+[xE, yE] = geo.project(repmat(lonBreaks(end), 1, 24), lat, crs, ...
+    Window = "closed");
+ok = isfinite(xW) & isfinite(yW) & isfinite(xE) & isfinite(yE);
+if nnz(ok) < 3
+    return
+end
+% THE SAME CURVE, relative to the map's own size - an absolute threshold
+% on a projected coordinate is a statement about the sphere's radius.
+sep = max(hypot(xW(ok) - xE(ok), yW(ok) - yE(ok)));
+scale = hypot(max(xW(ok)) - min(xW(ok)), max(yW(ok)) - min(yW(ok)));
+if ~isfinite(scale) || scale <= 0 || sep > 1e-6 * scale
+    return
+end
+
+% The two parallels, each traced once round. Whichever encloses the
+% larger area is the outline.
+[xA, yA] = geo.project(lonBreaks, repmat(latBreaks(1), 1, numel(lonBreaks)), ...
+    crs, Window = "closed");
+[xB, yB] = geo.project(lonBreaks, repmat(latBreaks(end), 1, numel(lonBreaks)), ...
+    crs, Window = "closed");
+if ringExtent(xA, yA) >= ringExtent(xB, yB)
+    outer = latBreaks(1);
+    [xo, yo] = deal(xA, yA);
+else
+    outer = latBreaks(end);
+    [xo, yo] = deal(xB, yB);
+end
+
+% AND THE OUTER PARALLEL MUST ACTUALLY BE THE OUTLINE. Coinciding
+% meridians are necessary and not sufficient: an oblique Mercator is
+% periodic too, so its two geographic meridians also land together - and
+% its boundary is nothing like a parallel. Measured before the guard was
+% added, the rebuilt ring there was 0.373 across a map 6.253 wide, a
+% closed loop in the middle of nowhere. So the candidate is compared
+% against the projected extent it claims to bound, and rejected unless
+% it covers it.
+[gLon, gLat] = meshgrid(linspace(lonBreaks(1), lonBreaks(end), 24), ...
+    linspace(latBreaks(1), latBreaks(end), 24));
+[gx, gy] = geo.project(gLon(:).', gLat(:).', crs, Window = "closed");
+whole = ringExtent(gx, gy);
+if isfinite(whole) && whole > 0 && ringExtent(xo, yo) < 0.9 * whole
+    return
+end
+
+n = numel(lonBreaks) - 1;               % +180 repeats -180: drop one
+V = [lonBreaks(1:n).', repmat(outer, n, 1)];
+colourIdx = (1:n).';
+end
+
+% ======================================================================
+function e = ringExtent(x, y)
+%RINGEXTENT  Bounding diagonal of a projected parallel, NaNs ignored.
+ok = isfinite(x) & isfinite(y);
+if nnz(ok) < 2
+    e = -inf;
+    return
+end
+e = hypot(max(x(ok)) - min(x(ok)), max(y(ok)) - min(y(ok)));
 end
 
 % ======================================================================

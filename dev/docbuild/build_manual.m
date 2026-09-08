@@ -203,7 +203,7 @@ function src = projectionSnippet(name)
 %PROJECTIONSNIPPET  The code the manual prints for one projection page.
 src = [ ...
     "lon = -180:2:180;"
-    "lat = -88:2:88;"
+    "lat = -90:2:90;"
     "[LO, LA] = meshgrid(lon, lat);"
     "Z = 30 * cosd(LA) .* sind(2 * LO) + 12 * sind(3 * LA);"];
 e = exampleExtent(name);
@@ -292,6 +292,27 @@ switch name
         % Conformal along the central meridian and divergent 90 degrees
         % from it, which is the whole reason it is used on strips.
         e = [-40 40 -80 80];
+    case "mercator"
+        % PV-231. Mercator's y runs to infinity at the pole, so a global
+        % extent puts the map's useful part in the middle of a very tall
+        % page. +/- 80 is the conventional cut and is what a Mercator
+        % chart is drawn to.
+        e = [-180 180 -80 80];
+    case {"lambertconformal", "albers"}
+        % PV-229. A CONIC OF THE WHOLE WORLD IS NOT A MAP. With standard
+        % parallels 33/45 the cone spans 227 degrees and the far
+        % hemisphere is stretched to radius 13.45 against 1.53 at 80N -
+        % half the world fits inside radius 2.08, so the region of
+        % interest becomes a small disc in a large empty fan. A conic is
+        % a MID-LATITUDE projection and is drawn here at the extent it
+        % is used at.
+        e = [-130 -60 15 60];
+    case "obliquemercator"
+        % PV-230. Its whole purpose is a STRIP along the oblique equator
+        % it is defined by, and a global extent crosses the projection's
+        % branch cut - which geo.frame now refuses rather than drawing a
+        % line across the middle of the map.
+        e = [-40 70 5 70];
     otherwise
         e = [];
 end
@@ -305,7 +326,7 @@ function [steps, files] = walkthrough(stepDir, outDir, dpi)
 %   and nothing else.
 base = [ ...
     "lon = -180:2:180;"
-    "lat = -88:2:88;"
+    "lat = -90:2:90;"
     "[LO, LA] = meshgrid(lon, lat);"
     "Z = 30 * cosd(LA) .* sind(2 * LO) + 12 * sind(3 * LA);"
     "G = geo.grid(lon, lat, Z, Units = ""cm"");"

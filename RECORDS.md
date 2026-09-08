@@ -5018,3 +5018,73 @@ Two candidate repairs were measured and refuted before the third:
 | declared suite size | 744 → **745**, measured before the version was written |
 
 **The lesson this round paid for.** Two of the five rows were closed already and one of those had never been marked; a third predicted its own regression and was wrong about it. The open list is not the work list, and reading the rows cost twenty minutes against implementing two things that did not need implementing.
+
+## R-067 — Stage G, PV-184 the equal-area hole, 08-Sep-2026, **tier A (bridge live, mirror live for the first time)**
+
+**What this round set out to do.** Close PV-184: Equal Earth and the cylindrical equal-area family, the hole the row describes as sitting "exactly where a mass field needs it". It needed oracle O4, which the bridge could not reach; Matthias installed pyproj, and the round then found that half the row was already built and that the mirror had never been run on this machine.
+
+**FINDING 1: Equal Earth was already there, in both halves.** The row lists it as absent. It is present and certified: `geo.crs`, `geo.project:162`, `geo.unproject:114`, `geo.internal.projectionNames`, coverage in `TestA1_crs`, and a frozen mirror block `projection_equal_earth_pv184` agreeing with PROJ's `eqearth` at 1.3e-15 in x and 6.7e-16 in y over 4000 points. Only the CYLINDRICAL half was missing. That is the fourth row this week found further along than its own text — after PV-201, PV-190b and half of PV-212.
+
+**FINDING 2: the mirror had two portability defects, and both were found by running it here for the first time.**
+
+`check_reference_sync.py` read `DRIFT.md` with `read_text()` and no encoding, so Python took the platform default. On Windows that is cp1252 and the file is UTF-8: the gate died with `UnicodeDecodeError` at byte 0x81 and **could not run on the bridge at all**. It has only ever run on Linux CI, where the default happens to be UTF-8.
+
+`_find_bundled_libgdal` globbed `libgdal*.so*` only. rasterio 1.5.1 on Windows ships `rasterio.libs/gdal-<hash>.dll` — **GDAL 3.12.4, which loads and answers `GDALVersionInfo`** — so the oracle was present and the mirror reported "GDAL not reachable" because nothing asked for a `.dll`. The loader differs too: Windows resolves a DLL's siblings from directories on the search list rather than through `RTLD_GLOBAL`.
+
+**FINDING 3: the bridge cannot regenerate the committed reference, and this constrains how any mirror row is done from here.** Sixteen leaves move between Windows and Linux — 1 ulp to 2e-9 relative — and `DRIFT.md` permits none:
+
+```
+stage_a_degenerate_conic/.../n_at_45       0.7071067811865475 vs ...476
+scale_variation_max_over_min/winkeltripel  1.8502810749115028 vs 1.8502810712212188
+stereographic_h_minus_k                    9.444223536547725e-08 vs 9.444223447729883e-08
+```
+
+The gate's own header records "40 of 48 values are bit-identical, measured across two environments" — both were Linux. **So the new block was SPLICED, not regenerated**: every leaf of it is either a literal constant or covered by a bounded register row, so it survives CI's exact comparison while the rest of the file stays byte-for-byte as CI produced it. Diff: 14 insertions, 1 deletion.
+
+**FINDING 4: the oracle register's O4 row was stale by three weeks.** It declared `pyproj 3.7.2 / PROJ 9.5.1`, written 13-Aug. CI printed, on this session's own run, `pyproj 3.8.0 | PROJ 9.8.1`. `mirror/requirements.txt` pins lower bounds deliberately — "a version change that moves a measurement is a finding worth seeing rather than one worth preventing" — so pip resolves forward on every run and nothing wrote the result back. A declared value diverging from the measured one, in the document whose job is to name the oracle. Corrected, and the row now says the live value is the CI log's rather than the cell's.
+
+The bridge was then installed to CI's exact stack — pyproj 3.8.0 / PROJ 9.8.1, numpy 2.5.3, scipy 1.18.1 — which also settles what Finding 3's differences are: same library versions on both sides, so they are **platform arithmetic**, not oracle drift.
+
+**The work: the cylindrical equal-area family.** One formula whose standard parallel names the member — 0 Lambert's, 30 Behrmann's, 45 Gall-Peters' — with an omitted parallel being Lambert's, the convention `equirectangular` already uses for Plate Carrée (PV-185a).
+
+| claim | measured |
+|---|---|
+| vs O4 (PROJ `cea`), max abs x, three parallels | **4.441e-16** |
+| vs O4, max abs y | **2.220e-16** |
+| round trip, mirror | 2.899e-12 deg |
+| round trip, MATLAB | 3.070e-12 deg |
+| area scale residual, mirror / MATLAB | 1.583e-06 / 1.815e-06 |
+| parallel scale at the standard parallel | 2.525e-09 from 1 |
+
+PROJ defaults `+lat_ts` to 0 when it is absent, which silently compares Behrmann against Lambert — PV-003's lesson, and why the mirror passes it explicitly.
+
+**The equal-area property is exact in the algebra, so it is measured rather than quoted.** `dx/dλ = cos(φ_ts)` and `dy/dφ = cos(φ)/cos(φ_ts)`: the meridians shrink by `cos(φ_ts)`, the parallels stretch by its reciprocal, and the product is 1 at every latitude and every standard parallel. The two residuals left are the 1e-6 difference step's own roundoff, and they are registered in `DRIFT.md` as that — bounds 1e-5 and 1e-7, the ceilings `acceptance.json` now asserts. The register's own cross-check caught the first attempt writing one prose row for two enforced rules: *"DRIFT.md lists 11 rows, the check enforces 12. One authority per fact."*
+
+**And the standard parallel is where the PARALLEL scale is true, not both.** `k = cos(φ_ts)/cos(φ)` is 1 there while `h = 1/cos(φ_ts)`. A point asserting both would be asserting the wrong half of the pair and would pass on a projection that was not equal-area at all, so the pair is spelled out.
+
+**FINDING 5, and the new check that closes it: `geo.crs`'s help named sixteen projections and the toolbox had eighteen.** The INPUTS block read *"One of the sixteen supported projections"* and listed sixteen; `projectionNames` held eighteen, with `stereographic` and `orthographic` missing from the prose since they were added. The count was right about the list beside it and wrong about the toolbox. **It surfaced only because a nineteenth was added**, which is the wrong way round for a documented contract. `theHelpListsEveryProjectionThereIs` now reads the help back against the authority in both directions. Filed as PV-219 and closed in the same round.
+
+**Fault injection, all three new points.**
+
+| injection | which fires |
+|---|---|
+| the parallels stop stretching by 1/cos(φ_ts) | the oracle point AND the metamorphic point |
+| `stereographic` dropped from `geo.crs`'s help list | the help-vs-authority point |
+
+**FINDING 6, found by trying to state the board's status: three rows said OPEN and DONE at once.** The status cell's convention is to keep the original text and APPEND the outcome, and the leading marker is not flipped when that happens. `PV-173`, `PV-205` and `PV-216` each read `☐ **OPEN...**` followed later in the same cell by `**DONE ...**`. PV-216's was mine, three hours old — I appended the outcome to its own row and left the box unticked. Marker and prose are two authorities for one fact, and they had drifted apart in three places. All three flipped; `PV-191` stays open because D-056 parked it, which is a different thing from waiting.
+
+A mechanical check is possible and is not written: a row whose cell contains "DONE" or "CLOSED" may not begin with `☐`. It would have caught all three, and it is the same shape as the audit's `identifierAgreement` — comparing two statements of one fact rather than trusting either.
+
+**Numbers measured this round.**
+
+| quantity | value |
+|---|---|
+| projections before / after | 18 / **19** |
+| the help claimed | 16 |
+| vs O4, worst of three standard parallels | 4.441e-16 |
+| leaves moving between Windows and Linux | 16, none registered |
+| oracle register staleness | 3 weeks, 3.7.2/9.5.1 declared vs 3.8.0/9.8.1 run |
+| points added | 3 |
+| declared suite size | 745 → **748**, measured before the version was written |
+
+**The lesson this round paid for.** An instrument that has only ever run in one place is only known to work in one place. The mirror has been the toolbox's numerical authority since Stage 0, and the first attempt to run it on a second machine found that its gate could not start and its GDAL oracle could not be found — neither of which any green run had ever been in a position to notice.

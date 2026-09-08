@@ -5087,4 +5087,10 @@ A mechanical check is possible and is not written: a row whose cell contains "DO
 | points added | 3 |
 | declared suite size | 745 → **748**, measured before the version was written |
 
+**FINDING 7, and CI caught it because I had not: the frozen-value COUNT is a tripwire and I tripped it.** `acceptance.json` declares `expected_value_count`, and `check_acceptance.py` refuses a run where the file holds a different number: *"value count 91 != expected 90. A count that moves without a stated reason means a measurement was added or lost; reconcile before reading anything else."* Adding the new block moved it. The count is bumped to 91 with its reason appended to the running history the field already carries.
+
+**It fired on CI and not on the bridge because I ran only ONE of the two mirror gates here.** `check_reference_sync.py` passed locally and I took that for the mirror being green; `check_acceptance.py` is a separate instrument asking a different question, and it was never run. Both are run locally from now on. The same shape as this round's own lesson, one level up: a gate that has only ever been run in one place, and a gate that was never run at all, fail the same way.
+
+**Also stale, and NOT fixed here:** `acceptance.json`'s own `oracle` field reads *"pyproj 3.7.2 / PROJ 9.5.1; GDAL 3.10.3 for O7/O8"*, the same declared-versus-measured gap as the O4 register row in Finding 4, in a second file. It describes the environment a frozen set came from, and the set has been regenerated on CI several times since 13-Aug under newer libraries, so the correct value is not a guess I should make - it is whatever the run that last regenerated the file printed. Recorded rather than invented.
+
 **The lesson this round paid for.** An instrument that has only ever run in one place is only known to work in one place. The mirror has been the toolbox's numerical authority since Stage 0, and the first attempt to run it on a second machine found that its gate could not start and its GDAL oracle could not be found — neither of which any green run had ever been in a position to notice.

@@ -108,7 +108,7 @@ PROJECTIONS = (
     "mollweide", "hammer", "winkeltripel", "sinusoidal", "lambert",
     "stereographic", "orthographic", "azimuthalequidistant", "gnomonic",
     "polarstereographic", "lambertconformal", "albers", "equalearth",
-    "obliquemercator",
+    "obliquemercator", "cylindricalequalarea",
 )
 
 # Declared domains — the single source of every projection limit.
@@ -247,6 +247,17 @@ def project(lon, lat, crs):
         bad = np.abs(B) > np.sin(89.5 * D2R)
         x = np.where(bad, np.nan, x)
         y = np.where(bad, np.nan, y)
+
+    elif n == "cylindricalequalarea":
+        # PV-184. ONE FORMULA, AND THE STANDARD PARALLEL NAMES THE MEMBER:
+        # 0 is Lambert's, 30 is Behrmann's, 45 is Gall-Peters'. The
+        # parallel enters as a pure scale pair - the meridians shrink by
+        # cos(phi_ts) and the parallels stretch by its reciprocal - so the
+        # product is 1 at every latitude, which is the equal-area property
+        # written down rather than approximated.
+        cts = np.cos(np.radians(crs.sp1))
+        x = lam * cts
+        y = np.sin(phi) / cts
 
     elif n == "equalearth":
         a1, a2, a3, a4 = EQEARTH_A
@@ -455,6 +466,15 @@ def unproject(x, y, crs):
         xs = _ROB_X(np.clip(np.abs(lat), 0.0, 90.0))
         lam = x / (ROBINSON_X_SCALE * xs)
         phi = lat * D2R
+        phi = np.where(off, np.nan, phi)
+        lam = np.where(off, np.nan, lam)
+
+    elif n == "cylindricalequalarea":
+        cts = np.cos(np.radians(crs.sp1))
+        s = y * cts
+        off = np.abs(s) > 1.0 + 1e-12
+        phi = np.arcsin(np.clip(s, -1.0, 1.0))
+        lam = x / cts
         phi = np.where(off, np.nan, phi)
         lam = np.where(off, np.nan, lam)
 

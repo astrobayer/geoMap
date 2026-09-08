@@ -637,6 +637,19 @@
       "robinson_area_scale_at_0N": 0.8154016159066182,
       "n_points": 4000
     },
+    "projection_cylindrical_equal_area_pv184": {
+      "vs_O4_max_abs_x": 4.440892098500626e-16,
+      "vs_O4_max_abs_y": 2.220446049250313e-16,
+      "round_trip_max_deg": 2.8990143619012088e-12,
+      "area_scale_max_abs_error": 1.583084277889668e-06,
+      "parallel_scale_at_standard_parallel_max_abs_error": 2.5247572921216488e-09,
+      "standard_parallels_deg": [
+        0.0,
+        30.0,
+        45.0
+      ],
+      "n_points": 4000
+    },
     "projection_oblique_mercator_pv183": {
       "centre_azimuth_vs_O4_max_abs_v": 1.2212453270876722e-15,
       "centre_azimuth_vs_O4_u_offset_spread": 9.992007221626409e-16,

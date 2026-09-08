@@ -112,6 +112,70 @@ def check_equal_earth():
     }
 
 
+def check_cylindrical_equal_area():
+    """PV-184: the cylindrical equal-area family against O4, and the two
+    identities that make it worth having.
+
+    ONE FORMULA, AND THE STANDARD PARALLEL NAMES THE MEMBER - 0 Lambert's,
+    30 Behrmann's, 45 Gall-Peters' - so all three are certified here
+    rather than one being certified and the others assumed.
+
+    THE EQUAL-AREA PROPERTY IS EXACT IN THE ALGEBRA, which is why it is
+    measured rather than quoted: dx/dlam = cos(phi_ts) and
+    dy/dphi = cos(phi)/cos(phi_ts), so the Jacobian is cos(phi) and the
+    area scale is 1 at every latitude and every standard parallel. What
+    the number below reports is therefore the finite difference's own
+    roundoff, not the projection's error - the same character as the
+    conformality residual, and registered in DRIFT.md the same way.
+
+    AND THE STANDARD PARALLEL IS WHERE THE PARALLEL SCALE IS TRUE, not
+    where both scales are: k = cos(phi_ts)/cos(phi) is 1 at phi_ts while
+    h = cos(phi)/(cos(phi_ts)*cos(phi)) is 1/cos(phi_ts) there. A test
+    that asserted h = 1 at the standard parallel would be asserting the
+    wrong half of the pair, so the pair is spelled out.
+    """
+    rng = np.random.default_rng(184)
+    lon = rng.uniform(-180.0, 180.0, 4000)
+    lat = rng.uniform(-89.9, 89.9, 4000)
+    d = 1e-6
+    dx_o4 = dy_o4 = trip = area = kts = 0.0
+    for ts in (0.0, 30.0, 45.0):
+        crs = K.Crs("cylindricalequalarea", lon0=0.0, sp1=ts)
+        x, y = K.project(lon, lat, crs)
+        px, py = O.project(lon, lat, crs)
+        back_lon, back_lat = K.unproject(x, y, crs)
+        dx_o4 = max(dx_o4, float(np.nanmax(np.abs(x - px))))
+        dy_o4 = max(dy_o4, float(np.nanmax(np.abs(y - py))))
+        trip = max(trip, float(max(np.nanmax(np.abs(back_lon - lon)),
+                                   np.nanmax(np.abs(back_lat - lat)))))
+
+        x1, y1 = K.project(lon + d, lat, crs)
+        x0, y0 = K.project(lon - d, lat, crs)
+        x3, y3 = K.project(lon, lat + d, crs)
+        x2, y2 = K.project(lon, lat - d, crs)
+        jac = np.abs(((x1 - x0) / (2 * d)) * ((y3 - y2) / (2 * d))
+                     - ((x3 - x2) / (2 * d)) * ((y1 - y0) / (2 * d)))
+        scale = jac * (180.0 / np.pi) ** 2 / np.cos(np.radians(lat))
+        area = max(area, float(np.nanmax(np.abs(scale - 1.0))))
+
+        # k, the PARALLEL scale, at the standard parallel itself.
+        xa, _ = K.project(np.array([ts * 0.0 - d]), np.array([ts]), crs)
+        xb, _ = K.project(np.array([ts * 0.0 + d]), np.array([ts]), crs)
+        k = float((np.abs(xb - xa) / (2 * np.radians(d))
+                   / np.cos(np.radians(ts))).item())
+        kts = max(kts, abs(k - 1.0))
+
+    return {
+        "vs_O4_max_abs_x": dx_o4,
+        "vs_O4_max_abs_y": dy_o4,
+        "round_trip_max_deg": trip,
+        "area_scale_max_abs_error": area,
+        "parallel_scale_at_standard_parallel_max_abs_error": kts,
+        "standard_parallels_deg": [0.0, 30.0, 45.0],
+        "n_points": int(lon.size),
+    }
+
+
 def check_oblique_mercator():
     """PV-183: the three definition forms against PROJ's omerc, and against
     each other.
@@ -478,6 +542,8 @@ def measure():
     return {
         "stage_a_declared_domains": check_declared_domains(),
         "projection_equal_earth_pv184": check_equal_earth(),
+        "projection_cylindrical_equal_area_pv184":
+            check_cylindrical_equal_area(),
         "projection_oblique_mercator_pv183": check_oblique_mercator(),
         "stage_a_degenerate_conic": check_degenerate_conic(),
         "stage_a_wrap_exactness": check_wrap_exactness(),

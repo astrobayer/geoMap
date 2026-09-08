@@ -104,10 +104,21 @@ classdef TestD1_elements < GeoMapTestCase
             % shortest boundary interval was 0.053 against a band 0.074
             % thick, and hammer's 0.0074 - the polar edge drew a row of
             % dashes where a reader expects even steps.
+            % A FIELD THAT STOPS SHORT OF THE POLE, because that is the
+            % condition: the extent then has a polar PARALLEL as an edge,
+            % and its longitude intervals are what collapse. demoGrid
+            % stops at 87.5 but its 5-degree spacing puts the frame's
+            % breaks somewhere that clears the band anyway, so the first
+            % draft of this point passed with the merge DISABLED - a
+            % check that fires on nothing. Measured with the merge off,
+            % on this grid: hammer draws 12 bands below the band
+            % thickness, the shortest 0.019 against 0.076.
+            lon = -180:2:180; lat = -88:2:88;
+            [LO, LA] = meshgrid(lon, lat);
+            G = geo.grid(lon, lat, 30 * cosd(LA) .* sind(2 * LO));
             for name = ["mollweide" "hammer" "sinusoidal"]
                 f = tc.figureFor([560 360]);
                 ax = axes('Parent', f);
-                G = tc.demoGrid();
                 geo.basemap(G, geo.crs(name), Parent = ax, Hillshade = "off");
                 H = geo.frame(ax, [], StepLon = 60, StepLat = 30);
                 arc = zeros(1, numel(H.Patches));

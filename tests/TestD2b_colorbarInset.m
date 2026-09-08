@@ -623,7 +623,22 @@ classdef TestD2b_colorbarInset < GeoMapTestCase
             % room, so the repair is not just "stopped growing". The
             % third is the premise - the bar must really not have fit
             % here, or the point proves nothing.
-            fig = tc.figureFor([703 420]);
+            %
+            % PV-215 MOVED THIS PAGE, AND EXPOSED THAT THE PREMISE COULD
+            % NOT FIRE. It read `axes height < 0.98 * page height`, and a
+            % default axes occupies 81.5% of its page, so it passed
+            % whether or not the bar had taken anything - a premise that
+            % cannot fail is not a premise, and this one never fired in
+            % the round that wrote it. It now compares against the SAME
+            % map drawn without a bar, which is the quantity it was
+            % always about. And the page is 703 x 300 rather than
+            % 703 x 420 because at 420 the bar now FITS: correcting the
+            % text measurement took the label overhang down by up to 17
+            % points, so the map keeps 25.37 points it used to give away
+            % there. Measured at 703 x 300, the map gives up 19.4536
+            % points both before PV-215 and after, so this page tests
+            % the same thing in both worlds.
+            fig = tc.figureFor([703 300]);
             before = getpixelposition(fig);
             ax = axes('Parent', fig);
             H = geo.map(tc.demoGrid(), "equirectangular", Parent = ax);
@@ -636,12 +651,14 @@ classdef TestD2b_colorbarInset < GeoMapTestCase
                 'the bar did not get the room it asked for');
             tc.verifyGreaterThanOrEqual(cb.Reserved(2), 2 - tc.TolGeom, ...
                 'the bar sits below the page margin');
-            % The premise: this figure is small enough that the bar did
-            % not fit, so making room was exercised. A map drawn on an
-            % axes that never shrank would pass the three above for the
-            % wrong reason.
+            % The premise, against the only baseline that means anything:
+            % the same map on the same page with no bar on it.
+            figNone = tc.figureFor([703 300]);
+            axNone = axes('Parent', figNone);
+            geo.map(tc.demoGrid(), "equirectangular", Parent = axNone, ...
+                Colorbar = false);
             tc.verifyLessThan(geo.internal.axesRectPoints(ax) * [0; 0; 0; 1], ...
-                0.98 * before(4) * 0.75, ...
+                geo.internal.axesRectPoints(axNone) * [0; 0; 0; 1], ...
                 "premise: the map gave up no height, so the bar fitted " + ...
                 "already and this point exercised nothing");
             tc.verifyTrue(isfield(H, 'Colorbar'));
@@ -652,12 +669,27 @@ classdef TestD2b_colorbarInset < GeoMapTestCase
             % the top, or width, would be a different figure rather than
             % a shorter one - and the title, which anchors above the map,
             % would move for no reason the reader can see.
-            fig = tc.figureFor([703 420]);
+            %
+            % 703 x 300, NOT 703 x 420, SINCE PV-215. At 420 the bar now
+            % fits and takes nothing, so the last claim below - that the
+            % map gave up some height - had nothing to stand on and this
+            % point would have passed the first three for the wrong
+            % reason. That is the improvement, not a regression:
+            % correcting the text conversion took up to 17 points off the
+            % measured label overhang, and the map keeps the 25.3715
+            % points it used to surrender at that size. Measured across
+            % seven pages, what the map gives up went 25.37 -> 0 at
+            % 703 x 420, 27.00 -> 11.68 at 703 x 380, 42.07 -> 4.10 at
+            % 480 x 300, and did not move at all at 703 x 340, 300 or
+            % 260, where the deficit is the page margin rather than the
+            % labels. 703 x 300 is therefore a page that tests the same
+            % geometry before and after: 19.4536 points, both worlds.
+            fig = tc.figureFor([703 300]);
             ax = axes('Parent', fig);
             geo.map(tc.demoGrid(), "equirectangular", Parent = ax, ...
                 Colorbar = false);
             wide = geo.internal.axesRectPoints(ax);
-            fig2 = tc.figureFor([703 420]);
+            fig2 = tc.figureFor([703 300]);
             ax2 = axes('Parent', fig2);
             geo.map(tc.demoGrid(), "equirectangular", Parent = ax2);
             withBar = geo.internal.axesRectPoints(ax2);

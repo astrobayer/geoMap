@@ -138,7 +138,7 @@ because a default reaches every stored figure.
 
 ## Status (7 Sep 2026)
 
-`main` at **2.0.739** (PR #123, D-067, green on six runs across both tiers).
+`main` at **2.0.742** (PR #124 batch G, then PV-215).
 Forty-plus rows closed. Complete: the placement grammar (PV-168, five elements), the
 projections group (PV-183/184/185/186, eighteen projections), the graticule
 annotations (PV-170/174/175/179), obstacle collisions (PV-169b/172/199/202), the
@@ -163,7 +163,6 @@ different ground, so a Linux-only defect would now go unseen.
 
 | batch | rows |
 |---|---|
-| **PV-215** | `textRects` scales a normalized extent by the wrong rectangle. Alone: it feeds the colour bar's `Deficit`, the graticule's collisions, the scalebar and eight points |
 | **PV-216** | A domain-limited projection's real boundary is its HORIZON, and nothing computes one. `geo.crs` already carries `Domain.MaxAngularDistanceDeg`; `mapBoundary` follows the extent instead. It is a new boundary kind, not a repair |
 
 Batches F (PV-173) and G (PV-157, PV-180b, PV-210) are closed. Two of batch G's three
@@ -202,13 +201,16 @@ PV-197 (a rate, not a fix).
 - A figure created with an explicit **pixel** `Position` alternates inner/outer size
   on Windows (PV-207). Size *after* creation, or in points. `figureFor(tc, [w h])` is
   the one place tests size a figure.
-- **`geo.internal.textRects` is WRONG on a letterboxed axes until PV-215 lands.** It
-  scales a normalized extent by the axes *Position* rectangle; MATLAB's normalized
-  units are relative to the letterboxed *plot box*. Measured: a 1.178 vertical stretch
-  on one world map, so a label drawn 14 pt inside the map is reported 3 pt outside it.
-  Any claim of the form "this text box escapes the plotted box" is that error until it
-  is fixed — PV-210 was filed on it, and refuted. `plottedBox` itself is confirmed
-  correct against the raster.
+- **A rectangle in figure points comes from `geo.internal.plotBoxPoints`**, which is the
+  box the axes DRAWS in — Position letterboxed to the aspect it holds. Normalized units
+  and data coordinates map onto that, not onto Position (PV-215). Do not read
+  `PlotBoxAspectRatio` to get it: MATLAB fills that in lazily and the stale value is
+  plausible — `[400 400 200]`, ratio 1.0, until the next `drawnow`, with its Mode
+  already reading `manual`.
+- **Verify a geometry claim against the RASTER, not against another conversion.** Print
+  the figure with the text and without it; the differing pixels are the glyphs. That
+  settled PV-210 (refuted) and PV-215 (real) in one measurement each, after a fortnight
+  of reasoning from rectangles that were themselves wrong.
 - **A rectangle read by setting `Units` is PV-157**, and the audit now says so
   (`unitsToggleReads`). `geo.internal.axesRectPoints` is the authority. A figure is
   exempt but must be *declared* `matlab.ui.Figure` in an arguments block — a name is

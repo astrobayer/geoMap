@@ -49,12 +49,18 @@ function c = crs(name, options)
 %     values round each one INWARD.
 %
 %   INPUTS
-%     name  (1,1) string  One of the sixteen supported projections:
+%     name  (1,1) string  One of the nineteen supported projections:
 %                         equirectangular, mercator, transversemercator,
-%                         robinson, mollweide, hammer, winkeltripel,
-%                         sinusoidal, equalearth, obliquemercator, lambert,
-%                         azimuthalequidistant, gnomonic,
+%                         cylindricalequalarea, robinson, mollweide,
+%                         hammer, winkeltripel, sinusoidal, equalearth,
+%                         obliquemercator, lambert, stereographic,
+%                         orthographic, azimuthalequidistant, gnomonic,
 %                         polarstereographic, lambertconformal, albers.
+%                         GEO.INTERNAL.PROJECTIONNAMES is the authority
+%                         and this list is checked against it by
+%                         TestA1_crs; it read "sixteen" and omitted
+%                         stereographic and orthographic until PV-184
+%                         added a nineteenth and made the gap visible.
 %
 %   OPTIONS
 %     CenterLongitude    (1,1) double  [0]         Degrees East.
@@ -269,11 +275,16 @@ elseif ~isempty(options.Azimuth) || ~isempty(options.SecondPoint) || ...
          '(PV-185b).'], name);
 end
 
-readsParallel = (cls == "conic") || any(name == ["polarstereographic" "equirectangular"]);
+% PV-184. The cylindrical equal-area family is ONE projection whose
+% standard parallel names the member - 0 is Lambert's, 30 Behrmann's,
+% 45 Gall-Peters' - so it reads the parallel like the others here.
+readsParallel = (cls == "conic") || any(name == ["polarstereographic" ...
+    "equirectangular" "cylindricalequalarea"]);
 if ~isnan(sp1) && ~readsParallel
     error('geo:crs:ParallelNotUsed', ...
         ['StandardParallel = %g was given for %s, which does not read ' ...
-         'it: only the conics, polarstereographic and equirectangular do. ' ...
+         'it: only the conics, polarstereographic, equirectangular ' ...
+         'and cylindricalequalarea do. ' ...
          'rather than stored and ignored, because an option that had ' ...
          'no effect is indistinguishable in the result from one that ' ...
          'worked. Drop it, or choose a projection that has a standard ' ...
@@ -378,7 +389,8 @@ function cls = classOf(name)
 %   never computed, and geo.crs("lambertconformal", ...) returned
 %   ConeConstant = NaN without complaint.
 switch name
-    case {"equirectangular", "mercator", "transversemercator", "obliquemercator"}
+    case {"equirectangular", "mercator", "transversemercator", ...
+          "obliquemercator", "cylindricalequalarea"}
         cls = "cylindrical";
     case {"robinson", "mollweide", "hammer", "winkeltripel", "sinusoidal", "equalearth"}
         cls = "pseudocylindrical";
@@ -395,7 +407,8 @@ function tf = isWholeWorld(name)
 %   common speech: its poles are at infinity, which is why it needs a
 %   latitude limit at all.
 tf = any(name == ["equirectangular" "robinson" "mollweide" "hammer" ...
-                  "winkeltripel" "sinusoidal" "equalearth"]);
+                  "winkeltripel" "sinusoidal" "equalearth" ...
+                  "cylindricalequalarea"]);
 end
 
 function d = domainOf(name, hemisphere, coneN, horizon)

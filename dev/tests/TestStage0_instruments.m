@@ -30,6 +30,56 @@ classdef TestStage0_instruments < GeoMapTestCase
     % The ratio statistic
     % ==================================================================
     methods (Test, TestTags = {'contract'})
+        function checkReportsTheInstallationAndChangesNothing(tc)
+            % PV-222. CHECK IS A MEASUREMENT, so the thing it must never
+            % do is alter what it measures. Both the session path and
+            % the SAVED path are compared across the call - the second
+            % because it is the one that outlives the session, and the
+            % one a reorganisation actually breaks.
+            tc.suppressWarning("MATLAB:mpath:UnableToLocatePersonalFolder");
+            before = path;
+            beforeSaved = pathdef();
+            R = geoMapSetup(Check = true);
+            tc.verifyEqual(path, before, "Check rewrote the session path");
+            tc.verifyEqual(pathdef(), beforeSaved, ...
+                "Check rewrote the saved path");
+            tc.verifyEqual(string(fieldnames(R))', ...
+                ["Root" "Version" "VersionFile" "Shadowed" "Folders" ...
+                 "Missing" "OnPath" "Installed" "Developer" ...
+                 "SavedStale" "DataPresent" "DocsBuilt"]);
+            tc.verifyTrue(R.Installed);
+            tc.verifyTrue(R.Developer);
+            tc.verifyEqual(numel(R.OnPath), numel(R.Folders));
+        end
+
+        function checkAgreesWithWhatAnInstallActuallyAdds(tc)
+            % BOTH DIRECTIONS, and against the install rather than
+            % against a list. A report that names folders the installer
+            % does not add, or omits one it does, is the failure mode a
+            % single-direction check cannot see - PV-219's shape, in a
+            % different file.
+            saved = path;
+            % path(saved) and NOT builtin('path', ...): PATH is not a
+            % builtin, and a teardown that throws leaves the toolbox
+            % OFF the path for every test after it - which is how one
+            % wrong word here failed eleven unrelated points.
+            tc.addTeardown(@() path(saved));
+            added = geoMapSetup();
+            R = geoMapSetup(Check = true);
+            tc.verifyEqual(sort(R.Folders), sort(added), ...
+                "Check and install disagree about which folders exist");
+        end
+
+        function checkAndUninstallAreRefusedTogether(tc)
+            % Two opposite intentions in one call. Resolving them by
+            % precedence would mean one of the two silently did not
+            % happen and the caller could not tell which.
+            tc.verifyError(@() geoMapSetup(Check = true, Uninstall = true), ...
+                'geo:setup:ConflictingActions');
+            tc.verifyError(@() geoMapSetup(Check = true, Save = true), ...
+                'geo:setup:CheckChangesNothing');
+        end
+
 
         function aSizedFigureBuildsToTheSameGeometryEveryTime(tc)
             % PV-207. Three identical builds of one figure gave plotted
@@ -131,6 +181,29 @@ classdef TestStage0_instruments < GeoMapTestCase
     end
 
     methods (Test, TestTags = {'metamorphic'})
+        function installUndoesUninstallExactly(tc)
+            % THE PAIR IS AN IDENTITY, and that is the strongest claim
+            % available about an uninstaller: what it removes is exactly
+            % what an install put there, so the two compose to nothing.
+            % Asserted on the SET of path entries, because order after a
+            % round trip is not part of the claim.
+            saved = path;
+            tc.addTeardown(@() path(saved));
+            % THE BASELINE IS THE UNINSTALLED PATH, not the path this
+            % suite happens to run with. The suite runs INSTALLED, so
+            % comparing against its own starting path asserted that an
+            % uninstall leaves the toolbox on - which is the opposite of
+            % the claim, and it failed exactly as it should have.
+            geoMapSetup(Uninstall = true);
+            clean = sort(string(strsplit(path, pathsep)));
+            a = geoMapSetup();
+            geoMapSetup(Uninstall = true);
+            tc.verifyEqual(sort(string(strsplit(path, pathsep))), clean, ...
+                "install then uninstall did not return the path");
+            b = geoMapSetup();
+            tc.verifyEqual(b, a, "the second install added a different list");
+        end
+
 
         function settingUpTwiceGivesTheSameFolders(tc)
             % The path is a SET, so a second call must add nothing and
@@ -331,6 +404,41 @@ classdef TestStage0_instruments < GeoMapTestCase
     % Manifest, with fault injection
     % ==================================================================
     methods (Test, TestTags = {'robustness'})
+        function uninstallRemovesOnlyThisTree(tc)
+            % PV-222. THE DANGEROUS UNINSTALL IS THE OVER-BROAD ONE. A
+            % second geoMap clone, or any unrelated folder, must survive
+            % - so an unrelated entry is planted on the path and asserted
+            % to still be there afterwards.
+            saved = path;
+            tc.addTeardown(@() path(saved));
+            geoMapSetup();
+            outsider = string(tempname());
+            mkdir(outsider);
+            tc.addTeardown(@() rmdir(outsider, 's'));
+            addpath(outsider);
+
+            removed = geoMapSetup(Uninstall = true);
+            tc.verifyNotEmpty(removed, "uninstall removed nothing");
+            entries = string(strsplit(path, pathsep));
+            tc.verifyTrue(any(entries == outsider), ...
+                "uninstall took an unrelated folder off the path");
+            root = string(fileparts(which('geoMapSetup')));
+            tc.verifyFalse(any(startsWith(entries, root + filesep)), ...
+                "a folder of this tree is still on the path");
+        end
+
+        function uninstallingWhatIsNotThereIsAResultNotAnError(tc)
+            % R4: refuse, report or proceed. Nothing to remove is a
+            % complete answer - an empty list - and not a failure. A
+            % function that errored here would make every uninstall
+            % script need a try/catch to be idempotent.
+            saved = path;
+            tc.addTeardown(@() path(saved));
+            geoMapSetup(Uninstall = true);
+            again = geoMapSetup(Uninstall = true);
+            tc.verifyEmpty(again);
+        end
+
 
         function manifestFiresOnAlteredFile(tc)
             root = tc.makeScratchTree();

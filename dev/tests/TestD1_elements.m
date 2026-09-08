@@ -56,6 +56,138 @@ classdef TestD1_elements < GeoMapTestCase
 
     % ==================================================================
     methods (Test, TestTags = {'contract'})
+        function aPolarProjectionIsFramedOnOneCircle(tc)
+            % PV-228. A FULL TURN OF LONGITUDE PUTS BOTH MERIDIONAL
+            % EDGES ON ONE RADIAL LINE. The traced extent then ran out
+            % along it, round the inner parallel and back in - and the
+            % shipped gallery drew a needle from the rim to the centre
+            % and back. Measured before the repair: 68 of the ring's 330
+            % vertices sat exactly on another vertex of the same ring.
+            %
+            % The observable is that no vertex is revisited, and that
+            % the ring is a circle - every step the same length - which
+            % is what a parallel on a polar azimuthal projection is.
+            crs = geo.crs("polarstereographic", CenterLatitude = 90);
+            B = geo.internal.mapBoundary(crs, -180:30:180, 40:15:88);
+            x = B.RingX(:); y = B.RingY(:);
+            tc.verifyTrue(all(isfinite(x)) && all(isfinite(y)));
+            revisited = 0;
+            for i = 1:numel(x)
+                r = hypot(x - x(i), y - y(i));
+                r(max(1, i - 2):min(numel(x), i + 2)) = inf;
+                revisited = revisited + any(r < 1e-9);
+            end
+            tc.verifyEqual(revisited, 0, ...
+                "the ring doubles back on itself, which is the needle");
+            d = hypot(diff([x; x(1)]), diff([y; y(1)]));
+            tc.verifyLessThan(max(d) / min(d), 1.05, ...
+                "a parallel on a polar azimuthal projection is a circle");
+        end
+
+        function aNonPolarProjectionKeepsBothMeridians(tc)
+            % THE CONTROL FOR PV-228, and the reason the repair MEASURES
+            % rather than declares. On mollweide the same two meridians
+            % are the left and right halves of the ellipse and are the
+            % whole outline; a rule keyed on "the extent spans 360" would
+            % have deleted them.
+            B = geo.internal.mapBoundary(geo.crs("mollweide"), ...
+                -180:30:180, -90:30:90);
+            width = max(B.RingX) - min(B.RingX);
+            height = max(B.RingY) - min(B.RingY);
+            tc.verifyGreaterThan(width / height, 1.9, ...
+                "mollweide's boundary collapsed; the meridians were dropped");
+        end
+
+        function noBandIsShorterThanTheBandIsThick(tc)
+            % PV-226/227. A segment narrower than it is deep cannot be
+            % READ as a segment. On the shipped gallery mollweide's
+            % shortest boundary interval was 0.053 against a band 0.074
+            % thick, and hammer's 0.0074 - the polar edge drew a row of
+            % dashes where a reader expects even steps.
+            % A FIELD THAT STOPS SHORT OF THE POLE, because that is the
+            % condition: the extent then has a polar PARALLEL as an edge,
+            % and its longitude intervals are what collapse. demoGrid
+            % stops at 87.5 but its 5-degree spacing puts the frame's
+            % breaks somewhere that clears the band anyway, so the first
+            % draft of this point passed with the merge DISABLED - a
+            % check that fires on nothing. Measured with the merge off,
+            % on this grid: hammer draws 12 bands below the band
+            % thickness, the shortest 0.019 against 0.076.
+            lon = -180:2:180; lat = -88:2:88;
+            [LO, LA] = meshgrid(lon, lat);
+            G = geo.grid(lon, lat, 30 * cosd(LA) .* sind(2 * LO));
+            for name = ["mollweide" "hammer" "sinusoidal"]
+                f = tc.figureFor([560 360]);
+                ax = axes('Parent', f);
+                geo.basemap(G, geo.crs(name), Parent = ax, Hillshade = "off");
+                H = geo.frame(ax, [], StepLon = 60, StepLat = 30);
+                arc = zeros(1, numel(H.Patches));
+                for k = 1:numel(H.Patches)
+                    x = H.Patches(k).XData; y = H.Patches(k).YData;
+                    n = numel(x) / 2;
+                    arc(k) = sum(hypot(diff(x(1:n)), diff(y(1:n))));
+                end
+                tc.verifyGreaterThanOrEqual(min(arc), 0.95 * H.Thickness, ...
+                    name + ": a band shorter than the band is thick");
+            end
+        end
+
+        function aBandSegmentCarriesNoOutlineOfItsOwn(tc)
+            % PV-225. Outlining every patch put the pen on the two
+            % DIVIDING edges as well as the two rails, so a white
+            % segment was a black rectangle with a white core - measured
+            % on the shipped mercator, an 8.0 pt band with a 1.26 pt pen
+            % on all four sides. GMT strokes the band once; the rails are
+            % two lines and they are not bands.
+            f = tc.figureFor([560 360]);
+            ax = axes('Parent', f);
+            geo.basemap(tc.demoGrid(), geo.crs("mollweide"), ...
+                Parent = ax, Hillshade = "off");
+            H = geo.frame(ax, []);
+            for k = 1:numel(H.Patches)
+                tc.verifyEqual(string(H.Patches(k).EdgeColor), "none", ...
+                    "a band segment still outlines itself");
+            end
+            rails = setdiff(H.All, [H.Patches, H.Ticks]);
+            tc.verifyNumElements(rails, 2, ...
+                "the band should be stroked by exactly two rails");
+        end
+
+        function anExtentAcrossTheBranchCutIsRefused(tc)
+            % PV-230. Oblique Mercator wraps in x at +/- pi, so a global
+            % extent runs off one edge of the map and back in at the
+            % other. Measured on the shipped gallery: one ring step
+            % spanning 98 per cent of the map, drawn as a black scribble
+            % across the middle that looked like a frame. D-068's
+            % reasoning applies unchanged - a boundary that is not a
+            % simple closed curve here has no frame - so it is refused.
+            f = tc.figureFor([560 360]);
+            ax = axes('Parent', f);
+            crs = geo.crs("obliquemercator", CenterLongitude = 10, ...
+                CenterLatitude = 45, Azimuth = 30);
+            geo.basemap(tc.demoGrid(), crs, Parent = ax, Hillshade = "off");
+            tc.verifyError(@() geo.frame(ax, []), ...
+                'geo:frame:BoundaryCrossesTheCut');
+        end
+
+        function aStripAlongTheObliqueEquatorIsFramedNormally(tc)
+            % THE CONTROL FOR PV-230: the refusal is about the CUT and
+            % not about the projection. An oblique Mercator used as an
+            % oblique Mercator is used - a strip along the equator it is
+            % defined by - frames like anything else.
+            f = tc.figureFor([560 360]);
+            ax = axes('Parent', f);
+            crs = geo.crs("obliquemercator", CenterLongitude = 10, ...
+                CenterLatitude = 45, Azimuth = 30);
+            lon = -40:2:70; lat = 5:2:70;
+            [LO, LA] = meshgrid(lon, lat);
+            G = geo.grid(lon, lat, cosd(LA) .* sind(LO));
+            geo.basemap(G, crs, Parent = ax, Hillshade = "off");
+            H = geo.frame(ax, []);
+            tc.verifyGreaterThan(numel(H.Patches), 3, ...
+                "a strip along the oblique equator must still get a frame");
+        end
+
 
         function anInsideFrameKeepsEverythingWithinTheDataExtent(tc)
             % PV-174's second half. GMT documents the purpose of

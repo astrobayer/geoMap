@@ -147,6 +147,13 @@ function H = frame(axH, crs, options)
 %                               to the domain, widen it to contain the
 %                               cap, or use a projection whose boundary
 %                               closes over it.
+%     geo:frame:BoundaryCrossesTheCut - the extent crosses the
+%                               projection's branch cut, so its boundary
+%                               runs off one edge of the map and back in
+%                               at the other. A frame on it is a line
+%                               across the middle of the map, not an
+%                               outline. Limit the extent, or Frame =
+%                               false (PV-230)
 %     geo:frame:HorizonHasNoIntervals - Type = "fancy" on a map whose
 %                               edge is the projection's rim. The band
 %                               alternates per graticule interval and a
@@ -430,6 +437,29 @@ end
 % there is nothing to alternate on. D-068 dropped the ribbon for this
 % case and this is the reason it stays dropped now that a boundary
 % exists.
+% PV-230. A RING THAT JUMPS ACROSS THE MAP HAS CROSSED A BRANCH CUT.
+% Oblique Mercator wraps in x at +/- pi, so the traced extent runs off
+% one side and reappears on the other: measured on the shipped gallery,
+% a single ring segment 6.253 long inside a bounding box whose diagonal
+% is 6.354 - 98 per cent of the map in one step, against 9 per cent for
+% the worst honest projection (Lambert conformal) and 2 per cent for
+% mercator. Drawing it produced a black scribble across the middle of
+% the map that looked like a frame and was not. Refused, with the same
+% reasoning D-068 uses: a boundary that is not a simple closed curve on
+% this projection has no frame, and saying so beats drawing one.
+ringJump = maxRingStep(B);
+if ringJump > 0.5
+    error('geo:frame:BoundaryCrossesTheCut', ...
+        ['This extent crosses %s''s branch cut: one step of the map''s ' ...
+         'boundary spans %.0f%% of the whole map, because the ' ...
+         'projection wraps and the boundary runs off one edge and back ' ...
+         'in at the other. A frame drawn on it is a line across the ' ...
+         'middle of the map, not an outline. Limit the extent so it ' ...
+         'does not cross the cut - an oblique Mercator is a projection ' ...
+         'for a STRIP along its oblique equator - or pass Frame = ' ...
+         'false.'], crs.Name, 100 * ringJump);
+end
+
 if B.Kind == "horizon" && options.Type == "fancy"
     error('geo:frame:HorizonHasNoIntervals', ...
         ['%s clips this extent to a cap %g degrees from its centre, so ' ...
@@ -444,6 +474,11 @@ end
 % frames and not twelve scales; GMT's MAP_FRAME_TYPE plain is exactly
 % that. The band's margin is still reserved so the layout is the same
 % under either type - switching Type must not move the map.
+% PV-225. THE RAILS ARE NOT BANDS. They are the band's own outline, one
+% continuous stroke each side, and they are kept out of PATCHES so that
+% "how many bands does this projection get" stays a question about the
+% checkerboard - which is what TestD1's pole-run points assert.
+rails = gobjects(1, 0);
 if options.Type ~= "fancy"            % plain and inside both: one neatline
     patches = neatline(axH, crs, style, lonBreaks, latBreaks, lonLim, latLim);
 else
@@ -453,7 +488,8 @@ else
         case "fixed"
             patches = fixedFrame(axH, crs, lonLim, latLim, t, options);
         otherwise
-            patches = ribbonFrame(axH, crs, lonBreaks, latBreaks, t, options);
+            [patches, rails] = ribbonFrame(axH, crs, lonBreaks, latBreaks, ...
+                t, options);
     end
 end
 if isempty(patches)
@@ -479,6 +515,7 @@ if isempty(pen)
     end
 end
 set(patches, 'LineWidth', pen);
+set(rails, 'LineWidth', pen);
 % PV-178. TICKS, where the band is not the indicator. basemap's design
 % statement - a map has no tick marks - was right while the fancy band
 % marked the interval; plain has no band, so the interval needs marking.
@@ -520,7 +557,7 @@ if wantTicks
 end
 H = struct('Patches', patches, 'Ticks', ticks, 'Thickness', t, ...
     'ThicknessPt', tPt, 'EdgeWidth', pen, 'Style', style, ...
-    'Type', options.Type, 'All', [patches, ticks]);
+    'Type', options.Type, 'All', [patches, rails, ticks]);
 end
 
 function setLimits(axH, base, t)
@@ -633,7 +670,29 @@ end
 patches = patches(1:m);
 end
 
-function patches = ribbonFrame(axH, crs, lonBreaks, latBreaks, t, options)
+function f = maxRingStep(B)
+%MAXRINGSTEP  The longest boundary step, as a fraction of the map (PV-230).
+%   Relative to the ring's own bounding diagonal, so the answer is a
+%   shape statement and carries no unit - a projected coordinate carries
+%   the sphere's radius and an absolute threshold on one would be a
+%   statement about that instead.
+x = B.RingX(:); y = B.RingY(:);
+ok = isfinite(x) & isfinite(y);
+x = x(ok); y = y(ok);
+if numel(x) < 3
+    f = 0;
+    return
+end
+diag = hypot(max(x) - min(x), max(y) - min(y));
+if ~isfinite(diag) || diag <= 0
+    f = 0;
+    return
+end
+f = max(hypot(diff([x; x(1)]), diff([y; y(1)]))) / diag;
+end
+
+% ======================================================================
+function [patches, rails] = ribbonFrame(axH, crs, lonBreaks, latBreaks, t, options)
 %RIBBONFRAME  A mitred band around a boundary that is not a rectangle.
 B = geo.internal.mapBoundary(crs, lonBreaks, latBreaks, ...
     Densify = 12);
@@ -649,10 +708,39 @@ cx = mean(xv(ok));
 cy = mean(yv(ok));
 [nx, ny] = outwardNormals(xv, yv, cx, cy, B.Tolerance);
 
+% PV-226/227. A SEGMENT SHORTER THAN THE BAND IS THICK IS NOT A
+% SEGMENT. On a pseudocylindrical projection the extent's polar edge is
+% a parallel near the pole: its twelve 30-degree intervals are
+% geometrically tiny, and alternating them drew a row of dashes a
+% fraction of a millimetre long where a reader expects 30-degree steps.
+% Measured on the shipped gallery: mollweide's shortest ring segment was
+% 0.0048 against a median of 0.027, hammer's 0.00059 against 0.021 - a
+% 228-fold spread. Consecutive intervals are merged until the run is at
+% least as long as the band is wide, and the run keeps the colour of its
+% FIRST interval, so the alternation still starts where the graticule
+% says it does.
+keep = mergeShortRuns(xv, yv, t);
+V = V(keep, :);
+colourIdx = colourIdx(keep);
+xv = xv(keep);
+yv = yv(keep);
+[nx, ny] = outwardNormals(xv, yv, cx, cy, B.Tolerance);
+
 nV = size(V, 1);
 patches = gobjects(1, nV);
 m = 0;
 nSub = 12;
+% PV-225. THE OUTLINE IS THE BAND'S, NOT EACH SEGMENT'S. Outlining every
+% patch put the pen on the two dividing edges as well as the two rails,
+% so a WHITE segment was a black rectangle with a white core: measured
+% on the shipped mercator, an 8.0 pt band with a 1.26 pt pen on all four
+% sides. GMT strokes the band once. The rails are accumulated here and
+% drawn as two closed polylines after the loop.
+% ACCUMULATED INTO CELLS AND CONCATENATED ONCE. Growing an array in a
+% loop inside +geo is F13 and the audit says so; it caught this the same
+% round it was written.
+inner = cell(1, nV);
+outer = cell(1, nV);
 for k = 1:nV
     kNext = mod(k, nV) + 1;
     lonA = V(k, 1);   latA = V(k, 2);
@@ -675,8 +763,59 @@ for k = 1:nV
     patches(m) = framePatch(axH, ...
         [xs, fliplr(xs + t * nxs)], [ys, fliplr(ys + t * nys)], ...
         bandColour(colourIdx(k), options.Colors));
+    set(patches(m), 'EdgeColor', 'none');
+    inner{m} = [xs(:).'; ys(:).'];
+    outer{m} = [xs(:).' + t * nxs; ys(:).' + t * nys];
 end
 patches = patches(1:m);
+rails = gobjects(1, 0);
+if m > 0
+    ic = [inner{1:m}];
+    oc = [outer{1:m}];
+    rails = [bandRail(axH, ic(1, :), ic(2, :), options.Colors(1, :)), ...
+             bandRail(axH, oc(1, :), oc(2, :), options.Colors(1, :))];
+end
+end
+
+% ======================================================================
+function keep = mergeShortRuns(xv, yv, t)
+%MERGESHORTRUNS  Ring vertices that start a run at least T long.
+%   T is the band thickness in the same units as the ring. A run shorter
+%   than that cannot be READ as a band segment - it is narrower than it
+%   is deep - so it is absorbed into the run before it.
+%
+%   THE FIRST VERTEX IS ALWAYS KEPT and at least three survive, because a
+%   ring is not a ring below that and a map whose whole boundary is
+%   shorter than one band width is a degenerate case this must not turn
+%   into an empty frame.
+n = numel(xv);
+keep = false(1, n);
+if n < 4 || ~isfinite(t) || t <= 0
+    keep(:) = true;
+    return
+end
+run = 0;
+keep(1) = true;
+for k = 1:n
+    kNext = mod(k, n) + 1;
+    run = run + hypot(xv(kNext) - xv(k), yv(kNext) - yv(k));
+    if run >= t && kNext ~= 1
+        keep(kNext) = true;
+        run = 0;
+    end
+end
+if sum(keep) < 3
+    keep(:) = true;                     % nothing sensible to merge to
+end
+end
+
+% ======================================================================
+function h = bandRail(axH, x, y, colour)
+%BANDRAIL  One continuous stroke along a side of the band (PV-225).
+h = line('Parent', axH, 'XData', [x, x(1)], 'YData', [y, y(1)], ...
+    'Color', colour, 'LineWidth', 0.5, 'Clipping', 'off', ...
+    'HandleVisibility', 'off');
+h.Annotation.LegendInformation.IconDisplayStyle = 'off';
 end
 
 function [nx, ny] = outwardNormals(xv, yv, cx, cy, tol)

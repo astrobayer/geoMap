@@ -837,6 +837,18 @@ def chapter_projections(b: Builder, manifest):
         b.code(p["code"])
 
 
+FRAME_EXAMPLES = (
+    '% a plain frame with a 1.2 pt pen\n'
+    'geo.map(G, crs, Frame = struct(Type = "plain", EdgeWidth = 1.2));\n'
+    '\n'
+    '% a fancy frame, a thinner band, alternating grey\n'
+    'geo.map(G, crs, Frame = struct( ...\n'
+    '    Thickness = "5pt", Colors = [0.2 0.2 0.2; 1 1 1]));\n'
+    '\n'
+    '% no frame at all\n'
+    'geo.map(G, crs, Frame = false);')
+
+
 def chapter_walkthrough(b: Builder, manifest):
     b.h1("5  Step by step: gridded data on Equal Earth")
     b.p("From a field on a longitude/latitude grid to a figure at the "
@@ -883,6 +895,48 @@ def chapter_walkthrough(b: Builder, manifest):
          'geo.export(H.Figure, "figure3.pdf", Width = 17). The width is '
          "in centimetres."],
     ], widths=[4.8 * cm, 10.2 * cm])
+
+    b.h2("5.8  The frame, and how to make it plain")
+    b.raw("The default frame is GMT's <i>fancy</i> type: a black and white "
+        "band that alternates once per graticule interval, so the frame "
+        "is also a scale. It is not the only choice, and on a panel of "
+        "twelve tiles twelve scales are noise.")
+    b.table([
+        ["Option", "What it does"],
+        ["Type",
+         'One of "fancy" (the default), "plain" or "inside". A plain '
+         "frame is the same boundary with the checkerboard left out and "
+         "one neatline in its place; an inside frame puts the ticks "
+         "within the map. The band's margin is reserved either way, so "
+         "switching Type does not move the map."],
+        ["EdgeWidth",
+         "The outline pen, in points. Empty derives it: a tenth of the "
+         "band width on a fancy frame, which is GMT's rule, so a "
+         "hairline band gets a hairline edge; 1.5 pt on a plain one."],
+        ["Thickness",
+         "The band's width. A number is a fraction of the projected "
+         'diagonal; a string carries its unit, so "0.8pt" is a width in '
+         "points - the quantity that stays invariant when the figure is "
+         "resized, and the one a journal asks for."],
+        ["Ticks, TickLength",
+         "Ticks are off on a fancy frame, whose alternation IS the tick, "
+         "and on for a plain one, which marks nothing without them. The "
+         "length is in points, positive outside the map."],
+        ["Colors",
+         "The two alternating colours, as a 2-by-3 matrix. The first row "
+         "also fills the corners."],
+    ], widths=[3.4 * cm, 11.6 * cm])
+    b.code(FRAME_EXAMPLES)
+    b.p("Two cases refuse rather than draw something misleading. A "
+        "projection that clips the extent to a cap has a rim, not a "
+        "graticule, at its edge, and a fancy band alternates once per "
+        "graticule interval - so it raises rather than inventing "
+        "intervals, and a plain frame draws the rim as a neatline. And "
+        "an extent that crosses the projection's branch cut - a global "
+        "field on an oblique Mercator, which wraps - has a boundary that "
+        "runs off one edge of the map and back in at the other; a frame "
+        "on it is a line across the middle of the map, so that raises "
+        "too.")
 
 
 def chapter_api(b: Builder, functions):

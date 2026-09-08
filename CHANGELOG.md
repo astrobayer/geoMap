@@ -9,6 +9,54 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.763 - 2026-09-08
+
+**Seven defects in the drawn map, found by reading the manual (batch J).**
+The projection gallery put every projection on one page for the first
+time, and Matthias reviewed it. Six of the seven were real; one was
+already available and needed documenting.
+
+**PV-228: a polar projection was framed on a needle.** A full turn of
+longitude puts the extent's eastern and western edges on -180 and +180,
+which a polar azimuthal projection sends to ONE radial line - so the
+traced boundary ran out along it, round the inner parallel and back in.
+Measured: 68 of the polar stereographic ring's 330 vertices sat exactly
+on another vertex of the same ring. Detected by MEASURING whether the two
+meridians project together, never by assuming: on mollweide those same
+meridians are the two halves of the ellipse and are the whole outline.
+After: 132 vertices, none revisited, every step the same length.
+
+**PV-225: a white band segment was a black rectangle with a white core.**
+The pen was set on every patch, so it painted the two dividing edges as
+well as the two rails - an 8.0 pt band with a 1.26 pt pen on all four
+sides. GMT strokes the band once. The rails are now two continuous lines
+and are NOT counted as bands.
+
+**PV-226/227: a band shorter than the band is thick is not a band.** On a
+pseudocylindrical projection the extent's polar edge is a parallel near
+the pole, and its twelve 30-degree intervals are geometrically tiny:
+mollweide's shortest was 0.053 against a band 0.074 thick, hammer's
+0.0074 - a 228-fold spread that drew a row of dashes where a reader
+expects even steps. Consecutive intervals are merged until the run is at
+least as long as the band is wide, keeping the colour of the first.
+
+**PV-230: an extent across the projection's branch cut is refused.**
+Oblique Mercator wraps in x at +/- pi, so a global extent runs off one
+edge of the map and back in at the other: one ring step spanning 98 per
+cent of the map, drawn as a black scribble. D-068's reasoning applies
+unchanged, so `geo:frame:BoundaryCrossesTheCut` says so instead.
+
+**PV-229: a conic of the whole world is not a map.** Nothing is clipped -
+`LatLimit` is [-85 90] and 97.8 per cent of a global grid projects. The
+far hemisphere is simply stretched: radius 13.45 at lat -85 against 1.53
+at +80, with half the world inside radius 2.08. The gallery now draws
+conics at the mid-latitude extent they are for.
+
+**PV-224: the fancy frame could already be switched off**, with
+`Type = "plain"` and `EdgeWidth` in points, and the band's width is
+`Thickness`. Verified and documented in the manual rather than
+reimplemented.
+
 ## 2.0.757 - 2026-09-08
 
 **The documentation, the tree and the manual (batch I).**

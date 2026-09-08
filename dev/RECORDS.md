@@ -5310,3 +5310,144 @@ reproducibility. What made the guide checkable was comparing it to an
 authority, which is the same move PV-219 made for one help block and
 this round made for the other five places the same fact lived.
 
+## R-069 - Stage J, seven defects found by READING the manual, 08-Sep-2026, **tier A (bridge)**
+
+**Where these came from.** R-068 shipped a manual with one page per
+projection. Matthias read it and reported seven things wrong with the
+pictures. Six were real; the seventh was a capability that already
+existed and was undocumented. **Every one of them had been in the
+toolbox for months and no gate had ever seen them** - the suite asserts
+counts, tolerances and identifiers, and none of those is a picture.
+
+**FINDING 1 (PV-228): a polar projection was framed on a needle.** A
+full turn of longitude puts the extent's eastern and western edges on
+-180 and +180, and a polar azimuthal projection sends both to ONE radial
+line. The traced rectangle therefore ran out along it, round the inner
+parallel and back in.
+
+```
+before   330 ring vertices, 68 of them sitting exactly on another
+         vertex of the same ring; step ratio max/min 10.7
+after    132 vertices, 0 revisited, step ratio 1.00 - a circle
+```
+
+**It is detected, not declared.** Whether two meridians coincide is a
+fact about the PROJECTION: on mollweide they are the left and right
+halves of the ellipse and are the entire outline. Both are projected and
+compared.
+
+**The first draft had no second guard, and broke oblique Mercator.**
+That projection is periodic too, so its geographic meridians also landed
+together - and the rule rebuilt its boundary as a parallel, a closed
+loop 0.373 across on a map 6.253 wide. The candidate outline must now
+also COVER the projected extent it claims to bound, at 90 per cent of
+its bounding diagonal, or the rebuild is rejected.
+
+**FINDING 2 (PV-225): a white band segment was a black rectangle with a
+white core.** `set(patches, 'LineWidth', pen)` put the pen on every
+patch, so it painted the two dividing edges as well as the two rails.
+Measured on the shipped mercator: an 8.0 pt band with a 1.26 pt pen on
+all four sides of every segment. GMT strokes the band once.
+
+The rails are two continuous lines now, and they are kept OUT of
+`Patches`. That matters: TestD1 asserts "twelve boundary vertices, so
+twelve bands", and the first draft returned 14 and 26 where the suite
+wanted 12 and 24. The suite was right - a rail is not a band.
+
+**FINDING 3 (PV-226/227): the two polar defects had TWO DIFFERENT
+CAUSES, and the first write-up ran them together.** A band shorter than
+the band is thick cannot be read as a band, so consecutive intervals are
+merged until the run is at least as long as the band is wide. Measured
+with the merge disabled, on a 2-degree grid stopping at 88 degrees:
+
+```
+mollweide  24 bands, shortest 0.106 against a band 0.076  ->  0 below
+hammer     24 bands, shortest 0.019 against a band 0.076  -> 12 below
+```
+
+So the merge fixes HAMMER and does nothing for mollweide at 60-degree
+steps. Mollweide's dashes came from the GALLERY'S OWN GRID: a
+whole-world projection shown on a field that stops at 88 grows a real
+polar edge, and the manual was drawing one. The grid now runs to the
+poles.
+
+**AND THE TEST FOR IT WAS PASSING ON A CASE THAT DOES NOT EXERCISE IT.**
+The point used `demoGrid`, whose 5-degree spacing puts the frame's
+breaks somewhere that clears the band anyway; disabling the merge left
+it GREEN. Caught by fault injection, which is the only reason it was
+caught at all - the point had looked entirely reasonable, and it
+asserted a property that held with the repair removed.
+
+**FINDING 4 (PV-230): an extent across the branch cut is refused.**
+Oblique Mercator wraps in x at +/- pi, so a global extent runs off one
+edge of the map and back in at the other.
+
+```
+obliquemercator   one ring step spanning 98% of the map
+lambertconformal  9%   (the worst honest projection)
+mercator          2%
+```
+
+The threshold sits at 50 per cent, an order of magnitude clear of both
+populations. D-068's reasoning applies unchanged: a boundary that is not
+a simple closed curve on this projection has no frame, and saying so
+beats drawing a line across the middle of the map.
+
+**FINDING 5 (PV-229): a conic of the whole world is not a map, and
+nothing was clipping it.** The report was "lambertconformal clips the
+field, leaving a large white space". Measured:
+
+| quantity | value |
+|---|---|
+| `Domain.LatLimit` | [-85 90] |
+| global grid points that project | 97.8 per cent |
+| cone constant / sector | 0.6305 / 227 degrees |
+| radius at lat -85 | 13.45 |
+| radius at lat +80 | 1.53 |
+| median radius over the globe | 2.08 |
+
+Nothing is clipped away. The far hemisphere is stretched by a factor of
+nine, so half the world sits inside a sixth of the radius and the region
+of interest becomes a small disc in a large empty fan. That is the
+projection behaving as defined, used far outside its range. The gallery
+now draws conics at the mid-latitude extent they are for.
+
+**FINDING 6 (PV-224): the capability already existed.** `Type =
+"plain"`, `EdgeWidth` in points, `Thickness` for the band. Verified
+through `geo.map` - 2 objects at the requested pen against 28 for the
+fancy band - and written into the manual as section 5.8 rather than
+reimplemented. That is the third time this month a row turned out to be
+a documentation gap rather than a capability gap.
+
+**Fault injection, all four repairs.**
+
+| injection | which point fires |
+|---|---|
+| the meridian test always says they differ | `aPolarProjectionIsFramedOnOneCircle` |
+| nothing is merged | `noBandIsShorterThanTheBandIsThick` |
+| every segment outlines itself again | `aBandSegmentCarriesNoOutlineOfItsOwn` |
+| the cut is never wide enough | `anExtentAcrossTheBranchCutIsRefused` |
+
+**Numbers measured this round.**
+
+| quantity | value |
+|---|---|
+| defects reported from the gallery | 7 |
+| real defects in the drawing layer | 5 |
+| already available, undocumented | 1 |
+| the projection behaving as defined | 1 |
+| polar ring vertices revisited, before / after | 68 / 0 |
+| hammer bands below the band thickness, before / after | 12 / 0 |
+| ring step across the cut, oblique Mercator | 98 per cent of the map |
+| points added | 6 |
+| declared suite size | 757 -> **763**, predicted before the run |
+
+**The lesson this round paid for, and it is the same one R-068 ended
+on.** A gate reads what it was told to read. Seven defects sat in the
+shipped drawing layer through 757 green test points, an audit with
+nineteen checks proved against planted defects, and a frozen numerical
+mirror - because not one of those instruments looks at a picture. What
+found them was putting every projection on one page and reading it.
+**The manual is now an instrument**, and the cheapest one in the
+project: it costs a page of paper and it found seven defects on its
+first use.

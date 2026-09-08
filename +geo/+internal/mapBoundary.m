@@ -140,6 +140,7 @@ if nnz(ok) < 3
     % with it (PV-137). The limits are still returned, because they are
     % what a clip needs and they are always well defined.
     B = emptyBoundary(V, xv, yv, colourIdx, lonBreaks, latBreaks, crs);
+    B = withHorizon(B, crs, lonBreaks, latBreaks);
     return
 end
 
@@ -151,6 +152,7 @@ xv = xv(keepIdx);
 yv = yv(keepIdx);
 if numel(xv) < 3
     B = emptyBoundary(V, xv, yv, colourIdx, lonBreaks, latBreaks, crs);
+    B = withHorizon(B, crs, lonBreaks, latBreaks);
     return
 end
 
@@ -158,9 +160,106 @@ end
 
 B = struct('Lon', V(:, 1), 'Lat', V(:, 2), 'X', xv, 'Y', yv, ...
     'ColourIdx', colourIdx, 'RingX', ringX, 'RingY', ringY, ...
-    'Complete', complete, 'Tolerance', tol, 'Crs', crs, ...
-    'LonLim', [min(lonBreaks) max(lonBreaks)], ...
+    'Complete', complete, 'Kind', "extent", 'Tolerance', tol, ...
+    'Crs', crs, 'LonLim', [min(lonBreaks) max(lonBreaks)], ...
     'LatLim', [min(latBreaks) max(latBreaks)]);
+B = withHorizon(B, crs, lonBreaks, latBreaks);
+end
+
+% ======================================================================
+function B = withHorizon(B, crs, lonBreaks, latBreaks)
+%WITHHORIZON  Where the extent's own ring does not close, try the rim.
+%   PV-216. An extent that leaves the projection's domain has no closed
+%   ring of its own, and the map's edge is then the DOMAIN's rim rather
+%   than the extent's. Measured against the raster: on orthographic the
+%   projected rim IS the drawn edge - ink out to 145.56 pt against a rim
+%   at 145.31, zero pixels beyond it, at two different centres.
+%
+%   IT IS THE PROJECTION'S LIMIT AND NOT THE DATA'S, and where the two
+%   differ the rim is the outer one. On azimuthalequidistant, whose
+%   domain reaches 178 degrees, a 5-degree global grid's furthest cell
+%   centre sits 176.4984 degrees from the projection centre, so the ink
+%   stops 9.4 pt inside the rim on a 500 px figure. Stated rather than
+%   clamped (D-069): a rim measured from the DATA needs the grid, and
+%   this function is handed an extent.
+%
+%   IT DOES NOT WAIT FOR THE EXTENT RING TO FAIL. Where the cap lies
+%   inside the extent the map IS the cap, so the rim is the edge whether
+%   or not the extent ring happens to close. It sometimes does: measured
+%   on stereographic centred (-45, 30), a global extent projects a
+%   COMPLETE ring of radius 1.1547 .. 5.8459 inside a map disc of radius
+%   8.6630 - the antimeridian and the poles, drawn as a closed curve in
+%   the middle of the map. A frame on that is not a frame.
+H = horizonRing(crs, lonBreaks, latBreaks);
+if isempty(H)
+    return
+end
+B = H;
+end
+
+% ======================================================================
+function B = horizonRing(crs, lonBreaks, latBreaks)
+%HORIZONRING  The projection's own rim, or EMPTY where it is not the edge.
+%   Empty rather than a flag beside a ring, so a caller cannot act on a
+%   rim that does not apply and an omission is distinguishable from a
+%   choice (R5).
+B = [];
+d = crs.Domain;
+if d.MaxAngularDistanceFrom ~= "centre" || ~isfinite(d.MaxAngularDistanceDeg)
+    % A cap around a centre is the only rim this builds. The one
+    % "centralMeridian" domain - transverse Mercator, 89.5 degrees - is
+    % a strip rather than a circle, and "none" has no rim at all.
+    return
+end
+lonLim = [min(lonBreaks) max(lonBreaks)];
+latLim = [min(latBreaks) max(latBreaks)];
+% ONLY WHERE THE CAP LIES INSIDE THE EXTENT, so the rim is the WHOLE
+% edge. Where the extent covers the cap only partly, the edge is a mix
+% of extent and rim; this does not build that one, and GEO.FRAME goes
+% on refusing it (D-068). A longitude span of a full turn contains every
+% meridian, so only the latitude test below can fail there.
+if diff(lonLim) < 360 - 1e-9
+    return
+end
+% SAMPLED JUST INSIDE THE LIMIT, NOT ON IT. At exactly
+% MaxAngularDistanceDeg the projection drops points, because its domain
+% test treats the rim itself as outside: measured 9 of 72 surviving on
+% stereographic, 20 of 72 on azimuthalequidistant and 66 of 72 on
+% gnomonic, against 72 of 72 on all five at 1 - 1e-9 of the limit. The
+% margin bounds no physical quantity - it steps off a boundary - and on
+% a 90-degree cap it is 9e-8 degrees, four orders below the coincidence
+% tolerance this ring is collapsed with.
+inside = 1 - 1e-9;
+% ONE SAMPLE PER DEGREE OF BEARING. The chord sag of a 1-degree
+% step is 1 - cos(0.5 deg) = 3.8e-5 of the radius, which is 0.006 pt
+% on a 145 pt map - below a device pixel, so the drawn rim reads as
+% a circle. NSUB is the caller's densification for an EXTENT edge
+% and does not apply: nothing interpolates between rim samples,
+% because on a cap larger than a hemisphere the chord between two
+% of them leaves the cap entirely (PV-216).
+n = 360;
+bearing = (0:(n - 1))' * (360 / n);
+% RADIUS = 180/PI MAKES GEO.GREATCIRCLE'S KILOMETRES DEGREES, so the
+% sphere's radius stays that function's business and is not written down
+% a second time here (R1). Measured identical to the kilometre form.
+V = geo.greatCircle([crs.CenterLongitude crs.CenterLatitude], ...
+    Bearing = bearing, Distance = inside * d.MaxAngularDistanceDeg, ...
+    Radius = 180 / pi);
+if any(V(:, 2) < latLim(1) - 1e-9) || any(V(:, 2) > latLim(2) + 1e-9)
+    return
+end
+[xv, yv] = geo.project(V(:, 1).', V(:, 2).', crs, Window = "closed");
+if ~all(isfinite(xv)) || ~all(isfinite(yv))
+    return
+end
+% COLOURIDX IS EMPTY, and that is the fact GEO.FRAME reads to refuse the
+% fancy ribbon here: a rim arc spans no graticule interval, so the band
+% has nothing to alternate on (D-068, D-069).
+B = struct('Lon', V(:, 1), 'Lat', V(:, 2), 'X', xv, 'Y', yv, ...
+    'ColourIdx', zeros(0, 1), 'RingX', xv, 'RingY', yv, ...
+    'Complete', true, 'Kind', "horizon", ...
+    'Tolerance', coincidenceTolerance(xv, yv), 'Crs', crs, ...
+    'LonLim', lonLim, 'LatLim', latLim);
 end
 
 % ======================================================================
@@ -171,8 +270,8 @@ function B = emptyBoundary(V, xv, yv, colourIdx, lonBreaks, latBreaks, crs)
 %   extent always has them, and the clip is defined in lon/lat.
 B = struct('Lon', V(:, 1), 'Lat', V(:, 2), 'X', xv, 'Y', yv, ...
     'ColourIdx', colourIdx, 'RingX', [], 'RingY', [], ...
-    'Complete', false, 'Tolerance', 0, 'Crs', crs, ...
-    'LonLim', [min(lonBreaks) max(lonBreaks)], ...
+    'Complete', false, 'Kind', "extent", 'Tolerance', 0, ...
+    'Crs', crs, 'LonLim', [min(lonBreaks) max(lonBreaks)], ...
     'LatLim', [min(latBreaks) max(latBreaks)]);
 end
 

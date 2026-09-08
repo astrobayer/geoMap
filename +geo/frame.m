@@ -140,11 +140,21 @@ function H = frame(axH, crs, options)
 %     geo:frame:NothingToDraw - fewer than three boundary vertices
 %                               project, so there is no outline
 %     geo:frame:DomainLimitedBoundary - the projection's domain cuts
-%                               this extent, so its boundary is not a
-%                               closed curve and no frame of any Type
-%                               can follow it (D-068). Limit the extent
-%                               to the domain, or use a projection whose
-%                               boundary closes over it.
+%                               this extent AND the extent does not
+%                               contain the whole cap, so the boundary
+%                               is a mix of extent and rim and is not a
+%                               closed curve (D-068). Limit the extent
+%                               to the domain, widen it to contain the
+%                               cap, or use a projection whose boundary
+%                               closes over it.
+%     geo:frame:HorizonHasNoIntervals - Type = "fancy" on a map whose
+%                               edge is the projection's rim. The band
+%                               alternates per graticule interval and a
+%                               rim arc spans none (D-068, D-069). Use
+%                               "plain" or "inside".
+%     geo:frame:TicksNeedAnExtentBoundary - Ticks = "on" on a rim, which
+%                               carries no graticule breaks to mark.
+%                               "auto" draws none there (PV-216).
 %     geo:frame:ThicknessTooWide - a width in points that the axes
 %                               cannot hold two of. A bad unit is
 %                               refused by GEO.INTERNAL.PARSELENGTH.
@@ -157,16 +167,29 @@ function H = frame(axH, crs, options)
 %     H.ThicknessPt
 %
 %   LIMITATIONS
-%     NO FRAME IS DRAWN WHERE THE PROJECTION'S DOMAIN CUTS THE EXTENT,
-%     and the call is REFUSED rather than left empty (D-068,
-%     geo:frame:DomainLimitedBoundary). A global extent under
-%     orthographic, gnomonic, stereographic or azimuthal-equidistant is
-%     the case: the boundary the frame would follow is not a closed
-%     curve. Measured on a global orthographic - 2 of 16 boundary
-%     vertices project, and the densified ring collapses to 18 points at
-%     x = 0 with radius exactly 1, the visible sliver of the +/-180
-%     meridian, covering 180 degrees of bearing with a 180-degree gap.
-%     A frame drawn on that would be a line down the middle of the map.
+%     WHERE THE PROJECTION'S DOMAIN CUTS THE EXTENT, the frame follows
+%     the projection's own RIM and is PLAIN (D-069). A global extent
+%     under orthographic, gnomonic, stereographic, azimuthal-equidistant
+%     or the Lambert azimuthal is the case, and the rim is a circle: the
+%     extent's own ring has nothing to offer there - measured on a global
+%     orthographic, 2 of 16 boundary vertices project and the densified
+%     ring collapses to 18 points at x = 0, the visible sliver of the
+%     +/-180 meridian.
+%
+%     THE RIM IS THE PROJECTION'S LIMIT AND NOT THE DATA'S. On
+%     orthographic they coincide: the drawn ink reaches 145.56 pt against
+%     a rim at 145.31, with no pixel beyond it. On azimuthal-equidistant,
+%     whose domain reaches 178 degrees, a 5-degree global grid's furthest
+%     cell centre sits 176.4984 degrees from the centre, so the ink stops
+%     9.4 pt inside the rim on a 500 px figure and the frame stands off
+%     the map by that much. Stated rather than clamped: a rim measured
+%     from the DATA needs the grid, and the boundary is built from the
+%     extent.
+%
+%     AND NO FANCY BAND ON A RIM (geo:frame:HorizonHasNoIntervals), no
+%     ticks on one, and no frame at all where the extent covers the cap
+%     only PARTLY - that boundary is a mix of extent and rim, which
+%     nothing here builds.
 %
 %     THE PREVIOUS LIMITATION HERE - *the ribbon drops any segment whose
 %     sub-samples do not all project, which shows as a gap in the band* -
@@ -397,6 +420,25 @@ if ~B.Complete
         crs.Domain.MaxAngularDistanceDeg, crs.Domain.MaxAngularDistanceFrom);
 end
 
+% PV-216, D-069. WHERE THE CAP LIES INSIDE THE EXTENT the boundary above
+% is the projection's own RIM, and it closes - so a global extent on
+% orthographic, gnomonic, stereographic, azimuthalequidistant or the
+% Lambert azimuthal reaches here rather than the refusal, and draws. What
+% it cannot draw is the FANCY band. The band alternates once per
+% graticule interval, which is what makes it read as a scale; a rim arc
+% spans none, so GEO.INTERNAL.MAPBOUNDARY returns an empty ColourIdx and
+% there is nothing to alternate on. D-068 dropped the ribbon for this
+% case and this is the reason it stays dropped now that a boundary
+% exists.
+if B.Kind == "horizon" && options.Type == "fancy"
+    error('geo:frame:HorizonHasNoIntervals', ...
+        ['%s clips this extent to a cap %g degrees from its centre, so ' ...
+         'the map''s edge is that rim and not the graticule. A fancy ' ...
+         'band alternates once per graticule interval and a rim arc ' ...
+         'spans none. Type = "plain" or "inside" draws the rim as a ' ...
+         'neatline.'], crs.Name, crs.Domain.MaxAngularDistanceDeg);
+end
+
 % PV-174. PLAIN IS A SUBTRACTION: the same boundary, the checkerboard
 % left out, one neatline in its place. A twelve-tile panel needs twelve
 % frames and not twelve scales; GMT's MAP_FRAME_TYPE plain is exactly
@@ -443,6 +485,25 @@ set(patches, 'LineWidth', pen);
 ticks = gobjects(1, 0);
 wantTicks = options.Ticks == "on" || ...
     (options.Ticks == "auto" && options.Type ~= "fancy");
+% PV-216. A TICK MARKS A GRATICULE BREAK, and the rim has none on it.
+% The extent ring's vertices ARE the breaks - TRACEEXTENT builds it from
+% them - so TICKMARKS puts one at each. A rim's vertices are arbitrary
+% samples of a circle, so the same code would draw one tick per sample,
+% 72 of them, marking nothing. "auto" therefore means none here, and an
+% explicit request is refused rather than answered with decoration.
+% Ticks AT the crossings of the graticule with the rim are the right
+% answer and are PV-218, filed rather than approximated.
+if B.Kind == "horizon"
+    if options.Ticks == "on"
+        error('geo:frame:TicksNeedAnExtentBoundary', ...
+            ['Ticks were asked for on a map whose edge is %s''s own ' ...
+             'rim, %g degrees from its centre. A tick marks a graticule ' ...
+             'break and the rim carries none, so there is nothing to ' ...
+             'mark. Ticks = "auto" draws none here.'], crs.Name, ...
+            crs.Domain.MaxAngularDistanceDeg);
+    end
+    wantTicks = false;
+end
 if wantTicks
     % PV-174. INSIDE REVERSES THE TICKS. GMT documents the purpose:
     % georeferenced output, where the drawn extent must EQUAL the data
@@ -750,6 +811,28 @@ else
     % D-068: the incomplete boundary is refused in DRAWFRAME, once, for
     % every Type. No second decision here - three copies of one rule is
     % what R1 forbids, and the one that reaches a caller is the refusal.
+    if B.Kind == "horizon"
+        % PV-216. A RIM IS DRAWN FROM ITS OWN PROJECTED RING, not
+        % densified in lon/lat like an extent edge. The loop below walks
+        % lon/lat between consecutive vertices, and on a cap LARGER THAN
+        % A HEMISPHERE the chord between two rim points passes OUTSIDE
+        % the cap, so every interpolated point projects to NaN: measured
+        % on stereographic (154 degrees), every vertex of the drawn line
+        % came back NaN and the frame was an empty line object that
+        % looked like a drawn one. orthographic (90) and gnomonic (84)
+        % survived it, which is exactly how a defect this shape hides.
+        %
+        % The rim's ring is already the curve, sampled in BEARING and
+        % projected, so there is nothing to interpolate: 360 samples,
+        % one per degree, whose chord sag is 1 - cos(0.5 deg) = 3.8e-5
+        % of the radius - 0.006 pt on a 145 pt map, below a device pixel.
+        xs = [B.RingX, B.RingX(1)];
+        ys = [B.RingY, B.RingY(1)];
+        h = line('Parent', axH, 'XData', xs, 'YData', ys, ...
+            'ZData', 6 * ones(size(xs)), 'Color', [0 0 0], ...
+            'LineStyle', '-');
+        return
+    end
     V = [B.Lon, B.Lat];
     nV = size(V, 1);
     nSub = 12;

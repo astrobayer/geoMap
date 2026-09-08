@@ -136,11 +136,11 @@ DEPTH = 1;
 
 try
 root = geoMapRoot();
-addpath(root, fullfile(root, 'tests'), fullfile(root, 'tools'), ...
-        fullfile(root, 'records'));
+addpath(root, fullfile(geoMapDevRoot(), 'tests'), fullfile(geoMapDevRoot(), 'tools'), ...
+        fullfile(geoMapDevRoot(), 'records'));
 
 import matlab.unittest.TestSuite
-suite = TestSuite.fromFolder(fullfile(root, 'tests'));
+suite = TestSuite.fromFolder(fullfile(geoMapDevRoot(), 'tests'));
 suite = suite(contains(string({suite.Name}), selector));
 if isempty(suite)
     error("geoMapRepeatRate:NoPointsMatched", ...

@@ -112,7 +112,12 @@ if options.Suite
     try
         makeManifest;
         if partial
-            r = testsuite(fullfile("tests", options.Suites + ".m"));
+            % AGAINST THE TREE, NOT AGAINST PWD. This read
+            % fullfile("tests", ...) until PV-221, which worked only
+            % because the repository root happened to be the working
+            % directory - and silently found nothing anywhere else.
+            r = testsuite(fullfile(geoMapDevRoot(), "tests", ...
+                options.Suites + ".m"));
             res = run(r);
             suiteOk = ~any([res.Failed]) && ~any([res.Incomplete]);
             fprintf('\n subset: %d passed, %d failed, %d incomplete\n', ...

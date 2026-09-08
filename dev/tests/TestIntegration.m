@@ -119,7 +119,7 @@ classdef TestIntegration < GeoMapTestCase
             % predicate at a harness file and it must report an escape,
             % or "zero escaped" above would mean nothing.
             probe = string(matlab.codetools.requiredFilesAndProducts( ...
-                fullfile(root, "tools", "makeManifest.m")));
+                fullfile(geoMapDevRoot(), "tools", "makeManifest.m")));
             tc.verifyFalse(all(contains(probe, fullfile(root, "+geo"))), ...
                 'the predicate must be able to see a file outside +geo');
         end

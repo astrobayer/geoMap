@@ -838,7 +838,7 @@ function f = checkLength(files, root)
 %   beside the code, where the author is the only reader.
 limit = 400;
 f = emptyFinding();
-hp = fullfile(root, "HANDOVER.md");
+hp = fullfile(geoMapDevRoot(root), "HANDOVER.md");
 handover = "";
 if isfile(hp)
     handover = string(fileread(hp));
@@ -1122,7 +1122,7 @@ function f = checkContractExemption(files, root)
 %   exemptions in a reference project reasoned from an expensive SUCCESS
 %   to an impossible test and were wrong when written.
 f = emptyFinding();
-p = fullfile(root, "tests", "EXEMPTIONS.md");
+p = fullfile(geoMapDevRoot(root), "tests", "EXEMPTIONS.md");
 if ~isfile(p), return, end
 lines = string(splitlines(string(fileread(p))));
 for i = 1:numel(lines)

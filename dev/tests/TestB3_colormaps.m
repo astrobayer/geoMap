@@ -378,7 +378,7 @@ classdef TestB3_colormaps < GeoMapTestCase
             %   last : 256 232 250 91 257 232 250 91
             % geoMapRoot() is the path idiom TestC1 uses; tc.fixture
             % does not exist (read, not guessed).
-            S = geo.colormaps("read", fullfile(geoMapRoot(), ...
+            S = geo.colormaps("read", fullfile(geoMapDevRoot(), ...
                 "tests", "fixtures", "o20_thermal.cpt"));
             tc.verifyEqual(S.Slices(1, :), [1 4 35 51 2 4 35 51]);
             tc.verifyEqual(S.Slices(end, :), ...
@@ -390,7 +390,7 @@ classdef TestB3_colormaps < GeoMapTestCase
         function o20RoundTripReEmitsTheSlicesUnchanged(tc)
             % The claim as registered: parsed and re-emitted
             % UNCHANGED - values, bitwise; comment lines are not data.
-            S = geo.colormaps("read", fullfile(geoMapRoot(), ...
+            S = geo.colormaps("read", fullfile(geoMapDevRoot(), ...
                 "tests", "fixtures", "o20_thermal.cpt"));
             f = tempname + ".cpt";
             tc.addTeardown(@() delete(f));

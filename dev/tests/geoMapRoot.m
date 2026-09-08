@@ -9,15 +9,15 @@ function p = geoMapRoot()
 %
 %   OUTPUTS
 %     p  (1,:) char   Absolute path to the directory containing +geo,
-%                     tests, tools and mirror.
+%                     +geo, data, docs and dev.
 %
 %   EXAMPLE
-%     fullfile(geoMapRoot(), 'mirror')
+%     fullfile(geoMapDevRoot(), 'mirror')
 %
-%   See also RUNGEOMAPTESTS.
+%   See also RUNGEOMAPTESTS, GEOMAPDEVROOT.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 13-Aug-2026 | Claude Opus 5 (Anthropic)
 
-p = fileparts(fileparts(mfilename('fullpath')));
+p = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 end

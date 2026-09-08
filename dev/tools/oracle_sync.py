@@ -69,7 +69,9 @@ EXEMPT_MARK = "CITED-NOT-CONSUMED"
 
 # Where a citation counts. Deliberately narrow: prose in the handover and
 # the records file cites oracles constantly and is not consumption.
-SEARCH = ["tests", "mirror", "+geo", "tools", "docbuild"]
+# PV-221: four of these moved under dev/. "+geo" did not - it is what
+# a user receives.
+SEARCH = ["dev/tests", "dev/mirror", "+geo", "dev/tools", "dev/docbuild"]
 SUFFIX = {".m", ".py", ".json"}
 
 
@@ -135,7 +137,7 @@ def check(root: Path, handover_text: str | None = None,
     SELF_TEST below.
     """
     findings: list[str] = []
-    hv = root / "HANDOVER.md"
+    hv = root / "dev" / "HANDOVER.md"
     text = handover_text if handover_text is not None else hv.read_text(
         encoding="utf-8", errors="replace")
 

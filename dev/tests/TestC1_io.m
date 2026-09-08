@@ -846,7 +846,7 @@ classdef TestC1_io < GeoMapTestCase
             else
                 pool = fullfile(tc.DataRoot, name);
             end
-            ship = fullfile(geoMapRoot(), 'tests', 'data', 'oracle', name);
+            ship = fullfile(geoMapDevRoot(), 'tests', 'data', 'oracle', name);
             if isfile(pool)
                 f = pool;
                 return
@@ -978,7 +978,7 @@ classdef TestC1_io < GeoMapTestCase
             %   this reader on itself. Committed and tiny, so unlike the
             %   O14/O15 real products they are present on every machine
             %   and never filter.
-            p = string(fullfile(geoMapRoot(), "mirror", ...
+            p = string(fullfile(geoMapDevRoot(), "mirror", ...
                 "geomap_mirror", "out", "fixtures", name));
         end
 

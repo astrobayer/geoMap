@@ -137,7 +137,11 @@ end
 % ======================================================================
 function r = docRoot()
 %DOCROOT  The repository root, from this file's own location.
-r = string(fileparts(fileparts(mfilename('fullpath'))));
+%   THREE LEVELS, not two: this file is dev/docbuild/build_help.m
+%   since PV-221, and docs/html stays at the root because that is
+%   where info.xml's help_location points and where a user's
+%   `doc geoMap` looks.
+r = string(fileparts(fileparts(fileparts(mfilename('fullpath')))));
 end
 
 function groups = layersFromContents(root)

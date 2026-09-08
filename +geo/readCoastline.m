@@ -358,19 +358,19 @@ function xy = builtinCoast()
 %   call failed outright and no test caught it, because until Stage D
 %   nothing had ever asked for the builtin coastline. It is now a Natural
 %   Earth 110m coastline living in data/, public domain and therefore
-%   redistributable, built by tools/makeCoastlineSample.m.
+%   redistributable, built by dev/tools/makeCoastlineSample.m.
 %
 %   It is a FALLBACK, not a recommendation. GSHHG is the better
 %   coastline and GEO.COASTLINE will read one; this is what you get when
 %   you have not said which shoreline you want.
-% NOT geoMapRoot(): that lives in tests/, which an installed toolbox
+% NOT geoMapRoot(): that lives in dev/tests/, which an installed toolbox
 % does not have on its path, and this line failed there for as long as
 % it existed (PV-115). The data is found from the code's own location.
 p = geo.internal.dataFile("coast_110m.mat");
 if ~isfile(p)
     error('geo:readCoastline:BuiltinMissing', ...
         ['The shipped coastline is not at %s. It is built by ' ...
-         'tools/makeCoastlineSample.m from a Natural Earth shapefile. ' ...
+         'dev/tools/makeCoastlineSample.m from a Natural Earth shapefile. ' ...
          'MATLAB''s own coastlines.mat is NOT a substitute: it does not ' ...
          'ship with R2026a.'], p);
 end

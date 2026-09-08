@@ -77,15 +77,15 @@ arguments
 end
 
 root = geoMapRoot();
-addpath(root, fullfile(root, 'tests'), fullfile(root, 'tools'), ...
-        fullfile(root, 'records'));
+addpath(root, fullfile(geoMapDevRoot(), 'tests'), fullfile(geoMapDevRoot(), 'tools'), ...
+        fullfile(geoMapDevRoot(), 'records'));
 
 % D-037: figure review. Armed for the WHOLE run through the harness's
 % capture hook - a default DeleteFcn, so every figure is exported at
 % the moment it closes, whoever closes it. Off by default, zero cost
 % when off; the env variable is the batch-friendly spelling.
 if opts.KeepFigures
-    outDir = fullfile(root, 'figure_review', ...
+    outDir = fullfile(geoMapDevRoot(), 'figure_review', ...
         char(datetime('now', 'Format', 'yyyyMMdd_HHmmss')));
     GeoMapTestCase.armFigureCapture(outDir);
     cleanupCapture = onCleanup(@() GeoMapTestCase.armFigureCapture(""));
@@ -147,10 +147,10 @@ import matlab.unittest.TestSuite
 import matlab.unittest.TestRunner
 import matlab.unittest.selectors.HasTag
 
-suite = TestSuite.fromFolder(fullfile(root, 'tests'));
+suite = TestSuite.fromFolder(fullfile(geoMapDevRoot(), 'tests'));
 if isempty(suite)
     error('geo:runner:NoTests', ...
-        'No tests found in %s.', fullfile(root, 'tests'));
+        'No tests found in %s.', fullfile(geoMapDevRoot(), 'tests'));
 end
 
 correctnessTags = ["contract" "reference" "precision" "robustness" ...
@@ -217,7 +217,7 @@ inv = plugin.Inventory;
 % way to tell one that was expected from one that was not. Registering
 % the REASON rather than bounding the COUNT reuses the alarm that was
 % already here; nothing was added to the gate.
-registered = readFilterRegistry(fullfile(root, 'tests', 'FILTERS.md'));
+registered = readFilterRegistry(fullfile(geoMapDevRoot(), 'tests', 'FILTERS.md'));
 allowed = ["geo:internal:testProbe", registered];
 warnOk = true;
 if isempty(fieldnames(inv))
@@ -406,7 +406,7 @@ end
 function ok = reportCategoryCoverage(root, suite)
 required = ["contract" "reference" "precision" "robustness" ...
             "vectorisation" "metamorphic" "speed"];
-exemptFile = fullfile(root, 'tests', 'EXEMPTIONS.md');
+exemptFile = fullfile(geoMapDevRoot(), 'tests', 'EXEMPTIONS.md');
 exempt = readExemptions(exemptFile);
 
 classes = unique(extractBefore(string({suite.Name}) + "/", "/"));

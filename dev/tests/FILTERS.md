@@ -41,7 +41,7 @@ filtering for, it is worth a line saying what would make it stop.
 | `geo:filter:manualNotBuilt` | `docs/html` has not been built in this tree, so there is nothing for the staleness check to find. | a fresh clone that has not run `build_help` | the doc build runs before the suite in that environment |
 | `geo:filter:noParallelPool` | No Parallel Computing Toolbox, or no pool. geoMap needs base MATLAB only and the pool is an option, never a requirement (PV-123). | CI | never — this is the supported configuration, not a gap |
 | `geo:filter:noJvm` | No JVM, so the Java `MessageDigest` path is unavailable and the NIST hash vectors cannot be checked. | `-nojvm` sessions | never |
-| `geo:filter:mirrorUnavailable` | `mirror/geomap_mirror/out/reference_values.json` is absent or lacks the key. | a tree where the Python mirror has not run | the mirror runs before the suite. **Related to audit finding A-2**: what this reference *is* — a committed artefact rather than the live oracle — is a separate open finding. |
+| `geo:filter:mirrorUnavailable` | `dev/mirror/geomap_mirror/out/reference_values.json` is absent or lacks the key. | a tree where the Python mirror has not run | the mirror runs before the suite. **Related to audit finding A-2**: what this reference *is* — a committed artefact rather than the live oracle — is a separate open finding. |
 | `geo:filter:machineTooFast` | No array size up to 3.2e7 elements makes one pass reach the timing floor, so `assertRatioBudget`'s 10% accuracy claim cannot be asserted here. A property of the machine, not a defect — and the tolerance was **not** widened to make it pass. | very fast machines | never |
 
 ---

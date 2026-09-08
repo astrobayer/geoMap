@@ -7,8 +7,9 @@ function folders = geoMapSetup(options)
 %     folders = GEOMAPSETUP(Save = true)
 %
 %   DESCRIPTION
-%     Adds the toolbox, its tests, its tools, its records and its
-%     documentation builder to the MATLAB path, and returns the list.
+%     Adds the toolbox root and the four developer folders under dev/
+%     - the suite, the tools, the records and the documentation
+%     builder - to the MATLAB path, and returns the list.
 %
 %     WHY THIS EXISTS. The same path list was written out in SIX places:
 %     once in .github/workflows/ci.yml, twice in tools/gates.sh and three
@@ -88,7 +89,11 @@ names = geoMapSetup_developerFolders();
 
 folders = root;
 for n = names
-    p = fullfile(root, n);
+    % SEPARATORS NORMALISED ONCE. The list above is written with "/"
+    % so it reads as a path rather than as two facts; MATLAB accepts a
+    % mixed separator on Windows, but a path printed in an error message
+    % should not look like an accident.
+    p = fullfile(root, replace(n, "/", filesep));
     if ~isfolder(p)
         error('geo:setup:MissingFolder', ...
             ['"%s" is missing from %s. This does not look like a geoMap ' ...
@@ -132,5 +137,18 @@ function names = geoMapSetup_developerFolders()
 %   into any of it - not because a package archive omits the file, but
 %   because the user's path does (PV-127, re-derived for git
 %   distribution at F.6).
-names = ["tests" "tools" "records" "docbuild"];
+%
+%   SINCE PV-221 THE DISTINCTION IS ALSO VISIBLE IN THE TREE. Everything
+%   on this list lives under dev/, and everything a user needs lives at
+%   the root, so "what does a user receive" is answerable by looking
+%   rather than by reading this function. The rule did not change; the
+%   layout stopped contradicting it.
+%
+%   THE PATHS ARE RELATIVE TO THE ROOT, NOT BARE NAMES. PV-221 moved
+%   the development tree under dev/, and this is the ONE place in
+%   MATLAB code that writes that folder's name: GEOMAPDEVROOT reads it
+%   back off its own location instead of restating it, and every other
+%   caller asks GEOMAPDEVROOT. This function cannot do the same,
+%   because it is what puts GEOMAPDEVROOT on the path.
+names = ["dev/tests" "dev/tools" "dev/records" "dev/docbuild"];
 end

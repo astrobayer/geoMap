@@ -112,9 +112,9 @@ data files. See the oracle register in [`HANDOVER.md`](HANDOVER.md) Part 3.
 
 ```
 +geo/                 the toolbox (Stages A-E; not yet present)
-tests/                matlab.unittest suites and the shared harness
-tools/                static audit, manifest, local gate runner
-mirror/               Python pre-validation instrument + frozen criteria
+dev/tests/                matlab.unittest suites and the shared harness
+dev/tools/                static audit, manifest, local gate runner
+dev/mirror/               Python pre-validation instrument + frozen criteria
 docs/                 the cross-project best-practice document
 HANDOVER.md           rules, design, ledger. The single source of truth.
 RECORDS.md            archived evidence. Read when you need it, not first.
@@ -122,7 +122,7 @@ RECORDS.md            archived evidence. Read when you need it, not first.
 
 ### The mirror
 
-`mirror/` is a Python package that computes every number the MATLAB will
+`dev/mirror/` is a Python package that computes every number the MATLAB will
 assert, *before* the MATLAB is written. It is a shipped deliverable, not a
 scratch pad, and it keeps its job when a live MATLAB is available.
 
@@ -136,7 +136,7 @@ Two modules, deliberately kept apart:
 Where MATLAB and the mirror disagree, **MATLAB is right by definition**.
 The mirror's job is to find the disagreement, not to win it.
 
-`mirror/LIMITS.md` records what the mirror cannot see. Read it before
+`dev/mirror/LIMITS.md` records what the mirror cannot see. Read it before
 trusting a mirror number.
 
 ---
@@ -147,7 +147,7 @@ Every gate runs locally, byte-identical to CI. Run them to zero before
 pushing; let CI confirm rather than discover.
 
 ```bash
-python3 -m pip install -r mirror/requirements.txt
+python3 -m pip install -r dev/mirror/requirements.txt
 ./tools/gates.sh
 ```
 
@@ -186,7 +186,7 @@ Seven, and each suite declares which it ships:
 `vectorisation` · `metamorphic`
 
 An exemption is a claim that a test is **impossible**, not that it is
-inconvenient, and lives in [`tests/EXEMPTIONS.md`](tests/EXEMPTIONS.md)
+inconvenient, and lives in [`dev/tests/EXEMPTIONS.md`](dev/tests/EXEMPTIONS.md)
 with a reason. `contract` may never be exempted for a function that
 validates its arguments.
 

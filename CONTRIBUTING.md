@@ -37,7 +37,7 @@ against that was not built here, the task is not ready. The register is
 
 Seven categories: `contract`, `reference`, `precision`, `speed`,
 `robustness`, `vectorisation`, `metamorphic`. Declare which your suite
-ships. Anything missing and not in `tests/EXEMPTIONS.md` is a gap, not an
+ships. Anything missing and not in `dev/tests/EXEMPTIONS.md` is a gap, not an
 exemption — and an exemption is a claim that the test is *impossible*, not
 that it is inconvenient.
 

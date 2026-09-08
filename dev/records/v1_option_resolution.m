@@ -53,10 +53,10 @@ function v1_option_resolution()
 %   geoMap v2.0 | 16-Aug-2026 | Claude Opus 5 (Anthropic)
 
 root = geoMapRoot();
-addpath(root, fullfile(root,'tests'), fullfile(root,'tools'), fullfile(root,'records'));
+addpath(root, fullfile(geoMapDevRoot(),'tests'), fullfile(geoMapDevRoot(),'tools'), fullfile(geoMapDevRoot(),'records'));
 
 % --- v1 names that reach geoImagesc, with their inventory destination
-[names, dest] = inventory(fullfile(root, 'records', 'v1_option_inventory.md'));
+[names, dest] = inventory(fullfile(geoMapDevRoot(), 'records', 'v1_option_inventory.md'));
 
 % --- geo.map option -> the function whose options it forwards
 owner = dictionary( ...

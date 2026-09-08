@@ -11,7 +11,7 @@ function p = dataFile(name)
 %     WHY THAT DISTINCTION IS THE WHOLE FUNCTION. GEO.READCOASTLINE and
 %     GEO.READGRID located their builtin data with
 %     fullfile(geoMapRoot(), "data", ...), and geoMapRoot lives in
-%     tests/. The test harness always has tests/ on the path, so every
+%     dev/tests/. The test harness always has dev/tests/ on the path, so every
 %     test passed; an INSTALLED toolbox does not, and
 %     geo.readCoastline("builtin") failed there with "Unrecognized
 %     function or variable 'geoMapRoot'". Measured by restoring the

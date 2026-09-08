@@ -329,7 +329,7 @@ function h = onePatch(axH, ring, crs, colour, B, options)
 %   that matters for a mascon set: the ones outside the region outnumber
 %   the ones that straddle it by a wide margin.
 %
-%   The straddling case is carried openly in tests/EXEMPTIONS.md rather
+%   The straddling case is carried openly in dev/tests/EXEMPTIONS.md rather
 %   than half-solved, because a ring cut without being closed renders as
 %   a wrong shape, and a wrong shape is worse than an honest overhang.
 if ~isempty(B) && ~any(geo.internal.insideExtent(ring(:, 1).', ...

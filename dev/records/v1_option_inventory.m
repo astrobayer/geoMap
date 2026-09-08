@@ -60,7 +60,7 @@ function T = v1_option_inventory(v1Root, outFile)
 
 arguments
     v1Root (1,1) string = defaultV1Root()
-    outFile (1,1) string = fullfile(geoMapRoot(), "records", ...
+    outFile (1,1) string = fullfile(geoMapDevRoot(), "records", ...
                                     "v1_option_inventory.md")
 end
 

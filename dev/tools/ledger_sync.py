@@ -249,9 +249,11 @@ def main() -> int:
         print("\nSELF-TEST FAILED. No claim from this run may be believed.")
         return 2
 
-    h, r = root / "HANDOVER.md", root / "RECORDS.md"
+    # PV-221: both moved under dev/ with the rest of the development
+    # tree. The root now holds only what a USER receives.
+    h, r = root / "dev" / "HANDOVER.md", root / "dev" / "RECORDS.md"
     if not (h.exists() and r.exists()):
-        print(f"\n  ! HANDOVER.md or RECORDS.md missing under {root}")
+        print(f"\n  ! dev/HANDOVER.md or dev/RECORDS.md missing under {root}")
         return 1
 
     problems = check(h.read_text(encoding="utf-8"),

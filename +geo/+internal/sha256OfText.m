@@ -11,8 +11,8 @@ function h = sha256OfText(txt)
 %     to key a parsed coastline.
 %
 %     IT LIVES IN +geo/+internal BECAUSE GEO.CACHE NEEDS IT. It sat in
-%     tools/ for eleven checkpoints, which meant a toolbox installed
-%     without tools/ - that is, every installed toolbox - raised
+%     dev/tools/ for eleven checkpoints, which meant a toolbox installed
+%     without dev/tools/ - that is, every installed toolbox - raised
 %     "Undefined function 'sha256OfText'" the first time anything drew a
 %     coastline (finding PV-127). The harness now calls the package's
 %     copy rather than the package borrowing the harness's, because the

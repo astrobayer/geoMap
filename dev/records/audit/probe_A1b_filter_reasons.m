@@ -32,8 +32,8 @@ import matlab.unittest.plugins.DiagnosticsRecordingPlugin
 % (PV-126) and is used here for the same reason it exists.
 root = geoMapRoot();
 fprintf('root: %s\n', root);
-addpath(fullfile(root, 'records', 'audit'));
-suite = TestSuite.fromFolder(fullfile(root, 'tests'));
+addpath(fullfile(geoMapDevRoot(), 'records', 'audit'));
+suite = TestSuite.fromFolder(fullfile(geoMapDevRoot(), 'tests'));
 fprintf('suite size: %d\n', numel(suite));
 
 runner = TestRunner.withNoPlugins();

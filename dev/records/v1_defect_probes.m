@@ -71,7 +71,7 @@ function results = v1_defect_probes(v1Root, outFile)
 
 arguments
     v1Root (1,1) string = defaultV1Root()
-    outFile (1,1) string = fullfile(geoMapRoot(), "records", ...
+    outFile (1,1) string = fullfile(geoMapDevRoot(), "records", ...
                                     "v1_probe_results.md")
 end
 

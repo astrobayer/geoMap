@@ -157,7 +157,13 @@ d = string(tempname());
 mkdir(d);
 mkdir(fullfile(d, '+geo'));
 mkdir(fullfile(d, '+geo', '+internal'));
-mkdir(fullfile(d, 'tests'));
+% THE FIXTURE TREE MIRRORS THE REAL ONE, dev/ included. The audit
+% resolves EXEMPTIONS.md and HANDOVER.md through GEOMAPDEVROOT
+% against the root it is GIVEN, so a fixture laid out the old way
+% would leave two checks reading nothing and reporting silence
+% (PV-221).
+mkdir(fullfile(d, 'dev'));
+mkdir(fullfile(d, 'dev', 'tests'));
 
 writeText(fullfile(d, '+geo', 'healthy.m'), healthySource());
 writeText(fullfile(d, '+geo', 'frontish.m'), frontSource());
@@ -165,9 +171,10 @@ writeText(fullfile(d, '+geo', '+internal', 'log.m'), logSource());
 writeText(fullfile(d, 'Contents.m'), contentsSource("2.0.0"));
 writeText(fullfile(d, 'README.md'), ...
     "# fixture" + newline + "geoMap **v2.0.0**" + newline);
-writeText(fullfile(d, 'HANDOVER.md'), ...
+writeText(fullfile(d, 'dev', 'HANDOVER.md'), ...
     "# fixture handover" + newline);
-writeText(fullfile(d, 'tests', 'EXEMPTIONS.md'), exemptionsSource(false));
+writeText(fullfile(d, 'dev', 'tests', 'EXEMPTIONS.md'), ...
+    exemptionsSource(false));
 % THE PROJECTION AUTHORITY AND THE PAGE THAT MUST AGREE WITH IT. Both
 % are in the CONTROL tree, not only in the two defect fixtures, so the
 % healthy run proves the checks are silent on a correct tree instead of
@@ -217,7 +224,7 @@ switch name
         writeText(fullfile(d, 'README.md'), ...
             "# fixture" + newline + "geoMap **v2.1.0**" + newline);
     case "exemption"
-        writeText(fullfile(d, 'tests', 'EXEMPTIONS.md'), ...
+        writeText(fullfile(d, 'dev', 'tests', 'EXEMPTIONS.md'), ...
             exemptionsSource(true));
     case "analyzer"
         % A parse error, not a style warning. This fixture is the one that
@@ -254,8 +261,8 @@ switch name
         % runs, and that is precisely why it survived eleven checkpoints
         % in geo.cache. It fails only where nobody was looking, on an
         % installed toolbox, which ships +geo and not tools/.
-        mkdir(fullfile(d, 'tools'));
-        writeText(fullfile(d, 'tools', 'harnessHelper.m'), ...
+        mkdir(fullfile(d, 'dev', 'tools'));
+        writeText(fullfile(d, 'dev', 'tools', 'harnessHelper.m'), ...
             join(["function y = harnessHelper(x)"
                   "%HARNESSHELPER  A harness utility. Not shipped."
                   "y = x;"

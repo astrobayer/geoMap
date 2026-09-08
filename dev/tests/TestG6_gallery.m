@@ -23,7 +23,7 @@ classdef TestG6_gallery < GeoMapTestCase
 
     methods (TestClassSetup)
         function galleryOnPath(tc)
-            p = fullfile(geoMapRoot(), "gallery");
+            p = fullfile(geoMapDevRoot(), "gallery");
             addpath(p);
             tc.addTeardown(@() rmpath(p));
         end

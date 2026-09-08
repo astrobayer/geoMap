@@ -13,6 +13,7 @@ function plan = buildfile
 %     testall  All tiers, including speed budgets.
 %
 %   EXAMPLE
+%     >> cd dev
 %     >> buildtool test
 %     >> buildtool testall
 %
@@ -27,10 +28,18 @@ end
 
 function checkTask(~)
 %CHECKTASK  Static analysis. Fails the build on any error-level issue.
-addpath(pwd); geoMapSetup;
-targets = ["tests", "tools"];
-if isfolder("+geo")
-    targets(end+1) = "+geo";
+% THE ROOT IS RESOLVED FROM THIS FILE, NOT FROM PWD. buildtool runs
+% from the folder holding buildfile.m, which is dev/ since PV-221,
+% so addpath(pwd) would put the development tree on the path and
+% leave +geo off it.
+% AND THE NAME OF THIS FOLDER IS NOT WRITTEN EITHER: this file IS in
+% it, so both paths come from its own location.
+devDir = fileparts(mfilename("fullpath"));
+root = fileparts(devDir);
+addpath(root); geoMapSetup;
+targets = [fullfile(devDir, "tests"), fullfile(devDir, "tools")];
+if isfolder(fullfile(root, "+geo"))
+    targets(end+1) = fullfile(root, "+geo");
 end
 issues = codeIssues(targets);
 nErr = sum(issues.Issues.Severity == "error");
@@ -45,7 +54,7 @@ end
 
 function testTask(~)
 %TESTTASK  Correctness tiers.
-addpath(pwd); geoMapSetup;
+addpath(fileparts(fileparts(mfilename("fullpath")))); geoMapSetup;
 makeManifest;
 ok = rungeoMapTests();
 assert(ok, 'geo:build:GateFailed', 'Green gate failed; read the log.');
@@ -53,7 +62,7 @@ end
 
 function testallTask(~)
 %TESTALLTASK  All tiers including speed budgets.
-addpath(pwd); geoMapSetup;
+addpath(fileparts(fileparts(mfilename("fullpath")))); geoMapSetup;
 makeManifest;
 ok = rungeoMapTests("all");
 assert(ok, 'geo:build:GateFailed', 'Green gate failed; read the log.');

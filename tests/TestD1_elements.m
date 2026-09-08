@@ -718,16 +718,27 @@ classdef TestD1_elements < GeoMapTestCase
             % bearing with a 180-degree gap. A frame drawn on that is a
             % line down the middle of the map, which is why the answer
             % is a refusal and not a fallback (R4).
+            % PV-216 NARROWED THIS TO THE MIXED CASE, which is the one
+            % that is still refused. Where the extent contains the whole
+            % cap, the map's edge is the projection's rim and it closes
+            % (D-069) - a global extent now DRAWS, and the point for
+            % that is aCappedProjectionIsFramedOnItsOwnRim. What has no
+            % boundary at all is an extent covering the cap only PARTLY:
+            % half a world under orthographic, whose edge is a mix of
+            % extent and rim that nothing here builds.
             for name = ["orthographic" "gnomonic" "stereographic" ...
                         "azimuthalequidistant"]
                 B = geo.internal.mapBoundary(geo.crs(name), ...
-                    -180:60:180, -90:30:90, Densify = 12);
+                    -180:60:0, -90:30:90, Densify = 12);
                 tc.assertFalse(B.Complete, sprintf( ...
-                    "%s: the premise - this extent must leave the domain", ...
-                    name));
+                    "%s: the premise - this extent must leave the " + ...
+                    "domain and not contain the cap", name));
+                tc.assertEqual(B.Kind, "extent", sprintf( ...
+                    "%s: the premise - no rim may be built here", name));
                 ax = tc.mapAxes(name);
                 for ty = ["fancy" "plain" "inside"]
                     tc.verifyError(@() geo.frame(ax, Type = ty, ...
+                        LonLimit = [-180 0], LatLimit = [-90 90], ...
                         StepLon = 60, StepLat = 30), ...
                         'geo:frame:DomainLimitedBoundary', sprintf( ...
                         "%s, Type = %s: a frame was put on a boundary " + ...
@@ -742,6 +753,128 @@ classdef TestD1_elements < GeoMapTestCase
                 LatLimit = [-30 30], StepLon = 30, StepLat = 30);
             tc.verifyNotEmpty(Hin.Patches, ...
                 "an extent inside the domain must still be framed");
+        end
+
+        function theRimBecomesTheBoundaryWhereTheDomainCutsTheExtent(tc)
+            % PV-216, D-069. An extent that leaves the projection's
+            % domain has no closed ring of its own - measured on a global
+            % orthographic, 2 of 16 boundary vertices project and the
+            % densified ring collapses to 18 points at x = 0, the visible
+            % sliver of the +/-180 meridian. The map still HAS an edge:
+            % the projection's own rim, which geo.basemap already draws
+            % to. This asserts the boundary is now that rim.
+            %
+            % A CIRCLE IS THE OBSERVABLE, not a vertex count: every one
+            % of the five capped projections puts its rim at a constant
+            % distance from the projection origin, whatever the radius
+            % happens to be, so the claim holds without a table of
+            % per-projection numbers.
+            % AT THREE CENTRES, because the defect this caught was
+            % centre-dependent. The first version built the rim only
+            % where the extent's own ring FAILED to close, and at an
+            % off-origin centre that ring sometimes closes: measured on
+            % stereographic centred (-45, 30), a global extent projects
+            % a complete ring of radius 1.1547 .. 5.8459 - the
+            % antimeridian and the poles - INSIDE a map disc of radius
+            % 8.6630. The boundary was that, and it read as a frame
+            % drawn through the middle of the map. Where the cap lies
+            % inside the extent the map IS the cap, whatever the extent
+            % ring does.
+            for name = ["orthographic" "gnomonic" "stereographic" ...
+                        "azimuthalequidistant" "lambert"]
+                radii = nan(1, 3);
+                centres = [0 0; -45 30; 120 -60];
+                for j = 1:size(centres, 1)
+                    crs = geo.crs(name, CenterLongitude = centres(j, 1), ...
+                        CenterLatitude = centres(j, 2));
+                    B = geo.internal.mapBoundary(crs, -180:60:180, ...
+                        -90:30:90, Densify = 12);
+                    tag = sprintf('%s at [%g %g]', name, centres(j, 1), ...
+                        centres(j, 2));
+                    tc.verifyEqual(B.Kind, "horizon", ...
+                        tag + ": a global extent contains this cap, so " + ...
+                        "the boundary should be the rim");
+                    tc.verifyTrue(B.Complete, tag + ": the rim closes");
+                    tc.verifyEmpty(B.ColourIdx, tag + ": a rim arc " + ...
+                        "spans no graticule interval, so it carries no " + ...
+                        "colour index");
+                    r = hypot(B.RingX, B.RingY);
+                    tc.assertNotEmpty(r, tag + ": no ring");
+                    % 1e-10 relative bounds the projection's own
+                    % arithmetic along the rim. Measured across all five
+                    % caps at all three centres: worst 3.06e-12, on the
+                    % Lambert azimuthal, whose 179.5-degree cap puts the
+                    % rim where the projection is least well conditioned;
+                    % orthographic reads 1.1e-16. Thirty times the worst
+                    % measurement, not a number fitted to make this pass.
+                    tc.verifyLessThan((max(r) - min(r)) / max(r), 1e-10, ...
+                        tag + ": the rim is not a circle");
+                    radii(j) = max(r);
+                end
+                % AND THE RADIUS DOES NOT DEPEND ON THE CENTRE. An
+                % azimuthal projection is radially symmetric about its
+                % own centre, so the rim of a given cap is the same
+                % circle wherever that centre is put. This is the
+                % assertion that fails outright on the extent ring.
+                tc.verifyLessThan((max(radii) - min(radii)) / max(radii), ...
+                    1e-10, sprintf( ...
+                    "%s: the rim's radius moved with the centre", name));
+            end
+            % CONTROLS. A whole-world projection keeps its extent
+            % boundary, and an extent covering the cap only partly gets
+            % no rim - the mixed edge is not built.
+            Bw = geo.internal.mapBoundary(geo.crs("mollweide"), ...
+                -180:60:180, -90:30:90, Densify = 12);
+            tc.verifyEqual(Bw.Kind, "extent", ...
+                "a projection with no domain limit keeps its extent");
+            Bp = geo.internal.mapBoundary(geo.crs("orthographic"), ...
+                -180:60:0, -90:30:90, Densify = 12);
+            tc.verifyEqual(Bp.Kind, "extent", ...
+                "half a world does not contain the cap, so there is no rim");
+        end
+
+        function aCappedProjectionIsFramedOnItsOwnRim(tc)
+            % PV-216. The frame that D-068 refused. It is PLAIN, and the
+            % fancy band stays refused for the reason D-068 gave once a
+            % boundary existed: the band alternates once per graticule
+            % interval and a rim arc spans none.
+            %
+            % DRAWN FROM THE RIM'S OWN PROJECTED RING, which is what the
+            % first version got wrong. Densifying in lon/lat between rim
+            % vertices - which is right for an extent edge - puts every
+            % interpolated point OUTSIDE a cap larger than a hemisphere,
+            % so on stereographic every vertex of the drawn line came
+            % back NaN and the frame was an empty line object that looked
+            % like a drawn one. orthographic and gnomonic, whose caps are
+            % 90 and 84 degrees, survived it. Hence the finite test below
+            % rather than a count of objects.
+            for name = ["orthographic" "gnomonic" "stereographic" ...
+                        "azimuthalequidistant" "lambert"]
+                ax = tc.mapAxes(name);
+                H = geo.frame(ax, Type = "plain", StepLon = 60, ...
+                    StepLat = 30);
+                tc.assertNotEmpty(H.Patches, sprintf( ...
+                    "%s: no frame was drawn on the rim", name));
+                x = get(H.Patches(1), 'XData');
+                y = get(H.Patches(1), 'YData');
+                tc.verifyTrue(all(isfinite(x)) && all(isfinite(y)), ...
+                    sprintf("%s: the frame drew NaN, which renders as " + ...
+                    "nothing while reporting a line", name));
+                r = hypot(x(:), y(:));
+                % Same bound and same source as the boundary point's.
+                tc.verifyLessThan((max(r) - min(r)) / max(r), 1e-10, ...
+                    sprintf("%s: the drawn frame is not the rim", name));
+                tc.verifyEmpty(H.Ticks, sprintf( ...
+                    "%s: a rim carries no graticule break to tick", name));
+                tc.verifyError(@() geo.frame(ax, Type = "fancy", ...
+                    StepLon = 60, StepLat = 30), ...
+                    'geo:frame:HorizonHasNoIntervals', sprintf( ...
+                    "%s: a fancy band was drawn on a rim", name));
+                tc.verifyError(@() geo.frame(ax, Type = "plain", ...
+                    Ticks = "on", StepLon = 60, StepLat = 30), ...
+                    'geo:frame:TicksNeedAnExtentBoundary', sprintf( ...
+                    "%s: ticks were drawn on a rim", name));
+            end
         end
 
         function noLightingCallsSurvivedTheRewrite(tc)

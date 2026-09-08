@@ -66,9 +66,19 @@ def _find_bundled_libgdal():
     roots = list(site.getsitepackages())
     if hasattr(site, "getusersitepackages"):
         roots.append(site.getusersitepackages())
+    # THE WHEEL'S LIBRARY IS NAMED FOR ITS PLATFORM, and this looked for
+    # one platform's name only. Measured on the bridge: rasterio 1.5.1
+    # ships rasterio.libs/gdal-<hash>.dll, GDAL 3.12.4, which loads and
+    # answers GDALVersionInfo - so the oracle was present and reported
+    # "GDAL not reachable" because nothing asked for a .dll.
+    if os.name == "nt":
+        pats = ("rasterio.libs/gdal*.dll", "fiona.libs/gdal*.dll",
+                "*/gdal*.dll")
+    else:
+        pats = ("rasterio.libs/libgdal*.so*", "fiona.libs/libgdal*.so*",
+                "*/libgdal*.so*")
     for root in roots:
-        for pat in ("rasterio.libs/libgdal*.so*", "fiona.libs/libgdal*.so*",
-                    "*/libgdal*.so*"):
+        for pat in pats:
             hits = sorted(glob.glob(os.path.join(root, pat)))
             if hits:
                 return hits[0]
@@ -90,6 +100,17 @@ def _load_ctypes(path):
     and finite.
     """
     libdir = os.path.dirname(path)
+    if os.name == "nt":
+        # Windows resolves a DLL's siblings from directories on the
+        # loader's search list, not with RTLD_GLOBAL, so the wheel's
+        # private directory is added and the fixpoint loop below has
+        # nothing left to do. Measured: GDAL 3.12.4 loads on the first
+        # attempt once the directory is on the list.
+        os.add_dll_directory(libdir)
+        lib = ctypes.CDLL(path)
+        lib.GDALVersionInfo.restype = ctypes.c_char_p
+        lib.GDALAllRegister()
+        return lib
     pending = [d for d in sorted(glob.glob(os.path.join(libdir, "*.so*")))
                if d != path]
     while pending:

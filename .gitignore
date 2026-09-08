@@ -52,3 +52,9 @@ figure_review/
 # repository is PUBLIC, so a build product landing here is a decision
 # nobody took. Regenerate with g6_all().
 dev/gallery/out/
+
+# The manual is built in two halves: MATLAB renders the figures and
+# dumps the parsed help into here, then build_manual.py turns that into
+# docs/geoMap-manual.pdf. The PDF is the artefact that ships - the same
+# arrangement docs/html has - and these are the intermediates.
+dev/docbuild/out/

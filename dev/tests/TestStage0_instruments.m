@@ -194,13 +194,14 @@ classdef TestStage0_instruments < GeoMapTestCase
             % comparing against its own starting path asserted that an
             % uninstall leaves the toolbox on - which is the opposite of
             % the claim, and it failed exactly as it should have.
-            geoMapSetup(Uninstall = true);
+            setup = @geoMapSetup;      % bound before the path moves
+            setup(Uninstall = true);
             clean = sort(string(strsplit(path, pathsep)));
-            a = geoMapSetup();
-            geoMapSetup(Uninstall = true);
+            a = setup();
+            setup(Uninstall = true);
             tc.verifyEqual(sort(string(strsplit(path, pathsep))), clean, ...
                 "install then uninstall did not return the path");
-            b = geoMapSetup();
+            b = setup();
             tc.verifyEqual(b, a, "the second install added a different list");
         end
 
@@ -409,6 +410,13 @@ classdef TestStage0_instruments < GeoMapTestCase
             % second geoMap clone, or any unrelated folder, must survive
             % - so an unrelated entry is planted on the path and asserted
             % to still be there afterwards.
+            % RMDIR WARNS WHEN IT DELETES A FOLDER THAT IS STILL ON THE
+            % PATH, and the teardowns run in reverse order, so the
+            % scratch folder goes before the path is restored. The
+            % warning is a statement about this harness and not about
+            % geoMap, and the runner's inventory must stay a statement
+            % about geoMap - the same discharge the mpath warning gets.
+            tc.suppressWarning("MATLAB:RMDIR:RemovedFromPath");
             saved = path;
             tc.addTeardown(@() path(saved));
             geoMapSetup();
@@ -417,12 +425,20 @@ classdef TestStage0_instruments < GeoMapTestCase
             tc.addTeardown(@() rmdir(outsider, 's'));
             addpath(outsider);
 
-            removed = geoMapSetup(Uninstall = true);
+            % BOTH READ BEFORE THE UNINSTALL. A handle survives the
+            % path change; WHICH does not - asked afterwards it returns
+            % "" and the assertion below then compares against an empty
+            % prefix and passes no matter what happened, which is a test
+            % that has quietly stopped testing.
+            setup = @geoMapSetup;
+            root = string(fileparts(which('geoMapSetup')));
+            tc.verifyNotEmpty(root, "the tree is not on the path to begin with");
+
+            removed = setup(Uninstall = true);
             tc.verifyNotEmpty(removed, "uninstall removed nothing");
             entries = string(strsplit(path, pathsep));
             tc.verifyTrue(any(entries == outsider), ...
                 "uninstall took an unrelated folder off the path");
-            root = string(fileparts(which('geoMapSetup')));
             tc.verifyFalse(any(startsWith(entries, root + filesep)), ...
                 "a folder of this tree is still on the path");
         end
@@ -434,8 +450,14 @@ classdef TestStage0_instruments < GeoMapTestCase
             % script need a try/catch to be idempotent.
             saved = path;
             tc.addTeardown(@() path(saved));
-            geoMapSetup(Uninstall = true);
-            again = geoMapSetup(Uninstall = true);
+            % A HANDLE, BOUND BEFORE THE PATH CHANGES. The suite does
+            % not run from the repository root, so the moment the root
+            % comes off the path geoMapSetup is unreachable by NAME and
+            % the second call raises MATLAB:UndefinedFunction - which is
+            % a fact about the harness, not about the uninstall.
+            setup = @geoMapSetup;
+            setup(Uninstall = true);
+            again = setup(Uninstall = true);
             tc.verifyEmpty(again);
         end
 

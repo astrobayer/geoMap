@@ -1476,7 +1476,16 @@ words = ["one" "two" "three" "four" "five" "six" "seven" "eight" ...
 % boundaries are \< and \>, and a pattern written with \b matches
 % NOTHING while reporting a clean tree. Measured, not assumed - the
 % first draft of this check was silent on its own fixture.
-pat = "(\d+|" + strjoin(words, "|") + ")[- ]+(supported +)?projections(?![a-z])";
+% THE QUALIFIER IS WHITELISTED, AND THAT IS THE WHOLE RULE. A
+% count is compared only when the noun phrase names the WHOLE
+% set: "projections", "supported projections", "map
+% projections". Any other qualifier narrows it - "the four
+% clipped projections", "the five capped projections" are both
+% true statements about a SUBSET - and a subset count is not
+% this checks business. Allowing any word at all fired on both
+% of those immediately, which is how the rule got written down.
+pat = "(\d+|" + strjoin(words, "|") + ")[- ]+" + ...
+      "(supported |map |supported map )?projections(?![a-z])";
 
 surfaces = struct('rel', {}, 'lines', {});
 for i = 1:numel(files)
@@ -1490,17 +1499,38 @@ for i = 1:numel(files)
     surfaces(end+1) = struct('rel', files(i).rel, ...
         'lines', {files(i).lines});                             %#ok<AGROW>
 end
-readme = fullfile(root, "README.md");
-if isfile(readme)
-    surfaces(end+1) = struct('rel', "README.md", ...
-        'lines', {string(splitlines(fileread(readme)))});
+% THE TWO NON-MATLAB SURFACES THAT DESCRIBE THE CURRENT RELEASE.
+% README.md and CITATION.cff are read by people and by reference
+% managers respectively, and both stated a count that was wrong by
+% three - the .cff for long enough to have been cited (PV-223).
+% CHANGELOG, RECORDS and HANDOVER are deliberately NOT here: they are
+% history, and a record rewritten to agree with today is not a record.
+for extra = ["README.md" "CITATION.cff"]
+    p = fullfile(root, extra);
+    if ~isfile(p), continue, end
+    surfaces(end+1) = struct('rel', extra, ...
+        'lines', {string(splitlines(fileread(p)))});          %#ok<AGROW>
 end
 
 for s = surfaces
     L = s.lines;
     for k = 1:numel(L)
-        tok = regexpi(L(k), pat, 'tokens');
+        % A WRAPPED CLAIM IS STILL A CLAIM. CITATION.cff says "Nineteen"
+        % at the end of one line and "map projections" at the start of
+        % the next, and a line-by-line scan cannot see it: the first
+        % draft of this check was SILENT on a planted defect there, for
+        % the second time in one round. The window is this line joined
+        % to the next, and a match is attributed to the line it STARTS
+        % in - so a claim lying wholly in the next line is reported
+        % once, by that line's own window, and not twice.
+        window = L(k);
+        cut = strlength(window);
+        if k < numel(L)
+            window = window + " " + L(k + 1);
+        end
+        [tok, at] = regexpi(window, pat, 'tokens', 'start');
         for t = 1:numel(tok)
+            if at(t) > cut, continue, end
             said = wordToNumber(string(tok{t}{1}), words);
             if isnan(said) || said == n, continue, end
             f(end+1) = finding("projectionCount", s.rel, k, ...

@@ -39,7 +39,13 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 REF = HERE / "geomap_mirror" / "out" / "reference_values.json"
-RELPATH = "mirror/geomap_mirror/out/reference_values.json"
+# REPOSITORY-RELATIVE, because it is handed to `git show HEAD:...`
+# and git speaks from the repository root. PV-221 moved the mirror
+# under dev/ and this line did not follow: the gate then reported
+# "cannot read the committed copy" - an honest refusal rather than a
+# false pass, but a gate that cannot run is a gate nobody is getting
+# anything from.
+RELPATH = "dev/mirror/geomap_mirror/out/reference_values.json"
 
 # Each row of DRIFT.md, as the check reads it. The prose there is the
 # authority a human reads; this is the same rule a script can run, and

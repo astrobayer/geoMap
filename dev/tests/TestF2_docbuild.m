@@ -39,7 +39,7 @@ classdef TestF2_docbuild < GeoMapTestCase
 %   geoMap v2.0 | 20-Aug-2026 | Claude Opus 5 (Anthropic)
 
     properties (Constant)
-        CoveredFunctions = "build_help"
+        CoveredFunctions = ["build_help" "projectionNotes"]
     end
 
     methods (Access = private)
@@ -110,6 +110,71 @@ classdef TestF2_docbuild < GeoMapTestCase
 
     % ==================================================================
     methods (Test, TestTags = {'contract'})
+        function theNotesNameEveryProjectionAndNoOther(tc)
+            % PV-223. The projection guide and the PDF manual read ONE
+            % table, and it is held to the authority in BOTH directions:
+            % a projection with no row, and a row naming something that
+            % is not a projection, are the two ways a catalogue goes
+            % wrong and only one of them is obvious.
+            T = projectionNotes();
+            have = geo.internal.projectionNames();
+            tc.verifyEqual(sort(T(:, 1).'), sort(have), ...
+                "the notes and the projection register disagree");
+            tc.verifyEqual(T(:, 1).', have, ...
+                "the notes are not in the authority's order");
+            tc.verifyTrue(all(ismember(T(:, 2), ...
+                ["equal-area" "conformal" "compromise" "neither"])), ...
+                "a distortion column that is none of the four kinds");
+            tc.verifyTrue(all(strlength(T(:, 3)) > 0), ...
+                "a projection with no note");
+        end
+
+        function theHelpDumpIsTheSameParseAsThePages(tc)
+            % PV-223. The PDF manual is built from a JSON dump rather
+            % than from a second parser, so this asserts the dump
+            % carries every catalogued function and that its sections
+            % are the ones the help template requires. If it drifted,
+            % the manual would describe a different toolbox from the
+            % HTML pages while both looked freshly generated.
+            d = string(tempname());
+            tc.addTeardown(@() rmdir(d, 's'));
+            f = fullfile(d, "help.json");
+            build_help(OutDir = fullfile(d, "html"), Dump = f);
+            tc.verifyTrue(isfile(f), "Dump wrote nothing");
+
+            dump = jsondecode(fileread(f));
+            names = string(arrayfun(@(x) string(x.name), ...
+                dump.functions, UniformOutput = false));
+            L = string(splitlines(fileread( ...
+                fullfile(geoMapRoot(), "Contents.m"))));
+            rows = regexp(L, '^%\s+(geo\.[\w.]+)\s+-\s', 'tokens', 'once');
+            rows = rows(~cellfun(@isempty, rows));
+            catalogued = string(cellfun(@(c) c{1}, rows, ...
+                UniformOutput = false)).';
+            tc.verifyEqual(sort(names.'), sort(catalogued), ...
+                "the dump and the catalogue name different functions");
+
+            % ACCURACY is the section this project never lets be
+            % missing, so it is the one worth asserting on every entry.
+            for k = 1:numel(dump.functions)
+                tc.verifyTrue(isfield(dump.functions(k).sections, ...
+                    'ACCURACY'), ...
+                    "no ACCURACY in the dump for " + ...
+                    string(dump.functions(k).name));
+            end
+        end
+
+        function anEmptyDumpWritesNothing(tc)
+            % R5's idiom: the empty default is distinguishable from a
+            % choice. Not asking for a dump must not leave a file
+            % somewhere, and must not change what the pages contain.
+            d = string(tempname());
+            tc.addTeardown(@() rmdir(d, 's'));
+            build_help(OutDir = fullfile(d, "html"));
+            tc.verifyEmpty(dir(fullfile(d, "*.json")), ...
+                "a dump was written without being asked for");
+        end
+
 
         function aPageIsWrittenForEveryCatalogueEntry(tc)
             [rep, d] = tc.buildToScratch();

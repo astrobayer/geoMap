@@ -110,15 +110,41 @@ data files. See the oracle register in [`HANDOVER.md`](HANDOVER.md) Part 3.
 
 ## Repository layout
 
+Everything a USER needs is at the root; everything only a DEVELOPER needs
+is under `dev/`. That split is the closure rule made visible: `+geo` may
+not call into a developer folder, because a user's path resolves the root
+and nothing else.
+
 ```
-+geo/                 the toolbox (Stages A-E; not yet present)
-dev/tests/                matlab.unittest suites and the shared harness
-dev/tools/                static audit, manifest, local gate runner
-dev/mirror/               Python pre-validation instrument + frozen criteria
-docs/                 the cross-project best-practice document
-HANDOVER.md           rules, design, ledger. The single source of truth.
-RECORDS.md            archived evidence. Read when you need it, not first.
++geo/                 the toolbox
+data/                 coastline, colour tables, sample topography
+docs/html/            the generated help tree; `doc geoMap` opens it
+docs/geoMap-manual.pdf   the reference manual, generated
+Contents.m            the catalogue AND the version authority
+geoMapSetup.m         install, check, uninstall - the one path authority
+GettingStarted.m      run it section by section
+
+dev/tests/            matlab.unittest suites and the shared harness
+dev/tools/            static audit, manifest, local gate runner
+dev/mirror/           Python pre-validation instrument + frozen criteria
+dev/docbuild/         the HTML pages and the PDF manual, both generated
+dev/gallery/          the acceptance gallery
+dev/records/          archived probes
+dev/HANDOVER.md       rules, design, ledger. The single source of truth.
+dev/RECORDS.md        archived evidence. Read when you need it, not first.
 ```
+
+### Documentation
+
+`docs/html` is the MATLAB Help browser tree, generated from the help
+blocks and checked against them by a hash on every page.
+`docs/geoMap-manual.pdf` is the same material as a reference manual:
+purpose, installation, theory, an example of every projection, a
+step-by-step walkthrough onto Equal Earth, and the complete API. Both are
+generated - `dev/docbuild/build_help.m` and `build_manual.m` plus
+`build_manual.py` - and neither is ever hand-edited. Every figure in the
+PDF was drawn by the code printed beside it, because the build RUNS each
+snippet to make its figure.
 
 ### The mirror
 

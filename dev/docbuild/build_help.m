@@ -39,6 +39,11 @@ function report = build_help(options)
 %   OPTIONS
 %     OutDir   "docs/html"  Where the pages are written. Created if
 %                           absent; existing .html files are replaced.
+%     Dump     ""           Also write every catalogued function's
+%                           PARSED help to this file as JSON. Empty
+%                           writes nothing. The PDF manual is built
+%                           from it, so the manual and the pages come
+%                           from one parse of one source (PV-223).
 %     Verbose  false        Print a line per page.
 %
 %   OUTPUTS
@@ -87,6 +92,13 @@ function report = build_help(options)
 arguments
     options.OutDir (1,1) string = ""
     options.Verbose (1,1) logical = false
+    % THE PARSED HELP, AS DATA, FOR ANYTHING THAT IS NOT AN HTML PAGE.
+    % The PDF manual needs the same sections this file already splits
+    % out, and a second parser would be a second answer to "what does
+    % this function's OPTIONS block say" - the exact duplication R1
+    % forbids and the exact way a manual starts disagreeing with a
+    % help block. Empty means write nothing (R5).
+    options.Dump (1,1) string = ""
 end
 
 root = docRoot();
@@ -119,6 +131,10 @@ for name = allNames
     end
 end
 
+if options.Dump ~= ""
+    writeText(options.Dump, helpDump(groups));
+end
+
 writeText(fullfile(outDir, "index.html"), indexPage(groups));
 writeText(fullfile(outDir, "projections.html"), projectionGuide());
 writeText(fullfile(outDir, "grace_workflow.html"), graceWorkflow());
@@ -130,6 +146,35 @@ writeText(fullfile(outDir, "helptoc.xml"), tocXml(groups));
 if report.ArgsDocumented > 0
     report.Completeness = report.ArgsRendered / report.ArgsDocumented;
 end
+end
+
+% ======================================================================
+% The parsed help, as data
+% ======================================================================
+function json = helpDump(groups)
+%HELPDUMP  Every catalogued function's help, parsed, as JSON.
+%   ONE PARSER, TWO RENDERERS. The HTML pages and the PDF manual are
+%   both derived from this, so a section that moves in a help block
+%   moves in both or in neither. Written as JSON rather than as a MAT
+%   file because the consumer is Python (PV-223), and because a text
+%   artefact can be diffed when a manual changes unexpectedly.
+items = {};
+for g = groups
+    for name = g.Functions
+        L = helpLines(name);
+        S = sections(L);
+        item = struct('name', name, 'group', string(g.Name), ...
+            'summary', firstLine(S), 'sections', struct());
+        for k = 1:numel(S.Names)
+            % A section name is a struct field here, so "See also"
+            % becomes SeeAlso - the one place the two spellings meet.
+            field = char(replace(S.Names(k), " ", ""));
+            item.sections.(field) = strjoin(S.Bodies{k}, newline);
+        end
+        items{end + 1} = item;                              %#ok<AGROW>
+    end
+end
+json = jsonencode(struct('functions', {items}), PrettyPrint = true);
 end
 
 % ======================================================================
@@ -742,45 +787,16 @@ rows = [ ...
         "Conformal at every point, the general-centre form of the polar " + ...
         "case."];
 
-% Every projection, with the property that decides whether it may carry
-% a mass field. THE CLASS IS NOT WRITTEN HERE: it is read from geo.crs
-% below, so this list carries only the name, the distortion property and
-% the one-line caveat.
-catalogue = [ ...
-    "equirectangular",      "neither",   "Plots degrees. Equidistant along meridians only."
-    "mercator",             "conformal", "Area at 80N is 33x area at the equator."
-    "transversemercator",   "conformal", "True along the central meridian."
-    "robinson",             "compromise","Table-defined; area swings 2.35x pole to equator."
-    "mollweide",            "equal-area","The classic global equal-area ellipse."
-    "hammer",               "equal-area","Mollweide's ellipse with less shape strain at the rim."
-    "winkeltripel",         "compromise","The National Geographic world projection."
-    "sinusoidal",           "equal-area","True along every parallel; the rim shears."
-    "lambert",              "equal-area","Lambert azimuthal. A hemisphere, or the world."
-    "stereographic",        "conformal", "Conformal at every point, centre anywhere."
-    "orthographic",         "neither",   "The view from infinity; a hemisphere at most."
-    "azimuthalequidistant", "neither",   "Distance true FROM THE CENTRE only."
-    "gnomonic",             "neither",   "Great circles are straight lines. Under a hemisphere."
-    "polarstereographic",   "conformal", "The polar case, with a standard parallel."
-    "lambertconformal",     "conformal", "Two standard parallels; the aviation chart."
-    "albers",               "equal-area","Two standard parallels; the census map."
-    "equalearth",           "equal-area","Savric, Patterson & Jenny (2018). The modern choice."
-    "cylindricalequalarea", "equal-area","One formula; the standard parallel names the member."
-    "obliquemercator",      "conformal", "Conformal along an oblique equator you define."];
+% Every projection, with the property that decides whether it may
+% carry a mass field. The CLASS is read from geo.crs further down,
+% so no column here restates one geo.crs already answers.
+% THE TABLE IS READ, NOT KEPT (PV-223). The PDF manual needs the same
+% rows, and a table copied into both documents is the shape where one
+% gains a projection and the other does not. PROJECTIONNOTES holds it
+% and refuses to answer when it and the authority disagree.
+catalogue = projectionNotes();
 
-% THE CHECK THAT MAKES THIS PAGE A CONTRACT RATHER THAN A NOTE.
 have = geo.internal.projectionNames();
-listed = catalogue(:, 1).';
-missing = setdiff(have, listed);
-extra = setdiff(listed, have);
-if ~isempty(missing) || ~isempty(extra)
-    error('geo:docbuild:ProjectionGuideDrift', ...
-        ['The projection guide and geo.internal.projectionNames ' ...
-         'disagree. Absent from the guide: %s. Named by the guide and ' ...
-         'not a projection: %s. Add the row, or remove it - a guide ' ...
-         'that omits a projection is a projection the reader never ' ...
-         'learns exists (PV-220).'], ...
-        join(missing, ", ") + "", join(extra, ", ") + "");
-end
 
 parts = strings(1, 0);
 parts(end+1) = pageHead("Choosing a projection");

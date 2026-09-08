@@ -66,6 +66,7 @@ PROJ_NAME = {
     "lambertconformal": "lcc",
     "albers": "aea",
     "equalearth": "eqearth",
+    "cylindricalequalarea": "cea",
 }
 
 
@@ -86,6 +87,13 @@ def proj_string(crs):
         parts.append(f"+lat_1={crs.sp1}")
         sp2 = crs.sp1 if np.isnan(crs.sp2) else crs.sp2
         parts.append(f"+lat_2={sp2}")
+    elif crs.name == "cylindricalequalarea":
+        # PROJ's cea takes the standard parallel as +lat_ts. Without it
+        # PROJ defaults to 0 and silently gives Lambert's variant, which
+        # is PV-003's lesson: an oracle mis-parameterised agrees with
+        # nothing and its disagreement reads as a defect in the code
+        # under test.
+        parts.append(f"+lat_ts={crs.sp1}")
     elif crs.name in ("lambert", "stereographic", "orthographic",
                       "azimuthalequidistant", "gnomonic",
                       "transversemercator"):

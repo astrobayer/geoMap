@@ -9,6 +9,44 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.748 — 2026-09-08
+
+**The cylindrical equal-area family (PV-184).**
+
+`geo.crs("cylindricalequalarea", StandardParallel = ...)` — one formula
+whose standard parallel names the member: **0 is Lambert's, 30
+Behrmann's, 45 Gall–Peters'**. An omitted parallel is Lambert's variant,
+the same convention `equirectangular` uses for Plate Carrée.
+
+This closes the hole PV-184 opened the toolbox on: the most attractive
+global projection here was `robinson`, which is **not** equal-area — its
+area scale runs 0.82 at the equator against 1.92 at 80°N, a 2.35× swing
+across one map that a mass field inherits. Equal Earth shipped earlier
+for the pseudocylindrical case; this is the cylindrical one.
+
+The equal-area property is exact in the algebra rather than
+approximated: `dx/dλ = cos(φ_ts)` and `dy/dφ = cos(φ)/cos(φ_ts)`, so the
+meridians shrink by `cos(φ_ts)`, the parallels stretch by its
+reciprocal, and their product is 1 at every latitude. The standard
+parallel is where the **parallel** scale is true — `k = 1` there, while
+`h = 1/cos(φ_ts)` — which is the half of the pair a test is most likely
+to assert wrongly, so both are spelled out.
+
+Certified against oracle O4 (PROJ's `cea`) at all three named parallels:
+max |Δx| 4.441e-16, max |Δy| 2.220e-16 over 4000 points, round trip
+2.899e-12°. PROJ defaults `+lat_ts` to 0 when it is absent, which
+silently compares Behrmann against Lambert, so the mirror passes it
+explicitly.
+
+**`geo.crs`'s help was stale before this, and is now checked.** It read
+*"the sixteen supported projections"* and listed sixteen while
+`geo.internal.projectionNames` held eighteen — `stereographic` and
+`orthographic` had been missing since they were added, and nothing
+compared the prose to the authority. A new point reads the help back
+against `projectionNames` in both directions.
+
+---
+
 ## 2.0.745 — 2026-09-08
 
 **An animation frame is built on the toolbox's page, not on the host's

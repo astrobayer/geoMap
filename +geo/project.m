@@ -159,6 +159,23 @@ switch crs.Name
         far = abs(A) >= 1 - eps;
         x(far) = NaN;  y(far) = NaN;
 
+    case "cylindricalequalarea"
+        % PV-184. ONE FORMULA, AND THE STANDARD PARALLEL NAMES THE
+        % MEMBER: 0 is Lambert's, 30 Behrmann's, 45 Gall-Peters'. The
+        % parallel enters as a pure scale pair - the meridians shrink by
+        % cos(sp) and the parallels stretch by its reciprocal - so their
+        % product is 1 at every latitude, which is the equal-area
+        % property written down rather than approximated.
+        %
+        % NaN MEANS NONE WAS GIVEN, which is Lambert's variant at sp = 0,
+        % the same convention equirectangular uses for Plate Carree
+        % (PV-185a). Certified against O4 (PROJ cea) at 4.4e-16 in x and
+        % 2.2e-16 in y over 4000 points at all three named parallels.
+        sp = crs.StandardParallel;
+        if isnan(sp), sp = 0; end
+        cts = cosd(sp);
+        x = lam * cts;           y = sin(phi) / cts;
+
     case "equalearth"
         % PV-184. Equal Earth (Savric, Patterson & Jenny 2018), the
         % coefficients as published. An equal-area pseudocylindrical

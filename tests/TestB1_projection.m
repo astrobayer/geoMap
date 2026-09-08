@@ -172,6 +172,45 @@ classdef TestB1_projection < GeoMapTestCase
                 "oblique Mercator conformality h/k", "ratio");
         end
 
+        function theCylindricalEqualAreaFamilyAgreesWithItsOracle(tc)
+            % PV-184. Oracle O4: PROJ's cea through the mirror, at all
+            % THREE named standard parallels - 0 Lambert's, 30
+            % Behrmann's, 45 Gall-Peters' - because they are one formula
+            % and certifying one would leave the parameter untested.
+            % PROJ's cea defaults +lat_ts to 0 when it is absent, so an
+            % oracle built without it silently compares Behrmann against
+            % Lambert; the mirror passes it explicitly (PV-003).
+            m = tc.loadMirrorReference( ...
+                "projection_cylindrical_equal_area_pv184");
+            tc.verifyLessThan(m.vs_O4_max_abs_x, 1e-14);
+            tc.verifyLessThan(m.vs_O4_max_abs_y, 1e-14);
+            tc.verifyLessThan(m.round_trip_max_deg, 1e-9);
+            tc.verifyEqual(m.standard_parallels_deg(:).', [0 30 45], ...
+                'the oracle covered all three named members', AbsTol = 0);
+            % HERE, so a MATLAB transcription cannot hide behind a green
+            % mirror. The round trip is the one an oracle cannot fake:
+            % the inverse is closed form, so a wrong cos(sp) in either
+            % direction shows up immediately.
+            rng(184, 'twister');
+            lon = -180 + 360 * rand(1, 500);
+            lat = -89.9 + 179.8 * rand(1, 500);
+            worst = 0;
+            for sp = [0 30 45]
+                crs = geo.crs("cylindricalequalarea", ...
+                    StandardParallel = sp);
+                [x, y] = geo.project(lon, lat, crs);
+                [backLon, backLat] = geo.unproject(x, y, crs);
+                worst = max([worst, max(abs(backLon - lon)), ...
+                    max(abs(backLat - lat))]);
+            end
+            % 1e-9 degrees is the ceiling acceptance.json asserts for the
+            % mirror's own round trip on this family; MATLAB's inverse is
+            % the same closed form, so it answers to the same bound.
+            tc.verifyAndRecord(worst, 1e-9, ...
+                "cylindrical equal-area round trip, three parallels", ...
+                "deg");
+        end
+
         function theEquirectangularParallelSetsWhereScaleIsTrue(tc)
             % PV-185a. GMT's -Jq takes the parallel; this was hardwired
             % to 0 - Plate Carree - and a high-latitude window came out
@@ -453,6 +492,64 @@ classdef TestB1_projection < GeoMapTestCase
 
     % ==================================================================
     methods (Test, TestTags = {'metamorphic'})
+
+        function theStandardParallelNamesTheMemberAndTheScalesReciprocate(tc)
+            % PV-184, and the two identities that make this family worth
+            % having. Both are exact in the algebra, so neither needs an
+            % oracle and neither needs a tolerance beyond the difference
+            % step's own roundoff.
+            %
+            % ONE: h * k = 1 EVERYWHERE. The meridians shrink by cos(sp)
+            % and the parallels stretch by its reciprocal, so the product
+            % is 1 at every latitude and every standard parallel. That is
+            % the equal-area property itself, and it is the whole reason
+            % the row exists - robinson, the projection a user reaches
+            % for instead, runs an area scale of 0.82 at the equator
+            % against 1.92 at 80N, a 2.35x swing across one map that a
+            % mass field inherits.
+            %
+            % TWO: k = 1 AT THE STANDARD PARALLEL, and h is NOT. h is
+            % 1/cos(sp) there. A point asserting both scales true at the
+            % standard parallel would be asserting the wrong half of the
+            % pair, and it would pass on a projection that was not
+            % equal-area at all.
+            d = 1e-6;
+            [LO, LA] = meshgrid(-170:20:170, -80:10:80);
+            for sp = [0 30 45]
+                crs = geo.crs("cylindricalequalarea", ...
+                    StandardParallel = sp);
+                [x1, ~] = geo.project(LO + d, LA, crs);
+                [x0, ~] = geo.project(LO - d, LA, crs);
+                [~, y3] = geo.project(LO, LA + d, crs);
+                [~, y2] = geo.project(LO, LA - d, crs);
+                k = ((x1 - x0) / (2 * d)) ./ (deg2rad(1) * cosd(LA));
+                h = ((y3 - y2) / (2 * d)) / deg2rad(1);
+                tag = sprintf('standard parallel %g', sp);
+                % 1e-6 bounds the central difference's own roundoff at a
+                % 1e-6 step, the ceiling acceptance.json asserts for the
+                % mirror's area-scale residual on this family; the
+                % product is 1 exactly in the algebra.
+                tc.verifyLessThan(max(abs(h(:) .* k(:) - 1)), 1e-6, ...
+                    tag + ": h * k is not 1, so it is not equal-area");
+                [xa, ~] = geo.project(-d, sp, crs);
+                [xb, ~] = geo.project(d, sp, crs);
+                kAt = (xb - xa) / (2 * deg2rad(d)) / cosd(sp);
+                tc.verifyEqual(kAt, 1, tag + ": the parallel scale " + ...
+                    "is not true at the standard parallel", ...
+                    AbsTol = 1e-6);
+            end
+            % AND AN OMITTED PARALLEL IS LAMBERT'S, bit for bit - the
+            % same convention equirectangular uses for Plate Carree
+            % (PV-185a), so an omission is a documented member of the
+            % family rather than a fallback.
+            a = geo.crs("cylindricalequalarea");
+            b = geo.crs("cylindricalequalarea", StandardParallel = 0);
+            [xa2, ya2] = geo.project([-170 0 170], [-80 0 80], a);
+            [xb2, yb2] = geo.project([-170 0 170], [-80 0 80], b);
+            tc.verifyEqual([xa2 ya2], [xb2 yb2], ...
+                "an omitted standard parallel is not Lambert's " + ...
+                "variant to the bit", AbsTol = 0);
+        end
 
         function theThreeObliqueFormsNameOneEquator(tc)
             % PV-183's metamorphic half, which needs no oracle and is the

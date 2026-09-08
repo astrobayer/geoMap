@@ -111,6 +111,23 @@ switch crs.Name
             atan2(sqrt(max(1 - A.^2, 0)) .* cos(x), ...
             A * cp - sqrt(max(1 - A.^2, 0)) .* sp .* sin(x));
 
+    case "cylindricalequalarea"
+        % PV-184, and closed form - there is no iteration to converge:
+        % phi = asin(y cos(sp)), lam = x / cos(sp). Outside |y cos(sp)|
+        % of 1 there is no latitude, and that is NaN rather than a
+        % clamped pole, because a point off the map is not a point at
+        % the edge of it. The mirror measured the round trip at
+        % 2.899e-12 degrees over 4000 points before this was written.
+        sp = crs.StandardParallel;
+        if isnan(sp), sp = 0; end
+        cts = cosd(sp);
+        s = y * cts;
+        off = abs(s) > 1 + 1e-12;
+        phi = asin(min(max(s, -1), 1));
+        lam = x / cts;
+        phi(off) = NaN;
+        lam(off) = NaN;
+
     case "equalearth"
         % Newton on the y polynomial (PV-184). It is monotone in theta
         % and its derivative is bounded below by a1 - 3|a2| ~ 1.10, so

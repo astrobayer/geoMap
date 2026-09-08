@@ -38,10 +38,38 @@ classdef TestA1_crs < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function theHelpListsEveryProjectionThereIs(tc)
+            % PV-184. GEO.CRS's INPUTS block names the projections in
+            % prose, and prose drifts: it read "the sixteen supported
+            % projections" and listed sixteen while
+            % GEO.INTERNAL.PROJECTIONNAMES held EIGHTEEN - stereographic
+            % and orthographic were missing, and had been since they were
+            % added. Nothing compared the two, so the count in the help
+            % was right about the list beside it and wrong about the
+            % toolbox. Adding a nineteenth is what made it visible, which
+            % is the wrong way round for a documented contract.
+            %
+            % THE AUTHORITY IS PROJECTIONNAMES and this reads the help
+            % back against it, both directions, so neither a new
+            % projection missing from the prose nor a retired one left in
+            % it can pass.
+            src = string(fileread(which('geo.crs')));
+            block = extractBetween(src, "supported projections:", ".");
+            tc.assertNotEmpty(block, ...
+                "geo.crs's INPUTS block must name the projections");
+            words = strtrim(split(regexprep(erase(block(1), "%"), ...
+                '\s+', ' '), ","));
+            listed = sort(words(strlength(words) > 0));
+            actual = sort(geo.internal.projectionNames()).';
+            tc.verifyEqual(listed, actual, ...
+                "geo.crs's help and geo.internal.projectionNames " + ...
+                "disagree about which projections exist");
+        end
+
         function everyProjectionConstructs(tc)
             names = geo.internal.projectionNames();
-            tc.verifyEqual(numel(names), 18, ...
-                'the set is fixed; adding one must fail here (18 at PV-183)');
+            tc.verifyEqual(numel(names), 19, ...
+                'the set is fixed; adding one must fail here (19 at PV-184)');
             for p = names
                 c = tc.buildAny(p);
                 tc.verifyEqual(c.Identity, "geo.crs", ...

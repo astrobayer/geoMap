@@ -68,6 +68,11 @@ REGISTER = [
     # enough for both would assert nothing about the tighter.
     (re.compile(r"/vs_O4_max_abs_[xy]$"), "bound", 1e-14),
     (re.compile(r"/round_trip_max_deg$"), "bound", 1e-9),
+    # PV-184. A maximum over central differences on a quantity that is
+    # exact in the algebra, so what is left is the step's roundoff.
+    (re.compile(r"/area_scale_max_abs_error$"), "bound", 1e-5),
+    (re.compile(r"/parallel_scale_at_standard_parallel_max_abs_error$"),
+     "bound", 1e-7),
     (re.compile(r"/conformality_h_over_k_max_abs_error$"), "bound", 1e-6),
     (re.compile(r"/forms_agree_on_equator_max_deg$"), "bound", 1e-12),
 ]
@@ -222,8 +227,15 @@ def main() -> int:
               f"needs a git working tree.")
         return 1
 
-    problems, moved = compare(json.loads(raw), json.loads(REF.read_text()))
-    problems += rowsAgreeWithRegister((HERE / "DRIFT.md").read_text())
+    # ENCODING IS STATED, because the default is the platform's. On
+    # Windows that is cp1252, and DRIFT.md is UTF-8: this gate died
+    # with UnicodeDecodeError at byte 0x81 of DRIFT.md and could not
+    # run on the bridge at all. It has only ever run on Linux CI,
+    # where the default happens to be UTF-8, so nothing looked.
+    problems, moved = compare(json.loads(raw),
+                              json.loads(REF.read_text(encoding="utf-8")))
+    problems += rowsAgreeWithRegister(
+        (HERE / "DRIFT.md").read_text(encoding="utf-8"))
 
     if moved:
         print(f"\n  registered movement ({len(moved)}), reported not asserted:")

@@ -139,7 +139,7 @@ because a default reaches every stored figure.
 
 ## Status (7 Sep 2026)
 
-`main` at **2.0.745** (batch G, then PV-215, PV-216 and batch H).
+`main` at **2.0.748** (batch G, PV-215, PV-216, batch H, then PV-184).
 Forty-plus rows closed. Complete: the placement grammar (PV-168, five elements), the
 projections group (PV-183/184/185/186, eighteen projections), the graticule
 annotations (PV-170/174/175/179), obstacle collisions (PV-169b/172/199/202), the
@@ -164,7 +164,7 @@ different ground, so a Linux-only defect would now go unseen.
 
 | batch | rows |
 |---|---|
-| **PV-218** | A rim carries no ticks, because nothing computes where the graticule crosses it. Each crossing is two small circles intersecting on the sphere — closed form, and `geo.greatCircle` already has the geometry |
+
 
 Batches F (PV-173) and G (PV-157, PV-180b, PV-210) are closed. Two of batch G's three
 rows closed by REFUTATION, not by repair: read R-063 before re-opening either.
@@ -174,9 +174,8 @@ Not yet committed, and **not mine to commit**: the `BEST_PRACTICE_v4.md` deletio
 separately — a change to the governing rules is never mixed with anything else.
 
 Also open: PV-184's cylindrical equal-area half (now unblocked by PV-185a),
-PV-184's Equal Earth and cylindrical equal-area — blocked on an oracle: pyproj is
-not installed on the bridge, so O4 cannot be evaluated locally and OB-2 forbids
-asserting a number the mirror has not reproduced. Parked: PV-191 (D-056),
+nothing. Every row on the board is closed; PV-191 alone stays open and it is
+PARKED by D-056, not waiting. Parked: PV-191 (D-056),
 PV-197 (a rate, not a fix).
 
 ---

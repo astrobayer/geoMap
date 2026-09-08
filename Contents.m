@@ -1,10 +1,10 @@
 % geoMap — cartographic visualisation in base MATLAB
-% Version 2.0.748 08-Sep-2026
+% Version 2.0.757 08-Sep-2026
 %
 %   THIS FILE IS THE VERSION AUTHORITY.
 %
 %   README.md, CHANGELOG.md, CITATION.cff and info.xml are
-%   CHECKED against the line above by tools/geoMapAudit.m; none of them is
+%   CHECKED against the line above by dev/tools/geoMapAudit.m; none of them is
 %   independently maintained. One authority per fact: a version kept in
 %   two places disagrees with itself, and the disagreement surfaces at
 %   release, which is the worst moment to discover it.
@@ -42,8 +42,8 @@
 %     geo.region           - Resolve an area of interest into a padded box and outline.
 %
 %   L2 — numerics, no graphics
-%     geo.project          - Forward projection, sixteen ways, NaN outside the domain.
-%     geo.unproject        - Inverse projection for all sixteen. New in v2.
+%     geo.project          - Forward projection, nineteen ways, NaN outside the domain.
+%     geo.unproject        - Inverse projection for all nineteen. New in v2.
 %     geo.scaleFactors     - Point distortion: h, k, area scale, max angular error.
 %     geo.greatCircle      - Spherical distance, bearing and destination.
 %     geo.splitAntimeridian - Break paths at the antimeridian, at the edge.

@@ -32,7 +32,7 @@ function [offset, sigma] = normalizeStatistics(d, kind)
 %   ACCURACY
 %     Exact to the arithmetic: two reductions. The mirror pins which
 %     norm belongs to which kind by inverting the formula over a fixed
-%     field (mirror/geomap_mirror/hillshade.py, check_normalisation),
+%     field (dev/mirror/geomap_mirror/hillshade.py, check_normalisation),
 %     where a swapped pair misses by 3.83 against 1e-9.
 %
 %   ERRORS

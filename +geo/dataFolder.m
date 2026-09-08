@@ -89,7 +89,7 @@ function folder = dataFolder(options)
 %     subset, the colormap tables - relative to the code's own file, and
 %     that is the fix for PV-115: a reader that composed its path from
 %     GEOMAPROOT worked in every test and failed in an installed
-%     toolbox, because the harness has tests/ on the path and a user's
+%     toolbox, because the harness has dev/tests/ on the path and a user's
 %     session does not. Routing those through a user setting would
 %     reintroduce exactly that defect and make a shipped file's location
 %     depend on a preference.

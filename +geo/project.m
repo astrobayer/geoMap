@@ -1,5 +1,5 @@
 function [x, y] = project(lon, lat, crs, options)
-%GEO.PROJECT  Forward projection, sixteen ways, NaN outside the domain.
+%GEO.PROJECT  Forward projection, nineteen ways, NaN outside the domain.
 %
 %   SYNTAX
 %     [X, Y] = GEO.PROJECT(LON, LAT, CRS)
@@ -60,9 +60,20 @@ function [x, y] = project(lon, lat, crs, options)
 %     y  double  Earth radii. Same size as x.
 %
 %   ACCURACY
-%     Oracle O4 (pyproj / PROJ 9.5.1) over dense in-domain samples, via
-%     the mirror. Measured: 15 of 16 projections agree to <= 6e-13 in
-%     projected units; Robinson agrees only to 8.9e-4 because PROJ uses a
+%     Oracle O4 (pyproj / PROJ) over dense in-domain samples, via the
+%     mirror. THE ORACLE VERSION IS RESOLVED PER RUN, not pinned here:
+%     dev/mirror/requirements.txt carries lower bounds by design and the
+%     live pair is printed by CI's "Record the oracle version" step
+%     (HANDOVER Part 3). This block said 9.5.1 for three weeks after CI
+%     had moved to 9.8.1 - PV-220.
+%     Measured against the committed mirror reference: 18 of 19
+%     projections agree to <= 1e-12 in projected units, the worst being
+%     8.3e-13 on Lambert azimuthal, whose inverse is asin-conditioned at
+%     the antipodal rim. The count this block used to give - 15 of 16 at
+%     <= 6e-13 - was wrong about its own reference in BOTH halves: the
+%     toolbox had nineteen projections, and two of the sixteen exceeded
+%     6e-13 while only one of the two was named.
+%     Robinson agrees only to 8.9e-4 because PROJ uses a
 %     different interpolant for the same table, which is recorded as
 %     mirror limit L5 and is corroboration rather than a tolerance.
 %     Robinson is instead asserted against its own table NODES, exactly.
@@ -183,7 +194,7 @@ switch crs.Name
         % reaches for when they want a world map and does not know it
         % inflates area 1.92x at 80N and shrinks it to 0.82 at the
         % equator, a 2.35x swing across one map that a mass field
-        % inherits. Certified against O4 (PROJ 9.5.1 eqearth) at
+        % inherits. Certified against O4 (PROJ own eqearth) at
         % 1.3e-15 over 4000 points, and its area scale measured at 1 to
         % 1.3e-6, which is the difference step and not the projection.
         a1 = 1.340264;  a2 = -0.081106;  a3 = 0.000893;  a4 = 0.003796;

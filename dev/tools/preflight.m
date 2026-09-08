@@ -1,0 +1,173 @@
+function ok = preflight(options)
+%PREFLIGHT  The MATLAB half of the gates, before a push rather than after.
+%
+%   SYNTAX
+%     OK = PREFLIGHT()
+%     OK = PREFLIGHT(Suite = false)
+%     OK = PREFLIGHT(Suites = ["TestE4_panel" "TestD2_annotations"])
+%
+%   DESCRIPTION
+%     Runs GEOMAPAUDIT and then the test suite, reports BOTH, and returns
+%     one verdict. It exists because of a measurement, not a preference.
+%
+%     WHAT IT COSTS TO SKIP THIS. Measured on run 33167504252: the static
+%     gates job takes 6 s, the mirror 30 s, and the MATLAB job 7.7 min -
+%     50 s of which is installing MATLAB and 5.9 min of which is the suite
+%     itself. Over one branch this session, SEVEN red CI runs were needed
+%     to land one round, and FOUR of them reported findings that cost
+%     seconds to reproduce here: an %#ok<AGROW> in +geo, an identifier
+%     raised and documented nowhere, a front over its line budget, and a
+%     stale generated page. That is roughly half an hour of waiting for
+%     answers that were already available on this machine.
+%
+%     WHY IT RUNS BOTH HALVES EVEN WHEN THE FIRST FAILS. CI asserted the
+%     audit before the suite, so a red audit hid every test result behind
+%     it: the audit was repaired, the next run went red on two test
+%     failures that had been waiting the whole time, and the round cost
+%     two cycles instead of one. `tools/gates.sh` never had this problem -
+%     it accumulates - so this function follows the shell script and CI
+%     was changed to match them both.
+%
+%     WHAT IT DOES NOT COVER, AND THIS IS THE POINT OF SAYING SO. It runs
+%     NO Python: not `mcheck`, `provenance_audit`, `ledger_sync`,
+%     `oracle_sync` or `version_sync`, and not the mirror. Python is not
+%     installed on the Windows machine this is written for, and those five
+%     gates return in about six seconds on a hosted runner, so they are
+%     cheap to leave to CI. A PASS here is a claim about the audit and the
+%     suite and about nothing else - an instrument's silence is evidence
+%     only about what it inspects.
+%
+%   INPUTS
+%     (none)
+%
+%   OUTPUTS
+%     ok  (1,1) logical  True only if every part that RAN passed.
+%
+%   OPTIONS
+%     Audit     (1,1) logical  [true]   Run GEOMAPAUDIT.
+%     Suite     (1,1) logical  [true]   Run the tests.
+%     Suites    (1,:) string   [""]     Named suites instead of all. A
+%                                       SUBSET IS NOT THE GATE: it skips
+%                                       the coverage judge, so it reports
+%                                       PARTIAL and never PASS.
+%     SelfTest  (1,1) logical  [true]   Audit's own fault injection.
+%
+%   ACCURACY
+%     No numerical claim of its own. It reports what GEOMAPAUDIT and
+%     RUNGEOMAPTESTS report and adds nothing.
+%
+%   ERRORS
+%     (none raised) A thrown suite is CAUGHT and reported as a failure,
+%     so an audit verdict is never lost to an error further down.
+%
+%   EXAMPLE
+%     ok = preflight();                          % before every push
+%     ok = preflight(Suites = "TestE4_panel");   % while iterating
+%
+%   LIMITATIONS
+%     One machine, one platform. It cannot see a CI/MCP disagreement,
+%     which is the class of defect PV-194 and PV-197 belong to, and it is
+%     not a substitute for the hosted run.
+%
+%     A FULL RUN DOES NOT FIT IN ONE MATLAB MCP CALL. Measured 28-Aug:
+%     PREFLIGHT() with the whole suite exceeds the bridge's four-minute
+%     reply limit and the call returns nothing, which reads exactly like
+%     a crashed bridge and costs four minutes to learn. The suite alone
+%     is ~5.9 min on a hosted runner and is not faster here. From a
+%     bridge session use one of the two shapes that DO fit, both timed
+%     on the same machine:
+%
+%       preflight(Suite = false)                   audit only,   13.4 s
+%       preflight(Audit = false, Suites = [...])   two suites,    8.7 s
+%
+%     For a full local run, drive it from a shell instead, where nothing
+%     is waiting on a reply:
+%
+%       matlab -batch "addpath(pwd); geoMapSetup; exit(~preflight())"
+%
+%     which is what tools/gates.sh already does for its MATLAB half.
+%
+%   See also GEOMAPAUDIT, RUNGEOMAPTESTS.
+%
+%   ---------------------------------------------------------------------
+%   geoMap v2.0 | 28-Aug-2026 | Claude Opus 5 (Anthropic)
+
+arguments
+    options.Audit (1,1) logical = true
+    options.Suite (1,1) logical = true
+    options.Suites (1,:) string = string.empty
+    options.SelfTest (1,1) logical = true
+end
+
+t0 = tic;
+auditOk = [];
+suiteOk = [];
+partial = ~isempty(options.Suites);
+
+if options.Audit
+    auditOk = geoMapAudit(SelfTest = options.SelfTest);
+end
+
+if options.Suite
+    try
+        makeManifest;
+        if partial
+            % AGAINST THE TREE, NOT AGAINST PWD. This read
+            % fullfile("tests", ...) until PV-221, which worked only
+            % because the repository root happened to be the working
+            % directory - and silently found nothing anywhere else.
+            r = testsuite(fullfile(geoMapDevRoot(), "tests", ...
+                options.Suites + ".m"));
+            res = run(r);
+            suiteOk = ~any([res.Failed]) && ~any([res.Incomplete]);
+            fprintf('\n subset: %d passed, %d failed, %d incomplete\n', ...
+                nnz([res.Passed]), nnz([res.Failed]), nnz([res.Incomplete]));
+        else
+            suiteOk = rungeoMapTests("all");
+        end
+    catch err
+        suiteOk = false;
+        fprintf(2, '\n the suite THREW rather than failed: %s\n %s\n', ...
+            err.identifier, err.message);
+    end
+end
+
+ran = [auditOk, suiteOk];
+ok = ~isempty(ran) && all(ran);
+
+fprintf('\n=============================================================\n');
+fprintf(' preflight  %.1f s\n', toc(t0));
+fprintf('   audit    %s\n', verdict(auditOk));
+fprintf('   suite    %s%s\n', verdict(suiteOk), subsetNote(partial, options.Suites));
+if partial
+    fprintf('   VERDICT  PARTIAL - a named subset skips the coverage judge,\n');
+    fprintf('            so this is not the gate and must not be read as one.\n');
+else
+    fprintf('   VERDICT  %s\n', verdict(ok));
+end
+fprintf('   NOT RUN  the five Python gates and the mirror. CI owns those.\n');
+fprintf('=============================================================\n');
+end
+
+% ======================================================================
+function s = verdict(v)
+%VERDICT  Three states, and "did not run" is never printed as a pass.
+if isempty(v)
+    s = 'not run';
+elseif v
+    s = 'PASS';
+else
+    s = 'FAIL';
+end
+end
+
+% ======================================================================
+function s = subsetNote(partial, suites)
+%SUBSETNOTE  Name the subset in the report, so a later reader cannot
+%   mistake a partial run for a full one by reading the verdict alone.
+if partial
+    s = sprintf('  (subset: %s)', strjoin(suites, ', '));
+else
+    s = '';
+end
+end

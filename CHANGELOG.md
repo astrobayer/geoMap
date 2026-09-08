@@ -9,6 +9,60 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.757 - 2026-09-08
+
+**The documentation, the tree and the manual (batch I).**
+
+**PV-220: the HTML was in sync and the prose was not.** Regenerating
+docs/html from the current help blocks produces a BYTE-IDENTICAL tree,
+so every derived page matches its source exactly. What was wrong is the
+half nothing was looking at: the number of projections was stated
+wrongly in six places, including the first line of
+`geo.internal.projectionNames` itself. Two of those were MEASURED claims
+and were re-measured rather than renumbered - the graticule's
+densification criterion (met by all 19; worst 0.0049973 on oblique
+Mercator against 1/200, clearing it by 0.05 per cent) and the scale
+bar's refusal count (11 of 19 at 10x10, all 19 at continental scale,
+worst variation 7.8). A third was FALSE about its own reference:
+`geo.project` claimed "15 of 16 projections agree to <= 6e-13" while the
+committed mirror says 14 of 16 at that bound, with `lambert` at 8.298e-13
+unnamed. Restated as measured: 18 of 19 to <= 1e-12. The projection guide
+omitted eight of nineteen projections including both equal-area ones and
+the default. Two new checks, `projectionCount` and `projectionGuide`,
+both fault-injected.
+
+**PV-221: the development tree moves under `dev/`.** The root now holds
+only what a user receives - `+geo`, `data`, `docs`, `Contents.m`,
+`info.xml`, `geoMapSetup.m`, `GettingStarted.m` - and the suite, tools,
+mirror, docbuild, gallery, records, handover and buildfile live under
+`dev/`. PV-127's closure rule is now visible in the tree rather than only
+enforced by a check. One written "dev" in MATLAB code, in `geoMapSetup`;
+`geoMapDevRoot` learns the name from its own location. The full gate
+returns the SAME count as before the move.
+
+**PV-222: `geoMapSetup` gains `Check` and `Uninstall`.** Check reports
+and changes nothing, including where `geo.version` ACTUALLY resolved from
+(a second clone shadowing the first) and which entries of the SAVED path
+no longer exist. Uninstall removes by location rather than by list, and
+only at or under this tree's root. `Check` with `Uninstall`, and `Check`
+with `Save`, are refused rather than resolved by precedence.
+
+**PV-223: a PDF reference manual, generated.**
+`docs/geoMap-manual.pdf` - purpose, installation, theory, an example of
+every projection, a step-by-step walkthrough onto Equal Earth, and the
+complete API, with references. Every function description is the parsed
+help block, from the same parser that builds the HTML pages. Every figure
+was drawn by the code printed beside it: the build writes each snippet to
+a script and RUNS it, so a printed example that no longer works stops the
+build. The projection list comes from the register, so a new projection
+gets a page without anybody remembering.
+
+**Also corrected:** `CITATION.cff` named the wrong repository and said
+"Sixteen map projections"; `README.md` restated a test-point count of 544
+against a version of 748 and a static-check count of fourteen against
+seventeen, while claiming in the same paragraph that the two could not
+drift apart. Both counts are now pointers rather than numbers.
+
 ## 2.0.748 — 2026-09-08
 
 **The cylindrical equal-area family (PV-184).**

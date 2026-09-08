@@ -19,17 +19,20 @@ at fifteen sites.
 |---|---|---|
 | **0** | Test harness, Python mirror, static audit, runner | **green** |
 | **A** | Data model, CRS, longitude topology | **green** |
-| **B** | 16 projections forward and inverse, regrid, hillshade | **green** |
+| **B** | 19 projections forward and inverse, regrid, hillshade | **green** |
 | **C** | Coastline and grid readers, caching | **green** |
 | **D** | Basemap, graticule, frame, overlays | **green** |
 | **E** | One-call fronts, export | **green** |
 | F | Documentation, packaging, release, independent audit | **in progress** |
 
-**544 test points**, reconciled three ways on every run, across seven
-categories. Fourteen static checks, each proved against a planted defect
-before it reports. The version's patch component IS the test-point count,
-so the number above and the one in [`Contents.m`](Contents.m) cannot
-drift apart.
+Test points, reconciled three ways on every run, across seven
+categories; static checks, each proved against a planted defect before
+it reports. **Neither count is written here.** The version's patch
+component IS the test-point count, so [`Contents.m`](Contents.m) states
+it and this file does not; the audit prints its own check count when it
+runs. This paragraph used to give both figures, and said in the same
+breath that they could not drift apart - while reading 544 against a
+version of 748, and fourteen against seventeen (PV-220).
 
 The authoritative status lives in [`HANDOVER.md`](HANDOVER.md) Part 1 and
 nowhere else. **This table is a courtesy and may lag.**
@@ -79,7 +82,7 @@ figure depend on something nobody set deliberately.
 
 The predecessor toolbox passed its own test suite. Those tests asserted
 that functions ran without erroring; none compared a projection against a
-published value or an independent implementation. Sixteen projections
+published value or an independent implementation. Sixteen of them
 shipped for four years without once being checked against something not
 built here.
 
@@ -107,19 +110,45 @@ data files. See the oracle register in [`HANDOVER.md`](HANDOVER.md) Part 3.
 
 ## Repository layout
 
+Everything a USER needs is at the root; everything only a DEVELOPER needs
+is under `dev/`. That split is the closure rule made visible: `+geo` may
+not call into a developer folder, because a user's path resolves the root
+and nothing else.
+
 ```
-+geo/                 the toolbox (Stages A-E; not yet present)
-tests/                matlab.unittest suites and the shared harness
-tools/                static audit, manifest, local gate runner
-mirror/               Python pre-validation instrument + frozen criteria
-docs/                 the cross-project best-practice document
-HANDOVER.md           rules, design, ledger. The single source of truth.
-RECORDS.md            archived evidence. Read when you need it, not first.
++geo/                 the toolbox
+data/                 coastline, colour tables, sample topography
+docs/html/            the generated help tree; `doc geoMap` opens it
+docs/geoMap-manual.pdf   the reference manual, generated
+Contents.m            the catalogue AND the version authority
+geoMapSetup.m         install, check, uninstall - the one path authority
+GettingStarted.m      run it section by section
+
+dev/tests/            matlab.unittest suites and the shared harness
+dev/tools/            static audit, manifest, local gate runner
+dev/mirror/           Python pre-validation instrument + frozen criteria
+dev/docbuild/         the HTML pages and the PDF manual, both generated
+dev/gallery/          the acceptance gallery
+dev/records/          archived probes
+dev/HANDOVER.md       rules, design, ledger. The single source of truth.
+dev/RECORDS.md        archived evidence. Read when you need it, not first.
 ```
+
+### Documentation
+
+`docs/html` is the MATLAB Help browser tree, generated from the help
+blocks and checked against them by a hash on every page.
+`docs/geoMap-manual.pdf` is the same material as a reference manual:
+purpose, installation, theory, an example of every projection, a
+step-by-step walkthrough onto Equal Earth, and the complete API. Both are
+generated - `dev/docbuild/build_help.m` and `build_manual.m` plus
+`build_manual.py` - and neither is ever hand-edited. Every figure in the
+PDF was drawn by the code printed beside it, because the build RUNS each
+snippet to make its figure.
 
 ### The mirror
 
-`mirror/` is a Python package that computes every number the MATLAB will
+`dev/mirror/` is a Python package that computes every number the MATLAB will
 assert, *before* the MATLAB is written. It is a shipped deliverable, not a
 scratch pad, and it keeps its job when a live MATLAB is available.
 
@@ -133,7 +162,7 @@ Two modules, deliberately kept apart:
 Where MATLAB and the mirror disagree, **MATLAB is right by definition**.
 The mirror's job is to find the disagreement, not to win it.
 
-`mirror/LIMITS.md` records what the mirror cannot see. Read it before
+`dev/mirror/LIMITS.md` records what the mirror cannot see. Read it before
 trusting a mirror number.
 
 ---
@@ -144,7 +173,7 @@ Every gate runs locally, byte-identical to CI. Run them to zero before
 pushing; let CI confirm rather than discover.
 
 ```bash
-python3 -m pip install -r mirror/requirements.txt
+python3 -m pip install -r dev/mirror/requirements.txt
 ./tools/gates.sh
 ```
 
@@ -183,7 +212,7 @@ Seven, and each suite declares which it ships:
 `vectorisation` · `metamorphic`
 
 An exemption is a claim that a test is **impossible**, not that it is
-inconvenient, and lives in [`tests/EXEMPTIONS.md`](tests/EXEMPTIONS.md)
+inconvenient, and lives in [`dev/tests/EXEMPTIONS.md`](dev/tests/EXEMPTIONS.md)
 with a reason. `contract` may never be exempted for a function that
 validates its arguments.
 

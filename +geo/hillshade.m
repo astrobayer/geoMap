@@ -209,7 +209,7 @@ end
 % intensity grdimage -I uses - GMT has no Lambertian at all. Compressing
 % the magnitude inside the Lambertian instead was considered and
 % refused: nothing published defines it, so nothing could certify it.
-% The mirror froze this pipeline's numbers first (mirror/geomap_mirror/
+% The mirror froze this pipeline's numbers first (dev/mirror/geomap_mirror/
 % hillshade.py, check_normalisation) and the points below cite them.
 if options.Normalize == "none"
     shadeFor = @(azDeg) lambert(gx, gy, azDeg, options.Elevation, ...

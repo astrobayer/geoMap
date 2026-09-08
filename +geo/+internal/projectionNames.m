@@ -1,5 +1,5 @@
 function names = projectionNames()
-%GEO.INTERNAL.PROJECTIONNAMES  The sixteen supported projections, once.
+%GEO.INTERNAL.PROJECTIONNAMES  The nineteen supported projections, once.
 %
 %   SYNTAX
 %     NAMES = GEO.INTERNAL.PROJECTIONNAMES()

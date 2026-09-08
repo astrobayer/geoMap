@@ -23,11 +23,11 @@ function v = version()
 %     against the declared point count (D-058); it never parses STRING.
 %
 %     THE AUTHORITY IS FOUND FROM THIS FILE, and the two obvious
-%     alternatives are both wrong here. GEOMAPROOT lives in `tests/`, so
+%     alternatives are both wrong here. GEOMAPROOT lives in `dev/tests/`, so
 %     library code calling it would call UP into the harness - and PV-115
 %     is the same mistake already paid for: a reader composing its path
 %     that way worked in every test and failed in an installed toolbox,
-%     because the harness has `tests/` on the path and a user's session
+%     because the harness has `dev/tests/` on the path and a user's session
 %     does not. VER("geoMap") was also rejected: it resolves by FOLDER
 %     NAME, and CI checks this repository out as `geomapper`, so it
 %     returns empty on precisely the machine that judges every change.

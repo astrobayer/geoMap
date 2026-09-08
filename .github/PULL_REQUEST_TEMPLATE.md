@@ -49,7 +49,7 @@ into HANDOVER.md; it is a per-round instrument. -->
 - [ ] robustness  - [ ] vectorisation  - [ ] metamorphic
 
 Categories not shipped, with the reason each is **impossible** rather than
-inconvenient (and added to `tests/EXEMPTIONS.md`):
+inconvenient (and added to `dev/tests/EXEMPTIONS.md`):
 
 ## Oracle
 

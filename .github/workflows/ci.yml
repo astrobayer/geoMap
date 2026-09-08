@@ -74,10 +74,10 @@ jobs:
       - name: Structural check of all MATLAB sources
         # mcheck refuses to report a clean tree unless its own
         # fault-injection self-test passes in the same invocation.
-        run: python3 tools/mcheck.py .
+        run: python3 dev/tools/mcheck.py .
 
       - name: Provenance and honesty audit
-        run: python3 tools/provenance_audit.py .
+        run: python3 dev/tools/provenance_audit.py .
 
       - name: Oracle register vs the tree that cites it
         # V12: every other gate reads code, provenance or the stage
@@ -87,7 +87,7 @@ jobs:
         # certify its own claim, and one cited by two frozen acceptance
         # criteria. An empty row is read as a known gap; a wrong row reads
         # identically and is not one.
-        run: python3 tools/oracle_sync.py .
+        run: python3 dev/tools/oracle_sync.py .
 
       - name: Ledger sync (handover status vs records evidence)
         # PV-130: every other gate in this project looks at code, so a
@@ -96,9 +96,9 @@ jobs:
         # job on purpose - documents drift hardest in the sessions where
         # MATLAB is not reachable, which are exactly the sessions that
         # never reach the MATLAB job.
-        run: python3 tools/ledger_sync.py .
+        run: python3 dev/tools/ledger_sync.py .
       - name: Version chain (Contents, CITATION, CHANGELOG agree)
-        run: python3 tools/version_sync.py .
+        run: python3 dev/tools/version_sync.py .
 
   # ------------------------------------------------------------------
   # The mirror, and the frozen numerical criteria.
@@ -124,7 +124,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq gdal-bin
 
       - name: Install mirror dependencies
-        run: python3 -m pip install --upgrade pip -r mirror/requirements.txt
+        run: python3 -m pip install --upgrade pip -r dev/mirror/requirements.txt
 
       - name: Record the oracle version
         # A measurement without its oracle version is not reproducible.
@@ -138,11 +138,11 @@ jobs:
         # An oracle wired up wrongly agrees with nothing and looks like a
         # defect in the code under test. This asserts the route reproduces
         # the slope and aspect of an analytically known plane FIRST.
-        working-directory: mirror
+        working-directory: dev/mirror
         run: python3 -m geomap_mirror.gdal_oracle
 
       - name: Run the mirror
-        working-directory: mirror
+        working-directory: dev/mirror
         run: python3 -m geomap_mirror.references
 
       - name: The committed reference is what the mirror computes
@@ -153,7 +153,7 @@ jobs:
         # just overwritten the working-tree copy, so this compares it
         # against the committed blob. Unregistered drift is red;
         # mirror/DRIFT.md says which values may move and by how much.
-        working-directory: mirror
+        working-directory: dev/mirror
         run: python3 check_reference_sync.py
 
       - name: Frozen acceptance criteria
@@ -161,7 +161,7 @@ jobs:
         # a wrong algorithm before any human reads the diff. Fails on a
         # missing fixture (exit 2) as loudly as on a breach (exit 1) -
         # a run that cannot find its fixture must never pass quietly.
-        working-directory: mirror
+        working-directory: dev/mirror
         run: python3 check_acceptance.py
 
       - name: Upload measured values
@@ -169,7 +169,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mirror-reference-values
-          path: mirror/geomap_mirror/out/reference_values.json
+          path: dev/mirror/geomap_mirror/out/reference_values.json
 
   # ------------------------------------------------------------------
   # MATLAB. Runs only after the static gates pass.
@@ -281,11 +281,16 @@ jobs:
           # there is no git.
           command: |
             fprintf('pwd: %s\n', pwd);
-            assert(isfolder('tests'), 'repo layout: tests missing in %s', pwd);
-            assert(isfolder('tools'), 'repo layout: tools missing in %s', pwd);
-            n = numel(dir(fullfile('tests','*.m')));
-            fprintf('files in tests: %d\n', n);
-            assert(n >= 6, 'repo layout: only %d files in tests', n);
+            % PV-221 moved the development tree under dev/. These
+            % assertions are the reason a wrong working directory fails
+            % here rather than as an empty suite forty lines later, so
+            % they follow the move rather than being dropped.
+            assert(isfolder('dev/tests'), 'repo layout: dev/tests missing in %s', pwd);
+            assert(isfolder('dev/tools'), 'repo layout: dev/tools missing in %s', pwd);
+            assert(isfolder('+geo'), 'repo layout: +geo missing in %s', pwd);
+            n = numel(dir(fullfile('dev','tests','*.m')));
+            fprintf('files in dev/tests: %d\n', n);
+            assert(n >= 6, 'repo layout: only %d files in dev/tests', n);
             addpath(pwd); geoMapSetup;
             % BOTH HALVES RUN, AND THE VERDICT IS TAKEN ONCE AT THE END.
             % This used to assert the audit before the suite, on the
@@ -339,7 +344,7 @@ jobs:
         with:
           command: |
             addpath(pwd); geoMapSetup;
-            cd('docbuild'); build_help; cd('..');
+            cd(fullfile('dev', 'docbuild')); build_help; cd(fullfile('..', '..'));
             disp('manual regenerated into docs/html');
 
       - name: Upload the regenerated manual

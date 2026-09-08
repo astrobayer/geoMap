@@ -35,10 +35,13 @@ function H = scalebar(axH, crs, options)
 %     somewhat a lie about somewhere. The variation is MEASURED over the
 %     extent, recorded in the returned struct, and warned about above the
 %     trigger. It is not grounds for refusing to draw: at the 1.05
-%     trigger a refusing gate would refuse on 6 of 14 projections for a
-%     10x10 degree regional map and 12 of 14 at continental scale
-%     (measured, debt V8), and a library that will not let you do the
-%     thing you came to do is not protecting you.
+%     trigger a refusing gate would refuse on 11 of 19 projections for a
+%     10x10 degree regional map and on ALL NINETEEN at continental
+%     scale, where the variation reaches 7.8 (re-measured PV-220; the
+%     figures this paragraph used to give, 6 of 14 and 12 of 14, were
+%     debt V8 and predate six of the nineteen). A library that will not
+%     you do the thing you came to do is not protecting you, and the
+%     case is stronger now than when it was first made.
 %
 %     THE BAR LIVES IN DATA UNITS, so it stays honest when the axes are
 %     zoomed or the figure resized - its ground length does not change

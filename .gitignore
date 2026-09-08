@@ -39,6 +39,11 @@ Thumbs.db
 Desktop.ini
 
 # D-037 review sets are run products, never sources
+# UNANCHORED, and that matters. A gitignore pattern with no leading
+# slash matches at every depth, so this covers dev/figure_review as
+# well as any left at the root by a run from before PV-221. Writing
+# "dev/figure_review/" ANCHORS it, which un-ignored the older ones
+# and a git add -A swept 1200 PNGs into a commit.
 figure_review/
 
 # Gallery renders are run products of gallery/g6_*.m, never sources.
@@ -46,4 +51,10 @@ figure_review/
 # swept 22 PNGs and a GIF into a commit that had to be reset, and the
 # repository is PUBLIC, so a build product landing here is a decision
 # nobody took. Regenerate with g6_all().
-gallery/out/
+dev/gallery/out/
+
+# The manual is built in two halves: MATLAB renders the figures and
+# dumps the parsed help into here, then build_manual.py turns that into
+# docs/geoMap-manual.pdf. The PDF is the artefact that ships - the same
+# arrangement docs/html has - and these are the intermediates.
+dev/docbuild/out/

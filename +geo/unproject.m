@@ -1,5 +1,5 @@
 function [lon, lat] = unproject(x, y, crs)
-%GEO.UNPROJECT  Inverse projection for all sixteen. New in v2.
+%GEO.UNPROJECT  Inverse projection for all nineteen. New in v2.
 %
 %   SYNTAX
 %     [LON, LAT] = GEO.UNPROJECT(X, Y, CRS)

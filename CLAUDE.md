@@ -108,6 +108,7 @@ check.
 | D-066 | one text authority, `geo.internal.textStyle`; a size derived per role is a WHOLE point |
 | D-067 | the colour bar makes room by shrinking the MAP, not by growing the FIGURE |
 | D-068 | no frame where the projection's domain cuts the extent — **refused**, not given a plain one. GMT's rule for that case only; D-055 stands wherever the boundary closes |
+| D-069 | a capped projection is framed on its own RIM, sampled in bearing and drawn from its projected ring — the projection's limit, not the data's |
 
 **The pattern in D-063/064/065:** measurement can say a new path is better; that
 argues for making it *available*. Making it *automatic* is a separate decision,
@@ -138,7 +139,7 @@ because a default reaches every stored figure.
 
 ## Status (7 Sep 2026)
 
-`main` at **2.0.742** (PR #124 batch G, then PV-215).
+`main` at **2.0.744** (batch G, then PV-215 and PV-216).
 Forty-plus rows closed. Complete: the placement grammar (PV-168, five elements), the
 projections group (PV-183/184/185/186, eighteen projections), the graticule
 annotations (PV-170/174/175/179), obstacle collisions (PV-169b/172/199/202), the
@@ -163,7 +164,7 @@ different ground, so a Linux-only defect would now go unseen.
 
 | batch | rows |
 |---|---|
-| **PV-216** | A domain-limited projection's real boundary is its HORIZON, and nothing computes one. `geo.crs` already carries `Domain.MaxAngularDistanceDeg`; `mapBoundary` follows the extent instead. It is a new boundary kind, not a repair |
+| **PV-218** | A rim carries no ticks, because nothing computes where the graticule crosses it. Each crossing is two small circles intersecting on the sphere — closed form, and `geo.greatCircle` already has the geometry |
 
 Batches F (PV-173) and G (PV-157, PV-180b, PV-210) are closed. Two of batch G's three
 rows closed by REFUTATION, not by repair: read R-063 before re-opening either.

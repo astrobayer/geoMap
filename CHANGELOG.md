@@ -9,6 +9,40 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.745 — 2026-09-08
+
+**An animation frame is built on the toolbox's page, not on the host's
+figure (PV-212).**
+
+`geo.animate` applied its page after drawing the map, so the map was laid
+out on whatever figure the host hands out and then rendered onto a 12 cm
+page. Measured on one frame at three host defaults — 703 × 423,
+1394 × 840 and 900 × 900 — the plotted box came back as **three different
+rectangles, 401.644 pt apart**, and two rendered frames differed in 7793
+of 134805 pixels. The page is now applied first and the figure is sized
+to it, so the layout is computed at the geometry it will be rendered at.
+After: one rectangle at all three hosts, agreeing to 1.7e-13 pt.
+
+Two candidate repairs were measured and refuted first. Moving the page
+call before the draw changes the raster by nothing at all — 7793 pixels
+either way, identical to the pixel — because `figurePage` sets
+`PaperPosition` while the layout is computed against the *on-screen*
+rectangle. Stating a page height alone does not do it either.
+
+**New: `Height`,** empty by default. An omitted height still takes the
+host's figure aspect, which is exactly what every existing call keeps, so
+no animation changes unless you ask. A stated height determines the page
+and the render stops depending on the machine.
+
+**Nothing else changed.** `geo.frame` still draws no ticks on a
+projection's rim: the graticule crosses an orthographic rim centred on
+the equator **zero** times, because the rim *is* the ±90 meridian pair,
+and 3 to 12 times elsewhere depending on the centre. Ticks at those
+crossings would put no marks on the commonest capped map and an
+unpredictable number on the rest (PV-218, closed by refutation).
+
+---
+
 ## 2.0.744 — 2026-09-08
 
 **A map clipped by its projection is framed on that projection's own rim

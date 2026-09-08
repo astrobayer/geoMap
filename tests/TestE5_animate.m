@@ -188,6 +188,76 @@ classdef TestE5_animate < GeoMapTestCase
                 "frame is");
         end
 
+        function theFrameIsBuiltOnTheToolboxPageNotTheHostFigure(tc)
+            % PV-212. The page was applied AFTER the map was drawn, so
+            % the map was laid out on whatever figure the host hands out
+            % and then rendered onto the page. Measured on one frame at
+            % three host defaults - 703 x 423, 1394 x 840 and 900 x 900 -
+            % the plotted box came back THREE DIFFERENT rectangles,
+            % worst spread 401.644 pt, and two rendered frames differed
+            % in 7793 of 134805 pixels. The same shape as PV-214:
+            % geometry computed for one page, rendered on another.
+            %
+            % ORDERING ALONE IS NOT THE FIX, and was measured not to be -
+            % moving the page call before the draw changes the raster by
+            % nothing at all, 7793 pixels either way. FIGUREPAGE sets
+            % PaperPosition, and the layout is computed against the
+            % ON-SCREEN rectangle, so the figure is now sized to the page
+            % as well.
+            %
+            % AND THE PAGE IS ONLY DETERMINED WHEN HEIGHT IS. With Height
+            % empty the height still comes from the host's figure ASPECT,
+            % which is the behaviour every existing call keeps (R5) - so
+            % this point asserts BOTH halves: that an omitted height
+            % still follows the host, which is what makes the option
+            % worth having, and that a stated one does not.
+            %
+            % THE GEOMETRY IS THE ASSERTION, NOT THE RASTER. 51 pixels of
+            % 134332 survive between the extreme hosts with the height
+            % stated, and that is renderer noise of the kind R-062 spent
+            % a whole round on; a point bounding it would be measuring
+            % the codec. The plotted box is what the host was reaching,
+            % and it agrees to 1.7e-13 pt - seven orders inside TolGeom.
+            prior = get(groot, 'DefaultFigurePosition');
+            tc.addTeardown(@() set(groot, 'DefaultFigurePosition', prior));
+            hosts = [161 142 703 423; 583 398 1394 840; 100 100 900 900];
+            spread = nan(1, 2);
+            for stated = [false true]
+                boxes = nan(size(hosts, 1), 4);
+                for h = 1:size(hosts, 1)
+                    set(groot, 'DefaultFigurePosition', hosts(h, :));
+                    seen = nan(1, 4);
+                    f = tc.scratch(sprintf('e5_pv212_%d_%d.gif', ...
+                        stated + 1, h));
+                    if stated
+                        geo.animate(tc.smallStack(1), f, Width = 4, ...
+                            Height = 2.4, Resolution = 50, ...
+                            FrameFcn = @(ax, ~) grab(ax));
+                    else
+                        geo.animate(tc.smallStack(1), f, Width = 4, ...
+                            Resolution = 50, FrameFcn = @(ax, ~) grab(ax));
+                    end
+                    boxes(h, :) = seen;
+                end
+                tc.assertFalse(any(isnan(boxes), 'all'), ...
+                    "the premise: every frame reported its plotted box");
+                spread(stated + 1) = max(max(boxes, [], 1) - ...
+                    min(boxes, [], 1));
+            end
+            set(groot, 'DefaultFigurePosition', prior);
+            tc.verifyGreaterThan(spread(1), tc.TolGeom, ...
+                "the premise: an omitted Height takes the host's " + ...
+                "aspect, so this point must have something to fix");
+            tc.verifyLessThan(spread(2), tc.TolGeom, sprintf( ...
+                ['a stated page still followed the host figure: ' ...
+                 '%.6g pt across three host defaults'], spread(2)));
+
+            function grab(ax)
+                drawnow
+                seen = geo.internal.plottedBox(ax);
+            end
+        end
+
         function aGifReadsBackToExactlyWhatWasAsked(tc)
             % O18. Frame count, pixel dimensions and the per-frame
             % delay come back out of the container equal to the ask -

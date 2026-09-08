@@ -139,7 +139,7 @@ because a default reaches every stored figure.
 
 ## Status (7 Sep 2026)
 
-`main` at **2.0.744** (batch G, then PV-215 and PV-216).
+`main` at **2.0.745** (batch G, then PV-215, PV-216 and batch H).
 Forty-plus rows closed. Complete: the placement grammar (PV-168, five elements), the
 projections group (PV-183/184/185/186, eighteen projections), the graticule
 annotations (PV-170/174/175/179), obstacle collisions (PV-169b/172/199/202), the
@@ -174,7 +174,9 @@ Not yet committed, and **not mine to commit**: the `BEST_PRACTICE_v4.md` deletio
 separately — a change to the governing rules is never mixed with anything else.
 
 Also open: PV-184's cylindrical equal-area half (now unblocked by PV-185a),
-PV-190b resize invariance, PV-201 resize invariance. Parked: PV-191 (D-056),
+PV-184's Equal Earth and cylindrical equal-area — blocked on an oracle: pyproj is
+not installed on the bridge, so O4 cannot be evaluated locally and OB-2 forbids
+asserting a number the mirror has not reproduced. Parked: PV-191 (D-056),
 PV-197 (a rate, not a fix).
 
 ---

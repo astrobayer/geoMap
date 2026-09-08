@@ -4957,3 +4957,64 @@ Before the correction the same table read 0.802, 0.939, 0.578, 0.829, 0.472 and 
 | declared suite size | 742 → **744**, measured before the version was written |
 
 **The lesson this round paid for.** Three of the four findings were invisible at the default centre and the default projection. The rim looked right on orthographic at (0, 0) in every one of them: the NaN frame, the extent ring closing inside the map, and the tolerance. A fixture that varies only the thing under test is not a fixture — it is the same measurement repeated.
+
+## R-066 — Stage G, batch H the last residuals, 08-Sep-2026, **tier A (bridge live)**
+
+**What this round set out to do.** Finish five rows in one batch: PV-218, PV-212, PV-184, PV-190b and PV-201. Reading them first changed the list, which is the point of reading them first.
+
+**FINDING 1: two of the five were not open.** `PV-201` reads ☑ DONE 03-Sep-2026, both halves, including the resize invariance. **There is no PV-190b row at all** - it appears once, in a dependency table, as *"PV-189 MATLAB half"*, and PV-189 itself is ☑ DONE with the note *"what is left is PV-190b's `geo.panel` side"*. That side is also done: `geo.internal.sharedShading` exists and cites PV-190b in its own DESCRIPTION, `geo.panel:291` calls it, and two points cover it - `tilesShareOneNormalisationScale` and `sharedShadingIsInertWithoutNormalisation`. It shipped without a row of its own, so nothing ever marked it closed.
+
+`CLAUDE.md` listed both as open and called them *"PV-190b resize invariance, PV-201 resize invariance"*. PV-190b is the hillshade normalisation, not resize invariance. The handover is the authority and that line was stale in three ways at once - wrong status, wrong subject, twice over. It is corrected in this round.
+
+**FINDING 2: PV-218's prescribed answer is refuted, and so is the regression the row predicted for itself.** It expected *"twelve meridians, and every one of them crosses the rim exactly twice"*. The crossings need no new geometry - `clipToBoundary`'s inside test on a capped projection reduces to "inside the cap", so clipping a meridian against the boundary returns its crossings with fractional `SourceIndex`. Measured:
+
+| projection | centre lat 0 | centre lat 30 |
+|---|---|---|
+| orthographic | **0 crossings** | 11 |
+| gnomonic | 12 | 12 |
+| stereographic | 4 | 3 |
+| azimuthal-equidistant | 4 | 3 |
+| Lambert azimuthal | 4 | 4 |
+
+Zero on orthographic centred on the equator - the commonest capped map there is - because the rim IS the ±90 meridian pair and every parallel ends exactly on it. Elsewhere the count runs 3 to 12 and moves with the centre. A tick scheme that puts no ticks on the commonest case and an unpredictable number on the rest is not a scheme, so the current behaviour - no ticks on a rim, an explicit request refused with a reason - is correct as it stands. What GMT does instead is tick an azimuthal rim at regular AZIMUTH intervals, which is a different object from a graticule tick and a decision rather than a repair: it puts marks on a map at positions the data does not have.
+
+**FINDING 3: PV-212 was real, and its second shape was refuted before the third worked.** The row said the frame is built on the host's default figure. That was half true: `geo.animate` has owned a `Width` since it was written and calls `figurePage` - but **after** drawing the map. Measured on one frame at three host defaults:
+
+| | plotted boxes across 703×423, 1394×840, 900×900 | worst spread |
+|---|---|---|
+| page after the map (before) | **three different rectangles** | 401.644 pt |
+| page first, figure sized (after) | one rectangle | **1.7e-13 pt** |
+
+and between the two extreme hosts, 7793 of 134805 rendered pixels differed.
+
+Two candidate repairs were measured and refuted before the third:
+
+| candidate | result |
+|---|---|
+| move the page call before the draw | **7793 pixels either way, identical to the pixel** |
+| state a page Height | 7590 of 134332 - no better |
+| size the ON-SCREEN figure to the page | 51 of 134332, and the geometry agrees to 1.7e-13 pt |
+
+`figurePage` sets `PaperPosition`; the layout is computed against the ON-SCREEN rectangle. The two have to be the same rectangle, which is D-052's rule for a panel applied to a frame - a panel sizes its own page before it fills it.
+
+**And the page is only determined when its height is.** With `Height` empty, `figurePage` derives it from `getpixelposition` - the host's figure - so the aspect still comes from the machine. `Height` is now an option, EMPTY by default (R5) so every existing call renders exactly as it did, and the point asserts BOTH halves: that an omitted height still follows the host (spread > TolGeom, which is what makes the option worth having) and that a stated one does not (1.7e-13 pt). A point that only asserted the second could pass on a tree where the option had quietly stopped mattering.
+
+**R-061's own finding has also expired.** It measured that a figure given a points Position "reads 576.33 once in six" and concluded only the default-sized figure is stable. Re-measured today: **1 distinct size of 12**, at creation and after creation both. D-067 removed the figure growth that was destabilising it. A figure carrying a map and a colour bar still reads 2 distinct of 8, differing by 0.5 pt in width - recorded here, not chased.
+
+**FINDING 4: PV-184 needs an oracle this machine cannot run.** Python IS present on the bridge - 3.14.7; the note in my own working memory saying otherwise was stale and is corrected - but **pyproj is not installed**, so oracle O4 cannot be evaluated locally, and OB-2 forbids asserting a number the mirror has not reproduced. Equal Earth's own paper is a legitimate published-formula oracle, but a mirror implementing the same polynomial as the MATLAB is not independent and would certify nothing. So the row needs either pyproj installed on the bridge - an environment change, and Matthias's to make - or the mirror written blind and evaluated on CI, which is a two-round loop rather than one go. It is also the only row left that adds PUBLIC API, and by D-062 it is a batch of its own.
+
+**Numbers measured this round.**
+
+| quantity | value |
+|---|---|
+| rows that turned out already done | 2 of 5 (PV-201, PV-190b) |
+| graticule crossings of the rim, orthographic on the equator | **0** |
+| the same, across five projections and two centres | 0 to 12 |
+| plotted boxes across three host defaults, before | 3 distinct, 401.644 pt apart |
+| the same, after | 1, agreeing to 1.7e-13 pt |
+| rendered pixels differing between hosts, before → after | 7793 → 51 of ~134k |
+| candidate repairs refuted before the one that worked | 2 |
+| points added | 1 |
+| declared suite size | 744 → **745**, measured before the version was written |
+
+**The lesson this round paid for.** Two of the five rows were closed already and one of those had never been marked; a third predicted its own regression and was wrong about it. The open list is not the work list, and reading the rows cost twenty minutes against implementing two things that did not need implementing.

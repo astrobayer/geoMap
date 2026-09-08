@@ -4886,3 +4886,74 @@ And the tightened `anInsideFrameKeepsEverythingWithinTheDataExtent` was injected
 | declared suite size | 740 -> **742**, measured before the version was written |
 
 **The lesson this round paid for.** Two authorities disagreed about one rectangle and each was right in the case its author had in front of them: `plottedBox` on a map, `textRects` on anything else. Neither was checked against the thing itself. The raster settled it in one measurement, and the same measurement then caught the first repair being wrong for a completely different reason.
+
+## R-065 — Stage G, PV-216 the horizon boundary, 08-Sep-2026, **tier A (bridge live)**
+
+**What this round set out to do.** D-068 refused every capped projection because the extent's boundary is not a closed curve there, and filed PV-216 for the capability that would end the refusal: a boundary that follows the projection's own rim. This round built it. The rim itself was the easy half; three defects were found on the way, two of them in this round's own first implementation and one pre-existing and silent.
+
+**The construction, and why it is not a new formula.** `geo.crs` already carries `Domain.MaxAngularDistanceDeg` and `MaxAngularDistanceFrom`, and five projections clip to a cap around a centre — orthographic 90°, gnomonic 84°, stereographic 154°, azimuthal-equidistant 178°, Lambert azimuthal 179.5°. The rim is sampled in BEARING through `geo.greatCircle`'s destination form and projected like any other ring, so the sphere's radius stays that function's business: passing `Radius = 180/pi` turns its kilometres into degrees, measured identical to the kilometre form to the bit.
+
+**FINDING 1: at exactly the limit the projection drops points, and the stale survivors look like a ring.** Sampling the rim at `MaxAngularDistanceDeg` itself:
+
+| projection | cap | samples projecting, at the limit | at 1 − 1e-9 of it |
+|---|---|---|---|
+| orthographic | 90° | 72 of 72 | 72 of 72 |
+| gnomonic | 84° | 66 of 72 | 72 of 72 |
+| stereographic | 154° | **9 of 72** | 72 of 72 |
+| azimuthal-equidistant | 178° | 20 of 72 | 72 of 72 |
+| Lambert azimuthal | 179.5° | 20 of 72 | 72 of 72 |
+
+The domain test treats the rim itself as outside. The rim is therefore sampled just inside it — a margin that bounds no physical quantity, since it steps off a boundary rather than approximating one, and on a 90° cap it is 9e-8 degrees.
+
+**FINDING 2: the raster says the rim IS the drawn edge — on orthographic.** Ink out to 145.56 pt against a rim at 145.312–145.313, **zero pixels beyond it**, at centres (0, 0) and (−45, 30). On azimuthal-equidistant the ink stops at 143.08 against a rim at 152.47 — 9.4 pt short — and the cause is the data, not the drawing: the 5° grid's furthest cell centre sits 176.4984° from the projection centre against a 178° domain. So the rim is the PROJECTION's limit, and where the data stops inside it the frame stands off the map by that much. D-069 records it stated rather than clamped: a rim measured from the data needs the grid, and the boundary is built from the extent.
+
+**FINDING 3, this round's own, and the suite caught it: a rim larger than a hemisphere cannot be densified in lon/lat.** `neatline` walks lon/lat between consecutive ring vertices, which is right for an extent edge. On a cap larger than a hemisphere the chord between two rim points passes OUTSIDE the cap, so every interpolated point projects to NaN. Measured on stereographic: all 864 vertices of the drawn line came back NaN — **an empty line object that reported itself as drawn**, and `numel(H.Patches)` said 1. orthographic (90°) and gnomonic (84°) survived it, which is exactly how a defect of this shape hides. The rim is now drawn from its own projected ring, sampled one point per degree of bearing; the chord sag of a 1° step is 1 − cos(0.5°) = 3.8e-5 of the radius, 0.006 pt on a 145 pt map. After: 361 vertices, radius constant to 1.1e-16 on orthographic and 4.7e-15 on stereographic.
+
+**FINDING 4, pre-existing and silent: at an off-origin centre the extent's own ring can close INSIDE the map.** The first implementation built the rim only where the extent ring failed to close. Measured on stereographic centred (−45, 30): a global extent projects a COMPLETE ring of radius 1.1547 .. 5.8459 — the antimeridian and the poles — inside a map disc of radius 8.6630. That ring was the boundary, and a frame drawn on it runs through the middle of the map. It is not a PV-216 regression; it is what `geo.frame` would have drawn there all along, on the one path D-068's refusal never reached.
+
+The rule is therefore not "where the extent ring fails" but **"where the cap lies inside the extent"**: the map then IS the cap, whatever the extent ring happens to do. That correction is what the record's own advance claim got wrong, and the measurement is what corrected it.
+
+| projection | rel. radius spread, centre (0,0) | (−45,30) | (120,−60) |
+|---|---|---|---|
+| orthographic | 1.11e-16 | 1.11e-16 | 4.44e-16 |
+| gnomonic | 1.72e-14 | 9.34e-15 | 9.15e-15 |
+| stereographic | 4.72e-15 | 5.33e-15 | 5.13e-15 |
+| azimuthal-equidistant | 2.07e-13 | 3.01e-13 | 1.09e-13 |
+| Lambert azimuthal | 3.04e-12 | 3.06e-12 | **3.00e-12** |
+
+Before the correction the same table read 0.802, 0.939, 0.578, 0.829, 0.472 and 0.770 in the off-origin columns — the extent ring, not a circle at all.
+
+**The tolerance, and how it was set.** The points bound the rim's relative radius spread at **1e-10**. Its source is the table above: worst measured 3.06e-12, on the Lambert azimuthal, whose 179.5° cap puts the rim where the projection is least well conditioned; orthographic reads 1.1e-16. Thirty times the worst measurement. The first version asserted 1e-12 citing "4.7e-15 worst of the five" — a figure taken from the two projections measured at that point, not five. Lambert then failed. The bound was set from a full measurement rather than widened until green, and the record says so because the difference between those two acts is invisible in the diff.
+
+**What the frame does now.** Fancy is refused on a rim (`geo:frame:HorizonHasNoIntervals`): the band alternates once per graticule interval and a rim arc spans none, which is D-068's reason surviving into a world where a boundary exists. Ticks likewise (`geo:frame:TicksNeedAnExtentBoundary`) — a tick marks a graticule break and the rim carries none, and the extent ring's vertices ARE the breaks, so the existing code would have drawn one tick per rim sample, 360 of them, marking nothing. Ticks at the crossings of the graticule with the rim are the right answer and are PV-218.
+
+| case | before | after |
+|---|---|---|
+| five capped projections × plain / inside, global extent | `geo:frame:DomainLimitedBoundary` | draws, 1 neatline, 0 ticks |
+| the same × fancy | `geo:frame:DomainLimitedBoundary` | `geo:frame:HorizonHasNoIntervals` |
+| `Ticks = "on"` on a rim | — | `geo:frame:TicksNeedAnExtentBoundary` |
+| half a world under orthographic, all three types | refused | refused, unchanged |
+| mollweide, equirectangular | 12 and 28 patches | unchanged |
+
+**Fault injection, both new points, each firing only its own.**
+
+| injection | rim-boundary point | rim-frame point |
+|---|---|---|
+| the rim waits for the extent ring to fail | **FAIL** | pass |
+| the rim is densified in lon/lat like an extent edge | pass | **FAIL** |
+
+**Numbers measured this round.**
+
+| quantity | value |
+|---|---|
+| capped projections | 5 of 18, plus one clipped to a central meridian |
+| rim samples projecting at exactly the limit | 9 to 72 of 72, by projection |
+| rim radius spread, worst of 15 combinations | 3.06e-12 relative |
+| orthographic rim against the drawn ink | 145.31 pt vs 145.56 pt, 0 px beyond |
+| azimuthal-equidistant rim against the drawn ink | 152.47 pt vs 143.08 pt, 9.4 pt short |
+| stereographic frame vertices before Finding 3 | 864 of 864 NaN |
+| extent ring inside the map, stereographic at (−45,30) | radius 1.1547 .. 5.8459 in a disc of 8.6630 |
+| test points added | 2, one narrowed |
+| declared suite size | 742 → **744**, measured before the version was written |
+
+**The lesson this round paid for.** Three of the four findings were invisible at the default centre and the default projection. The rim looked right on orthographic at (0, 0) in every one of them: the NaN frame, the extent ring closing inside the map, and the tolerance. A fixture that varies only the thing under test is not a fixture — it is the same measurement repeated.

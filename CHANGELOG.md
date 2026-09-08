@@ -9,6 +9,48 @@ It moves when the evidence moves.
 
 ---
 
+## 2.0.744 — 2026-09-08
+
+**A map clipped by its projection is framed on that projection's own rim
+(PV-216, D-069).**
+
+`geo.frame` refused every capped projection since D-068 — a global extent
+under orthographic, gnomonic, stereographic, azimuthal-equidistant or the
+Lambert azimuthal — because the extent's boundary is not a closed curve
+there. The map still has an edge: the projection's rim, which
+`geo.basemap` already draws to. `geo.internal.mapBoundary` now returns
+that rim as the boundary whenever the cap lies inside the extent, and a
+plain or inside frame draws it.
+
+Verified against the raster: on orthographic the projected rim IS the
+drawn edge — ink out to 145.56 pt against a rim at 145.31, with no pixel
+beyond it, at two different centres. It is the projection's limit and not
+the data's, and where they differ the rim is the outer one: on
+azimuthal-equidistant, whose domain reaches 178°, a 5° global grid's
+furthest cell centre sits 176.4984° from the projection centre, so the
+ink stops 9.4 pt inside the rim. Stated rather than clamped.
+
+**The fancy band stays refused there** (`geo:frame:HorizonHasNoIntervals`)
+for the reason D-068 gave: the band alternates once per graticule
+interval and a rim arc spans none. Ticks likewise —
+`geo:frame:TicksNeedAnExtentBoundary` — since a tick marks a graticule
+break and the rim carries none.
+
+**Also fixed, and it was silent:** at an off-origin centre a global
+extent's own ring can project completely *inside* the map. Measured on
+stereographic centred (−45, 30): a closed ring of radius 1.1547–5.8459 —
+the antimeridian and the poles — inside a map disc of radius 8.6630. That
+was the boundary, and a frame drawn on it ran through the middle of the
+map. The rim does not wait for the extent ring to fail.
+
+The rim is drawn from its own projected ring rather than densified in
+lon/lat, because on a cap larger than a hemisphere the chord between two
+rim points passes outside the cap: every vertex of the drawn line came
+back NaN on stereographic, and the frame was an empty line object that
+reported itself as drawn.
+
+---
+
 ## 2.0.742 — 2026-09-08
 
 **A text rectangle is measured against the box the axes DRAWS in, not

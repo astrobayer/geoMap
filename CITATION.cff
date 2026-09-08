@@ -6,9 +6,9 @@ authors:
   - family-names: Weigelt
     given-names: Matthias
     orcid: "https://orcid.org/0000-0000-0000-0000"
-repository-code: "https://github.com/matweigelt/GeoMapper"
+repository-code: "https://github.com/astrobayer/geoMap"
 license: MIT
-version: "2.0.748"
+version: "2.0.757"
 date-released: "2026-08-22"
 keywords:
   - MATLAB
@@ -22,7 +22,7 @@ abstract: >-
   Publication-quality cartographic visualisation in base MATLAB, with no
   toolbox dependencies, aimed at GRACE-like satellite gravimetry products:
   equivalent water height fields, mascon solutions, trend maps with
-  significance masking, and along-track and time-series displays. Sixteen
+  significance masking, and along-track and time-series displays. Nineteen
   map projections are implemented forward and inverse on a spherical
   Earth, each validated against published worked examples, an independent
   projection library, and analytic invariants.

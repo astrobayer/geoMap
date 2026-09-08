@@ -111,6 +111,8 @@ check.
 | D-067 | the colour bar makes room by shrinking the MAP, not by growing the FIGURE |
 | D-068 | no frame where the projection's domain cuts the extent — **refused**, not given a plain one. GMT's rule for that case only; D-055 stands wherever the boundary closes |
 | D-069 | a capped projection is framed on its own RIM, sampled in bearing and drawn from its projected ring — the projection's limit, not the data's |
+| D-070 | the development tree lives under `dev/`; the root is what a user receives (PV-221) |
+| D-071 | a generated document proves reproducibility, not correctness: prose the GENERATOR owns needs its own comparison to an authority (PV-220) |
 
 **The pattern in D-063/064/065:** measurement can say a new path is better; that
 argues for making it *available*. Making it *automatic* is a separate decision,
@@ -139,11 +141,11 @@ because a default reaches every stored figure.
 
 ---
 
-## Status (7 Sep 2026)
+## Status (8 Sep 2026)
 
-`main` at **2.0.748** (batch G, PV-215, PV-216, batch H, then PV-184).
+`main` at **2.0.757** (batch G, PV-215, PV-216, batch H, PV-184, then batch I).
 Forty-plus rows closed. Complete: the placement grammar (PV-168, five elements), the
-projections group (PV-183/184/185/186, eighteen projections), the graticule
+projections group (PV-183/184/185/186, nineteen projections), the graticule
 annotations (PV-170/174/175/179), obstacle collisions (PV-169b/172/199/202), the
 measurement rows (PV-181/206/207/208), shading (PV-187/188), the panel
 (PV-195/204/205), the font authority (PV-173, batch F, D-066), and the colour bar's
@@ -152,8 +154,23 @@ figure grown mid-draw does not keep the growth). Batch E also found PV-211:
 `axesRectPoints` misread every tiled axes off the full page - read the row before
 trusting any shared-bar number older than R-060.
 
+**Batch I was the documentation round.** The tree now separates what a USER receives
+(root: `+geo`, `data`, `docs`, `Contents.m`, `info.xml`, `geoMapSetup.m`,
+`GettingStarted.m`) from what only a DEVELOPER needs (`dev/`), which makes PV-127's
+closure rule visible instead of only enforced. `geoMapSetup` gained `Check` and
+`Uninstall`. `docs/geoMap-manual.pdf` is a 132-page generated reference manual whose
+every printed snippet is EXECUTED to make the figure beside it.
+
+**The lesson of batch I, and it is not intuitive:** `docs/html` regenerates
+BYTE-IDENTICALLY from the help blocks and was still wrong. Three of its pages are prose
+the generator OWNS - the index, the projection guide, the workflow - and no hash can
+see those, because there is no help block behind them. Regeneration proves
+reproducibility, not correctness. The guide had omitted eight of nineteen projections,
+including both equal-area ones and the default, on the page whose first row is
+"global mass field".
+
 Since the MATLAB suite moved to the **self-hosted Windows runner**, CI and the bridge
-report the *same* counts — 721 + 0 + 4 = 725 on both. The runner's screen is
+report the *same* counts. The runner's screen is
 1024 x 768 (printed in the suite banner since batch E): a shown figure larger than it is
 clamped by the window manager, which is why `geo.panel` builds invisible. That removes the CI/bridge
 disagreements that used to be findings in their own right (label budgets, warning

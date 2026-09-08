@@ -5094,3 +5094,219 @@ A mechanical check is possible and is not written: a row whose cell contains "DO
 **Also stale, and NOT fixed here:** `acceptance.json`'s own `oracle` field reads *"pyproj 3.7.2 / PROJ 9.5.1; GDAL 3.10.3 for O7/O8"*, the same declared-versus-measured gap as the O4 register row in Finding 4, in a second file. It describes the environment a frozen set came from, and the set has been regenerated on CI several times since 13-Aug under newer libraries, so the correct value is not a guess I should make - it is whatever the run that last regenerated the file printed. Recorded rather than invented.
 
 **The lesson this round paid for.** An instrument that has only ever run in one place is only known to work in one place. The mirror has been the toolbox's numerical authority since Stage 0, and the first attempt to run it on a second machine found that its gate could not start and its GDAL oracle could not be found — neither of which any green run had ever been in a position to notice.
+
+## R-068 - Stage I, the documentation round, 08-Sep-2026, **tier A (bridge)**
+
+**What this round set out to do.** Four things Matthias asked for in one
+message: audit the help text against the HTML docs, move everything
+development-related under a `dev/` folder without losing functionality,
+extend `geoMapSetup` to check an installation and to uninstall, and
+produce a PDF manual covering purpose, installation, theory, every
+projection, a worked example and the whole API.
+
+**FINDING 1: the derived pages were in sync and the prose was not, and
+only one of those two is checked.** The audit asked for has a strongest
+form and it passes: regenerating `docs/html` from the current help blocks
+produces a BYTE-IDENTICAL tree, so every page matches its source exactly.
+Nothing there needed fixing.
+
+What was wrong is the half no instrument reads. The number of projections
+was stated wrongly in six live places:
+
+```
++geo/+internal/projectionNames.m:2   "The sixteen supported projections"
++geo/graticule.m:22, :176            an ACCURACY claim, twice
++geo/project.m:64                    an ACCURACY claim
++geo/scalebar.m:38                   a measured refusal count
+Contents.m:45, :46                   the catalogue's own summaries
+```
+
+The first of those is the AUTHORITY's own H1 line, sitting directly above
+the list of nineteen names it returns. PV-219 fixed this sentence in
+`geo.crs` last round and swept nothing else; the fact lived in six files.
+
+**TWO OF THEM WERE MEASURED CLAIMS AND WERE RE-MEASURED, NOT
+RENUMBERED.**
+
+| claim | measured this round |
+|---|---|
+| graticule densification, met by | **19 of 19**, worst 0.0049973 (oblique Mercator) against 1/200 = 0.005 |
+| graticule points, whole global grid | median **913**, range 633..1533, at 2-degree spacing |
+| scale bar over 1.05, 10x10 regional | **11 of 19**, worst 1.50 |
+| scale bar over 1.05, continental | **19 of 19**, worst 7.79 |
+
+The graticule's help said "about 1 800 points" and named NO EXTENT, so
+the claim could not be checked and was not. The criterion clears by 0.05
+per cent, which the bare word "asserted" did not say. The scale bar's
+figures were debt V8's, measured over 14 projections when there were 16;
+the argument the paragraph makes - that a refusing gate would refuse on
+too many real maps - is STRONGER now, not weaker.
+
+**FINDING 2: one ACCURACY claim was false about its own committed
+reference.** `geo.project` said "15 of 16 projections agree to <= 6e-13".
+The committed `reference_values.json` says **14** of 16 at that bound:
+`lambert` sits at 8.298e-13 and was never named as an exception, while
+only Robinson was. Restated as measured - 18 of 19 to <= 1e-12, worst
+8.3e-13 on Lambert azimuthal, whose inverse is asin-conditioned at the
+antipodal rim. **This is a corrected report, not a widened tolerance**:
+`acceptance.json` is untouched and asserts what it always did.
+
+Three help blocks also still pinned `PROJ 9.5.1` three weeks after CI had
+moved to 9.8.1 - the same defect the O4 register carried until R-067, in
+files that round did not sweep. They now name the oracle and point at the
+run that prints its version.
+
+**FINDING 3: the projection guide omitted eight of nineteen, including
+both equal-area projections and the default.** `projections.html`
+recommended `mollweide, hammer` for "global anomaly or mass field" -
+this toolbox's entire purpose - and never mentioned `equalearth`, built
+for exactly that and shipped two batches earlier. `equirectangular`, the
+DEFAULT, was absent altogether.
+
+It is the one page in `docs/html` with no help block behind it, so
+`documentationSync` - which compares a hash of the help a page was built
+from - cannot see it, and REGENERATING DOES NOT HELP either, because the
+prose IS the generator: a stale recommendation rebuilds byte-identically
+and stale.
+
+**Two new checks, both fault-injected, and the first was silent on its
+own fixture.** `projectionCount` compares any stated count against the
+register; `projectionGuide` requires the built page to name every
+projection. The first draft of `projectionCount` matched NOTHING and
+reported a clean tree, because **MATLAB regexp has no `\b`** - its word
+boundaries are `\<` and `\>`. The audit's own self-test caught it. The
+check then fired twice on my own new prose, and the prose was fixed
+rather than the rule.
+
+**FINDING 4: the check was still too narrow, and CITATION.cff proved
+it.** Widened to read `README.md` and `CITATION.cff`, it saw neither
+defect there: a claim wrapped across two lines ("Nineteen" ending one,
+"map projections" opening the next) falls between a line-by-line scan,
+and an intervening word defeats the pattern. It now reads a TWO-LINE
+WINDOW and allows a WHITELISTED qualifier. Allowing any word at all fired
+immediately on "the four clipped projections" and "the five capped
+projections" - both true statements about a SUBSET - which is how the
+rule got written down: a count is compared only when the noun phrase
+names the whole set.
+
+`CITATION.cff` also named the **wrong repository**, `matweigelt/GeoMapper`
+against a remote of `astrobayer/geoMap`. A citation file is read by GitHub
+and by reference managers, so a wrong URL there is a wrong URL in
+somebody's bibliography.
+
+**FINDING 5: `README.md` claimed two numbers could not drift apart, while
+both had.** "544 test points" against a version of 748, "Fourteen static
+checks" against seventeen, and in the same paragraph: *"the number above
+and the one in Contents.m cannot drift apart"*. Both are now POINTERS
+rather than numbers - the count is deleted, not updated, because a number
+that restates an authority is the thing that drifts.
+
+**The `dev/` move (PV-221).** Twenty-six root entries, nine of them
+user-facing. The suite, tools, mirror, docbuild, gallery, records,
+handover, workflow guide and buildfile moved; `+geo`, `data`, `docs`,
+`Contents.m`, `info.xml`, `geoMapSetup.m`, `GettingStarted.m` and the
+GitHub-facing files stayed. PV-127's closure rule is now VISIBLE in the
+tree rather than only enforced by a check reading a list.
+
+**One written "dev" in MATLAB code.** The folder names were joined to the
+root at about twenty call sites, and moving them naively would have
+written the new parent into every one - F6 at its most predictable.
+`geoMapDevRoot` holds the layout and learns its own folder's NAME from
+its own location; `geoMapSetup` carries the one literal, because it is
+what puts `geoMapDevRoot` on the path.
+
+**The suite refused a move I got wrong.** MANIFEST.txt went under `dev/`
+with everything else, and `TestStage0_instruments/manifestFiresOnAlteredFile`
+errored on an invalid file id: `makeManifest(root)` manifests an
+ARBITRARY tree, and the scratch tree has no `dev/`. The manifest is a
+property of the tree, not of its development half. Reverted.
+
+**Evidence that functionality is preserved:** the full gate returns
+`744 + 0 + 4 = 748` after the move, IDENTICAL to before it. That is the
+only evidence that counts for a rename.
+
+**`geoMapSetup` gains Check and Uninstall (PV-222), and Check found
+something on its first run.** PV-221 had left four stale entries in this
+machine's SAVED path - `geoMap\tests`, `\tools`, `\records`,
+`\docbuild` - which MATLAB warns about at every start and which nothing
+in the toolbox could report, because nothing had ever looked at the saved
+path. Check also reports where `geo.version` ACTUALLY resolved from, so a
+second clone shadowing the first shows as a file path rather than as a
+puzzling result later.
+
+Uninstall removes BY LOCATION and not by list, because removing exactly
+what the installer adds leaves behind whatever a harness added, and one
+folder of a toolbox left on the path is worse than all of it. Only
+entries at or under this root are touched.
+
+**Both of its adversarial points were wrong on the first draft.**
+`builtin('path', saved)` in a teardown - PATH is not a builtin - threw,
+left the toolbox OFF the path, and failed eleven unrelated points in the
+same class with "seedRandom is not defined". And the identity was
+asserted against the path the SUITE RUNS WITH, which is the installed
+one, so it claimed an uninstall leaves the toolbox on. The full gate then
+found two more: the suite does not run from the repository root, so
+`geoMapSetup` is unreachable BY NAME after an uninstall, and the same
+test read `which('geoMapSetup')` AFTER the uninstall, getting `""` and
+asserting against an empty prefix - a test that had quietly stopped
+testing.
+
+**The manual (PV-223).** 132 pages, built in two halves, and the
+arrangement is the point: **every snippet it prints is EXECUTED to make
+the figure beside it**. The snippets are held as source text, written to
+a scratch script and RUN, so a printed example cannot describe a call the
+toolbox no longer accepts, and the build stops rather than shipping a
+manual around a broken one. `run`, not `eval`.
+
+The help comes from `build_help`'s own parse through a new `Dump` option:
+one parser, two renderers. The projection gallery loops over the
+register. The notes table both documents need lives in `projectionNotes`,
+which refuses when it and the register disagree - it was about to exist
+in two documents, which is how PV-220 happened in the first place.
+
+The azimuthal examples are drawn at a REGIONAL extent, because a global
+field on one is precisely the case D-068 refuses a frame for. Forcing a
+picture by switching the frame off would document a map nobody would
+draw; the manual explains the refusal instead.
+
+**Two more gates were broken by the move and only running them showed
+it.** `check_reference_sync.py` still asked git for
+`mirror/geomap_mirror/out/reference_values.json` - it refused honestly
+rather than passing falsely, but a gate that cannot run is a gate nobody
+is getting anything from. And `provenance_audit` reported the manual
+build's own scratch snippet as a source with no authorship footer: green
+on CI, where the folder does not exist, red locally. The scratch file
+moved out of the tree.
+
+**A defect I nearly filed and did not.** The colour bar's label appeared
+to sit ON its own tick labels in every figure, at two different widths.
+Measured rather than eyeballed: the numbers occupy y in [13.38, 24.00]
+points and the label [0.88, 11.50] - a 1.88-point gap. They do not
+overlap. The layout is correct and merely tight, and the finding was
+withdrawn before it was written down.
+
+**Numbers measured this round.**
+
+| quantity | value |
+|---|---|
+| `docs/html` regenerated vs committed | byte-identical |
+| live places stating a wrong projection count | 6, plus README and CITATION.cff |
+| ACCURACY claims re-measured | 2 |
+| ACCURACY claims false about the committed reference | 1 |
+| projections missing from the guide | 8 of 19 |
+| root entries before / after the move | 26 / 15 |
+| path call sites rewired | ~20, one written "dev" |
+| full gate after the move | 744 + 0 + 4 = 748, unchanged |
+| audit checks before / after | 17 / 19, 21 fixtures |
+| manual | 132 pages, 51 functions, 19 projections, 6 steps |
+| declared suite size | 748 -> **757**, predicted before the run |
+
+**The lesson this round paid for.** A generated document proves only that
+it matches its generator. `docs/html` regenerates byte-identically and
+was still wrong, because three of its pages are prose the generator
+OWNS - and the one instrument that reads them compares a hash of a help
+block that does not exist. Regeneration is not verification; it is
+reproducibility. What made the guide checkable was comparing it to an
+authority, which is the same move PV-219 made for one help block and
+this round made for the other five places the same fact lived.
+

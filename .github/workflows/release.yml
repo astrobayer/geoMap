@@ -1,0 +1,70 @@
+# Tag and release on merge - geoMap's adoption of the shared action.
+#
+# WHAT IT DOES HERE
+#   mode: file. Contents.m says of itself "THIS FILE IS THE VERSION
+#   AUTHORITY", and dev/tools/version_sync.py checks CITATION.cff and the
+#   CHANGELOG's top entry against it. So nothing in this workflow decides a
+#   number: the bump happens INSIDE the pull request that earns it, where
+#   that gate verifies the agreement, and the action only asks whether a tag
+#   for the stated version exists yet.
+#
+#   A merge that does not touch Contents.m releases nothing and says so.
+#
+# WHY THE VERSION MOVED TO 2.1.763 IN THE SAME CHANGE
+#   It had to, for this to work at all. v2.1.0 was released on 2026-09-06
+#   and the MINOR moved there and nowhere else, so Contents.m read 2.0.763
+#   against a newest tag of v2.1.0 - BELOW it. mode: file refuses that,
+#   correctly: a version cannot go backwards and a tag is never moved. The
+#   patch component is untouched at 763 because it is the verified
+#   test-point count and no test point moved. CHANGELOG.md 2.1.763 is the
+#   record.
+#
+# THE PATCH COMPONENT IS EVIDENCE, NOT A REVISION COUNTER
+#   So this workflow can never compute one. That is the whole reason geoMap
+#   takes mode: file rather than the version: labels ci-actions uses: a
+#   label saying "patch" cannot know how many test points were verified,
+#   and the file does.
+#
+# WHY THE TAG IS ANNOTATED
+#   Creating a release for a tag that does not exist makes GitHub create
+#   the tag, lightweight. The action runs `git tag -a` first and then
+#   `gh release create --verify-tag`, so that cannot happen here.
+#
+# THE ACTION IS PINNED TO AN IMMUTABLE TAG, not @v1 and not @main, by the
+#   same rule ci.yml's matlab-probe step follows: a moving tag would let a
+#   commit in ci-actions change this repository's release behaviour with
+#   nothing in this repository's diff to explain it.
+#
+# Created: 2026-09-20
+# Author:  Developed by Matthias Weigelt with the help of Anthropic
+#          Claude Opus 5, 2026-09-20
+
+name: release
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - uses: astrobayer/ci-actions/matlab-release@v1.3.1
+        with:
+          mode: file
+          version-file: Contents.m

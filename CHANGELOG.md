@@ -9,6 +9,33 @@ It moves when the evidence moves.
 
 ---
 
+## 2.1.763 - 2026-09-20
+
+**The version line joins the release line this repository already
+published.** `v2.1.0` was released on 2026-09-06, carrying the seventy-odd
+pull requests between `v2.0.516` and it, and the MINOR moved there and
+nowhere else: `Contents.m` went on walking its patch counter, so the file
+has read `2.0.x` ever since while the newest release read `2.1.0`. Nothing
+in the toolbox changes in this entry - no function, no test, no behaviour.
+
+**The patch component is unchanged at 763, deliberately.** It is the
+verified test-point count, and no test point was added or removed here, so
+`2.0.763` and `2.1.763` describe exactly the same evidence. Moving it would
+have been the one thing this entry must not do.
+
+**This is what lets the release automation adopted in the same change
+decide anything at all.** `matlab-release` in `mode: file` refuses when the
+version file states a version BELOW the newest tag, because a version
+cannot go backwards and a tag is never moved. Measured against this
+repository before the bump:
+
+    $ printf '%% Version 2.0.763 08-Sep-2026\n' > gm.m
+    $ printf 'v2.1.0\nv2.0.516\nv2.0.491\nv0.5.0\n' | nextversion.py --version-file gm.m
+    release: refused - gm.m states v2.0.763, which is BELOW the newest tag
+    v2.1.0.
+
+That refusal was correct and is the reason this entry exists.
+
 ## 2.0.763 - 2026-09-08
 
 **Seven defects in the drawn map, found by reading the manual (batch J).**

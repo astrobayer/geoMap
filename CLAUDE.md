@@ -101,7 +101,7 @@ check.
 | D-051 | a length carries its unit — `parseLength` is the authority. Complete: frame width, wiggle amplitude, map scale |
 | D-054 | positive azimuth default-on (breaking) |
 | D-056 | PV-191 parked |
-| D-058 | version patch = declared suite size; `geo.version` derives from `Contents.m` |
+| D-058 | **SUPERSEDED 21-Sep-2026 by the owner's ruling** (ci-actions `VERSIONING.md`): the patch component is a SEMANTIC patch counter, not the declared suite size. What survives: `geo.version` still derives from `Contents.m` and holds no second literal, and `version_sync` still keeps the three-literal chain |
 | D-061 | MATLAB's own colorbar lives in `geo.nativeColorbar`, not as a style |
 | D-062 | one PR per batch, one commit per row, version bumped once at the end |
 | D-063 | hillshade normalisation opt-in; GMT's `-Ne0.6` is advice, not behaviour |

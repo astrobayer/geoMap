@@ -10,20 +10,31 @@
 #
 #   A merge that does not touch Contents.m releases nothing and says so.
 #
-# WHY THE VERSION MOVED TO 2.1.763 IN THE SAME CHANGE
+# WHY THE VERSION MOVED TO 2.1.763 IN THE SAME CHANGE (historical)
 #   It had to, for this to work at all. v2.1.0 was released on 2026-09-06
 #   and the MINOR moved there and nowhere else, so Contents.m read 2.0.763
 #   against a newest tag of v2.1.0 - BELOW it. mode: file refuses that,
 #   correctly: a version cannot go backwards and a tag is never moved. The
-#   patch component is untouched at 763 because it is the verified
+#   patch component was untouched at 763 because it was then the verified
 #   test-point count and no test point moved. CHANGELOG.md 2.1.763 is the
 #   record.
 #
-# THE PATCH COMPONENT IS EVIDENCE, NOT A REVISION COUNTER
-#   So this workflow can never compute one. That is the whole reason geoMap
-#   takes mode: file rather than the version: labels ci-actions uses: a
-#   label saying "patch" cannot know how many test points were verified,
-#   and the file does.
+# THE PATCH COMPONENT IS A SEMANTIC FIX COUNTER (owner's ruling, 21-Sep-2026)
+#   It used to be evidence - the verified test-point count, D-058 - and this
+#   header used to say so. One scheme now governs every repository: MAJOR is
+#   a breaking interface, MINOR is added functionality, PATCH is a fix
+#   (ci-actions VERSIONING.md). 763 is NOT renumbered, because renumbering
+#   downwards rewrites CHANGELOG entries and deletes a record that is itself
+#   evidence; the next fix release is simply 2.1.764.
+#
+# WHY mode: file SURVIVES THAT, THOUGH ITS ORIGINAL REASON DID NOT
+#   The old reason was that a version: label cannot know how many test
+#   points were verified and the file can. That reason is gone. mode: file
+#   stays for the reason ci-actions VERSIONING.md gives every toolbox: the
+#   bump belongs INSIDE the pull request that earns it, where the audit
+#   checks Contents.m, CITATION.cff and the CHANGELOG against each other,
+#   and a label beside a file that already states the version is two
+#   authorities for one fact.
 #
 # WHY THE TAG IS ANNOTATED
 #   Creating a release for a tag that does not exist makes GitHub create

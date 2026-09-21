@@ -27,12 +27,15 @@ at fifteen sites.
 
 Test points, reconciled three ways on every run, across seven
 categories; static checks, each proved against a planted defect before
-it reports. **Neither count is written here.** The version's patch
-component IS the test-point count, so [`Contents.m`](Contents.m) states
-it and this file does not; the audit prints its own check count when it
-runs. This paragraph used to give both figures, and said in the same
-breath that they could not drift apart - while reading 544 against a
-version of 748, and fourteen against seventeen (PV-220).
+it reports. **Neither count is written here.** Until 21-Sep-2026 the
+version's patch component WAS the test-point count, so `Contents.m`
+carried it; the owner's ruling made the patch a semantic fix counter, so
+it no longer does. The count is now reported by the run that reconciles
+it three ways, and recorded in [`HANDOVER.md`](dev/HANDOVER.md) Part 1,
+which is where status belongs in any case. This paragraph used to give
+both figures, and said in the same breath that they could not drift
+apart - while reading 544 against a version of 748, and fourteen against
+seventeen (PV-220). That is why it still gives neither.
 
 The authoritative status lives in [`HANDOVER.md`](HANDOVER.md) Part 1 and
 nowhere else. **This table is a courtesy and may lag.**
@@ -255,7 +258,10 @@ MIT. See [`LICENSE`](LICENSE).
 
 ## Citation
 
-See [`CITATION.cff`](CITATION.cff). Please cite the version you used; the
-patch component tracks the evidence, not the prose.
+See [`CITATION.cff`](CITATION.cff). Please cite the version you used.
+Note that versions up to and including 2.1.763 carry a patch component
+that counted verified test points rather than fixes; from 21-Sep-2026 it
+is an ordinary semantic patch counter, so the next fix release is
+2.1.764 and the jump in meaning happens there, not in the number.
 
 

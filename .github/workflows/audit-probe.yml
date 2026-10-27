@@ -1,50 +1,64 @@
-# AUDIT PROBES - evidence only, this branch is not for merge.
+# PROBES - evidence only. Runs ONE probe script, named at dispatch, on the
+# self-hosted runner, and keeps what it wrote as an artefact.
 #
-# Deliverable 12 requires every claim to be backed by an executed command.
-# The authoring session had no MATLAB interpreter, so the probes run here.
+# Why this exists: a Tier-B authoring session has no MATLAB, and a probe
+# is a measurement that must be EXECUTED before any claim rests on it
+# (Deliverable 12). The bridge is one place to execute it; this is the
+# other, and its log is readable from the session that wrote the probe.
 #
-# geoMap v2.0 | 21-Aug-2026 | Claude Opus 5 (Anthropic)
+# What changed (PV-231, 27-Oct-2026): this file used to run four fixed
+# audit probes on ubuntu-latest through setup-matlab. Since the repository
+# went private on 2026-09-05 setup-matlab cannot license MATLAB there (see
+# ci.yml's header), so the old form could no longer run anything. The
+# four stay in dev/records/audit as that audit's record; they are scripts,
+# and this runs a FUNCTION probe that takes its output folder.
+#
+# The probe path arrives through env, never interpolated into the command
+# text, and is refused unless it is a .m file under dev/records/ - the
+# runner is a real machine, and this is not a general command runner.
+#
+# geoMap v2.0 | 27-Oct-2026 | Claude (Anthropic)
 name: audit-probes
 on:
-  push:
-    branches: ['claude/audit-probes-*']
   workflow_dispatch:
+    inputs:
+      probe:
+        description: "Probe script, a .m path under dev/records/"
+        required: true
+        default: "dev/records/probes/pv231_layering_probe.m"
+
+permissions:
+  contents: read
+
 jobs:
-  probes:
-    name: audit probes
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+  probe:
+    name: probe
+    runs-on: [self-hosted, Windows]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Set up MATLAB
-        uses: matlab-actions/setup-matlab@f9e43010f1ae678f7cfa0542fe2a4f60f7d1ad8d # v3
-        timeout-minutes: 8
-        with:
-          release: R2026a
-          cache: true
-      - name: Probe A-1b (does a warning survive assumeFail)
-        uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
-        with:
-          command: |
-            addpath(pwd); geoMapSetup;
-            run('dev/records/audit/probe_A1b_warning_survives.m');
 
-      - name: Probe A-3 (fast, no suite)
+      - name: Run the probe
         uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
+        env:
+          PROBE: ${{ inputs.probe }}
         with:
           command: |
             addpath(pwd); geoMapSetup;
-            run('dev/records/audit/probe_A3_axis_units.m');
-      - name: Probe A-1b (filter inventory and reason routes)
-        uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
-        with:
-          command: |
-            addpath(pwd); geoMapSetup;
-            run('dev/records/audit/probe_A1b_filter_reasons.m');
+            p = string(getenv("PROBE"));
+            assert(startsWith(p, "dev/records/") && endsWith(p, ".m") ...
+                && ~contains(p, ".."), 'geo:probe:Refused', ...
+                'Probe %s is not a .m file under dev/records/.', p);
+            assert(isfile(p), 'geo:probe:Missing', 'No probe at %s.', p);
+            [d, n] = fileparts(p);
+            addpath(fullfile(pwd, d));
+            out = fullfile(pwd, 'probe-out');
+            feval(n, string(out));
 
-      - name: Probe A-1 (full suite with the speed tier filtered)
-        uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
+      - name: Upload what the probe wrote
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          command: |
-            addpath(pwd); geoMapSetup; makeManifest;
-            run('dev/records/audit/probe_A1_speed_gate.m');
+          name: probe-out
+          path: probe-out/
+          if-no-files-found: ignore

@@ -363,19 +363,10 @@ fprintf(['  Compare these against the count you predicted BEFORE the\n' ...
          '  signal that the change was not the change you thought you\n' ...
          '  made. Do not write the number into any document.\n']);
 
-% --- 5b. The version, REPORTED and not judged -------------------------
-% D-058 made the patch component the declared point count and this
-% runner the instrument that held it to the suite size. The owner's
-% ruling of 21-Sep-2026 (ci-actions VERSIONING.md) made the patch a
-% SEMANTIC fix counter, which the suite size is not, and #133 retired
-% D-058 in the documents only - so the gate went on demanding
-% patch == suite size, and every PR that added a test point had to
-% choose between a red gate and breaking the ruling (PV-238). The
-% condition is gone rather than rewritten: what survives of D-058 -
-% Contents.m as the one literal, CITATION.cff and the CHANGELOG agreeing
-% with it - is held by dev/tools/version_sync.py and the audit's
-% versionAgreement, and a second copy of that check here would be the
-% F6 shape. The version is still printed, so a log names what it judged.
+% --- 5b. The version, reported and not judged (PV-238) ---------------
+% D-058's patch == suite-size condition is retired: the patch is a
+% semantic fix counter (ruling of 21-Sep-2026). The three-literal chain
+% is version_sync's and the audit's; a third copy here would be F6.
 isFullRun = (selector == "all");
 
 ok = (nFail == 0) && manifestOk && warnOk && speedOk && covOk && ...

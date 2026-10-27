@@ -4,8 +4,10 @@ All notable changes to geoMap. The version authority is
 [`Contents.m`](Contents.m); this file is checked against it and never
 maintained beside it.
 
-The patch component of the version **is the verified test-point count**.
-It moves when the evidence moves.
+The version is semantic: MAJOR is a breaking interface, MINOR added
+functionality, PATCH a fix (the owner's ruling of 2026-09-21). Entries up
+to and including 2.1.763 used the patch component as the verified
+test-point count, and say so in their own words.
 
 ---
 

@@ -71,9 +71,10 @@ values allowed to move and why; `check_reference_sync.py` requires the committed
 
 ## Verification
 
-**One gate: `preflight()`.** Eight conditions, all must hold:
+**One gate: `preflight()`.** Seven conditions, all must hold:
 zero failures · manifest verified · warning inventory · speed budgets · category
-coverage · figure census · static audit · version chain.
+coverage · figure census · static audit. The version is printed, not judged (PV-238);
+the three-literal chain is `version_sync`'s and the audit's.
 
 - `preflight(Suite=false)` — audit only, ~14 s
 - `preflight(Audit=false, Suites=["TestX" "TestY"])` — a subset, seconds

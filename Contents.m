@@ -9,16 +9,14 @@
 %   two places disagrees with itself, and the disagreement surfaces at
 %   release, which is the worst moment to discover it.
 %
-%   THE PATCH COMPONENT IS THE VERIFIED TEST-POINT COUNT (handover 6.7).
-%   It moves when the EVIDENCE moves, so a pure rename correctly bumps
-%   nothing and adding a checkpoint's tests bumps it by exactly what they
-%   added. The patch component of the Version line above IS that count,
-%   and no other line here restates it - a count written twice in one
-%   file is the F6 shape at its smallest scale. This paragraph carried
-%   the literal 491 for twenty-five points after the version had moved
-%   to 516, and every gate stayed green: `versionAgreement` compares
-%   version DECLARATIONS, and a number in prose is not one
-%   (DOCUMENTATION_GUIDE Part 3 - a stamp is not the content).
+%   THE VERSION IS SEMANTIC (owner's ruling, 21-Sep-2026): MAJOR is a
+%   breaking interface, MINOR added functionality, PATCH a fix. Up to
+%   and including 2.1.763 the patch component was the verified
+%   test-point count (D-058, superseded); it no longer carries a count,
+%   and no gate compares it to one (PV-238). No other line here restates
+%   the version - a number written twice in one file is the F6 shape at
+%   its smallest scale, and `versionAgreement` compares version
+%   DECLARATIONS, not numbers in prose (DOCUMENTATION_GUIDE Part 3).
 %
 %   EVERY SUMMARY BELOW IS ITS FUNCTION'S H1 LINE, CHARACTER FOR
 %   CHARACTER, and TestContentsConsistency asserts it. A contents file

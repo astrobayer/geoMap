@@ -363,14 +363,14 @@ fprintf(['  Compare these against the count you predicted BEFORE the\n' ...
          '  signal that the change was not the change you thought you\n' ...
          '  made. Do not write the number into any document.\n']);
 
-% --- 5b. The version chain (D-058) -----------------------------------
-% A subset cannot judge the declared count, so ISFULLRUN is needed
-% before the gate rather than after it.
+% --- 5b. The version, reported and not judged (PV-238) ---------------
+% D-058's patch == suite-size condition is retired: the patch is a
+% semantic fix counter (ruling of 21-Sep-2026). The three-literal chain
+% is version_sync's and the audit's; a third copy here would be F6.
 isFullRun = (selector == "all");
-[versionOk, versionNote] = versionCondition(numel(suite), isFullRun);
 
 ok = (nFail == 0) && manifestOk && warnOk && speedOk && covOk && ...
-     auditOk && figOk && versionOk;
+     auditOk && figOk;
 % A subset run may be green and is not a green GATE. The words are
 % reserved for the run the gate is defined over, so a screenshot of a
 % partial run cannot be read as one (audit finding A-1).
@@ -390,7 +390,8 @@ fprintf('   category coverage  %s\n', tick(covOk));
 fprintf('   figure census      %s   (%d leaking method(s))\n', ...
     tick(figOk), numel(leaks));
 fprintf('   static audit       %s\n', tick(auditOk));
-fprintf('   version chain      %s   (%s)\n', tick(versionOk), versionNote);
+fprintf('   version            %s   (reported; not a condition since PV-238)\n', ...
+    geo.version().String);
 fprintf('=============================================================\n\n');
 end
 
@@ -631,38 +632,5 @@ if ~isempty(unregistered)
              '  (not a failure - a reason that stops firing is good\n' ...
              '  news, and the row says what closes it)\n'], ...
              strjoin(unregistered, ', '));
-end
-end
-
-% ----------------------------------------------------------------------
-function [ok, note] = versionCondition(declared, isFullRun)
-%VERSIONCONDITION  Is the version literal TRUE, not merely consistent?
-%   D-058. The patch component IS the declared point count, and this
-%   runner is the only instrument that knows the second number.
-%   tools/version_sync.py compares Contents.m, CITATION.cff and the
-%   CHANGELOG's top entry TO EACH OTHER and never to a run, so a chain
-%   that is internally consistent and collectively behind the evidence
-%   is invisible to it - which is how 2.0.619 came to stand against 620
-%   through a green gate, found only by a missed prediction. The two
-%   gates now read different things, which is the point: one checks that
-%   the literals agree, this one checks that they are true.
-%
-%   DECLARED, NOT PASSED. Passed is machine-dependent - the same tree
-%   reads 624 on the bridge and 612 on hosted CI, and even the bridge's
-%   number moves when GEOMAP_V1_ROOT is set - so a passed-count rule
-%   cannot be asserted on two tiers at once. The suite SIZE is identical
-%   on both, which is what makes this checkable at all.
-%
-%   It reports rather than raises, because the gate above judges every
-%   condition together and errors once (R4: one representation of
-%   'something is wrong').
-v = geo.version();
-if isFullRun
-    ok = (v.Patch == declared);
-    note = sprintf('%s declares %d, suite declares %d', ...
-        v.String, v.Patch, declared);
-else
-    ok = true;
-    note = sprintf('%s, not judged on a subset', v.String);
 end
 end

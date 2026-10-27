@@ -201,6 +201,47 @@ classdef TestD2b_colorbarInset < GeoMapTestCase
             tc.verifyError(@() geo.inset(ax), 'geo:inset:NoBasemap');
         end
 
+        function aBarOnAnImageBasemapIsRefusedBeforeAnythingIsDrawn(tc)
+            % PV-236. An image carries no colour scale: GEO.IMAGEGRID's
+            % registry entry holds CLim [NaN NaN] and a 0x3 colormap, and
+            % handed on they reached GEO.NICETICKS, whose `lo` is
+            % mustBeFinite, so the call died as
+            % MATLAB:validators:mustBeFinite with no geo: identifier.
+            %
+            % THE ABSENCE OF DEBRIS IS ASSERTED WITH THE IDENTIFIER, and
+            % that is the point of this row rather than a second opinion
+            % about it: the old failure happened INSIDE DRAWBAR, after it
+            % had created its axes and built a strip from the empty
+            % colormap, so an identifier alone would also be satisfied by
+            % a refusal that still drew. Measured on the bridge before
+            % the repair: +1 axes and +1 surface left in the figure, and
+            % the next render then warned
+            % MATLAB:gui:array:InvalidArrayShape about a Surface with
+            % wrong-sized ZData; after it, +0 and +0 and no warning.
+            f = tc.figureFor();
+            ax = axes('Parent', f);
+            lon = -170:20:170;
+            lat = (-80:20:80).';
+            tile = 0.35 + 0.3 * double(mod((1:numel(lon)) + ...
+                (1:numel(lat)).', 2));
+            ig = geo.imageGrid(lon, lat, repmat(tile, 1, 1, 3));
+            geo.basemap(ig, "equirectangular", Parent = ax);
+            before = [numel(findall(f, 'Type', 'axes')), ...
+                numel(findall(f, 'Type', 'surface'))];
+            tc.verifyError(@() geo.colorbar(ax), ...
+                'geo:colorbar:ImageBasemap');
+            after = [numel(findall(f, 'Type', 'axes')), ...
+                numel(findall(f, 'Type', 'surface'))];
+            tc.verifyEqual(after, before, ...
+                'The refused bar left something drawn behind it.');
+
+            % Only the case that TAKES its scale from the image is
+            % refused. A caller who states the scale is not overruled
+            % (R5), and that call was measured to draw.
+            H = geo.colorbar(ax, CLim = [-6 2], Colormap = parula(64));
+            tc.verifyClass(H, 'struct');
+        end
+
         function thePlottedBoxIsTheMapNotTheAxes(tc)
             % An axes under `axis equal` letterboxes: it centres a box of
             % the DATA's aspect ratio inside the one it was given.

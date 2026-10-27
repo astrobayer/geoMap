@@ -30,6 +30,17 @@ classdef TestE5_animate < GeoMapTestCase
             end
         end
 
+        function s = southStack(~, T)
+            %SOUTHSTACK  T tiny anomaly grids poleward of 60 S.
+            lon = 0:24:336;
+            lat = (-84:8:-60).';
+            for k = T:-1:1
+                s(k) = geo.grid(lon, lat, ...
+                    (k / T) * sind(lon) .* ones(size(lat)), Units = "m");
+                s(k).FieldKind = "anomaly";
+            end
+        end
+
         function p = scratch(tc, name)
             p = string(fullfile(tempdir, name));
             tc.addTeardown(@() delete(p + "*"));
@@ -496,6 +507,129 @@ classdef TestE5_animate < GeoMapTestCase
                 'e5hookSeen', [getappdata(groot, 'e5hookSeen'), k]));
             tc.verifyEqual(getappdata(groot, 'e5hookSeen'), [1 2 3]);
             tc.verifyEqual(numel(imfinfo(char(f))), H.NumFrames);
+        end
+    end
+
+    methods (Test, TestTags = {'contract'})
+
+        function aSouthPolarCrsReachesEveryFrame(tc)
+            % PV-235. CRS was (1,1) string, so a projection's options
+            % could not reach geo.animate and Antarctica could not be
+            % animated at all. The hemisphere each frame was DRAWN in is
+            % read back from that frame's registered basemap, not from
+            % what was asked for - R-070's C6 asked for south through
+            % GeoArgs and was drawn north without a word.
+            s = tc.southStack(2);
+            f = tc.scratch("e5_south.gif");
+            south = geo.crs("polarstereographic", Hemisphere = "south");
+            setappdata(groot, 'e5hemi', strings(1, 0));
+            tc.addTeardown(@() rmappdata(groot, 'e5hemi'));
+            H = geo.animate(s, f, CRS = south, Width = 4, ...
+                Resolution = 50, FrameFcn = @(ax, ~) setappdata(groot, ...
+                'e5hemi', [getappdata(groot, 'e5hemi'), ...
+                TestE5_animate.hemisphereOf(ax)]));
+            tc.verifyEqual(getappdata(groot, 'e5hemi'), ["south" "south"]);
+            tc.verifyEqual(H.NumFrames, 2);
+        end
+
+        function theProjectionRefusalsNameTheirCauses(tc)
+            % Each refusal arrives before anything is written: the file
+            % must not exist afterwards, so a refused call leaves nothing
+            % half-made on disk.
+            s = tc.smallStack(2);
+            f = tc.scratch("e5_crsref.gif");
+            south = geo.crs("polarstereographic", Hemisphere = "south");
+            tc.verifyError(@() geo.animate(s, f, GeoArgs = {'CRS', south}), ...
+                'geo:animate:CrsInGeoArgs');
+            % Name-value names are case-insensitive to MATLAB, so the
+            % refusal must be too, or "crs" would slip past it.
+            tc.verifyError(@() geo.animate(s, f, GeoArgs = {'crs', "robinson"}), ...
+                'geo:animate:CrsInGeoArgs');
+            tc.verifyError(@() geo.animate(s, f, CRS = 42), ...
+                'geo:animate:BadCrs');
+            tc.verifyError(@() geo.animate(s, f, CRS = struct('Name', "x")), ...
+                'geo:crs:NotACrs');
+            tc.verifyFalse(isfile(f));
+        end
+    end
+
+    methods (Test, TestTags = {'contract'})
+
+        function theReportedLimitsAreWhatTheFramesWereDrawnUnder(tc)
+            % PV-237. H.CLim was the POOLED range even when the caller's
+            % Basemap struct set the limits the frames were actually
+            % drawn under - measured [-5.97727 1.98901] reported against
+            % [-6 2] drawn (R-070, C4), reproduced on the bridge before
+            % the repair. The limits are read back off each frame's axes,
+            % so this asserts against what was DRAWN and not against the
+            % option that was passed, which is the whole distinction.
+            s = tc.smallStack(2);
+            setappdata(groot, 'e5clim', zeros(0, 2));
+            tc.addTeardown(@() rmappdata(groot, 'e5clim'));
+            rec = @(ax, ~) setappdata(groot, 'e5clim', ...
+                [getappdata(groot, 'e5clim'); ax.CLim]);
+
+            % BOTH branches of the insertion rule are exercised, because
+            % a repair that merely echoed the option back would pass the
+            % first and fail the second.
+            asked = [-6 2];
+            fa = tc.scratch("e5_climasked.gif");
+            Ha = geo.animate(s, fa, Width = 4, Resolution = 50, ...
+                GeoArgs = {'Basemap', struct('CLim', asked)}, ...
+                FrameFcn = rec);
+            tc.verifyEqual(getappdata(groot, 'e5clim'), [asked; asked]);
+            tc.verifyEqual(Ha.CLim, asked);
+
+            % Nothing stated: the pooled range IS what was drawn, and the
+            % report has to agree there too.
+            setappdata(groot, 'e5clim', zeros(0, 2));
+            fb = tc.scratch("e5_climpooled.gif");
+            Hb = geo.animate(s, fb, Width = 4, Resolution = 50, ...
+                FrameFcn = rec);
+            tc.verifyEqual(getappdata(groot, 'e5clim'), [Hb.CLim; Hb.CLim]);
+            tc.verifyNotEqual(Hb.CLim, asked);
+        end
+
+        function aFrameDrawnUnderOtherLimitsIsRefused(tc)
+            % H.CLim is ONE number for the whole video, so a frame drawn
+            % under different limits cannot be described by it. Refused
+            % rather than misreported - the shape SIZEDISAGREES already
+            % uses in the same loop, for the same reason, and like that
+            % one it fires after the container has opened, so the file is
+            % NOT asserted absent here.
+            s = tc.smallStack(3);
+            f = tc.scratch("e5_climdis.gif");
+            tc.verifyError(@() geo.animate(s, f, Width = 4, ...
+                Resolution = 50, ...
+                FrameFcn = @(ax, k) set(ax, 'CLim', [-1 1] * k)), ...
+                'geo:animate:ClimDisagrees');
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic'})
+
+        function aNameAndItsCrsDrawTheSameFile(tc)
+            % PV-235 widened CRS from a name to a name OR a struct. The
+            % two spellings of one projection must be the same request:
+            % the files they write are compared byte for byte, the
+            % property reRenderingAFrameIsByteIdentical already holds
+            % for one spelling.
+            s = tc.smallStack(2);
+            fa = tc.scratch("e5_name.gif");
+            fb = tc.scratch("e5_struct.gif");
+            geo.animate(s, fa, CRS = "robinson", Width = 4, Resolution = 50);
+            geo.animate(s, fb, CRS = geo.crs("robinson"), Width = 4, ...
+                Resolution = 50);
+            tc.verifyEqual(fileread(char(fb)), fileread(char(fa)));
+        end
+    end
+
+    methods (Static, Access = private)
+
+        function h = hemisphereOf(ax)
+            %HEMISPHEREOF  The hemisphere a frame's basemap was drawn in.
+            b = geo.internal.layout("data", ax, "basemap");
+            h = string(b.Crs.Hemisphere);
         end
     end
 

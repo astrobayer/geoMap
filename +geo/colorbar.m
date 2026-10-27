@@ -170,6 +170,9 @@ function H = colorbar(axH, options)
 %   ERRORS
 %     geo:colorbar:NoBasemap    - the axes carries no basemap, and no
 %                                 CLim and Colormap were given either
+%     geo:colorbar:ImageBasemap - the basemap is an image, which has no
+%                                 colour scale to describe, and the
+%                                 scale was not given here either
 %     geo:colorbar:NoSecondCLim - Style = "dual" without SecondCLim
 %     geo:colorbar:BadLocation  - a location that is not one of the four
 %     geo:colorbar:PlacementOverspecified - Location given beside a
@@ -283,6 +286,31 @@ if isempty(cLim) || isempty(cmap)
             ['These axes carry no basemap, so there is no colour scale ' ...
              'to describe. Call geo.basemap first, or pass CLim and ' ...
              'Colormap.']);
+    end
+    % PV-236. AN IMAGE CARRIES NO COLOUR SCALE, so there is nothing on
+    % these axes for a bar to describe: GEO.IMAGEGRID's registry entry
+    % holds CLim [NaN NaN] and a 0x3 colormap. Passed on, those reached
+    % GEO.NICETICKS, whose `lo` is mustBeFinite, and the call died there
+    % as MATLAB:validators:mustBeFinite - with no geo: identifier and,
+    % worse, AFTER DRAWBAR had already created its axes and built a
+    % strip from the empty colormap. Measured on the bridge before this
+    % refusal: +1 axes and +1 surface left behind in the figure, after
+    % which the next render warned MATLAB:gui:array:InvalidArrayShape
+    % about a Surface with wrong-sized ZData. R-070 read that debris off
+    % the order of the code and said it was not measured; it is now, and
+    % it was right. Refused HERE, before DRAWBAR, so no debris exists to
+    % warn about.
+    %
+    % Only the case that TAKES its scale from the image is refused. A
+    % caller who states CLim and Colormap themselves never reaches this
+    % branch, and that call was measured to draw correctly - refusing it
+    % would overrule a caller who said what they meant (R5).
+    if base.IsImage
+        error('geo:colorbar:ImageBasemap', ...
+            ['These axes carry an image basemap, which has no colour ' ...
+             'scale for a colorbar to describe. Draw the bar for the ' ...
+             'data layer instead, or state the scale here with CLim ' ...
+             'and Colormap.']);
     end
     if isempty(cLim), cLim = base.CLim; end
     if isempty(cmap), cmap = base.Colormap; end

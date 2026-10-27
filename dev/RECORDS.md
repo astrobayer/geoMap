@@ -5619,3 +5619,145 @@ Classify pixels by cell first (the cell-index render), or compare at a
 resolution where cells are many pixels wide. And a variable that produced
 an identical result was probably never varied - measure that before
 reading anything into it.
+
+## R-072 - Stage K, PV-235 confirmed and PV-236/PV-237 repaired, 27-Oct-2026, **tier A (bridge, R2026a Update 4) + self-hosted runner (CI)**
+
+**Confirming run.** Branch `ccr-e78ce917-cp835m`, PR #139. CI run
+40533110488 at `0854393`: static gates success, mirror + frozen
+acceptance success, MATLAB suite success on the self-hosted Windows
+runner - `passed + failed + incomplete = 762 + 0 + 4 = 766`,
+`GREEN GATE: PASS`. Locally on the bridge, MATLAB 26.1.0.3312084
+(R2026a) **Update 4**, over the working folder the branch builds from.
+Note the patch difference from R-070/R-071, which ran on Update 5: the
+two tiers are no longer the same MATLAB patch, and PV-239 is the row
+where that matters.
+
+**The prediction was exact, and it is the first evidence PV-238's
+removal works.** `main` reported `759 + 0 + 4 = 763`; three points were
+added for PV-235, so 766 was predicted before the run and 766 is what
+ran. More to the point, the version is still 2.1.763 while the suite is
+766 and **the gate passed**: under D-058 the green gate required
+patch == suite size, which is exactly the bind PV-238 was filed to
+remove. This is the first PR to add a test point since the condition
+came out, and it did not have to choose between a red gate and the
+owner's ruling.
+
+**PV-235 - what the bridge added to the previous session's work.** The
+three points pass here (`TestE5_animate` 15 of 15, 90.0 s) and the audit
+is clean (19 checks, 0 findings, self-test 21 fixtures). The missing
+piece was the regenerated `docs/html/geo_animate.html`, without which
+`documentationSync` fails; `build_help` on the bridge changed EXACTLY
+that one page, which was the stated stop condition.
+
+**The page was verified across machines, not just regenerated.** The
+`audit-probes` run 40519082169 had already rebuilt the same page on the
+self-hosted runner and printed its hash. Bridge and runner agree
+BYTE FOR BYTE: `sha256
+728278025573532cd5ae8b969fd9390262b70e92fc1938e59b25e5c09e0b5c29`, 10010
+bytes, measured independently on each. The hand-off had told this session
+to cancel that run as redundant; by the time the session reached it the
+run had already completed, so there was nothing to cancel and its log
+became the cross-tier evidence instead. A generated artefact that two
+machines produce identically is a stronger claim than one machine's
+regeneration, which is all `documentationSync` can see.
+
+**PV-237 - measured on Update 4 before repair, not carried over.**
+R-070's Finding 5 was measured on Update 5, so it was re-measured here.
+Reproduced to the digit: with `Basemap` carrying `CLim = [-6 2]`, all
+three frames were DRAWN under `[-6 2]` and `H.CLim` reported the pooled
+`[-5.97727 1.98901]`. `H.CLim` is now read off the axes immediately
+before the frame is printed - after `FrameFcn`, so it is the state the
+frame is printed in. The control matters as much as the case: with no
+`CLim` asked for, the pooled range IS what is drawn and the report must
+still agree, so a repair that merely echoed the option back would pass
+one and fail the other. Both agree after the change.
+
+Reading the limits back also made a disagreement expressible, so a frame
+drawn under other limits is refused (`geo:animate:ClimDisagrees`) rather
+than described by a number that fits only frame 1 - the shape
+`geo:animate:SizeDisagrees` already uses in the same loop, and like it,
+it fires after the container has opened, so the file is not asserted
+absent. Two contract points, `TestE5_animate` 15 -> 17.
+
+**PV-236 - the debris R-070 would not claim is measured, and the
+inference held.** R-070 read off the order of the code that the failed
+call leaves a strip behind and said it was not measured. It is now.
+Before the repair, `geo.colorbar` on an image basemap died as
+`MATLAB:validators:mustBeFinite` and left **+1 axes and +1 surface** in
+the figure, after which the next render warned
+`MATLAB:gui:array:InvalidArrayShape` about a Surface with wrong-sized
+`ZData`. After it: `geo:colorbar:ImageBasemap`, **+0 and +0**, and no
+warning from the next render.
+
+The refusal is in `colourFrom`, which runs before `drawBar`, so nothing
+is drawn to leave behind. **Only the case that TAKES its scale from the
+image is refused**: a caller who states `CLim` and `Colormap` never
+reaches that branch, and R-070's C3 measured that call to draw - the
+control confirms it still does. Refusing it would overrule a caller who
+said what they meant (R5). One contract point asserts the identifier AND
+the absence of debris together, because the identifier alone would also
+be satisfied by a refusal that still drew. `TestD2b_colorbarInset`
+33 -> 34.
+
+**Every new check was fault-injected in the same round**, one at a time,
+and each failed alone:
+
+```
+injection                                     result
+report the pooled range again                 theReportedLimitsAreWhatThe
+                                              FramesWereDrawnUnder fails,
+                                              16 passed / 1 failed
+disable the ClimDisagrees comparison          aFrameDrawnUnderOtherLimits
+                                              IsRefused fails,
+                                              16 passed / 1 failed
+disable the IsImage refusal                   aBarOnAnImageBasemapIs
+                                              RefusedBeforeAnythingIsDrawn
+                                              fails on BOTH halves - the
+                                              identifier reverts to
+                                              MATLAB:validators:mustBeFinite
+                                              and the debris assertion
+                                              fires - 50 passed / 1 failed
+```
+
+**Finding 1 - a cancelled CI job can read as green, and this one did.**
+Run 40533110488's first attempt came back `completed/cancelled` with the
+MATLAB suite and the static gates both `success`. The cause was
+infrastructure, not code: the mirror job's step 4,
+`sudo apt-get install -y -qq gdal-bin`, consumed the job's whole
+`timeout-minutes: 10` and was killed, so the mirror and the frozen
+acceptance criteria never ran at all - six of its ten steps read
+`skipped`. That job takes **39-42 s** on the two runs either side of it
+(40507798618, 40518997815), so this is a slow apt mirror and nothing
+more; re-running the single job alone turned the whole run green.
+
+What is worth keeping is how it LOOKED. The app's check summary reported
+"2 passing, 0 failing, 1 skipped" - a cancelled required job counted as
+*skipped*, which is indistinguishable at a glance from a job that was
+never meant to run. Two of the seven gate conditions had not been
+evaluated and the summary did not say so. **Read the jobs, not the
+check count**, and treat `cancelled` as "did not run", never as
+"nothing to report".
+
+**Finding 2 - `preflight`'s LIMITATIONS block is stale about Python, and
+it costs every session real time.** It states that Python is not
+installed on this machine and that this is why it runs no Python gate.
+Measured here: **Python 3.13.15 and 3.14.7 are both present**, and all
+five static Python gates run and pass in seconds over this tree -
+`mcheck` 180 files / 0 problems, `provenance_audit` 0, `ledger_sync` 0,
+`oracle_sync` 0, `version_sync` 0, each with its own self-test passing.
+The claim sends the next bridge session to CI for answers already
+available locally, which is the specific cost `preflight` exists to
+avoid. Corrected in the same change; the mirror half is still CI's,
+since it wants the GDAL CLI.
+
+**Numbers for the next run.** 766 + 2 (PV-237) + 1 (PV-236) = **769**
+predicted for this PR's next full gate.
+
+**Binding items a later stage could be wrong for not reading.** The two
+tiers are now on different MATLAB patches (bridge Update 4, the runner's
+probes Update 5) - a tier disagreement has one more candidate
+explanation than it used to. `geo.particles` still declares `CRS` a
+string and inherits PV-235's old limit; it was deliberately not widened.
+And PV-236's refusal is scoped to the branch that reads the scale off
+the basemap, so a bar over an image WITH a stated scale remains legal,
+which is what PV-231 will need.

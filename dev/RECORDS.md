@@ -5451,3 +5451,98 @@ found them was putting every projection on one page and reading it.
 **The manual is now an instrument**, and the cheapest one in the
 project: it costs a page of paper and it found seven defects on its
 first use.
+
+## R-070 - Stage K, PV-231's probe: a field over an image, 27-Oct-2026, **tier B (authoring) + self-hosted runner (execution)**
+
+**Confirming run.** `dev/records/probes/pv231_layering_probe.m` at
+`40fb4b8`, dispatched through `audit-probe.yml` (rewritten in the same PR
+to run one named probe on `[self-hosted, Windows]`), run 40447666026,
+job 122002688244: MATLAB 26.1.0.3346908 (R2026a) Update 5, PCWIN64,
+04:48:43-04:49:52 UTC. Renders and GIFs are artefact 12710383263
+(`probe-out`). The suite on the same commit is green on the same runner
+(PR #135, job 122002875332). No test point added; nothing in `+geo`
+changed.
+
+**What the probe was for.** PV-231 asks for a data field over a
+caller-supplied image with opacity following |value|. The row's first
+step was to measure whether that needs a new API or a change to the
+z-stack, before designing either. Fixture: a grey checkerboard image and
+a -6 m / +2 m two-bump field on one 1-degree cell grid, 60.5-89.5 N,
+north polar stereographic, a 360 x 360 px page.
+
+**Numbers measured.**
+
+```
+C0  baselines        frame 360 x 360, interior 80 294 px (2-px eroded),
+                     image and field meshes identical (isequaln)
+C1  second basemap   surfaces 1 -> 1, registry IsImage false,
+    on image axes    raster differs from the field ALONE in 0 px
+C1b NaN hole         53 697 hole px: 0 show the image, 53 280 show the
+                     axes background
+C2  hand surface     renderer opengl, 2 surfaces; residual to
+    z=0.5, a=|Z|/2   a*F+(1-a)*I: median 0.35, p99 29, max 48 levels,
+                     91.7 % of interior px within the 3-level budget;
+                     a<0.01 region: 32 622 of 34 520 px show the image
+C3  colour bar       default call: MATLAB:validators:mustBeFinite;
+                     explicit CLim+Colormap: drawn; the render after it
+                     warned "Surface ZData wrong shape or size" twice
+C4  geo.animate      3 frames, 360 x 360, colour bar on every frame,
+    route            mesh matched every frame, two renders identical to
+                     the pixel (0 px differ)
+C5  geo.map(image)   geo:grid:NotAGrid, with and without a colour bar
+C6  south polar      CRS="polarstereographic" + GeoArgs CRS=south:
+                     drawn, hemisphere NORTH, no error; CRS=<struct>:
+                     MATLAB:validation:UnableToConvert
+```
+
+**Finding 1 - layering needs an API, not a new renderer.** C1 confirms
+what the source says: `geo.basemap` is idempotent per axes, so a second
+call REPLACES the image (raster equal to the field alone, 0 px). But C4
+shows the whole look is reachable with today's engine: the image as a
+second surface below the basemap (z = -0.5) and the basemap's
+`AlphaData` scaled by the opacity, rendered deterministically through
+`geo.animate` with a colour bar on every frame. **The z-stack and the
+renderer need no change; what is missing is a supported way to say it**
+- C4 reached the surface through `geo.internal.layout`, which no caller
+should.
+
+**Finding 2 - the blend is right for 91.7 % of pixels and not yet
+explained for the rest.** C2's residual meets the stated 3-level budget
+on 91.7 % of the interior; p99 is 29 and max 48 levels. The candidate is
+pixels that straddle cell boundaries, where a product of two
+antialiased quantities is compared with the product of their separate
+renders - largest near the pole, where cells are sub-pixel. **Not
+measured**: the next probe should hold the same comparison on cell
+centres only before any acceptance number is written for PV-231.
+
+**Finding 3 (PV-235) - Antarctica cannot be animated, and the attempt is
+silent.** `geo.animate`'s `CRS` is `(1,1) string`, so a south polar CRS
+(which needs `Hemisphere = "south"`) cannot be passed; given through
+`GeoArgs` it is overridden by the positional name and the frame is drawn
+NORTH polar without a word. A struct is refused by the validator, not by
+a `geo:` identifier. The reference film's larger map is therefore out of
+reach of PV-234 until this is fixed.
+
+**Finding 4 (PV-236) - `geo.colorbar` on an image basemap fails with
+MATLAB's validator, and probably leaves debris.** `colourFrom` passes
+the image's `[NaN NaN]` limits and empty colormap through, and the call
+dies in `drawBar` - not with a documented `geo:` identifier. Read from
+the code: `drawBar` creates its axes, then `drawStrip` builds the colour
+strip from the image's EMPTY colormap, and only then `drawTicks` calls
+`geo.niceTicks`, whose `lo` is `mustBeFinite`. The next render warned
+twice about a Surface with wrong-sized `ZData`; that this is the strip
+the failed call left behind is **read from the order of the code, not
+measured**.
+
+**Finding 5 (PV-237) - `geo.animate` reports limits it did not draw.**
+`H.CLim` is the POOLED range ([-5.97727 1.98901] here) even when the
+caller's `Basemap` struct in `GeoArgs` set the drawn limits ([-6 2]):
+`animate.m` inserts `lim` only when `bm.CLim` is absent, but reports
+`lim` unconditionally.
+
+**Binding items a later stage could be wrong for not reading.** PV-231
+is an API row, not a z-stack row: build on C4's mechanism (image below
+at z < 0, basemap opacity from the field), and write its acceptance
+number only after Finding 2 is explained. C5 is a refusal by design
+(D-024), not a defect. Every case's renders are in artefact
+12710383263.

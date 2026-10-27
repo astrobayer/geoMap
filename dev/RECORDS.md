@@ -5546,3 +5546,76 @@ at z < 0, basemap opacity from the field), and write its acceptance
 number only after Finding 2 is explained. C5 is a refusal by design
 (D-024), not a defect. Every case's renders are in artefact
 12710383263.
+
+## R-071 - Stage K, PV-231's unexplained 8.3 %: edge mixing, measured, 27-Oct-2026, **tier B (authoring) + self-hosted runner (execution)**
+
+**Confirming runs.** Two dispatches of `dev/records/probes/pv231_layering_probe.m`
+through `audit-probe.yml` on `[self-hosted, Windows]`, R2026a Update 5:
+run 40460843416 at `8bb0823` (the first form of C7/C8, artefact
+12717314650) and run 40470695496 at `05c5fdd` (the form that answered,
+artefact 12723501588, 09:34:23-09:36:07 UTC). The suite on `05c5fdd` is
+green on the same runner (job 122076895975). No test point added; nothing
+in `+geo` changed. **C0-C6 reproduced R-070 to the last printed digit in
+both runs**, so the comparison below is against a stable baseline.
+
+**The question.** R-070 left 8.3 % of the hand-drawn blend (C2) outside
+its 3-level budget - p99 29, max 48 levels - with a candidate it did not
+measure: pixels that straddle a cell edge, where the product of two
+antialiased renders is not the antialiased product. PV-231's acceptance
+number was held until this was explained.
+
+**The first form could not fire, twice.** At `8bb0823`, C7 counted pixels
+whose 3x3 neighbourhood lies in one cell and found **0 of 80 294**: at 72
+dpi a 1-degree rim cell is about 3 px wide, so the instrument had nothing
+to classify. C8 turned `GraphicsSmoothing` off and reproduced C2 to every
+digit; the revised C8 then measured why - **0 pixels differ** between the
+smoothed and unsmoothed image render, because `print -RGBImage` does not
+read that property. Neither case said anything about the candidate, and
+neither is reported as if it had.
+
+**The form that answered: resolution, not smoothing.** C7 renders the same
+page at 72, 144 and 288 dpi and splits each residual by cell purity, read
+from a render in which every cell's colour is its own index.
+
+```
+dpi   frame        interior    one-cell   all <=3   over budget   over budget
+                   px          share                share         on edges
+72    360 x 360       80 294   0.000      0.917     0.0826        100 %
+144   720 x 720      325 477   0.122      0.959     0.0413        100 %
+288   1440 x 1440  1.3105e6    0.431      0.979     0.0207        100 %
+
+one-cell pixels   144 dpi: median 0.106, p99 0.894, max 1.035 levels, 100 % <= 3
+                  288 dpi: median 0.094, p99 0.918, max 1.035 levels, 100 % <= 3
+rings (<=3)       72: 0.835 / 0.911 / 0.938   144: 0.917 / 0.953 / 0.971
+pole -> rim       288: 0.958 / 0.977 / 0.985
+```
+
+**Finding 1 - the 8.3 % is edge mixing in the instrument, not an error in
+the blend.** Three measurements say the same thing: (1) every over-budget
+pixel is an edge pixel, at every resolution; (2) the over-budget share
+halves per doubling - 0.0826, 0.0413, 0.0207, ratios 2.00 and 1.99 - which
+is what a share of pixels lying ON a fixed set of edges does; (3) where a
+pixel lies in one cell the composite equals a*F + (1-a)*I to **1.035
+levels at worst** over about 39 750 and 565 000 such pixels (the log prints
+the 288-dpi interior to five digits). That is inside the
+3-level budget with room, and of the size the budget's two named terms
+predict (opacity quantised to 1/255, 8-bit blending). The rings rise from
+pole to rim at every resolution because cells shrink toward the pole.
+
+**Finding 2 - `GraphicsSmoothing` is not a lever for printed frames.**
+`print -RGBImage` gave the same raster with it on and off (0 px). Anything
+that wants to control antialiasing in `geo.animate` or `geo.export` frames
+cannot do it through that property.
+
+**Numbers measured this round.** The table above. For PV-231's acceptance:
+the blend is held on ONE-CELL pixels, where 3 levels is the budget and
+1.035 the measured worst; the edge share is a property of the comparison,
+not of the code, and is not asserted.
+
+**Binding items a later stage could be wrong for not reading.** Do not
+assert a composite against separately rendered layers on ALL pixels: the
+residual on edges is the instrument's, and it scales with 1/resolution.
+Classify pixels by cell first (the cell-index render), or compare at a
+resolution where cells are many pixels wide. And a variable that produced
+an identical result was probably never varied - measure that before
+reading anything into it.

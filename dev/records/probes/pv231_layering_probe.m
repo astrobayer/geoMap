@@ -32,6 +32,16 @@ function R = pv231_layering_probe(outDir)
 %       C5  GEO.MAP given a GEO.IMAGEGRID, with and without a colour bar.
 %       C6  GEO.ANIMATE asked for a SOUTH polar map. Its CRS option is a
 %           string, and polarstereographic's hemisphere is an option.
+%       C7  R-070 left 8.3 % of C2's pixels outside the 3-level budget,
+%           with a candidate it did not measure: pixels that straddle a
+%           cell edge, where the product of two antialiased renders is not
+%           the antialiased product. Every cell is drawn in its own colour
+%           and C2's residual is split into pixels whose 3x3 neighbourhood
+%           lies in ONE cell and the rest, and into three rings out from
+%           the pole, where cells shrink below a pixel.
+%       C8  C2 repeated with GraphicsSmoothing off on all four renders, so
+%           each pixel samples one cell in every render. If antialiasing
+%           is the cause, the residual falls inside the budget here.
 %
 %     The fixture is synthetic and north polar (Greenland's projection):
 %     a grey checkerboard as the image, a -6 m bump and a +2 m bump as the
@@ -292,6 +302,17 @@ end
 report('C6 geo.animate asked for a south polar map', c6);
 R.C6 = c6;
 
+% ---- C7, C8: R-070's unexplained 8.3 % ------------------------------
+if isfield(c2, 'ResidualMax')
+    R.C7 = cellCentres(fx, Ri, Rd, Ra, R2, inside, outDir);
+else
+    R.C7 = struct('Error', "C2 did not render, so there is nothing to split");
+end
+report('C7 the C2 residual, split by cell purity and by ring', R.C7);
+R.C8 = smoothingOff(fx, outDir);
+report('C8 the C2 comparison with GraphicsSmoothing off', R.C8);
+close all force
+
 fprintf('\nPV-231 probe complete.\n');
 
     function underlay(ax, k)
@@ -359,9 +380,15 @@ rgb = [0.15 0.02 0.10; 0.60 0.05 0.10; 0.95 0.45 0.10; ...
 cmap = interp1(knots, rgb, v);
 end
 
-function [RGB, H] = renderBasemap(G, crs, opts)
+function [RGB, H] = renderBasemap(G, crs, opts, smooth)
 %RENDERBASEMAP  One basemap alone on the probe's page, rendered.
-[fig, ax] = newAxes();
+arguments
+    G
+    crs
+    opts cell
+    smooth (1,1) string = "on"
+end
+[fig, ax] = newAxes(smooth);
 cleanup = onCleanup(@() close(fig));
 [~, ~, H] = geo.basemap(G, crs, opts{:}, Parent = ax);
 RGB = grab(fig);
@@ -369,9 +396,13 @@ H.Surface = struct('XData', H.Surface.XData, 'YData', H.Surface.YData, ...
     'CData', H.Surface.CData, 'AlphaData', H.Surface.AlphaData);
 end
 
-function [fig, ax] = newAxes()
+function [fig, ax] = newAxes(smooth)
 %NEWAXES  The probe's one page. Sized in POINTS after creation (PV-207).
-fig = figure('Visible', 'off', 'Color', 'w');
+%   SMOOTH is the figure's GraphicsSmoothing; only C8 turns it off.
+arguments
+    smooth (1,1) string = "on"
+end
+fig = figure('Visible', 'off', 'Color', 'w', 'GraphicsSmoothing', char(smooth));
 fig.Units = 'points';
 fig.Position = [20 20 360 360];
 fig.PaperPositionMode = 'auto';
@@ -441,4 +472,109 @@ for f = names
     end
     fprintf('  %-32s %s\n', f, txt);
 end
+end
+
+function s = cellCentres(fx, Ri, Rd, Ra, R2, inside, outDir)
+%CELLCENTRES  C2's residual on one-cell pixels, on edge pixels, by ring.
+%   The candidate for R-070's 8.3 %: a pixel straddling a cell edge is
+%   antialiased in every render, and the product of two antialiased renders
+%   is not the antialiased product. A pixel whose 3x3 neighbourhood lies in
+%   one cell has no edge to blend, so if the candidate is right its
+%   residual sits inside the 3-level budget and the excess lives on edges.
+s = struct();
+try
+    [nLat, nLon] = deal(numel(fx.Lat), numel(fx.Lon));
+    idx = reshape(0:nLat * nLon - 1, nLat, nLon);
+    % Each cell its own colour, exactly: an image is drawn from its uint8
+    % bands with no colour scale in between, so equal colour means one
+    % cell. Blue is held at 40 so no cell is white like the background.
+    rgb = uint8(cat(3, mod(idx, 256), floor(idx / 256), 40 * ones(nLat, nLon)));
+    ig = geo.imageGrid(fx.Lon, fx.Lat, rgb, Registration = "cell", ...
+        Source = "pv231 cell id");
+    Rid = renderBasemap(ig, fx.Crs, {});
+    save3(outDir, "c7_cell_id", Rid);
+    pure = inside & sameAsNeighbours(Rid);
+    edge = inside & ~pure;
+    res = blendResidual(R2, Rd, Ri, Ra);
+    s.PurePixels = nnz(pure);
+    s.EdgePixels = nnz(edge);
+    [s.PureMedian, s.PureP99, s.PureMax, s.PureWithin3] = stats(res(pure));
+    [s.EdgeMedian, s.EdgeP99, s.EdgeMax, s.EdgeWithin3] = stats(res(edge));
+    over = inside & res > 3;
+    s.OverBudgetPixels = nnz(over);
+    s.OverBudgetOnEdges = nnz(over & edge);
+    % Three rings of equal width out from the pole, which sits at the
+    % interior's centroid on a polar map: cells shrink toward it.
+    [rr, cc] = ndgrid(1:size(res, 1), 1:size(res, 2));
+    rho = hypot(rr - mean(rr(inside)), cc - mean(cc(inside)));
+    edges = linspace(0, max(rho(inside)) * (1 + eps), 4);
+    for k = 1:3
+        ring = inside & rho >= edges(k) & rho < edges(k + 1);
+        s.("Ring" + k + "Within3") = mean(res(ring) <= 3);
+        s.("Ring" + k + "PureShare") = nnz(ring & pure) / max(1, nnz(ring));
+    end
+catch err
+    s.Error = errText(err);
+end
+end
+
+function s = smoothingOff(fx, outDir)
+%SMOOTHINGOFF  C2's comparison with antialiasing off in all four renders.
+s = struct();
+try
+    [Ri, Hi] = renderBasemap(fx.IG, fx.Crs, {}, "off");
+    [Rd, Hd] = renderBasemap(fx.Gd, fx.Crs, fx.DataOpts, "off");
+    [Ra, Ha] = renderBasemap(fx.Ga, fx.Crs, fx.AlphaOpts, "off");
+    [fig, ax] = newAxes("off");
+    geo.basemap(fx.IG, fx.Crs, Parent = ax);
+    surface('Parent', ax, 'XData', Hi.Surface.XData, ...
+        'YData', Hi.Surface.YData, ...
+        'ZData', 0.5 * ones(size(Hi.Surface.XData)), ...
+        'CData', Hd.Surface.CData, 'FaceColor', 'flat', ...
+        'EdgeColor', 'none', 'FaceLighting', 'none', ...
+        'FaceAlpha', 'flat', 'AlphaDataMapping', 'none', ...
+        'AlphaData', alphaOf(Ha.Surface.CData) .* double(Hd.Surface.AlphaData));
+    s.Smoothing = string(fig.GraphicsSmoothing);
+    R2 = grab(fig);
+    close(fig);
+    inside = interiorOf(Ri);
+    res = blendResidual(R2, Rd, Ri, Ra);
+    s.InteriorPixels = nnz(inside);
+    [s.Median, s.P99, s.Max, s.Within3] = stats(res(inside));
+    save3(outDir, "c8_smoothing_off", R2);
+catch err
+    s.Error = errText(err);
+end
+end
+
+function res = blendResidual(R2, Rd, Ri, Ra)
+%BLENDRESIDUAL  Per-pixel worst channel of |composite - (a*F + (1-a)*I)|.
+a = double(Ra(:, :, 1)) / 255;
+E = a .* double(Rd) + (1 - a) .* double(Ri);
+res = max(abs(double(R2) - E), [], 3);
+end
+
+function same = sameAsNeighbours(Rid)
+%SAMEASNEIGHBOURS  Pixels whose 3x3 neighbourhood is one colour.
+P = double(Rid(:, :, 1)) + 256 * double(Rid(:, :, 2)) + 65536 * double(Rid(:, :, 3));
+same = true(size(P));
+for dr = -1:1
+    for dc = -1:1
+        same = same & circshift(P, [dr dc]) == P;
+    end
+end
+same([1 end], :) = false;
+same(:, [1 end]) = false;
+end
+
+function [med, p99, worst, within3] = stats(x)
+%STATS  The four numbers every residual in this probe is reported by.
+if isempty(x)
+    [med, p99, worst, within3] = deal(NaN);
+    return
+end
+med = median(x);
+p99 = quantileOf(x, 0.99);
+worst = max(x);
+within3 = mean(x <= 3);
 end

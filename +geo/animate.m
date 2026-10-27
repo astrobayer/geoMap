@@ -60,7 +60,12 @@ function H = animate(stack, file, options)
 %
 %   OUTPUTS
 %     H  (1,1) struct  File, Format, NumFrames, FrameSize [h w],
-%                      FrameRate, CLim, Width, Resolution.
+%                      FrameRate, CLim, Width, Resolution. CLim is the
+%                      range the frames were DRAWN under, read back off
+%                      the rendered axes - NOT the pooled range, which
+%                      is only what this function would have asked for
+%                      had the caller's Basemap struct not set the
+%                      limits itself (PV-237).
 %
 %   OPTIONS
 %     FrameRate    (1,1) double [4]    Frames per second. For a GIF the
@@ -133,6 +138,11 @@ function H = animate(stack, file, options)
 %       geo:animate:SizeDisagrees   - element k's grid size differs
 %                                     from element 1's; one video has
 %                                     one frame size
+%       geo:animate:ClimDisagrees   - frame k was drawn under different
+%                                     colour limits from frame 1; one
+%                                     video has one colour scale, so one
+%                                     reported CLim would describe only
+%                                     the first frame
 %       geo:animate:LabelCount      - FrameLabels given but not one per
 %                                     frame
 %     Projection:
@@ -286,6 +296,7 @@ end
 % never silently reshaped.
 fmt = ""; writeFrame = []; finish = [];
 frameSize = [];
+drawnLim = [];
 for k = 1:T
     fig = figure('Visible', 'off', 'Color', 'w');
     closer = onCleanup(@() close(fig)); %#ok<NASGU>
@@ -321,6 +332,25 @@ for k = 1:T
     if ~isempty(options.FrameFcn)
         options.FrameFcn(ax, k);
     end
+    % PV-237. THE REPORTED LIMITS ARE READ OFF THE AXES, not carried from
+    % the pooled range. `lim` is only INSERTED into the basemap when the
+    % caller did not state CLim, so whenever they did, reporting `lim`
+    % described limits nothing was drawn under: measured [-5.97727
+    % 1.98901] reported against [-6 2] drawn (R-070, C4; reproduced on
+    % the bridge, Update 4, before this repair). Read HERE rather than
+    % straight after GEO.MAP because FRAMEFCN runs in between, and this
+    % is the state the frame is printed in - what was drawn, not what was
+    % asked for.
+    if isempty(drawnLim)
+        drawnLim = ax.CLim;
+    elseif ~isequal(ax.CLim, drawnLim)
+        error('geo:animate:ClimDisagrees', ...
+            ['Frame %d was drawn under colour limits %s where frame 1 ' ...
+             'was drawn under %s. One video has one colour scale, so a ' ...
+             'single reported CLim would describe only the first ' ...
+             'frame. Set CLim, or leave the per-frame limits alone in ' ...
+             'FrameFcn.'], k, mat2str(ax.CLim), mat2str(drawnLim));
+    end
     RGB = print(fig, '-RGBImage', sprintf('-r%d', options.Resolution));
     if isempty(frameSize)
         frameSize = size(RGB, 1:2);
@@ -339,7 +369,7 @@ finish();
 
 H = struct('File', file, 'Format', fmt, 'NumFrames', T, ...
     'FrameSize', frameSize, 'FrameRate', options.FrameRate, ...
-    'CLim', lim, 'Width', options.Width, ...
+    'CLim', drawnLim, 'Width', options.Width, ...
     'Resolution', options.Resolution);
 end
 

@@ -553,6 +553,59 @@ classdef TestE5_animate < GeoMapTestCase
         end
     end
 
+    methods (Test, TestTags = {'contract'})
+
+        function theReportedLimitsAreWhatTheFramesWereDrawnUnder(tc)
+            % PV-237. H.CLim was the POOLED range even when the caller's
+            % Basemap struct set the limits the frames were actually
+            % drawn under - measured [-5.97727 1.98901] reported against
+            % [-6 2] drawn (R-070, C4), reproduced on the bridge before
+            % the repair. The limits are read back off each frame's axes,
+            % so this asserts against what was DRAWN and not against the
+            % option that was passed, which is the whole distinction.
+            s = tc.smallStack(2);
+            setappdata(groot, 'e5clim', zeros(0, 2));
+            tc.addTeardown(@() rmappdata(groot, 'e5clim'));
+            rec = @(ax, ~) setappdata(groot, 'e5clim', ...
+                [getappdata(groot, 'e5clim'); ax.CLim]);
+
+            % BOTH branches of the insertion rule are exercised, because
+            % a repair that merely echoed the option back would pass the
+            % first and fail the second.
+            asked = [-6 2];
+            fa = tc.scratch("e5_climasked.gif");
+            Ha = geo.animate(s, fa, Width = 4, Resolution = 50, ...
+                GeoArgs = {'Basemap', struct('CLim', asked)}, ...
+                FrameFcn = rec);
+            tc.verifyEqual(getappdata(groot, 'e5clim'), [asked; asked]);
+            tc.verifyEqual(Ha.CLim, asked);
+
+            % Nothing stated: the pooled range IS what was drawn, and the
+            % report has to agree there too.
+            setappdata(groot, 'e5clim', zeros(0, 2));
+            fb = tc.scratch("e5_climpooled.gif");
+            Hb = geo.animate(s, fb, Width = 4, Resolution = 50, ...
+                FrameFcn = rec);
+            tc.verifyEqual(getappdata(groot, 'e5clim'), [Hb.CLim; Hb.CLim]);
+            tc.verifyNotEqual(Hb.CLim, asked);
+        end
+
+        function aFrameDrawnUnderOtherLimitsIsRefused(tc)
+            % H.CLim is ONE number for the whole video, so a frame drawn
+            % under different limits cannot be described by it. Refused
+            % rather than misreported - the shape SIZEDISAGREES already
+            % uses in the same loop, for the same reason, and like that
+            % one it fires after the container has opened, so the file is
+            % NOT asserted absent here.
+            s = tc.smallStack(3);
+            f = tc.scratch("e5_climdis.gif");
+            tc.verifyError(@() geo.animate(s, f, Width = 4, ...
+                Resolution = 50, ...
+                FrameFcn = @(ax, k) set(ax, 'CLim', [-1 1] * k)), ...
+                'geo:animate:ClimDisagrees');
+        end
+    end
+
     methods (Test, TestTags = {'metamorphic'})
 
         function aNameAndItsCrsDrawTheSameFile(tc)

@@ -52,6 +52,8 @@
     <tocitem target="geo_overlayPoints.html">geo.overlayPoints</tocitem>
     <tocitem target="geo_overlayVectors.html">geo.overlayVectors</tocitem>
     <tocitem target="geo_series.html">geo.series</tocitem>
+    <tocitem target="geo_timeBands.html">geo.timeBands</tocitem>
+    <tocitem target="geo_timeCursor.html">geo.timeCursor</tocitem>
   </tocitem>
   <tocitem target="index.html">L4 — fronts, orchestration only
     <tocitem target="geo_map.html">geo.map</tocitem>

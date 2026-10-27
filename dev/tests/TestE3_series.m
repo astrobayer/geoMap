@@ -35,7 +35,8 @@ classdef TestE3_series < GeoMapTestCase
 %   geoMap v2.0 | 20-Aug-2026 | Claude Opus 5 (Anthropic)
 
     properties (Constant)
-        CoveredFunctions = ["geo.series" "geo.timeseries"]
+        CoveredFunctions = ["geo.series" "geo.timeseries" ...
+            "geo.timeCursor" "geo.timeBands" "geo.internal.timeScale"]
     end
 
     methods (Access = private)
@@ -55,6 +56,51 @@ classdef TestE3_series < GeoMapTestCase
 
         function ax = plainAxes(tc)
             ax = axes('Parent', tc.figureFor());
+        end
+
+        function T = monthlyWithHiatus(~)
+            % Monthly samples on the 15th from 2016-01 to 2018-06, in
+            % DATENUMS, with the GRACE to GRACE-FO hiatus taken out -
+            % the record PV-232 was filed against. A real convention
+            % rather than an index, because a year band cannot be
+            % derived from numbers that mean nothing.
+            t = datenum(2016, 1:30, 15);
+            t = t(~(t > datenum(2017, 6, 30) & t < datenum(2018, 5, 1)));
+            T = geo.track(linspace(-40, -30, numel(t)), ...
+                linspace(70, 75, numel(t)), Time = t, ...
+                Obs = 3 * sin(2 * pi * (t - t(1)) / 365.25), Units = "cm");
+        end
+
+        function [ax, H] = datedAxes(tc)
+            % A series axes whose limits cover the hiatus record. Sized
+            % through FIGUREFOR (PV-207) and invisible, so the width the
+            % band-narrowness rule measures is the same on every machine.
+            ax = axes('Parent', tc.figureFor([420 260]));
+            H = geo.series(ax, tc.monthlyWithHiatus());
+        end
+
+        function RGB = renderOf(~, ax)
+            % The same instrument the probe used: the printed figure.
+            RGB = print(ancestor(ax, 'figure'), '-RGBImage', '-r72');
+        end
+
+        function m = redMask(~, RGB)
+            % MUCH MORE RED THAN GREEN OR BLUE, not "red above a
+            % threshold": adding a pale band behind the line changes
+            % what its antialiased edge blends against, so an absolute
+            % threshold would move with the band. A difference does not
+            % - grey has R - G = 0, the line's core has 217, and 60
+            % separates them with a 3.6x margin either side.
+            R = double(RGB(:, :, 1));
+            G = double(RGB(:, :, 2));
+            B = double(RGB(:, :, 3));
+            m = (R - G) > 60 & (R - B) > 60;
+        end
+
+        function n = cursorCount(~, ax)
+            n = nnz(arrayfun(@(h) isa(h, ...
+                'matlab.graphics.chart.decoration.ConstantLine'), ...
+                ax.Children));
         end
     end
 
@@ -81,6 +127,136 @@ classdef TestE3_series < GeoMapTestCase
             tc.verifyNotEmpty(geo.series(ax, T, Uncertainty = 0.2).Band);
             tc.verifyNotEmpty(geo.series(ax, T, ...
                 Uncertainty = 0.1 * ones(1, T.NumPoints)).Band);
+        end
+
+        function theTimeScaleVerbsRefuseWhatTheyCannotMean(tc)
+            % Seven identifiers, each naming its own cause, because a
+            % time axis that cannot say what its numbers mean is the
+            % defect PV-232 is about.
+            ax = tc.plainAxes();
+            tc.verifyError(@() geo.internal.timeScale("sideways", ax), ...
+                'geo:timeScale:BadCommand');
+            tc.verifyError(@() geo.internal.timeScale("resolve", ax, ...
+                "julian"), 'geo:timeScale:BadFormat');
+            tc.verifyError(@() geo.internal.timeScale("toAxes", ...
+                "datenum", {1}), 'geo:timeScale:BadWhen');
+            tc.verifyError(@() geo.internal.timeScale("toAxes", "", ...
+                datetime(2017, 1, 1)), 'geo:timeScale:FormatUnstated');
+            tc.verifyError(@() geo.internal.timeScale("periodEdges", ...
+                "datenum", [5 5], "year"), 'geo:timeScale:BadSpan');
+            tc.verifyError(@() geo.internal.timeScale("periodEdges", ...
+                "datenum", [1 2], "fortnight"), 'geo:timeScale:BadPeriod');
+            % The second, DIFFERENT statement is refused, and the first
+            % still stands afterwards.
+            geo.internal.timeScale("resolve", ax, "datenum");
+            tc.verifyError(@() geo.internal.timeScale("resolve", ax, ...
+                "posixtime"), 'geo:timeScale:FormatConflict');
+            tc.verifyEqual(geo.internal.timeScale("of", ax), "datenum");
+        end
+
+        function aCursorIsOneLineAtTheEpochWithItsDateBeneath(tc)
+            [ax, S] = tc.datedAxes();
+            H = geo.timeCursor(ax, datetime(2017, 7, 1), ...
+                TimeFormat = "datenum");
+            tc.verifyEqual(H.Epoch, datenum(2017, 7, 1));
+            tc.verifyEqual(H.TimeFormat, "datenum");
+            tc.verifyEqual(H.Label, "2017-07");
+            tc.verifyEqual(string(H.Cursor.Label), "2017-07");
+            tc.verifyEqual(string(H.Cursor.LabelVerticalAlignment), ...
+                "bottom", 'the date goes BENEATH the cursor');
+            tc.verifyEqual(string(H.Cursor.LabelOrientation), ...
+                "horizontal", 'and reads across, not up the line');
+            tc.verifyEqual(string(H.Cursor.Layer), "top");
+            tc.verifyEqual(tc.cursorCount(ax), 1);
+            tc.verifyTrue(isvalid(S.Line));
+            % An omitted DateLabel on an axes with no convention dates
+            % nothing and refuses nothing (R5): omission is not a choice.
+            ax2 = tc.plainAxes();
+            geo.series(ax2, tc.monthlyWithHiatus());
+            tc.verifyEqual(geo.timeCursor(ax2, datenum(2017, 7, 1)).Label, "");
+        end
+
+        function theCursorRefusalsNameTheirCauses(tc)
+            ax = tc.datedAxes();
+            tc.verifyError(@() geo.timeCursor(ax, [1 2]), ...
+                'geo:timeCursor:EpochNotScalar');
+            tc.verifyError(@() geo.timeCursor(ax, NaN), ...
+                'geo:timeCursor:EpochNotFinite');
+            tc.verifyError(@() geo.timeCursor(ax, Inf), ...
+                'geo:timeCursor:EpochNotFinite');
+            tc.verifyError(@() geo.timeCursor(ax, 1), ...
+                'geo:timeCursor:EpochOutsideView');
+            tc.verifyError(@() geo.timeCursor(ax, datenum(2017, 7, 1), ...
+                Label = "x", DateLabel = true), ...
+                'geo:timeCursor:LabelTwice');
+            tc.verifyError(@() geo.timeCursor(ax, datenum(2017, 7, 1), ...
+                DateLabel = true), 'geo:timeScale:FormatUnstated');
+            tc.verifyEqual(tc.cursorCount(ax), 0, ...
+                'and not one of them drew anything');
+        end
+
+        function theBandsAreTheYearsAndReportTheirEdges(tc)
+            ax = tc.datedAxes();
+            H = geo.timeBands(ax, TimeFormat = "datenum");
+            tc.verifyEqual(H.Period, "year");
+            tc.verifyEqual(H.TimeFormat, "datenum");
+            tc.verifyEqual(H.Span, ax.XLim);
+            when = datetime(H.Edges, 'ConvertFrom', 'datenum');
+            tc.verifyEqual(month(when), ones(1, numel(H.Edges)), ...
+                'every edge is a January');
+            tc.verifyEqual(day(when), ones(1, numel(H.Edges)), ...
+                'and the first of it');
+            tc.verifyEqual(numel(H.Bands), ceil((numel(H.Edges) - 1) / 2), ...
+                'odd parity paints every other period');
+            tc.verifyLessThanOrEqual(H.Edges(1), H.Span(1));
+            tc.verifyGreaterThanOrEqual(H.Edges(end), H.Span(2));
+        end
+
+        function theBandRefusalsNameTheirCauses(tc)
+            ax = tc.datedAxes();
+            tc.verifyError(@() geo.timeBands(ax, Edges = [1 2 3], ...
+                Period = "year"), 'geo:timeBands:EdgesAndPeriod');
+            tc.verifyError(@() geo.timeBands(ax, Edges = [3 1]), ...
+                'geo:timeBands:BadEdges');
+            tc.verifyError(@() geo.timeBands(ax, Edges = [1 NaN 3]), ...
+                'geo:timeBands:BadEdges');
+            tc.verifyError(@() geo.timeBands(ax, Span = [5 5]), ...
+                'geo:timeBands:BadSpan');
+            tc.verifyError(@() geo.timeBands(ax, TimeFormat = "julian"), ...
+                'geo:timeScale:BadFormat');
+            tc.verifyError(@() geo.timeBands(ax), ...
+                'geo:timeScale:FormatUnstated');
+            % 4000 edges across two and a half years is a tenth of a
+            % point each on a 420-point figure: grey hatching, not years.
+            tc.verifyError(@() geo.timeBands(ax, ...
+                Edges = linspace(ax.XLim(1), ax.XLim(2), 4000)), ...
+                'geo:timeBands:BandsNarrowerThanAPoint');
+            tc.verifyEmpty(findobj(ax, 'Type', 'patch'), ...
+                'and not one of them drew anything');
+        end
+
+        function aBridgeConnectsTheSamplesEitherSideOfEveryGap(tc)
+            ax = tc.plainAxes();
+            T = tc.monthlyWithHiatus();
+            H = geo.series(ax, T, GapBridge = ":");
+            tc.verifyEqual(H.NumGaps, 1);
+            tc.verifyEqual(numel(H.Bridge), 1, ...
+                'one object carries every connector');
+            tc.verifyEqual(string(H.Bridge.LineStyle), ":");
+            tc.verifyEqual(H.Bridge.Color, [0.6 0.6 0.6], ...
+                'grey by default: a connector must not read as data');
+            % The endpoints, found independently of the drawing.
+            t = double(T.Time(:)).';
+            o = double(T.Obs(:)).';
+            at = find(diff(t) > 5 * median(diff(t)));
+            tc.verifyEqual(H.Bridge.XData(1:3:end), t(at));
+            tc.verifyEqual(H.Bridge.XData(2:3:end), t(at + 1));
+            tc.verifyEqual(H.Bridge.YData(1:3:end), o(at));
+            tc.verifyEqual(H.Bridge.YData(2:3:end), o(at + 1));
+            tc.verifyTrue(all(isnan(H.Bridge.XData(3:3:end))), ...
+                'and each connector is separated from the next');
+            tc.verifyError(@() geo.series(ax, T, GapBridge = ":", ...
+                GapThreshold = "none"), 'geo:series:BridgeWithoutGaps');
         end
 
         function anEmptyStackSaysSo(tc)
@@ -139,6 +315,50 @@ classdef TestE3_series < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'reference'})
 
+        function theYearBoundariesAreTheCalendarsOwn(tc)
+            % ORACLE: two published constants, neither of them this
+            % toolbox's and neither derived from the other here.
+            %   1. The Unix epoch is 1970-01-01T00:00:00Z, so
+            %      2017-01-01T00:00:00Z is 1483228800 s and
+            %      2018-01-01T00:00:00Z is 1514764800 s - the values
+            %      every POSIX system prints for those instants.
+            %   2. MATLAB's datenum origin is 0 = 31-Dec-0000, which
+            %      puts the Unix epoch at 719529. The same instant is
+            %      therefore 719529 + 1483228800/86400 = 736696, and a
+            %      common year later, 737061.
+            % Exact, because a year boundary is a date and not a
+            % measurement; AbsTol 0 asserts that there is nothing here
+            % to round.
+            tc.verifyEqual(geo.internal.timeScale("periodEdges", ...
+                "posixtime", [1483228800 1485000000], "year"), ...
+                [1483228800 1514764800], AbsTol = 0);
+            tc.verifyEqual(geo.internal.timeScale("periodEdges", ...
+                "datenum", [736696 736800], "year"), ...
+                [736696 737061], AbsTol = 0);
+            % And through the element a user actually calls.
+            ax = axes('Parent', tc.figureFor([420 260]));
+            ax.XLim = [736696 737061];
+            tc.verifyEqual(geo.timeBands(ax, TimeFormat = "datenum").Edges, ...
+                [736696 737061], AbsTol = 0);
+        end
+
+        function theCursorLandsOnThePublishedInstant(tc)
+            % The same two constants, now as an instant rather than a
+            % boundary: a cursor asked for 2017-01-01 must sit at the
+            % number a POSIX system would print, under each convention.
+            ax = axes('Parent', tc.figureFor([420 260]));
+            ax.XLim = [1483228800 1514764800];
+            H = geo.timeCursor(ax, datetime(2017, 1, 1), ...
+                TimeFormat = "posixtime");
+            tc.verifyEqual(H.Cursor.Value, 1483228800, AbsTol = 0);
+            ax2 = axes('Parent', tc.figureFor([420 260]));
+            ax2.XLim = [736696 737061];
+            H2 = geo.timeCursor(ax2, datetime(2017, 1, 1), ...
+                TimeFormat = "datenum");
+            tc.verifyEqual(H2.Cursor.Value, 736696, AbsTol = 0);
+            tc.verifyEqual(H2.Label, "2017-01");
+        end
+
         function theDrawnOrdinateIsObsPlusOffsetExactly(tc)
             % The claim the whole file exists for.
             T = [tc.station(1, 1) tc.station(3, 4) tc.station(0.5, 1)];
@@ -185,6 +405,88 @@ classdef TestE3_series < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'robustness'})
 
+        function theCalendarHoldsAtItsAwkwardPlaces(tc)
+            % A leap day, one day, and four centuries of decades.
+            %
+            % TOLERANCES, and why they differ. datenum and posixtime
+            % carry NONE: the value is a day or a second count and the
+            % round trip is a linear map, so there is nothing to round.
+            % decimalyear carries 1e-3 s because its value has the
+            % magnitude of a YEAR NUMBER - eps(2016) is 4.5e-13 years,
+            % which is 1.4e-5 s - and the round trip divides by the
+            % year's own length and multiplies back, so three such
+            % steps sit well inside the bound. Widening either would be
+            % a claim that the conversion rounds, which it does not.
+            leap = datetime(2016, 2, 29, 12, 0, 0);
+            tol = struct('datenum', 0, 'posixtime', 0, 'decimalyear', 1e-3);
+            for fmt = ["datenum" "posixtime" "decimalyear"]
+                x = geo.internal.timeScale("toAxes", fmt, leap);
+                back = geo.internal.timeScale("toDatetime", fmt, x);
+                back.TimeZone = '';
+                tc.verifyEqual(seconds(back - leap), 0, ...
+                    ['29 February through ' char(fmt)], AbsTol = tol.(fmt));
+            end
+            e = geo.internal.timeScale("periodEdges", "datenum", ...
+                [datenum(2017, 3, 1) datenum(2017, 3, 2)], "year");
+            tc.verifyEqual(numel(e), 2, 'one day still spans one year');
+            d = geo.internal.timeScale("periodEdges", "datenum", ...
+                [datenum(1700, 1, 1) datenum(2100, 1, 1)], "decade");
+            tc.verifyEqual(numel(d), 41);
+            tc.verifyEqual(diff(year(datetime(d, 'ConvertFrom', ...
+                'datenum'))), 10 * ones(1, 40));
+        end
+
+        function aCursorSurvivesTheAwkwardAxes(tc)
+            [ax, H0] = tc.datedAxes();
+            % Exactly ON the limit is in view, not out of it.
+            H = geo.timeCursor(ax, ax.XLim(1), TimeFormat = "datenum");
+            tc.verifyEqual(H.Epoch, ax.XLim(1));
+            % A ConstantLine spans whatever the limits become, so a
+            % later YLim change leaves nothing stale behind - which is
+            % why the cursor is one object and not a line plus a text.
+            ax.YLim = [-100 100];
+            tc.verifyTrue(isvalid(H.Cursor));
+            tc.verifyEqual(tc.cursorCount(ax), 1);
+            tc.verifyTrue(isvalid(H0.Line));
+            % The shortest record that IS a series: two samples. One
+            % sample is not one - geo.splitTracks refuses it at
+            % MinTrackPoints 2, which this point asserted against on
+            % its first run and was wrong to.
+            ax2 = axes('Parent', tc.figureFor([300 200]));
+            geo.series(ax2, geo.track([0 0], [0 0], Time = [5 6], ...
+                Obs = [1 2]));
+            tc.verifyEqual(geo.timeCursor(ax2, 5.5).Epoch, 5.5);
+        end
+
+        function aDegenerateSpanIsRefusedRatherThanBanded(tc)
+            % An axes with nothing drawn on it has the default limits,
+            % which are a perfectly good span and nothing to do with
+            % time - so what is missing there is the CONVENTION, and
+            % the span refusal is for a span that is not one.
+            ax = axes('Parent', tc.figureFor([300 200]));
+            tc.verifyError(@() geo.timeBands(ax), ...
+                'geo:timeScale:FormatUnstated');
+            tc.verifyError(@() geo.timeBands(ax, Span = [1 1]), ...
+                'geo:timeBands:BadSpan');
+            tc.verifyError(@() geo.timeBands(ax, Span = [2 1]), ...
+                'geo:timeBands:BadSpan');
+            tc.verifyError(@() geo.timeBands(ax, Span = [0 Inf]), ...
+                'geo:timeBands:BadSpan');
+            % Two edges and even parity paint nothing, and say so
+            % rather than failing.
+            H = geo.timeBands(ax, Edges = [0 1], Parity = "even");
+            tc.verifyEmpty(H.Bands);
+            tc.verifyEqual(H.Edges, [0 1]);
+        end
+
+        function aBridgeOverARecordWithNoGapsDrawsNothing(tc)
+            ax = tc.plainAxes();
+            H = geo.series(ax, tc.station(1, 1), GapBridge = ":");
+            tc.verifyEqual(H.NumGaps, 0);
+            tc.verifyEmpty(H.Bridge, ...
+                'no gap, no connector - and no empty line object either');
+        end
+
         function aGapBreaksTheLineAndTheBandTogether(tc)
             % A band that bridged a gap would assert a confidence over
             % an interval with no data.
@@ -230,6 +532,105 @@ classdef TestE3_series < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'metamorphic'})
 
+        function aSecondCallMovesTheCursorAndLeavesTheSeriesUntouched(tc)
+            % THE CLAIM PV-232 RESTS ON, and the reason the cursor is
+            % one reused object: the series is the same handle with the
+            % same data after the cursor has moved.
+            [ax, S] = tc.datedAxes();
+            y0 = S.Line.YData;
+            x0 = S.Line.XData;
+            H1 = geo.timeCursor(ax, datenum(2017, 1, 1), ...
+                TimeFormat = "datenum");
+            H2 = geo.timeCursor(ax, datenum(2018, 1, 1));
+            tc.verifyTrue(H2.Cursor == H1.Cursor, ...
+                'the same ConstantLine, moved rather than replaced');
+            tc.verifyEqual(H2.Cursor.Value, datenum(2018, 1, 1));
+            tc.verifyEqual(H2.Label, "2018-01", 'and its date moved too');
+            tc.verifyEqual(tc.cursorCount(ax), 1, 'and still only one');
+            % ISEQUALN, not isequal: the broken line carries a NaN at
+            % the gap and isequal(NaN, NaN) is false, which read as
+            % "the data changed" on the probe's first run.
+            tc.verifyTrue(isequaln(S.Line.YData, y0));
+            tc.verifyTrue(isequaln(S.Line.XData, x0));
+            tc.verifyTrue(isvalid(S.Line));
+        end
+
+        function everyConventionPutsTheYearInTheSamePlace(tc)
+            % One span, three conventions, one set of DATES. Two
+            % elements on one axes must not be able to disagree about
+            % where a year begins; this is that, asserted rather than
+            % argued. decimalyear's bound is its own, derived in
+            % theCalendarHoldsAtItsAwkwardPlaces.
+            span = [datetime(2016, 4, 1) datetime(2018, 9, 1)];
+            fmts = ["datenum" "posixtime" "decimalyear"];
+            got = cell(1, 3);
+            for k = 1:3
+                x = geo.internal.timeScale("toAxes", fmts(k), span);
+                e = geo.internal.timeScale("periodEdges", fmts(k), x, "year");
+                d = geo.internal.timeScale("toDatetime", fmts(k), e);
+                d.TimeZone = '';
+                got{k} = d;
+            end
+            tc.verifyEqual(numel(got{1}), 4);
+            tc.verifyEqual(seconds(got{2} - got{1}), zeros(1, 4), AbsTol = 0);
+            tc.verifyEqual(seconds(got{3} - got{1}), zeros(1, 4), ...
+                AbsTol = 1e-3);
+        end
+
+        function givenEdgesAndDerivedEdgesDrawTheSameBands(tc)
+            % Two routes to one answer: the caller naming the year
+            % boundaries, and the calendar deriving them.
+            ax = axes('Parent', tc.figureFor([420 260]));
+            ax.XLim = [datenum(2016, 1, 1) datenum(2019, 1, 1)];
+            derived = geo.timeBands(ax, TimeFormat = "datenum");
+            % READ BEFORE THE SECOND CALL: it replaces this set, so
+            % these handles are dead a line later. The first run of
+            % this point asserted on them afterwards and errored
+            % MATLAB:class:InvalidHandle, which is the replacement
+            % working rather than failing.
+            derivedX = arrayfun(@(p) p.XData(1), derived.Bands);
+            given = geo.timeBands(ax, Edges = datenum(2016:2019, 1, 1));
+            tc.verifyEqual(given.Edges, derived.Edges, AbsTol = 0);
+            tc.verifyEqual(numel(given.Bands), numel(derivedX));
+            tc.verifyEqual(arrayfun(@(p) p.XData(1), given.Bands), ...
+                derivedX, AbsTol = 0);
+        end
+
+        function aSecondCallReplacesTheBandsRatherThanAddingThem(tc)
+            % The band COUNT changes with the span, so stale bands
+            % would be worse than none - which is why this set is
+            % deleted rather than reused the way the cursor is.
+            ax = axes('Parent', tc.figureFor([420 260]));
+            ax.XLim = [datenum(2016, 1, 1) datenum(2019, 1, 1)];
+            first = geo.timeBands(ax, TimeFormat = "datenum");
+            tc.verifyEqual(numel(findobj(ax, 'Type', 'patch')), ...
+                numel(first.Bands));
+            second = geo.timeBands(ax, Parity = "even");
+            tc.verifyEqual(numel(findobj(ax, 'Type', 'patch')), ...
+                numel(second.Bands), 'the first set is gone');
+            tc.verifyFalse(any(isvalid(first.Bands)));
+        end
+
+        function aBridgeLeavesTheBrokenLineUntouched(tc)
+            % THE GAP STAYS A GAP. The same call with and without the
+            % connector draws the same line, NaN for NaN: the bridge is
+            % drawn beside the record and never into it. This is the
+            % invariance that made geo.series' metamorphic exemption
+            % false, and the exemption is gone.
+            ax = tc.plainAxes();
+            T = tc.monthlyWithHiatus();
+            plain = geo.series(ax, T, Uncertainty = 0.3);
+            bridged = geo.series(ax, T, Uncertainty = 0.3, ...
+                GapBridge = "--");
+            tc.verifyTrue(isequaln(bridged.Line.XData, plain.Line.XData));
+            tc.verifyTrue(isequaln(bridged.Line.YData, plain.Line.YData));
+            tc.verifyEqual(nnz(isnan(bridged.Line.YData)), 1, ...
+                'still broken at the hiatus');
+            tc.verifyEqual(numel(bridged.Band), numel(plain.Band), ...
+                'and the band still does not cross it');
+            tc.verifyEqual(bridged.NumGaps, plain.NumGaps);
+        end
+
         function oneNoisyStationDoesNotFlattenTheRest(tc)
             % v1's spacing was the MAXIMUM per-station range, so a
             % single noisy station pushed every trace apart and the
@@ -254,7 +655,134 @@ classdef TestE3_series < GeoMapTestCase
     end
 
     % ==================================================================
+    methods (Test, TestTags = {'precision'})
+
+        function theTimeConversionsRoundTripExactly(tc)
+            % ABSTOL 0, and that is a measurement rather than an
+            % aspiration: 1 January of 2016 to 2020 round-trips through
+            % datenum and posixtime to 0 s on this installation
+            % (pv232_cursor_probe, C9), because each is a linear map of
+            % the instant with no calendar arithmetic in between.
+            % decimalyear's year boundaries are integers, so its
+            % fraction is exactly zero and nothing rounds there either.
+            when = datetime(2016:2020, 1, 1);
+            for fmt = ["datenum" "posixtime" "decimalyear"]
+                x = geo.internal.timeScale("toAxes", fmt, when);
+                back = geo.internal.timeScale("toDatetime", fmt, x);
+                back.TimeZone = '';
+                tc.verifyEqual(seconds(back - when), zeros(1, 5), ...
+                    ['round trip through ' char(fmt)], AbsTol = 0);
+            end
+        end
+
+        function theCursorValueEqualsTheEpochExactly(tc)
+            ax = tc.datedAxes();
+            e = datenum(2017, 7, 1);
+            H = geo.timeCursor(ax, e, TimeFormat = "datenum");
+            % EXACT: a number passes through untouched, so there is no
+            % term to bound. A tolerance here would assert that
+            % something rounds, and nothing does.
+            tc.verifyEqual(H.Cursor.Value, e, AbsTol = 0);
+            tc.verifyEqual(H.Epoch, e, AbsTol = 0);
+            H2 = geo.timeCursor(ax, datetime(2017, 7, 1));
+            tc.verifyEqual(H2.Cursor.Value, e, ...
+                'and a datetime converts to the same number', AbsTol = 0);
+        end
+
+        function theBandsDrawBehindTheSeries(tc)
+            % AGAINST THE RASTER (PV-215), not against a z value: the
+            % claim is that the series survives the bands, and the only
+            % instrument that can see that is the printed figure. The
+            % bands are drawn AFTER the series on purpose, so painter
+            % order cannot be what saves it - only z can.
+            ax = axes('Parent', tc.figureFor([420 260]));
+            S = geo.series(ax, tc.monthlyWithHiatus(), ...
+                Color = [0.85 0 0], LineWidth = 2);
+            before = tc.redMask(tc.renderOf(ax));
+            geo.timeBands(ax, TimeFormat = "datenum");
+            after = tc.redMask(tc.renderOf(ax));
+            tc.verifyGreaterThan(nnz(before), 500, ...
+                'the line is actually on the raster');
+            tc.verifyEqual(nnz(before & ~after), 0, ...
+                'not one pixel of the series was painted over');
+            tc.verifyTrue(isvalid(S.Line));
+        end
+    end
+
+    % ==================================================================
+    methods (Test, TestTags = {'vectorisation'})
+
+        function aVectorOfInstantsIsTheScalarCallsBitwise(tc)
+            when = datetime(2016, 1, 1) + calmonths(0:29);
+            for fmt = ["datenum" "posixtime" "decimalyear"]
+                batched = geo.internal.timeScale("toAxes", fmt, when);
+                one = nan(1, numel(when));
+                for k = 1:numel(when)
+                    one(k) = geo.internal.timeScale("toAxes", fmt, when(k));
+                end
+                tc.verifyEqual(batched, one, ...
+                    ['batched against scalar through ' char(fmt)], AbsTol = 0);
+                tc.verifyEqual(numel(geo.internal.timeScale("toDatetime", ...
+                    fmt, batched)), numel(when));
+            end
+        end
+    end
+
+    % ==================================================================
     methods (Test, TestTags = {'speed'})
+
+        function movingTheCursorIsCheaperThanRedrawingTheSeries(tc)
+            % THE ROW'S OWN CLAIM, as a ratio. Measured on the bridge
+            % before any of this was written: 19.0 ms to redraw the
+            % series against 2.6 ms to move the cursor, 7.3x - and
+            % 24.2 ms to delete the cursor's objects and draw them
+            % again, which is why the cursor is REUSED.
+            %
+            % The budget asserts a third of the measured margin,
+            % because a graphics ratio moves with the renderer (Weak).
+            % TWO FIGURES, not two axes in one: drawnow re-renders only
+            % the dirty figure, so each point pays for its own work.
+            T = tc.monthlyWithHiatus();
+            axA = axes('Parent', tc.figureFor([420 260]));
+            geo.series(axA, T);
+            geo.timeCursor(axA, mean(axA.XLim), TimeFormat = "datenum");
+            axB = axes('Parent', tc.figureFor([420 260]));
+            geo.series(axB, T);
+            k = 0;
+            tc.assertRatioBudget(@redraw, @move, 2.4, 7.3, ...
+                "redrawing a 20-sample series vs moving its cursor, N = 1", ...
+                Weak = true, Direction = ">=", Repeats = 6);
+
+            function redraw()
+                cla(axB);
+                geo.series(axB, T);
+                drawnow
+            end
+            function move()
+                k = k + 1;
+                geo.timeCursor(axA, axA.XLim(1) + ...
+                    (0.1 + 0.08 * mod(k, 10)) * diff(axA.XLim));
+                drawnow
+            end
+        end
+
+        function theCostPerBandDoesNotGrowWithTheirNumber(tc)
+            % A STRUCTURAL budget rather than three times a measured
+            % figure: ten times the bands may cost ten times as much
+            % and no more. Over that, something in the loop is growing
+            % per band - an array, a search - which is F13's shape.
+            ax = axes('Parent', tc.figureFor([420 260]));
+            ax.XLim = [0 400];
+            many = linspace(0, 400, 41);
+            few = linspace(0, 400, 5);
+            tc.assertRatioBudget(@() draw(many), @() draw(few), ...
+                10, NaN, "40 bands vs 4, N = 1", Weak = true, Repeats = 6);
+
+            function draw(e)
+                geo.timeBands(ax, Edges = e);
+                drawnow
+            end
+        end
 
         function theFrontCostsNoMoreThanItsSeries(tc)
             T = [tc.station(1, 1) tc.station(2, 1) tc.station(3, 1)];

@@ -78,6 +78,8 @@
 %     geo.overlayPoints    - Scattered locations, coloured and optionally sized.
 %     geo.overlayVectors   - Arrows for a vector field, honest on every CRS.
 %     geo.series           - One time series: line, gaps, and an uncertainty band.
+%     geo.timeBands        - Alternating period bands behind a time series.
+%     geo.timeCursor       - Where in time the figure is: one line, with its date.
 %
 %   L4 — fronts, orchestration only
 %     geo.map              - A finished map in one call.

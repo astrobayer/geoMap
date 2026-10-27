@@ -31,6 +31,19 @@ function H = series(axH, T, options)
 %     the record is a gap in the band as well - a band that bridged a
 %     gap would assert a confidence over an interval with no data.
 %
+%     A BRIDGE IS A CONNECTOR, NOT DATA (PV-232). GapBridge draws a
+%     line from the last sample before each gap to the first after it,
+%     in its own style and - by default - its own grey rather than the
+%     series' colour, so the eye follows the record across the GRACE to
+%     GRACE-FO hiatus without reading eleven months of invented values.
+%     THE GAP STAYS A GAP: the line is still broken, the band is still
+%     absent, nothing is interpolated, and omitting the option leaves
+%     the break that GEO.SPLITTRACKS found exactly as it was. The
+%     connector's ends are the samples either side of the break, taken
+%     from where the break was MADE rather than found again afterwards
+%     - a NaN in the drawn array is not proof of a gap, since a record
+%     may carry its own.
+%
 %   INPUTS
 %     axH  (1,1) matlab.graphics.axis.Axes  Any axes. Unlike the map
 %          elements this needs no basemap, because a series is not on a
@@ -54,6 +67,15 @@ function H = series(axH, T, options)
 %     GapThreshold   "auto"   Passed to GEO.SPLITTRACKS as
 %                           TimeGapThreshold; "none" never breaks.
 %     GapFactor    5        Passed as TimeGapFactor.
+%     GapBridge    ""       EMPTY (R5): no connector, which is what
+%                           every figure drawn before PV-232 got. A
+%                           line style - ":", "--", "-." or "-" - draws
+%                           one across each gap. Refused together with
+%                           GapThreshold = "none", which says there
+%                           are no gaps to cross.
+%     BridgeColor  []       Empty uses [0.6 0.6 0.6], NOT Color: a
+%                           connector in the series' own colour reads
+%                           as data, which is the one thing it is not.
 %     Label        ""       Drawn at the end of the trace, in the
 %                           series' own colour. AT THE TRACE, not in a
 %                           legend: a legend makes the reader match a
@@ -69,6 +91,9 @@ function H = series(axH, T, options)
 %     H  (1,1) struct  Fields:
 %          Line      (1,1) Line
 %          Band      (1,1) Patch or empty
+%          Bridge    (1,1) Line or empty  ONE line carrying every
+%                    connector, NaN-separated, so the handle count does
+%                    not grow with the number of gaps.
 %          Label     (1,1) Text or empty
 %          NumGaps   (1,1) double  Breaks the gap rule found.
 %          Offset    (1,1) double  As applied.
@@ -85,6 +110,9 @@ function H = series(axH, T, options)
 %     geo:series:NoObs          - the track carries no Obs
 %     geo:series:UncertaintySize - Uncertainty is neither scalar nor one
 %                                  value per sample
+%     geo:series:BridgeWithoutGaps - GapBridge asks for a connector
+%                                  across each gap and GapThreshold =
+%                                  "none" says there are none
 %
 %   EXAMPLE
 %     T = geo.track(lon, lat, Time = t, Obs = ewh, Units = "cm");
@@ -114,6 +142,9 @@ arguments
     options.BandColor double = []
     options.GapThreshold (1,1) string = "auto"
     options.GapFactor (1,1) double {mustBePositive} = 5
+    options.GapBridge (1,1) string ...
+        {mustBeMember(options.GapBridge, ["" ":" "--" "-." "-"])} = ""
+    options.BridgeColor double = []
     options.Label (1,1) string = ""
     options.LabelSide (1,1) string {mustBeMember(options.LabelSide, ["right" "left"])} = "right"
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
@@ -138,8 +169,9 @@ if isempty(T.Obs)
         'A series needs Obs. Build the track with Obs = .');
 end
 
+mustNotStateBothGapRules(options);
 sigma = expandUncertainty(options.Uncertainty, T.NumPoints);
-[t, y, s, nGaps] = brokenAt(T, sigma, options);
+[t, y, s, nGaps, holes] = brokenAt(T, sigma, options);
 y = y + options.Offset;
 
 wasHeld = ishold(axH);
@@ -152,13 +184,27 @@ ln = plot3(axH, t, y, options.ZLevel * ones(size(t)), ...
     'Marker', char(options.Marker), ...
     'MarkerSize', options.MarkerSize, ...
     'MarkerFaceColor', options.Color);
+bridge = drawBridge(axH, t, y, holes, options);
 label = drawLabel(axH, t, y, options);
 if ~wasHeld
     hold(axH, 'off');
 end
 
-H = struct('Line', ln, 'Band', band, 'Label', label, 'NumGaps', nGaps, ...
-    'Offset', options.Offset, 'All', [band ln label]);
+H = struct('Line', ln, 'Band', band, 'Bridge', bridge, 'Label', label, ...
+    'NumGaps', nGaps, 'Offset', options.Offset, ...
+    'All', [band ln bridge label]);
+end
+
+% ======================================================================
+function mustNotStateBothGapRules(options)
+%MUSTNOTSTATEBOTHGAPRULES  A connector across gaps declared not to exist.
+if options.GapBridge ~= "" && options.GapThreshold == "none"
+    error('geo:series:BridgeWithoutGaps', ...
+        ['GapBridge draws a connector across each gap and ' ...
+         'GapThreshold = "none" says this record has none to cross. ' ...
+         'Both cannot be honoured and neither is ranked above the ' ...
+         'other, so neither is guessed: drop one of them.']);
+end
 end
 
 % ======================================================================
@@ -181,16 +227,23 @@ end
 sigma = u;
 end
 
-function [t, y, s, nGaps] = brokenAt(T, sigma, options)
+function [t, y, s, nGaps, holes] = brokenAt(T, sigma, options)
 %BROKENAT  NaN-separated at the gaps GEO.SPLITTRACKS finds.
 %   The uncertainty rides along by index, which is why the split has to
 %   report WHERE the breaks went rather than only the broken series: a
 %   band realigned by one sample is worse than no band.
+%
+%   HOLES IS COMPUTED, NOT SEARCHED FOR (PV-232). It is where the
+%   inserted NaNs ended up, and that is arithmetic: break k moves right
+%   by the k inserted before it. Looking for NaNs in the result instead
+%   would find a record's own NaNs as well and bridge over data that
+%   was merely missing rather than over a gap in the sampling.
 if options.GapThreshold == "none"
     t = double(T.Time(:)).';
     y = double(T.Obs(:)).';
     s = sigma;
     nGaps = 0;
+    holes = [];
     return
 end
 [~, id] = geo.splitTracks(T, TimeGapThreshold = options.GapThreshold, ...
@@ -200,6 +253,36 @@ nGaps = numel(breakAfter);
 t = insertNaN(double(T.Time(:)).', breakAfter);
 y = insertNaN(double(T.Obs(:)).', breakAfter);
 s = insertNaN(sigma, breakAfter);
+holes = breakAfter(:).' + (1:nGaps);
+end
+
+function bridge = drawBridge(axH, t, y, holes, options)
+%DRAWBRIDGE  One line carrying every connector, NaN-separated.
+%   ONE OBJECT RATHER THAN ONE PER GAP, so the handle count does not
+%   grow with the record's history: every third slot stays NaN and
+%   breaks the line between connectors, which is the same device the
+%   series itself is broken with.
+bridge = gobjects(1, 0);
+if options.GapBridge == "" || isempty(holes)
+    return
+end
+colour = options.BridgeColor;
+if isempty(colour)
+    % NOT options.Color, deliberately: a connector in the series' own
+    % colour reads as data, and eleven months of GRACE to GRACE-FO data
+    % is the one thing it must not claim to be.
+    colour = [0.6 0.6 0.6];
+end
+n = numel(holes);
+bx = nan(1, 3 * n);
+by = nan(1, 3 * n);
+bx(1:3:end) = t(holes - 1);
+by(1:3:end) = y(holes - 1);
+bx(2:3:end) = t(holes + 1);
+by(2:3:end) = y(holes + 1);
+bridge = plot3(axH, bx, by, options.ZLevel * ones(size(bx)), ...
+    'Color', colour, 'LineWidth', options.LineWidth, ...
+    'LineStyle', char(options.GapBridge), 'Marker', 'none');
 end
 
 function out = insertNaN(v, breakAfter)

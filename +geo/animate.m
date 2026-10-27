@@ -70,8 +70,15 @@ function H = animate(stack, file, options)
 %     FrameLabels  (1,:) string []     One title per frame; empty
 %                                      harvests payload Names, "" for
 %                                      elements that have none.
-%     CRS          (1,1) string ["equirectangular"]  Forwarded to
-%                                      GEO.MAP as the projection.
+%     CRS          ["equirectangular"]  A projection NAME or a
+%                                      GEO.CRS struct, forwarded to
+%                                      GEO.MAP as its positional CRS.
+%                                      The struct is what reaches a
+%                                      projection's options - a SOUTH
+%                                      polar map is
+%                                      geo.crs("polarstereographic",
+%                                      Hemisphere = "south"), which a
+%                                      name alone cannot say (PV-235).
 %     Width        (1,1) double [12]   Page width, in Units.
 %     Height       []                   Page height, in Units. EMPTY
 %                                       derives it from the HOST's
@@ -103,7 +110,13 @@ function H = animate(stack, file, options)
 %                                      options are deliberately NOT
 %                                      restated here: mirroring another
 %                                      function's option table is how
-%                                      two callers drift apart.
+%                                      two callers drift apart. CRS is
+%                                      the one exception and is
+%                                      REFUSED here: it is this
+%                                      function's own option, and
+%                                      GEO.MAP lets the positional CRS
+%                                      win, so one given here was
+%                                      dropped without a word.
 %
 %   ACCURACY
 %     Not a numerical function: it renders and encodes. The claims it
@@ -122,6 +135,15 @@ function H = animate(stack, file, options)
 %                                     one frame size
 %       geo:animate:LabelCount      - FrameLabels given but not one per
 %                                     frame
+%     Projection:
+%       geo:animate:BadCrs          - CRS is neither a projection name
+%                                     nor a struct; a struct that is not
+%                                     a GEO.CRS is refused by
+%                                     geo:crs:NotACrs
+%       geo:animate:CrsInGeoArgs    - GeoArgs carries CRS, which would be
+%                                     dropped in favour of this
+%                                     function's own CRS option; say it
+%                                     once, as CRS = ...
 %     Destination:
 %       geo:animate:UnknownFormat   - the extension is not .gif, .avi
 %                                     or .mp4
@@ -160,7 +182,11 @@ arguments
     options.FrameRate (1, 1) double {mustBePositive} = 4
     options.CLim double = []
     options.FrameLabels string = string.empty
-    options.CRS (1, 1) string = "equirectangular"
+    % A NAME OR A STRUCT (PV-235). Declared (1,1) string, the option
+    % could not carry a hemisphere, so a south polar animation was
+    % unreachable; checked in the body, where the refusal can carry
+    % its own identifier.
+    options.CRS = "equirectangular"
     options.Width (1, 1) double {mustBePositive} = 12
     % EMPTY (R5): an omission takes the host's aspect, as it always has,
     % and a number determines the page. See the OPTIONS block.
@@ -169,6 +195,21 @@ arguments
     options.Resolution (1, 1) double {mustBePositive} = 150
     options.GeoArgs (1, :) cell = {}
     options.FrameFcn = []
+end
+
+% PROJECTION FIRST, before any grid is touched or any figure exists:
+% both refusals are about what the caller SAID, and neither depends on
+% the stack (PV-235).
+crs = resolveCrs(options.CRS);
+gaNames = options.GeoArgs(1:2:end);
+if any(cellfun(@(n) (ischar(n) || (isstring(n) && isscalar(n))) && ...
+        strcmpi(n, "CRS"), gaNames))
+    error('geo:animate:CrsInGeoArgs', ...
+        ['GeoArgs carries CRS, which geo.animate states with its own ' ...
+         'CRS option and hands to geo.map positionally - where it wins, ' ...
+         'so the one in GeoArgs would be dropped without a word. Say it ' ...
+         'once, as geo.animate(..., CRS = ...); a struct from geo.crs ' ...
+         'is accepted there.']);
 end
 
 T = numel(stack);
@@ -276,7 +317,7 @@ for k = 1:T
         titleArg = {};
     end
     args = [{'Parent', ax, 'Basemap', bm}, titleArg, ga];
-    geo.map(grids{k}, options.CRS, args{:});
+    geo.map(grids{k}, crs, args{:});
     if ~isempty(options.FrameFcn)
         options.FrameFcn(ax, k);
     end
@@ -389,4 +430,22 @@ end
                 'WriteMode', 'append', 'DelayTime', delay);
         end
     end
+end
+
+% ======================================================================
+function crs = resolveCrs(c)
+%RESOLVECRS  A projection name, or a GEO.CRS struct, and nothing else.
+%   The struct is checked by the one validator every arguments block
+%   uses, so a hand-built look-alike is refused with geo:crs:NotACrs
+%   here rather than deep inside the first frame's basemap.
+if isstruct(c)
+    geo.internal.mustBeCrs(c);
+    crs = c;
+elseif (ischar(c) && (isrow(c) || isempty(c))) || (isstring(c) && isscalar(c))
+    crs = string(c);
+else
+    error('geo:animate:BadCrs', ...
+        ['CRS must be a projection name or a struct from geo.crs; got a ' ...
+         '%s of size %s.'], class(c), mat2str(size(c)));
+end
 end

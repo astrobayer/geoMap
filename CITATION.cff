@@ -28,6 +28,5 @@ abstract: >-
   projection library, and analytic invariants.
 notes: >-
   ORCID above is a placeholder and must be completed before any release
-  that is cited. The patch component of the version tracks the count of
-  verified test points, so it moves when the evidence moves and a pure
-  rename bumps nothing.
+  that is cited. The version is semantic: MAJOR is a breaking interface,
+  MINOR added functionality, PATCH a fix.

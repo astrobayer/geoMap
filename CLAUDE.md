@@ -182,8 +182,14 @@ different ground, so a Linux-only defect would now go unseen.
 
 ## Open work
 
+**Batch K (27-Oct-2026), the JPL polar-ice film.** Read the HAND-OFF block at the top of
+the work order in `dev/HANDOVER.md` before anything else: PV-235 is on branch
+`ccr-e78ce917-cp835m` without a PR, waiting only for its regenerated
+`docs/html/geo_animate.html`.
+
 | batch | rows |
 |---|---|
+| K | PV-235 (in flight), PV-231 (API, probed R-070/R-071), PV-232, PV-233, PV-234, PV-236, PV-237, PV-239 (waits on the Update-4 desktop) |
 
 
 Batches F (PV-173) and G (PV-157, PV-180b, PV-210) are closed. Two of batch G's three

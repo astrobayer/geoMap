@@ -19,8 +19,8 @@ function v = version()
 %     CONSUMERS READ FIELDS. Taking a substring of a composed version to
 %     recover its patch cost a sibling project an entire test report, and
 %     the rule drawn from it is that the components are exposed
-%     separately as numbers. The green gate compares PATCH, a double,
-%     against the declared point count (D-058); it never parses STRING.
+%     separately as numbers. Nothing in the toolbox or its gate parses
+%     STRING to recover a component.
 %
 %     THE AUTHORITY IS FOUND FROM THIS FILE, and the two obvious
 %     alternatives are both wrong here. GEOMAPROOT lives in `dev/tests/`, so
@@ -50,9 +50,9 @@ function v = version()
 %     v  (1,1) struct  The version, as parts and as text. Fields:
 %                        Major   (1,1) double  major component.
 %                        Minor   (1,1) double  minor component.
-%                        Patch   (1,1) double  patch component. By D-058
-%                                              this IS the declared test
-%                                              point count.
+%                        Patch   (1,1) double  patch component: a
+%                                              semantic fix counter
+%                                              (ruling of 21-Sep-2026).
 %                        Date    (1,1) string  dd-Mmm-yyyy, as written.
 %                        String  (1,1) string  "major.minor.patch".
 %                        File    (1,1) string  the authority it was read
@@ -79,12 +79,13 @@ function v = version()
 %     fprintf("geoMap %s, patch %d, dated %s\n", v.String, v.Patch, v.Date);
 %
 %   LIMITATIONS
-%     It reports what `Contents.m` SAYS. It does not and cannot check
-%     that the number is right: that comparison belongs to the green
-%     gate, which is the only thing that knows how many points the suite
-%     declares (D-058). A version literal and its evidence disagreeing is
-%     exactly how 2.0.619 came to stand against 620 unnoticed, and the
-%     repair for that is a gate condition, not a stricter reader.
+%     It reports what `Contents.m` SAYS. Whether CITATION.cff and the
+%     CHANGELOG agree with it is held by dev/tools/version_sync.py and the
+%     audit's versionAgreement, not here. Up to 2.1.763 the patch was
+%     the declared test-point count and the green gate held it to the
+%     suite size (D-058); since the semantic ruling no instrument does,
+%     because no number exists for a fix counter to be checked against
+%     (PV-238).
 %
 %   See also GEO.DATAFOLDER, RUNGEOMAPTESTS.
 %

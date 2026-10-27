@@ -30,12 +30,22 @@ function ok = preflight(options)
 %
 %     WHAT IT DOES NOT COVER, AND THIS IS THE POINT OF SAYING SO. It runs
 %     NO Python: not `mcheck`, `provenance_audit`, `ledger_sync`,
-%     `oracle_sync` or `version_sync`, and not the mirror. Python is not
-%     installed on the Windows machine this is written for, and those five
-%     gates return in about six seconds on a hosted runner, so they are
-%     cheap to leave to CI. A PASS here is a claim about the audit and the
-%     suite and about nothing else - an instrument's silence is evidence
-%     only about what it inspects.
+%     `oracle_sync` or `version_sync`, and not the mirror. A PASS here is
+%     a claim about the audit and the suite and about nothing else - an
+%     instrument's silence is evidence only about what it inspects.
+%
+%     THOSE FIVE ARE NOT OUT OF REACH HERE, and this block said they were
+%     until 27-Oct-2026 (R-072, finding 2). It claimed Python was not
+%     installed on this machine. Measured: Python 3.13.15 and 3.14.7 are
+%     both present, and all five run and pass over this tree in seconds.
+%     The claim sent bridge sessions to CI for answers already available
+%     on the machine they were sitting at, which is the exact cost this
+%     function exists to avoid. Run them before a push:
+%
+%       python dev/tools/mcheck.py .            % and the other four
+%
+%     The MIRROR half is still CI's: it wants the GDAL command-line
+%     utilities (oracles O7 and O8), which are not installed here.
 %
 %   INPUTS
 %     (none)

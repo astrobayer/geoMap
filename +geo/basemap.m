@@ -34,6 +34,14 @@ function [figH, axH, H] = basemap(G, crs, options)
 %     that ladder is what decides occlusion, so an element's z is part of
 %     its contract rather than a drawing-order accident.
 %
+%     THE LADDER NOW HAS ONE RUNG BELOW ZERO. `Underlay` draws a
+%     caller-supplied picture at z = -0.5, under the field, and that is
+%     the only thing in the toolbox that goes beneath the basemap
+%     (PV-231). It is the z-stack R-070 measured the whole layered look
+%     through before any of it was designed. Everything above zero is
+%     untouched, and without `Underlay` there is still exactly one
+%     surface.
+%
 %     NOTHING HERE CLIPS. Every out-of-domain point is already NaN when
 %     GEO.PROJECT returns it, because CRS.Domain declares the limit and
 %     GEO.PROJECT reads it. v1 carried a private `localVisibleRadiusDeg`
@@ -111,6 +119,30 @@ function [figH, axH, H] = basemap(G, crs, options)
 %     MaskPolygon     (:,2) double  []      Lon/lat outline.
 %     MaskPolygonSide   (1,1) string  "outside"  Which side is masked.
 %     MaskColor       (1,3) double  [0.7 0.7 0.7]
+%     Underlay        []            A GEO.IMAGEGRID drawn UNDER the field
+%                                   at z = -0.5, on the field's own grid
+%                                   (PV-231). The two must share that
+%                                   grid: resampling one onto the other
+%                                   is processing, which belongs to
+%                                   shAnalysis and not here (D-028), and
+%                                   sharing it lets the backdrop ride the
+%                                   field's own rolled index map so one
+%                                   seam implementation serves both. The
+%                                   colour bar still describes the FIELD;
+%                                   a backdrop has no colour scale.
+%     Opacity         []            How opaque the field is, cell by
+%                                   cell, so a backdrop can show through
+%                                   it (PV-231). Either the mode
+%                                   "magnitude" - transparent where the
+%                                   field is zero, opaque at the colour
+%                                   limit, each side of the scale
+%                                   normalised by its own end, which
+%                                   needs limits that span zero - or an
+%                                   alpha grid the size of Z with values
+%                                   in [0 1]. Multiplied into the
+%                                   transparency the map already has, so
+%                                   NaN stays a hole rather than being
+%                                   painted back in.
 %     Parent          []            Axes to draw into; a new figure
 %                                   otherwise.
 %
@@ -151,6 +183,14 @@ function [figH, axH, H] = basemap(G, crs, options)
 %                                        figure is its to discard, rather
 %                                        than testing Parent a second
 %                                        time (PV-149, CODING_GUIDE R1).
+%             Underlay     handle        The backdrop's surface, empty
+%                                        when no Underlay was given. The
+%                                        HANDLE and not a flag: what the
+%                                        backdrop is can then be read off
+%                                        the thing that was drawn, and a
+%                                        stored copy of the grid would be
+%                                        a second authority for one fact
+%                                        (PV-231).
 %
 %   ACCURACY
 %     No numerical claim of its own beyond arithmetic already asserted
@@ -178,6 +218,33 @@ function [figH, axH, H] = basemap(G, crs, options)
 %                                         cannot be told from a choice,
 %                                         and they are not read for an
 %                                         image.
+%     Layers (PV-231):
+%       geo:basemap:UnderlayOnImage     - Underlay given for a basemap
+%                                         that is itself an image, so
+%                                         there is no data layer to draw
+%                                         over the backdrop
+%       geo:basemap:BadUnderlay         - Underlay is not a GEO.IMAGEGRID
+%       geo:basemap:UnderlayGridMismatch - the backdrop is on a different
+%                                         grid from the field; resampling
+%                                         either onto the other is
+%                                         processing (D-028)
+%       geo:basemap:OpacityOnImage      - Opacity given for an image,
+%                                         which has no values to follow
+%                                         and no colour scale to measure
+%                                         them against
+%       geo:basemap:OpacitySizeMismatch - the alpha grid is not the size
+%                                         of Z
+%       geo:basemap:OpacityOutOfRange   - the alpha grid holds values
+%                                         outside [0 1]; clamping quietly
+%                                         would hide a scaling mistake
+%       geo:basemap:BadOpacity          - Opacity is neither "magnitude"
+%                                         nor an alpha grid
+%       geo:basemap:OpacityNeedsZero    - Opacity = "magnitude" on colour
+%                                         limits that do not span zero,
+%                                         where "transparent at zero"
+%                                         says nothing. Refused rather
+%                                         than quietly given a second
+%                                         rule
 %     A bare matrix, a non-monotone axis or a transposed Z is rejected by
 %     GEO.GRID, and an unknown projection by GEO.CRS; neither is
 %     re-checked here.
@@ -249,74 +316,48 @@ arguments
     options.MaskPolygon (:,2) double = double.empty(0, 2)
     options.MaskPolygonSide (1,1) string {mustBeMember(options.MaskPolygonSide, ["inside" "outside"])} = "outside"
     options.MaskColor (1,3) double {mustBeInRange(options.MaskColor, 0, 1)} = [0.7 0.7 0.7]
+    % PV-231. BOTH EMPTY BY DEFAULT, so an omission is a different thing
+    % from a choice and today's render is untouched (R5, and the
+    % D-063/D-065 pattern - measurement can say a path is better, which
+    % argues for making it AVAILABLE; making it automatic is a separate
+    % decision, because a default reaches every stored figure).
+    % Unconstrained here because each takes more than one type, and the
+    % refusal belongs in the body where it can carry its own identifier.
+    options.Underlay = []
+    options.Opacity = []
     options.Parent = []
 end
 
 [G, image] = resolveKind(G, options);
 crs = resolveCrs(crs);
 
-[lon, lat, Z, topo] = rollToCentre(G, crs.CenterLongitude);
-
-% EVERY VALUE OWNS A CELL, so the surface is drawn on cell EDGES rather
-% than on the nodes. Measured: with FaceColor flat MATLAB paints the face
-% between vertices (i,j) and (i+1,j+1) entirely from CData(i,j) - 100% of
-% one face on a 2x2 mesh, the other three elements contributing no
-% pixels. Drawn on nodes, the last row and column are therefore never
-% painted and every cell sits half a step from where its value belongs.
-% On a global grid the missing column is the seam, which is the
-% antimeridian wedge (PV-140).
-[lonE, colIdx] = lonEdges(lon, G.Registration, G.IsGlobalLon, ...
-    crs.CenterLongitude);
-latE = edgesOf(lat(:).', G.Registration);
-
-% Clamp the RIM vertices to what the projection can show. A cell grid at
-% -87.5:5:87.5 covers the poles, and its edges therefore land on them -
-% where Mercator's y is infinite. Unclamped, that made the axes limits
-% non-finite, the map diagonal meaningless, and the graticule's
-% densification criterion read 0.708 against a bound of 0.005 on a run
-% that had nothing to do with graticules (PV-140). The REGION is what
-% the grid covers; the vertices are that region clipped to what can be
-% drawn, which is the same rule GEO.INTERNAL.ELEMENTEXTENT already
-% applies to every element's extent.
-latE = min(max(latE, crs.Domain.LatLimit(1)), crs.Domain.LatLimit(2));
-[LONE, LATE] = meshgrid(lonE, latE);
-
-% Window = "closed" for the VERTICES only. A global grid's eastern rim is
-% +180 and its western rim -180; the half-open wrap folds the first onto
-% the second and collapses the map's right edge onto its left. The DATA
-% keeps the half-open default, which is F2's fix.
-[X, Y] = geo.project(LONE, LATE, crs, Window = "closed");
-[LON, LAT] = meshgrid(lon, lat);
-if ~any(isfinite(X(:)) & isfinite(Y(:)))
-    error('geo:basemap:NothingToDraw', ...
-        ['Every cell of this grid projects outside %s''s domain, so ' ...
-         'there is nothing to draw. The grid covers longitude %g to %g ' ...
-         'and latitude %g to %g; the projection is centred on %g, %g.'], ...
-        crs.Name, min(lon), max(lon), min(lat), max(lat), ...
-        crs.CenterLongitude, crs.CenterLatitude);
+% PV-231. THE LAYERS RIDE THE SAME ROLL AS THE DATA. Both extras are
+% grids the size of Z, and ROLLTOCENTRE does two things to Z that a
+% parallel grid cannot be allowed to miss: it PERMUTES the columns, and
+% it DROPS one when the half-open wrap lands both rims of the world on
+% each other. Carried through it, neither can move the picture and leave
+% the transparency or the backdrop behind - which is the lesson the image
+% branch's own index map already records a few lines below.
+extras = struct();
+[underIdx, opacitySpec] = resolveLayers(options, G, image);
+if ~isempty(underIdx), extras.UnderIdx = underIdx; end
+if isnumeric(opacitySpec) && ~isempty(opacitySpec)
+    extras.Opacity = opacitySpec;
 end
+[lon, lat, Z, topo, extras] = ...
+    rollToCentre(G, crs.CenterLongitude, extras);
 
-if isempty(image)
-    mask = resolveMask(options, Z, LON, LAT);
-    cLim = resolveCLim(options, Z);
-    cmap = resolveColormap(options);
-    shade = resolveShade(options, lon, lat, Z, topo);
-    CData = geo.colormaps("truecolor", Z, cmap, ...
-        CLim = cLim, Mask = mask, MaskColor = options.MaskColor, ...
-        NaNColor = options.NaNColor, Shade = shade);
-else
-    % AN IMAGE HAS NO COLOUR SCALE, so none is computed and none is put
-    % on the axes. Z here is the index map RESOLVEKIND substituted for
-    % the data, already permuted by ROLLTOCENTRE, so gathering through it
-    % applies the identical column roll to all three bands - the seam
-    % moves the picture exactly as it moves a field, without a second
-    % implementation of the roll.
-    mask = [];
-    cLim = [NaN NaN];
-    cmap = double.empty(0, 3);
-    shade = [];
-    CData = gatherBands(image.RGB, Z);
-end
+% The cell-edge mesh, projected, and the refusal when none of it lands
+% inside the projection's domain. Split out whole for D-003's length rule
+% (PV-231, following C-108's ruling that a split is the right answer to
+% that rule and a justification line is not); same statements, same order.
+[X, Y, LON, LAT, lonE, latE, colIdx] = cellMesh(lon, lat, G, crs);
+
+% What each face is coloured, and the scale it was coloured against - one
+% answer for a field, another for an image. Split out for D-003 (PV-231).
+[CData, cLim, cmap, shade] = ...
+    faceColours(options, image, Z, LON, LAT, lon, lat, topo);
+alphaGrid = opacityFrom(opacitySpec, extras, Z, cLim);
 
 [figH, axH, createdFigure] = resolveAxes(options.Parent, options.NaNColor);
 % FROM HERE ON A FAILURE MUST NOT LEAVE THE FIGURE BEHIND (PV-149). Every
@@ -324,74 +365,23 @@ end
 % axes styling - and until this guard existed each of them leaked a
 % visible, half-drawn figure on the way out.
 try
-prior = geo.internal.layout("data", axH, "basemap");
-if ~isempty(prior) && isgraphics(prior.Surface)
-    delete(prior.Surface);              % replace, never accumulate
-end
+% THE FACE ARRAYS, on the padded mesh: CDATA, the field's transparency
+% and the backdrop's. This is the block PV-231 grew, and it stays in the
+% caller so what the two layers are made of is still visible here.
+[CData, drawable, uC, uA] = faceArrays(CData, Z, colIdx, X, Y, ...
+    image, alphaGrid, options.Underlay, extras);
 
-% One row and column larger than the data, because flat shading reads
-% CData(i,j) for the face and never reads the last of either. The pad is
-% never painted; it exists so the arrays agree in size.
-% COLIDX carries the wrap column when the seam cell had to be split, so
-% the rim cell is painted from the node it belongs to rather than left
-% blank. This is cartopy's add_cyclic, arrived at from the other side.
-CData = padLast(CData(:, colIdx, :));
-if isempty(image)
-    drawable = double(padLast(~isnan(Z(:, colIdx))) & isfinite(X) & isfinite(Y));
-elseif isempty(image.Alpha)
-    drawable = double(isfinite(X) & isfinite(Y));
-else
-    % The mask is gathered through the SAME index map as the bands, so a
-    % roll cannot move the picture and leave the transparency behind.
-    A = image.Alpha(Z);
-    drawable = padLast(A(:, colIdx)) .* double(isfinite(X) & isfinite(Y));
-end
-
-% D-042 / PV-158: A FACE WHOSE PROJECTED EDGE SPANS THE BRANCH CUT IS
-% NOT DRAWABLE. The graticule already breaks its lines there with NaN;
-% the fill was still painting quads whose corners project to opposite
-% sides of the cut - the sawtooth fringing in the review image. The
-% jump detector is D-040's, third application: any face edge over 8x
-% the median finite edge masks the face, and line and fill authority
-% agree by construction.
-eH = hypot(diff(X, 1, 2), diff(Y, 1, 2));
-eV = hypot(diff(X, 1, 1), diff(Y, 1, 1));
-allE = [eH(isfinite(eH)); eV(isfinite(eV))];
-if ~isempty(allE)
-    cutLen = 8 * median(allE);
-    bad = eH(1:end-1, :) > cutLen | eH(2:end, :) > cutLen ...
-        | eV(:, 1:end-1) > cutLen | eV(:, 2:end) > cutLen;
-    dr = drawable(1:end-1, 1:end-1);
-    dr(bad) = 0;
-    drawable(1:end-1, 1:end-1) = dr;
-end
-
-s = surface('Parent', axH, 'XData', X, 'YData', Y, ...
-    'ZData', zeros(size(X)), 'CData', CData, ...
-    'FaceColor', 'flat', 'EdgeColor', 'none', 'FaceLighting', 'none', ...
-    'FaceAlpha', 'flat', 'AlphaDataMapping', 'none', ...
-    'AlphaData', drawable);
-
-if isempty(image)
-    colormap(axH, cmap);
-    clim(axH, cLim);                    % clim(), never caxis (F11)
-end
-styleAxes(axH, X, Y);
-dataLimits = struct('XLim', xlim(axH), 'YLim', ylim(axH));
-
-H = struct('Surface', s, 'CLim', cLim, 'Colormap', cmap, ...
-    'Shade', shade, 'DataLimits', dataLimits, 'Crs', crs, ...
-    'LonLimit', [min(lonE) max(lonE)], 'LatLimit', [min(latE) max(latE)], ...
-    'Registration', G.Registration, 'CreatedFigure', createdFigure, ...
-    'IsImage', ~isempty(image), ...
-    'HasUnder', ~isempty(image) && false, 'HasOver', false);
-if isempty(image)
-    H.HasUnder = any(Z(:) < cLim(1));
-    H.HasOver = any(Z(:) > cLim(2));
-end
-
-geo.internal.layout("register", axH, "basemap", @(~) []);
-geo.internal.layout("setData", axH, "basemap", H);
+% Everything from here is the DRAWING and the registry entry, split out
+% for D-003's length rule (PV-231). The three structs keep the signature
+% short: a long positional list on a local function is the shape F7 was
+% filed about, even where the arity check does not reach.
+faces = struct('CData', CData, 'Drawable', drawable, 'UC', uC, 'UA', uA);
+cols = struct('CLim', cLim, 'Colormap', cmap, 'Shade', shade, ...
+    'IsImage', ~isempty(image));
+meta = struct('Crs', crs, 'LonLimit', [min(lonE) max(lonE)], ...
+    'LatLimit', [min(latE) max(latE)], 'Registration', G.Registration, ...
+    'CreatedFigure', createdFigure, 'Z', Z);
+H = drawAndRegister(axH, X, Y, faces, cols, meta);
 catch err
     geo.internal.discardOnFailure(figH, createdFigure);
     rethrow(err);
@@ -492,6 +482,87 @@ function A = padLast(A)
 A = A([1:end, end], [1:end, end], :);
 end
 
+function [CData, drawable, uC, uA] = faceArrays(CData, Z, colIdx, ...
+        X, Y, image, alphaGrid, underlay, extras)
+%FACEARRAYS  What each face is painted and how far through it shows.
+%   Moved out of BASEMAP whole, in the same order, for D-003's length
+%   rule (PV-231). UNDERLAY is the caller's GEO.IMAGEGRID or empty, and
+%   EXTRAS carries its index map and the opacity already rolled onto Z's
+%   grid - which is the reason both travel through ROLLTOCENTRE rather
+%   than beside it.
+uC = [];
+uA = [];
+    % One row and column larger than the data, because flat shading reads
+    % CData(i,j) for the face and never reads the last of either. The pad is
+    % never painted; it exists so the arrays agree in size.
+    % COLIDX carries the wrap column when the seam cell had to be split, so
+    % the rim cell is painted from the node it belongs to rather than left
+    % blank. This is cartopy's add_cyclic, arrived at from the other side.
+    CData = padLast(CData(:, colIdx, :));
+    if isempty(image)
+        drawable = double(padLast(~isnan(Z(:, colIdx))) & isfinite(X) & isfinite(Y));
+        if ~isempty(alphaGrid)
+            % PV-231. MULTIPLIED IN, NEVER ASSIGNED. `drawable` already
+            % carries the NaN cut-out and, below, the branch-cut mask; an
+            % opacity that replaced it would paint those holes back in at
+            % whatever the value happened to be there. Indexed and padded
+            % exactly as CDATA is, because it came through ROLLTOCENTRE on
+            % the same grid.
+            drawable = drawable .* padLast(alphaGrid(:, colIdx));
+        end
+    elseif isempty(image.Alpha)
+        drawable = double(isfinite(X) & isfinite(Y));
+    else
+        % The mask is gathered through the SAME index map as the bands, so a
+        % roll cannot move the picture and leave the transparency behind.
+        A = image.Alpha(Z);
+        drawable = padLast(A(:, colIdx)) .* double(isfinite(X) & isfinite(Y));
+    end
+
+    % PV-231. THE BACKDROP'S OWN BANDS AND ALPHA, on the same mesh. It shares
+    % the field's grid - that is enforced in RESOLVELAYERS, because resampling
+    % it would be processing and geoMap does not process (D-028) - so it takes
+    % the same X, Y, COLIDX and pad, and no second projection exists to drift.
+    if isfield(extras, 'UnderIdx')
+        uRGB = underlay.RGB;
+        uC = gatherBands(uRGB, extras.UnderIdx, size(uRGB, 1) * size(uRGB, 2));
+        uC = padLast(uC(:, colIdx, :));
+        if isempty(underlay.Alpha)
+            uA = double(isfinite(X) & isfinite(Y));
+        else
+            uAg = underlay.Alpha(extras.UnderIdx);
+            uA = padLast(uAg(:, colIdx)) .* double(isfinite(X) & isfinite(Y));
+        end
+    end
+
+    % D-042 / PV-158: A FACE WHOSE PROJECTED EDGE SPANS THE BRANCH CUT IS
+    % NOT DRAWABLE. The graticule already breaks its lines there with NaN;
+    % the fill was still painting quads whose corners project to opposite
+    % sides of the cut - the sawtooth fringing in the review image. The
+    % jump detector is D-040's, third application: any face edge over 8x
+    % the median finite edge masks the face, and line and fill authority
+    % agree by construction.
+    eH = hypot(diff(X, 1, 2), diff(Y, 1, 2));
+    eV = hypot(diff(X, 1, 1), diff(Y, 1, 1));
+    allE = [eH(isfinite(eH)); eV(isfinite(eV))];
+    if ~isempty(allE)
+        cutLen = 8 * median(allE);
+        bad = eH(1:end-1, :) > cutLen | eH(2:end, :) > cutLen ...
+            | eV(:, 1:end-1) > cutLen | eV(:, 2:end) > cutLen;
+        dr = drawable(1:end-1, 1:end-1);
+        dr(bad) = 0;
+        drawable(1:end-1, 1:end-1) = dr;
+        % The backdrop is on the same mesh, so the SAME faces span the cut.
+        % Masked from the same `bad` rather than from a second derivation of
+        % it, or the two layers would disagree about where the map ends.
+        if ~isempty(uA)
+            du = uA(1:end-1, 1:end-1);
+            du(bad) = 0;
+            uA(1:end-1, 1:end-1) = du;
+        end
+    end
+end
+
 function [G, image] = resolveKind(G, options)
 %RESOLVEKIND  Accept a field or an image, and refuse to confuse them.
 %   D-024 keeps GEO.GRID and GEO.IMAGEGRID as separate KINDS, because a
@@ -518,6 +589,130 @@ else
     image = [];
     G = geo.grid(G);
 end
+end
+
+function [underIdx, opacitySpec] = resolveLayers(options, G, image)
+%RESOLVELAYERS  PV-231's backdrop and opacity, checked before anything draws.
+%   Both describe a DATA layer, so both are refused on an image basemap:
+%   an image has no values for an opacity to follow and no field to put
+%   over a backdrop. Refused HERE, before a figure exists, so a rejected
+%   call leaves nothing half-drawn.
+underIdx = [];
+opacitySpec = options.Opacity;
+
+if ~isempty(options.Underlay)
+    if ~isempty(image)
+        error('geo:basemap:UnderlayOnImage', ...
+            ['Underlay was given, but this basemap is itself an image, ' ...
+             'so there is no data layer to draw over the backdrop. ' ...
+             'Underlay belongs with a field.']);
+    end
+    U = options.Underlay;
+    if ~(isstruct(U) && isscalar(U) && isfield(U, 'Identity') && ...
+            string(U.Identity) == "geo.imageGrid")
+        error('geo:basemap:BadUnderlay', ...
+            ['Underlay must be a geo.imageGrid - a backdrop is a ' ...
+             'picture, not a field, and a field underneath would want a ' ...
+             'second colour scale on one axes. It was %s.'], class(U));
+    end
+    % ONE GRID FOR BOTH LAYERS, and that is a scope decision rather than
+    % a convenience. Drawing the backdrop on its own graticule would mean
+    % resampling one layer onto the other, and interpolation is
+    % processing - shAnalysis's job, not this toolbox's (D-028). Sharing
+    % the grid also lets the backdrop ride the field's own rolled index
+    % map, so one implementation of the seam serves both and neither can
+    % drift from the other.
+    if ~isequal(U.Lon(:).', G.Lon(:).') || ...
+            ~isequal(U.Lat(:).', G.Lat(:).') || ...
+            string(U.Registration) ~= string(G.Registration)
+        error('geo:basemap:UnderlayGridMismatch', ...
+            ['Underlay is on a different grid from the field: %dx%d, ' ...
+             '%s-registered, against %dx%d, %s. The two layers have to ' ...
+             'share one grid, because resampling either onto the other ' ...
+             'is processing and geoMap draws (D-028). Resample the ' ...
+             'image onto the field''s grid before passing it.'], ...
+            numel(U.Lat), numel(U.Lon), U.Registration, ...
+            numel(G.Lat), numel(G.Lon), G.Registration);
+    end
+    underIdx = reshape(1:(numel(G.Lat) * numel(G.Lon)), ...
+        numel(G.Lat), numel(G.Lon));
+end
+
+if isempty(opacitySpec)
+    return
+end
+if ~isempty(image)
+    error('geo:basemap:OpacityOnImage', ...
+        ['Opacity was given, but this basemap is an image: it has no ' ...
+         'values for an opacity to follow and no colour scale to ' ...
+         'measure them against. An image carries its own alpha channel ' ...
+         'in geo.imageGrid.']);
+end
+if isnumeric(opacitySpec)
+    if ~isequal(size(opacitySpec), size(G.Z))
+        error('geo:basemap:OpacitySizeMismatch', ...
+            ['Opacity is %dx%d but Z is %dx%d. An alpha grid that does ' ...
+             'not match the field cannot be applied to it.'], ...
+            size(opacitySpec, 1), size(opacitySpec, 2), ...
+            size(G.Z, 1), size(G.Z, 2));
+    end
+    bad = opacitySpec(~isnan(opacitySpec));
+    if any(bad < 0 | bad > 1)
+        error('geo:basemap:OpacityOutOfRange', ...
+            ['Opacity runs %g .. %g, outside [0 1]. An alpha is a ' ...
+             'fraction; clamping it quietly would hide a scaling ' ...
+             'mistake in the caller rather than report it.'], ...
+            min(bad), max(bad));
+    end
+elseif isstring(opacitySpec) && isscalar(opacitySpec) || ischar(opacitySpec)
+    if string(opacitySpec) ~= "magnitude"
+        error('geo:basemap:BadOpacity', ...
+            ['Opacity = "%s" is not a mode. The one named mode is ' ...
+             '"magnitude"; any other rule is given as an alpha grid ' ...
+             'the size of Z.'], string(opacitySpec));
+    end
+else
+    error('geo:basemap:BadOpacity', ...
+        ['Opacity must be "magnitude" or an alpha grid the size of Z; ' ...
+         'it was %s.'], class(opacitySpec));
+end
+end
+
+function A = opacityFrom(spec, extras, Z, cLim)
+%OPACITYFROM  PV-231's per-cell opacity, on Z's own rolled grid.
+%   "MAGNITUDE" IS TRANSPARENT WHERE THE FIELD IS ZERO AND OPAQUE AT THE
+%   COLOUR LIMIT, each side of the scale normalised by its OWN end so an
+%   asymmetric scale saturates at both. That is what makes the reference
+%   film read the way it does - near zero the backdrop shows through, at
+%   the far end the colour is solid - and it ties the opacity to the
+%   quantity the colour bar already displays instead of to a second
+%   number the reader cannot see.
+if isempty(spec)
+    A = [];
+    return
+end
+if isnumeric(spec)
+    A = extras.Opacity;                 % the caller's grid, rolled with Z
+    return
+end
+% REFUSED RATHER THAN REINTERPRETED on a scale that excludes zero.
+% "Transparent at zero" says nothing there, and inventing a second rule -
+% normalising across the span, say - would make one option mean two
+% different things depending on the data, which is the outcome R4 forbids.
+if ~(cLim(1) < 0 && cLim(2) > 0)
+    error('geo:basemap:OpacityNeedsZero', ...
+        ['Opacity = "magnitude" makes the field transparent where it ' ...
+         'is zero and opaque at the colour limit, so it needs limits ' ...
+         'that span zero; these are [%g %g]. Give an alpha grid ' ...
+         'instead, or set CLim across zero.'], cLim(1), cLim(2));
+end
+L = zeros(size(Z));
+L(Z < 0) = -cLim(1);
+L(Z >= 0) = cLim(2);
+A = min(1, abs(Z) ./ L);
+% A NaN cell belongs to neither side and divides by zero. It is cut out
+% of `drawable` by the NaN mask regardless, so this only has to be finite.
+A(~isfinite(A)) = 0;
 end
 
 function refuseColourOptions(options)
@@ -550,16 +745,28 @@ if ~isempty(bad)
 end
 end
 
-function CData = gatherBands(RGB, idx)
+function CData = gatherBands(RGB, idx, n)
 %GATHERBANDS  The three bands, permuted by one index map.
-n = numel(idx);
+%   N is the STRIDE between bands - one band's element count - and it is
+%   passed in rather than taken as NUMEL(IDX) because the two are not
+%   always the same number. ROLLTOCENTRE drops a column when a grid holds
+%   both rims of the world, and the index map comes back one column short
+%   of the picture it indexes; NUMEL(IDX) would then step into the middle
+%   of the green band. The two agree whenever nothing is dropped, which
+%   is why reading it off IDX worked (PV-231).
 CData = cat(3, reshape(RGB(idx), size(idx)), ...
                reshape(RGB(idx + n), size(idx)), ...
                reshape(RGB(idx + 2 * n), size(idx)));
 end
 
-function [lon, lat, Z, topo] = rollToCentre(G, lon0)
+function [lon, lat, Z, topo, extras] = rollToCentre(G, lon0, extras)
 %ROLLTOCENTRE  Re-order columns so longitude runs monotonically about lon0.
+%   EXTRAS is a struct of grids the size of G.Z - PV-231's opacity and
+%   underlay index map - every one of which takes the same permutation
+%   and the same duplicate-column drop as Z. They go through here rather
+%   than beside it so one implementation of the roll serves all of them;
+%   a second copy is how a transparency gets left behind while the
+%   picture moves.
 %   A grid stored 0..360 and a projection centred on 0 disagree about
 %   where the map begins. Wrapping the VALUES alone would leave a
 %   non-monotone axis and a surface face stretched across the whole map;
@@ -601,6 +808,10 @@ topo = G.Topo;
 if ~isempty(topo)
     topo = topo(:, ord);
 end
+names = string(fieldnames(extras)).';
+for nm = names
+    extras.(nm) = extras.(nm)(:, ord);
+end
 
 % THE RIM DUPLICATE. A grid written -180:20:180 holds both rims of the
 % world, and the half-open wrap lands them on each other - so the rolled
@@ -615,6 +826,9 @@ if any(dup)
     Z(:, dup) = [];
     if ~isempty(topo)
         topo(:, dup) = [];
+    end
+    for nm = names
+        extras.(nm)(:, dup) = [];
     end
 end
 end
@@ -791,5 +1005,150 @@ if c > 180
     c = c - 360;
 elseif c <= -180
     c = c + 360;
+end
+end
+
+% ======================================================================
+function H = drawAndRegister(axH, X, Y, faces, cols, meta)
+%DRAWANDREGISTER  Put the layers on the axes and record what was drawn.
+%   Moved out of BASEMAP whole for D-003's length rule (PV-231). FACES
+%   holds the per-face arrays, COLS the colour scale the field was drawn
+%   against, and META what the registry entry has to carry. It runs
+%   inside BASEMAP's try, so a failure here still discards the figure.
+    prior = geo.internal.layout("data", axH, "basemap");
+    if ~isempty(prior) && isgraphics(prior.Surface)
+        delete(prior.Surface);              % replace, never accumulate
+    end
+    % PV-231. THE UNDERLAY IS PART OF THE BASEMAP, so it is replaced with it.
+    % Deleting only the field's surface would leave the previous backdrop
+    % under the new one, and basemap is idempotent per axes (R-070, C1) - the
+    % second call must leave one basemap behind, not one and a half.
+    if ~isempty(prior) && isfield(prior, 'Underlay') && ...
+            ~isempty(prior.Underlay) && isgraphics(prior.Underlay)
+        delete(prior.Underlay);
+    end
+
+
+    % PV-231. THE BACKDROP IS DRAWN AT z = -0.5, which is the z-stack R-070's
+    % C4 measured the whole look through. The field stays at z = 0, so nothing
+    % that already works moves; what covers what is decided by ZDATA, not by
+    % the order these two statements run in.
+    underH = matlab.graphics.GraphicsPlaceholder.empty;
+    if ~isempty(faces.UC)
+        underH = surface('Parent', axH, 'XData', X, 'YData', Y, ...
+            'ZData', -0.5 * ones(size(X)), 'CData', faces.UC, ...
+            'FaceColor', 'flat', 'EdgeColor', 'none', 'FaceLighting', 'none', ...
+            'FaceAlpha', 'flat', 'AlphaDataMapping', 'none', ...
+            'AlphaData', faces.UA);
+    end
+
+    s = surface('Parent', axH, 'XData', X, 'YData', Y, ...
+        'ZData', zeros(size(X)), 'CData', faces.CData, ...
+        'FaceColor', 'flat', 'EdgeColor', 'none', 'FaceLighting', 'none', ...
+        'FaceAlpha', 'flat', 'AlphaDataMapping', 'none', ...
+        'AlphaData', faces.Drawable);
+
+    if ~cols.IsImage
+        colormap(axH, cols.Colormap);
+        clim(axH, cols.CLim);                    % clim(), never caxis (F11)
+    end
+    styleAxes(axH, X, Y);
+    dataLimits = struct('XLim', xlim(axH), 'YLim', ylim(axH));
+
+    H = struct('Surface', s, 'CLim', cols.CLim, 'Colormap', cols.Colormap, ...
+        'Shade', cols.Shade, 'DataLimits', dataLimits, ...
+        'Crs', meta.Crs, 'LonLimit', meta.LonLimit, ...
+        'LatLimit', meta.LatLimit, 'Registration', meta.Registration, ...
+        'CreatedFigure', meta.CreatedFigure, 'IsImage', cols.IsImage, ...
+        'HasUnder', false, 'HasOver', false);
+    if ~cols.IsImage
+        H.HasUnder = any(meta.Z(:) < cols.CLim(1));
+        H.HasOver = any(meta.Z(:) > cols.CLim(2));
+    end
+    % PV-231. THE HANDLE, not a flag saying there is one. A consumer or a
+    % point that wants to know what the backdrop is can read its CDATA,
+    % ZDATA and ALPHADATA off the thing that was drawn; a stored copy of the
+    % grid would be a second authority for one fact. Assigned after the
+    % struct is built, because STRUCT() given an empty value in a field is a
+    % trap worth not setting. Named UNDERLAY and not HASUNDER - that name is
+    % already taken here, and it means values below the colour limit.
+    H.Underlay = underH;
+
+    geo.internal.layout("register", axH, "basemap", @(~) []);
+    geo.internal.layout("setData", axH, "basemap", H);
+end
+
+% ======================================================================
+function [X, Y, LON, LAT, lonE, latE, colIdx] = cellMesh(lon, lat, G, crs)
+%CELLMESH  The projected cell-edge mesh, and the refusal when none lands.
+%   Moved out of BASEMAP whole for D-003's length rule (PV-231); the
+%   statements and their order are unchanged.
+
+% EVERY VALUE OWNS A CELL, so the surface is drawn on cell EDGES rather
+% than on the nodes. Measured: with FaceColor flat MATLAB paints the face
+% between vertices (i,j) and (i+1,j+1) entirely from CData(i,j) - 100% of
+% one face on a 2x2 mesh, the other three elements contributing no
+% pixels. Drawn on nodes, the last row and column are therefore never
+% painted and every cell sits half a step from where its value belongs.
+% On a global grid the missing column is the seam, which is the
+% antimeridian wedge (PV-140).
+[lonE, colIdx] = lonEdges(lon, G.Registration, G.IsGlobalLon, ...
+    crs.CenterLongitude);
+latE = edgesOf(lat(:).', G.Registration);
+
+% Clamp the RIM vertices to what the projection can show. A cell grid at
+% -87.5:5:87.5 covers the poles, and its edges therefore land on them -
+% where Mercator's y is infinite. Unclamped, that made the axes limits
+% non-finite, the map diagonal meaningless, and the graticule's
+% densification criterion read 0.708 against a bound of 0.005 on a run
+% that had nothing to do with graticules (PV-140). The REGION is what
+% the grid covers; the vertices are that region clipped to what can be
+% drawn, which is the same rule GEO.INTERNAL.ELEMENTEXTENT already
+% applies to every element's extent.
+latE = min(max(latE, crs.Domain.LatLimit(1)), crs.Domain.LatLimit(2));
+[LONE, LATE] = meshgrid(lonE, latE);
+
+% Window = "closed" for the VERTICES only. A global grid's eastern rim is
+% +180 and its western rim -180; the half-open wrap folds the first onto
+% the second and collapses the map's right edge onto its left. The DATA
+% keeps the half-open default, which is F2's fix.
+[X, Y] = geo.project(LONE, LATE, crs, Window = "closed");
+[LON, LAT] = meshgrid(lon, lat);
+if ~any(isfinite(X(:)) & isfinite(Y(:)))
+    error('geo:basemap:NothingToDraw', ...
+        ['Every cell of this grid projects outside %s''s domain, so ' ...
+         'there is nothing to draw. The grid covers longitude %g to %g ' ...
+         'and latitude %g to %g; the projection is centred on %g, %g.'], ...
+        crs.Name, min(lon), max(lon), min(lat), max(lat), ...
+        crs.CenterLongitude, crs.CenterLatitude);
+end
+end
+
+% ======================================================================
+function [CData, cLim, cmap, shade] = faceColours(options, image, Z, ...
+        LON, LAT, lon, lat, topo)
+%FACECOLOURS  What each face is painted, and the scale it was painted on.
+%   Moved out of BASEMAP whole for D-003's length rule (PV-231). A field
+%   resolves a colour scale; an image has none and says so in the values
+%   it returns, which is what PV-236 later refused a colour bar over.
+if isempty(image)
+    mask = resolveMask(options, Z, LON, LAT);
+    cLim = resolveCLim(options, Z);
+    cmap = resolveColormap(options);
+    shade = resolveShade(options, lon, lat, Z, topo);
+    CData = geo.colormaps("truecolor", Z, cmap, ...
+        CLim = cLim, Mask = mask, MaskColor = options.MaskColor, ...
+        NaNColor = options.NaNColor, Shade = shade);
+else
+    % AN IMAGE HAS NO COLOUR SCALE, so none is computed and none is put
+    % on the axes. Z here is the index map RESOLVEKIND substituted for
+    % the data, already permuted by ROLLTOCENTRE, so gathering through it
+    % applies the identical column roll to all three bands - the seam
+    % moves the picture exactly as it moves a field, without a second
+    % implementation of the roll.
+    cLim = [NaN NaN];
+    cmap = double.empty(0, 3);
+    shade = [];
+    CData = gatherBands(image.RGB, Z, size(image.RGB, 1) * size(image.RGB, 2));
 end
 end

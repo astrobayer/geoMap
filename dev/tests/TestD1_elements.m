@@ -2032,6 +2032,277 @@ classdef TestD1_elements < GeoMapTestCase
                 "arrow length against the projection's own k", "-");
         end
     end
+    % ==================================================================
+    %  geo.basemap's layers  (PV-231, built on R-070 and R-071)
+    % ==================================================================
+    methods (Access = private)
+
+        function fx = layerFixture(~)
+            %LAYERFIXTURE  A field, a backdrop on the SAME grid, and the
+            %   opacity GEO.BASEMAP is meant to derive - written out here
+            %   independently of the implementation, so the assertion is
+            %   not the code repeated back.
+            %
+            %   40-DEGREE CELLS ON PURPOSE. R-071 measured a one-cell
+            %   share of 0.000 at 72 dpi on a 1-degree grid: a cell was
+            %   about 3 px wide and the purity instrument had nothing to
+            %   classify. These cells are tens of pixels wide, so the
+            %   blend is held on a population rather than a handful.
+            fx.Lon = -160:40:160;
+            fx.Lat = (-60:40:60).';
+            [LON, LAT] = meshgrid(fx.Lon, fx.Lat);
+            fx.CLim = [-6 6];
+            fx.Z = -6 * exp(-((LON + 60) .^ 2 + (LAT - 20) .^ 2) / 3000) ...
+                 +  6 * exp(-((LON - 80) .^ 2 + (LAT + 20) .^ 2) / 3000);
+            fx.Grid = geo.grid(fx.Lon, fx.Lat, fx.Z, ...
+                Registration = "cell", Units = "m");
+            % Greys, never white, so an interior pixel of the backdrop is
+            % distinguishable from the page behind it.
+            t = 0.35 + 0.3 * mod(floor((LON + 180) / 40) + ...
+                floor((LAT + 90) / 40), 2);
+            fx.Image = geo.imageGrid(fx.Lon, fx.Lat, repmat(t, 1, 1, 3), ...
+                Registration = "cell", Source = "layer fixture");
+            % Transparent at zero, opaque at the colour limit. The limits
+            % are symmetric here, so each side's own end is 6.
+            fx.Alpha = min(1, abs(fx.Z) / 6);
+            fx.AlphaGrid = geo.grid(fx.Lon, fx.Lat, fx.Alpha, ...
+                Registration = "cell");
+            fx.Ids = geo.grid(fx.Lon, fx.Lat, ...
+                reshape(1:numel(fx.Z), size(fx.Z)), Registration = "cell");
+            fx.Opts = {'Colormap', parula(256), 'CLim', fx.CLim, ...
+                'Hillshade', "off"};
+            % 256 greys over [0 1], so a render's red channel IS the
+            % opacity to 1/255 - the quantisation the budget names.
+            fx.AlphaOpts = {'Colormap', gray(256), 'CLim', [0 1], ...
+                'Hillshade', "off"};
+            fx.IdOpts = {'Colormap', hsv(numel(fx.Z)), ...
+                'CLim', [1 numel(fx.Z)], 'Hillshade', "off"};
+        end
+
+        function RGB = renderOf(tc, G, opts)
+            %RENDEROF  One basemap alone on a fixed page, from PRINT.
+            f = tc.figureFor([400 400]);
+            ax = axes('Parent', f, 'Units', 'normalized', ...
+                'Position', [0.05 0.05 0.9 0.9]);
+            geo.basemap(G, "equirectangular", opts{:}, Parent = ax);
+            drawnow;
+            RGB = print(f, '-RGBImage', '-r72');
+        end
+    end
+
+    methods (Test, TestTags = {'contract'})
+
+        function aFieldDrawsOverABackdropOnTheRungBelowZero(tc)
+            % PV-231. The z-ladder gains ONE rung below zero and nothing
+            % above it moves. Read off what was drawn, not off the
+            % options: the handle is in the registry precisely so a
+            % consumer never has to keep its own copy of the backdrop.
+            fx = tc.layerFixture();
+            ax = tc.axesFor();
+            [~, ~, H] = geo.basemap(fx.Grid, "equirectangular", ...
+                fx.Opts{:}, Underlay = fx.Image, Opacity = "magnitude", ...
+                Parent = ax);
+            tc.verifyEqual(unique(H.Surface.ZData(:)), 0);
+            tc.verifyTrue(isgraphics(H.Underlay));
+            tc.verifyEqual(unique(H.Underlay.ZData(:)), -0.5);
+            tc.verifyFalse(H.IsImage, ...
+                'The basemap is the FIELD; the image is only beneath it.');
+            % ONE MESH FOR BOTH LAYERS. A second projection of the same
+            % extent would be a second authority for where the map is.
+            tc.verifyEqual(H.Underlay.XData, H.Surface.XData);
+            tc.verifyEqual(H.Underlay.YData, H.Surface.YData);
+            % THE BAR DESCRIBES THE FIELD, which is the row's own
+            % constraint: a backdrop carries no colour scale. PV-236's
+            % refusal is scoped so this call still works.
+            geo.colorbar(ax);
+            cb = geo.internal.layout("data", ax, "colorbar");
+            tc.verifyEqual(cb.CLim, fx.CLim);
+        end
+
+        function aSecondBasemapReplacesBothLayers(tc)
+            % The backdrop is PART OF the basemap, so it is replaced with
+            % it. Deleting only the field's surface would leave the old
+            % backdrop under the new one and the figure would look right
+            % while carrying one and a half basemaps - v1's defect, in a
+            % new place.
+            fx = tc.layerFixture();
+            ax = tc.axesFor();
+            args = [fx.Opts, {'Underlay', fx.Image, ...
+                'Opacity', "magnitude", 'Parent', ax}];
+            geo.basemap(fx.Grid, "equirectangular", args{:});
+            tc.verifyEqual(surfaceCount(ax), 2);
+            geo.basemap(fx.Grid, "equirectangular", args{:});
+            tc.verifyEqual(surfaceCount(ax), 2, ...
+                'A redraw must replace the backdrop, not stack another.');
+            % A plain call after a layered one leaves ONE surface: the
+            % backdrop went with the basemap it belonged to.
+            geo.basemap(fx.Grid, "equirectangular", fx.Opts{:}, ...
+                Parent = ax);
+            tc.verifyEqual(surfaceCount(ax), 1);
+        end
+
+        function theLayerRefusalsNameTheirCauses(tc)
+            % Every documented identifier fires, and each refusal arrives
+            % before anything is drawn - RESOLVELAYERS runs ahead of
+            % RESOLVEAXES, so a rejected call creates no figure to leave
+            % behind. Asserted by the figure count across the whole set.
+            fx = tc.layerFixture();
+            ax = tc.axesFor();
+            before = numel(findall(groot, 'Type', 'figure'));
+            tc.verifyError(@() geo.basemap(fx.Image, "equirectangular", ...
+                Underlay = fx.Image, Parent = ax), ...
+                'geo:basemap:UnderlayOnImage');
+            tc.verifyError(@() geo.basemap(fx.Grid, "equirectangular", ...
+                Underlay = 42, Parent = ax), 'geo:basemap:BadUnderlay');
+            tc.verifyError(@() geo.basemap(fx.Grid, "equirectangular", ...
+                Underlay = tc.imageFixture(), Parent = ax), ...
+                'geo:basemap:UnderlayGridMismatch');
+            tc.verifyError(@() geo.basemap(fx.Image, "equirectangular", ...
+                Opacity = "magnitude", Parent = ax), ...
+                'geo:basemap:OpacityOnImage');
+            tc.verifyError(@() geo.basemap(fx.Grid, "equirectangular", ...
+                Opacity = ones(3, 3), Parent = ax), ...
+                'geo:basemap:OpacitySizeMismatch');
+            tc.verifyError(@() geo.basemap(fx.Grid, "equirectangular", ...
+                Opacity = 2 * ones(size(fx.Z)), Parent = ax), ...
+                'geo:basemap:OpacityOutOfRange');
+            tc.verifyError(@() geo.basemap(fx.Grid, "equirectangular", ...
+                Opacity = "sideways", Parent = ax), ...
+                'geo:basemap:BadOpacity');
+            tc.verifyError(@() geo.basemap(fx.Grid, "equirectangular", ...
+                Opacity = {1}, Parent = ax), 'geo:basemap:BadOpacity');
+            % "Transparent at zero" says nothing on a scale that excludes
+            % zero, so it is refused rather than quietly given a second
+            % rule (R4's forbidden fourth outcome).
+            tc.verifyError(@() geo.basemap(fx.Grid, "equirectangular", ...
+                Colormap = parula(256), CLim = [2 6], Hillshade = "off", ...
+                Opacity = "magnitude", Parent = ax), ...
+                'geo:basemap:OpacityNeedsZero');
+            tc.verifyEqual(numel(findall(groot, 'Type', 'figure')), ...
+                before, 'A refused layer left a figure behind.');
+        end
+    end
+
+    methods (Test, TestTags = {'precision'})
+
+        function theCompositeIsTheBlendOnOneCellPixels(tc)
+            % PV-231's acceptance, and R-071 is why it is worded this
+            % way. The composite must equal a*F + (1-a)*I, where each
+            % term is READ OFF ITS OWN RENDER rather than recomputed - a
+            % geometry claim is checked against the raster, not against
+            % another conversion.
+            %
+            % HELD ON ONE-CELL PIXELS ONLY. R-071 measured that every
+            % over-budget pixel lies on a cell edge and that the
+            % over-budget share halves per doubling of resolution
+            % (0.0826 / 0.0413 / 0.0207 at 72 / 144 / 288 dpi): the edge
+            % residual is the INSTRUMENT's - a product of two antialiased
+            % renders is not the antialiased product - and asserting it
+            % would be asserting a property of the comparison. Where a
+            % pixel lies inside one cell the composite agreed to 1.035
+            % levels at worst over ~565 000 such pixels.
+            fx = tc.layerFixture();
+            F = tc.renderOf(fx.Grid, fx.Opts);
+            I = tc.renderOf(fx.Image, {});
+            A = tc.renderOf(fx.AlphaGrid, fx.AlphaOpts);
+            ids = tc.renderOf(fx.Ids, fx.IdOpts);
+            C = tc.renderOf(fx.Grid, [fx.Opts, {'Underlay', fx.Image, ...
+                'Opacity', "magnitude"}]);
+
+            inside = interiorOf(I);
+            pure = inside & sameAsNeighbours(ids);
+            % The instrument has to have something to measure; if this
+            % ever fails the fixture got finer, not the code worse.
+            tc.assertGreaterThan(nnz(pure) / nnz(inside), 0.5, ...
+                'Too few one-cell pixels to hold the blend on.');
+            alpha = double(A(:, :, 1)) / 255;
+            E = alpha .* double(F) + (1 - alpha) .* double(I);
+            res = max(abs(double(C) - E), [], 3);
+            % 3 LEVELS, from R-071, and it bounds two named terms: the
+            % opacity quantised to 1/255 by the grey render it is read
+            % from, and 8-bit blending in the renderer. Measured worst on
+            % one-cell pixels: 1.035 levels there, 0.92 on this fixture.
+            tc.verifyLessThanOrEqual(max(res(pure)), 3, ...
+                'The composite is not a*F + (1-a)*I on one-cell pixels.');
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic'})
+
+        function anOpacityOfOnesChangesNothing(tc)
+            % The default-unchanged claim, as an IDENTITY rather than
+            % against a remembered baseline: an opacity of 1 everywhere
+            % has nothing to make transparent, so it must render exactly
+            % what no opacity renders. Bitwise - there is no arithmetic
+            % here to lose a digit to, since 1 .* x is x.
+            fx = tc.layerFixture();
+            plain = tc.renderOf(fx.Grid, fx.Opts);
+            ones_ = tc.renderOf(fx.Grid, ...
+                [fx.Opts, {'Opacity', ones(size(fx.Z))}]);
+            tc.verifyEqual(ones_, plain, ...
+                "bitwise: an opacity of 1 is not a change");
+        end
+
+        function theBackdropAndTheOpacityTakeTheSameRollAsTheField(tc)
+            % THE DEFECT THIS GUARDS IS INVISIBLE BY INSPECTION. The roll
+            % that puts longitude in order about the CRS centre both
+            % PERMUTES columns and DROPS one where a grid holds both rims
+            % of the world. A backdrop or an opacity that did not ride it
+            % would land on the wrong cells, and every pixel would still
+            % be a plausible colour.
+            %
+            % The same world written 0 .. 360 and -180 .. 180 must render
+            % identically: the first needs the roll, the second does not.
+            fx = tc.layerFixture();
+            [lonB, ord] = sort(mod(fx.Lon, 360));
+            gB = geo.grid(lonB, fx.Lat, fx.Z(:, ord), ...
+                Registration = "cell", Units = "m");
+            iB = geo.imageGrid(lonB, fx.Lat, ...
+                fx.Image.RGB(:, ord, :), Registration = "cell");
+            layered = {'Opacity', "magnitude"};
+            a = tc.renderOf(fx.Grid, [fx.Opts, {'Underlay', fx.Image}, layered]);
+            b = tc.renderOf(gB, [fx.Opts, {'Underlay', iB}, layered]);
+            tc.verifyEqual(b, a, ...
+                "bitwise: a roll is a permutation of both layers at once");
+        end
+    end
+
+    methods (Test, TestTags = {'robustness'})
+
+        function aNanHoleShowsTheBackdropBeneathIt(tc)
+            % R-070's C1b measured what a hole shows with NOTHING under
+            % it: of 53 697 hole pixels, 0 showed an image and 53 280
+            % showed the axes background. That is the defect the backdrop
+            % exists to fix, so the hole must now show the IMAGE.
+            %
+            % It also asserts that the opacity is MULTIPLIED into the
+            % transparency rather than assigned over it: an opacity that
+            % replaced the NaN cut-out would paint the hole back in at
+            % whatever |value| happened to be there.
+            fx = tc.layerFixture();
+            Zn = fx.Z;
+            Zn(abs(Zn) < 1.5) = NaN;
+            holed = geo.grid(fx.Lon, fx.Lat, Zn, ...
+                Registration = "cell", Units = "m");
+            I = tc.renderOf(fx.Image, {});
+            C = tc.renderOf(holed, [fx.Opts, {'Underlay', fx.Image, ...
+                'Opacity', "magnitude"}]);
+            ids = tc.renderOf(fx.Ids, fx.IdOpts);
+            % Hole pixels, identified by PROPERTY rather than by count:
+            % cells whose value is NaN, one cell deep so no edge counts.
+            nanCells = isnan(Zn);
+            holeId = find(nanCells).';
+            idx = idOf(ids, numel(fx.Z));
+            hole = interiorOf(I) & sameAsNeighbours(ids) & ...
+                ismember(idx, holeId);
+            tc.assertGreaterThan(nnz(hole), 100, ...
+                'No hole pixels to check - the fixture stopped holing.');
+            d = max(abs(double(C) - double(I)), [], 3);
+            tc.verifyLessThanOrEqual(max(d(hole)), 3, ...
+                'A NaN hole does not show the backdrop beneath it.');
+        end
+    end
+
     methods (Static, Access = private)
         function tf = boxesOutside(rects, box)
             %BOXESOUTSIDE  Which text boxes reach past the plotted map.
@@ -2095,4 +2366,54 @@ if numel(x) < 3
 end
 a = abs(sum(x .* circshift(y, -1) - circshift(x, -1) .* y)) / 2;
 
+end
+
+% ======================================================================
+function n = surfaceCount(axH)
+%SURFACECOUNT  Surfaces among an axes' own children.
+%   FINDOBJ is rejected inside +geo and the same discipline is kept here,
+%   so this walks Children rather than searching.
+n = 0;
+for k = 1:numel(axH.Children)
+    n = n + isa(axH.Children(k), 'matlab.graphics.primitive.Surface');
+end
+end
+
+function in = interiorOf(RGB)
+%INTERIOROF  The map's interior, eroded 2 px so no rim pixel counts.
+%   The rim is where the map meets the page, and every rim pixel is a
+%   blend of the two - which says nothing about the layers underneath.
+in = any(RGB < 250, 3);
+in = conv2(double(in), ones(5), 'same') == 25;
+end
+
+function same = sameAsNeighbours(ids)
+%SAMEASNEIGHBOURS  Pixels whose whole 3x3 neighbourhood is one colour.
+%   R-071's purity instrument: a pixel with no cell edge in its
+%   neighbourhood has nothing for antialiasing to mix.
+P = double(ids(:, :, 1)) + 256 * double(ids(:, :, 2)) + ...
+    65536 * double(ids(:, :, 3));
+same = true(size(P));
+for dr = -1:1
+    for dc = -1:1
+        same = same & circshift(P, [dr dc]) == P;
+    end
+end
+same([1 end], :) = false;
+same(:, [1 end]) = false;
+end
+
+function idx = idOf(ids, n)
+%IDOF  Which cell each pixel came from, inverting the HSV index render.
+%   The render used HSV(N) over CLim [1 N], so the nearest row of that
+%   same colormap names the cell. Compared in 8-bit, which is what the
+%   raster carries.
+lut = uint8(round(255 * hsv(n)));
+P = reshape(ids, [], 3);
+idx = zeros(size(P, 1), 1);
+for k = 1:n
+    hit = all(P == lut(k, :), 2);
+    idx(hit) = k;
+end
+idx = reshape(idx, size(ids, 1), size(ids, 2));
 end

@@ -5761,3 +5761,110 @@ string and inherits PV-235's old limit; it was deliberately not widened.
 And PV-236's refusal is scoped to the branch that reads the scale off
 the basemap, so a bar over an image WITH a stated scale remains legal,
 which is what PV-231 will need.
+
+## R-073 - Stage K, PV-231 implemented: a field over a caller's image, 27-Oct-2026, **tier A (bridge, R2026a Update 4)**
+
+**Confirming run.** Branch `ccr-e78ce917-cp835m` at `6a7ec6c`, PR #139.
+FULL gate on the bridge: `passed + failed + incomplete = 772 + 0 + 4 =
+776`, `GREEN GATE: PASS`, all seven conditions - zero failures, manifest
+verified, warning inventory, speed budgets (27 of 27 speed-tagged points
+ran), category coverage, figure census 0 leaking, static audit - in
+686 s. The five static Python gates pass here too (see R-072, finding
+2). CI's run on the same commit is the cross-tier confirmation.
+
+**What shipped, and why each part is shaped the way it is.** R-070
+answered the design question before any of this was written: the look
+needs an API, not a renderer. Two options, both EMPTY by default, so an
+omission is a different thing from a choice and no stored figure changes
+(R5, D-063/D-065).
+
+`Underlay` is a `geo.imageGrid` drawn at z = -0.5 - one rung below zero,
+the first thing in the toolbox to go beneath the basemap, and the z-stack
+R-070's C4 had already measured the whole look through. It must share the
+field's grid: resampling one layer onto the other is processing and
+belongs to shAnalysis (D-028), and sharing it lets the backdrop ride the
+field's own rolled index map, so one implementation of the seam serves
+both layers.
+
+`Opacity` is either `"magnitude"` - transparent where the field is zero,
+opaque at the colour limit, each side of the scale normalised by its OWN
+end so an asymmetric scale saturates at both - or an alpha grid. On
+limits that do not span zero, "transparent at zero" says nothing, so it
+is REFUSED (`geo:basemap:OpacityNeedsZero`) rather than quietly given a
+second rule, which would make one option mean two things depending on
+the data. The opacity is MULTIPLIED into the transparency the map already
+carries, never assigned over it, or a NaN hole would be painted back in
+at whatever the value happened to be there.
+
+**Numbers measured on the bridge.**
+
+```
+colour bar over a backdrop     reads the FIELD's scale, [-6 6]
+z-stack                        field 0, backdrop -0.5, one shared mesh
+one-cell share, 40-deg cells   0.803  (R-071 measured 0.000 at 72 dpi
+                               on 1-degree cells - the instrument had
+                               nothing to classify there)
+composite vs a*F + (1-a)*I     median 0.32, p99 0.88, max 0.92 levels
+                               on one-cell pixels, budget 3 (R-071)
+NaN hole over a backdrop       33352 of 33352 px show the image; R-070's
+                               C1b measured 0 of 53697 showing an image
+                               with nothing beneath it
+idempotence                    2 surfaces, 2 after a second call, 1
+                               after a plain third
+Opacity = ones                 0 px differ from no Opacity at all
+refusals                       8 identifiers, each naming its own cause,
+                               all before a figure exists
+```
+
+**Every mechanism was fault-injected, one at a time, and each failed
+alone:**
+
+```
+injection                           fails
+opacity not multiplied in           theCompositeIsTheBlendOnOneCellPixels
+backdrop drawn above the field      aFieldDrawsOverABackdropOnTheRung
+                                    BelowZero + theCompositeIsTheBlend...
+                                    (correctly both: a backdrop above the
+                                    field IS a different composite)
+prior backdrop not deleted          aSecondBasemapReplacesBothLayers
+extras not rolled with Z            theBackdropAndTheOpacityTakeTheSame
+                                    RollAsTheField
+```
+
+**Finding 1 - `gatherBands` read its band stride off `numel(idx)`.**
+`rollToCentre` DROPS a column where a grid holds both rims of the world,
+so the index map can come back one column short of the picture it
+indexes, and `numel(idx)` would then step into the middle of the green
+band. The stride is passed in now. The two numbers agree whenever nothing
+is dropped, which is why reading it off the index worked and why no
+frozen image moved.
+
+**Finding 2 - an explicit `Mask` is NOT rolled, and `Z` is.** Found while
+deciding how the opacity should travel. `resolveMask` is handed the
+ROLLED `Z` and checks the caller's mask against its size, then uses it as
+given - so on a grid that actually gets rolled, an explicit mask lands on
+the wrong cells. Not touched here: it is a different option, it wants its
+own measurement and its own row, and PV-231's own grids ride
+`rollToCentre` precisely so they do not join it. **Filed for a row of its
+own.**
+
+**Finding 3 - basemap could not accept a new option without a split, and
+that is now measured rather than suspected.** Its main function sat at
+EXACTLY D-003's 400 lines. The two options' MANDATORY help - OPTIONS
+rows, ERRORS rows, an OUTPUTS row - pushed the span to 554 on its own,
+before a line of logic. C-108 had already ruled on this shape: when
+`export.m` reached 441 lines, "the audit's answer was a justification
+line; the right answer was a split". So four blocks moved out whole, same
+statements, same order - `cellMesh`, `faceColours`, `faceArrays` and
+`drawAndRegister` - and the span is 390. A justification line was
+considered and rejected on that precedent.
+
+**Binding items a later stage could be wrong for not reading.** PV-234
+wants this through `geo.animate`, which reaches it as
+`GeoArgs = {'Basemap', struct('Underlay', ..., 'Opacity', ...)}` - the
+same route `CLim` already takes, and no new option on `geo.animate`.
+PV-236's refusal is deliberately scoped to the branch that reads a scale
+OFF the basemap, so a bar over a backdrop with a stated scale stays
+legal, which is what this row needed. And the acceptance is held on
+one-cell pixels only: asserting the edge residual would be asserting a
+property of the comparison, which R-071 measured and said so.

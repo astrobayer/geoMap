@@ -58,17 +58,28 @@ classdef TestE3_series < GeoMapTestCase
             ax = axes('Parent', tc.figureFor());
         end
 
-        function T = monthlyWithHiatus(~)
-            % Monthly samples on the 15th from 2016-01 to 2018-06, in
-            % DATENUMS, with the GRACE to GRACE-FO hiatus taken out -
-            % the record PV-232 was filed against. A real convention
-            % rather than an index, because a year band cannot be
-            % derived from numbers that mean nothing.
-            t = datenum(2016, 1:30, 15);
+        function T = hiatusRecord(~, t)
+            % A record on the given sample times, in DATENUMS, with the
+            % GRACE to GRACE-FO hiatus (2017-07 .. 2018-04) taken out.
+            % A real convention rather than an index, because a year
+            % band cannot be derived from numbers that mean nothing.
             t = t(~(t > datenum(2017, 6, 30) & t < datenum(2018, 5, 1)));
             T = geo.track(linspace(-40, -30, numel(t)), ...
                 linspace(70, 75, numel(t)), Time = t, ...
                 Obs = 3 * sin(2 * pi * (t - t(1)) / 365.25), Units = "cm");
+        end
+
+        function T = monthlyWithHiatus(tc)
+            % Monthly on the 15th, 2016-01 to 2018-06: 20 samples, the
+            % record PV-232 was filed against.
+            T = tc.hiatusRecord(datenum(2016, 1:30, 15));
+        end
+
+        function T = sixteenYearRecord(tc)
+            % The length the reference film actually plots. Used where
+            % the measurement needs the series to cost something.
+            T = tc.hiatusRecord(linspace(datenum(2003, 1, 15), ...
+                datenum(2019, 1, 15), 580));
         end
 
         function [ax, H] = datedAxes(tc)
@@ -732,30 +743,53 @@ classdef TestE3_series < GeoMapTestCase
     methods (Test, TestTags = {'speed'})
 
         function movingTheCursorIsCheaperThanRedrawingTheSeries(tc)
-            % THE ROW'S OWN CLAIM, as a ratio. Measured on the bridge
-            % before any of this was written: 19.0 ms to redraw the
-            % series against 2.6 ms to move the cursor, 7.3x - and
-            % 24.2 ms to delete the cursor's objects and draw them
-            % again, which is why the cursor is REUSED.
+            % THE ROW'S OWN CLAIM, as a ratio: moving the cursor must
+            % cost less than redrawing the series under it, because
+            % PV-234 does it once per frame.
             %
-            % The budget asserts a third of the measured margin,
-            % because a graphics ratio moves with the renderer (Weak).
+            % THE BUDGET SITS BETWEEN TWO MEASURED BANDS rather than at
+            % a third of one number, because here BOTH values are
+            % known. On this 550-sample record the healthy ratio is
+            % 3.81 (per-repeat band 3.08 .. 5.51, move 5.6 ms against a
+            % 21.2 ms redraw); with the cursor RECREATED instead of
+            % reused - the fault this guards - it is 1.28 (band
+            % 1.19 .. 1.49, move 17.7 ms). 2.2 is 1.4x above the broken
+            % band's top and 1.4x below the healthy band's bottom.
+            %
+            % AND WHY 550 SAMPLES, NOT 20. On the 20-sample fixture
+            % both sides cost about the same 10 ms and the ratio read
+            % 2.396 with a band of 0.506 .. 3.543 - a span that crosses
+            % 1, so it could not tell a working cursor from a broken
+            % one. The move costs the same 5.6 ms at 19, 189 and 550
+            % samples; it is the REDRAW that has to be made to cost
+            % something before the comparison means anything.
+            %
             % TWO FIGURES, not two axes in one: drawnow re-renders only
-            % the dirty figure, so each point pays for its own work.
-            T = tc.monthlyWithHiatus();
+            % the dirty figure, so each side pays for its own work.
+            T = tc.sixteenYearRecord();
             axA = axes('Parent', tc.figureFor([420 260]));
-            geo.series(axA, T);
+            geo.series(axA, T, Uncertainty = 0.3);
             geo.timeCursor(axA, mean(axA.XLim), TimeFormat = "datenum");
             axB = axes('Parent', tc.figureFor([420 260]));
-            geo.series(axB, T);
+            geo.series(axB, T, Uncertainty = 0.3);
             k = 0;
-            tc.assertRatioBudget(@redraw, @move, 2.4, 7.3, ...
-                "redrawing a 20-sample series vs moving its cursor, N = 1", ...
-                Weak = true, Direction = ">=", Repeats = 6);
+            % SIXTEEN REPEATS, not ten, and the budget is untouched.
+            % Inside the full runner this read a median of 3.653 with a
+            % per-repeat band of 0.729 .. 5.384 - one repeat where the
+            % move cost MORE than the redraw, which standalone (band
+            % 3.08 .. 5.51) never showed. The tail is the runner's,
+            % hundreds of figures in: a deferred flush lands on
+            % whichever side is timed next. A median over 16 samples
+            % survives that where a median over 10 might not. Raising
+            % the sample count is improving the instrument; the
+            % threshold stays where the two measured bands put it.
+            tc.assertRatioBudget(@redraw, @move, 2.2, 3.8, ...
+                "redrawing a 550-sample series vs moving its cursor, N = 1", ...
+                Weak = true, Direction = ">=", Repeats = 16);
 
             function redraw()
                 cla(axB);
-                geo.series(axB, T);
+                geo.series(axB, T, Uncertainty = 0.3);
                 drawnow
             end
             function move()
@@ -775,8 +809,12 @@ classdef TestE3_series < GeoMapTestCase
             ax.XLim = [0 400];
             many = linspace(0, 400, 41);
             few = linspace(0, 400, 5);
+            % Measured: 1.521, with a tight band of 1.478 .. 1.586 -
+            % ten times the bands for half again the cost, because a
+            % patch is cheap beside the drawnow that follows it.
             tc.assertRatioBudget(@() draw(many), @() draw(few), ...
-                10, NaN, "40 bands vs 4, N = 1", Weak = true, Repeats = 6);
+                10, 1.52, "40 bands vs 4, N = 1", Weak = true, ...
+                Repeats = 6);
 
             function draw(e)
                 geo.timeBands(ax, Edges = e);

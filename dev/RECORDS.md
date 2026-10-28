@@ -5868,3 +5868,207 @@ OFF the basemap, so a bar over a backdrop with a stated scale stays
 legal, which is what this row needed. And the acceptance is held on
 one-cell pixels only: asserting the edge residual would be asserting a
 property of the comparison, which R-071 measured and said so.
+
+## R-074 - Stage K, PV-232 implemented: a time axis that can say WHEN, 28-Oct-2026, **tier A (bridge, R2026a Update 4)**
+
+**Confirming run.** Branch `ccr-e78ce917-cp835m` at `d8feda5` plus this
+entry, PR #140. FULL gate on the bridge: `passed + failed + incomplete =
+795 + 0 + 4 = 799`, suite size 799, per-class sum 799 - reconciled three
+ways and equal to the number predicted before the run (776 + 23) -
+`GREEN GATE: PASS`, all seven conditions, 29 of 29 speed-tagged points
+ran, 596.8 s. The five static Python gates and the audit's 19 checks
+pass here too. CI's run on the same commit is the cross-tier
+confirmation.
+
+**The probe came first, and it decided the design rather than confirming
+it** (`dev/records/probes/pv232_cursor_probe.m`, twelve cases). Four of
+its answers are the reason the code looks the way it does:
+
+```
+C3/C4  plot3 ACCEPTS a datetime XData; patch REFUSES one in the
+       name-value form geo.series uses for the uncertainty band
+       (MATLAB:handle_graphics:Patch:DatatypeSyntaxMismatch). A
+       datetime ruler would therefore draw the line and SILENTLY LOSE
+       THE BAND. The axis stays numeric; the convention travels beside
+       it (R2).
+C6     a patch at z = -1 drawn AFTER a line at z = 0 took 0 of that
+       line's 1610 pixels and added 58490 of its own. Z beats painter
+       order, so bands may be added to a figure already drawn.
+C7     one ConstantLine moved by its Value: 2.6 ms. Delete the two
+       objects and draw them again: 24.2 ms - MORE than the 19.0 ms it
+       takes to redraw the whole series. The cursor is REUSED because
+       the cheap-looking option is the expensive one.
+C10/   XLimInclude/YLimInclude 'off' keeps an oversized band out of the
+C11/   limit calculation (limits held at [1 10 1 10], 297 of 300 raster
+C12    rows painted, still 298 after YLim moved). A ConstantLine is NOT
+       the same: at 500 on a view of [1 10] it drags XLim to [0 500],
+       and neither XLimInclude = 'off' NOR re-asserting XLimMode =
+       'auto' undoes it. Hence a refusal rather than a rescale.
+```
+
+**What shipped.** `geo.internal.timeScale` is the one authority for what
+a number on a time axis means, with three conventions - "datenum",
+"posixtime", "decimalyear" - registered ON THE AXES by whichever element
+states one first, so a second element reads it instead of being told
+again, and a second DIFFERENT statement is refused rather than ranked.
+It has to exist because the numbers cannot say: 736696, 1483228800 and
+2017.0 are all 1 January 2017. `geo.timeCursor` draws one ConstantLine
+with the date as its own label beneath it. `geo.timeBands` paints
+alternating calendar periods, each patch larger than the view so a later
+zoom cannot outgrow it, and refuses a band under one point wide measured
+against `plotBoxPoints` (PV-215). `GapBridge` on `geo.series` draws one
+line carrying every connector, NaN-separated, from the samples either
+side of each break - taken from where the break was MADE, since a NaN in
+the drawn array may be the record's own.
+
+**Numbers measured on the bridge.**
+
+```
+year boundaries           exact: datenum and posixtime round-trip 1
+                          January of 2016..2020 to 0 s; decimalyear's
+                          edges are integers. Half a year differs by 12
+                          hours between a leap and a common year, which
+                          is why its interior is DEFINED as a fraction
+                          of that year's own length rather than left to
+                          be inferred
+bands behind the series   0 of 1037 line pixels painted over, on the
+                          raster, bands drawn after the line
+cursor move               5.6 ms, and the same 5.6 ms at 19, 189 and
+                          550 samples - the cost does not scale with
+                          the record
+series redraw             19.0 / 19.2 / 21.2 ms at 19 / 189 / 550
+                          samples: also nearly flat, because a figure's
+                          fixed cost dominates a few hundred points
+ratio, healthy            3.834 (band 0.757..5.534 over 16 repeats in
+                          the runner; 3.81, band 3.08..5.51 standalone)
+ratio, cursor recreated   1.28 (band 1.19..1.49) - the fault the budget
+                          has to separate from the healthy case
+bands, 40 against 4       1.518 (band 1.489..1.683): ten times the
+                          bands for half again the cost
+refusals                  12 identifiers across the three files, each
+                          naming its own cause
+```
+
+**Eight mechanisms fault-injected, one at a time, each failing alone**
+(and two of them failing more than one point, correctly):
+
+```
+injection                        fails
+cursor recreated, not reused     aSecondCallMovesTheCursorAndLeavesThe
+                                 SeriesUntouched + movingTheCursorIs
+                                 CheaperThanRedrawingTheSeries
+bands at z = +1                  theBandsDrawBehindTheSeries
+bridge endpoint off by one       aBridgeConnectsTheSamplesEitherSideOf
+                                 EveryGap
+the gap filled in                aBridgeLeavesTheBrokenLineUntouched
+a second convention allowed      theTimeScaleVerbsRefuseWhatTheyCannot
+                                 Mean
+no epoch-in-view check           theCursorRefusalsNameTheirCauses
+an edge always added past the    theYearBoundariesAreTheCalendarsOwn +
+span's end                       theCalendarHoldsAtItsAwkwardPlaces +
+                                 givenEdgesAndDerivedEdgesDrawTheSame
+                                 Bands
+no band-width check              theBandRefusalsNameTheirCauses
+```
+
+**Finding 1 - the raster point caught a defect in code written the same
+hour, and nothing else could have.** The bands carried `ZLimInclude =
+'off'` alongside the X and Y ones, for symmetry. With it, ZLim stayed at
+its default `[-1 1]` and **291 of the series' 1037 pixels were painted
+over**; without it, ZLim became `[-1 0]` and none were. Both ranges
+contain -1, so why the two differ is not visible from outside the
+renderer. X and Y are limits the bands must stay OUT of; z is the one
+limit they have to be IN, because z is the claim. This is PV-215's rule
+earning its place again: a geometry claim is settled against the raster,
+not against another conversion.
+
+**Finding 2 - the first speed fixture could not tell a working cursor
+from a broken one, and it passed in the subset.** On the 20-sample
+record both sides cost about 10 ms; the ratio read 2.396 against a
+budget of 2.4 with a per-repeat band of 0.506..3.543. A band that
+crosses 1 cannot discriminate: the broken case measures 1.28. Re-posed
+on the 550-sample record the reference film actually plots, where the
+redraw costs 21 ms, and the budget placed BETWEEN THE TWO MEASURED BANDS
+- 2.2 is 1.4x above the broken band's top and 1.4x below the healthy
+band's bottom - rather than at three times a prediction, because here
+both values are known. The 7.3x this round predicted came from the raw
+MECHANISM; see finding 3. The repeat count then went 10 -> 16 because
+the runner's median moved (3.653) where standalone it had not; that is
+improving the instrument, and the threshold did not move with it.
+
+**Finding 3 - the element costs more than its mechanism, and PV-234
+should know the number.** Moving a ConstantLine by hand is 2.6 ms;
+`geo.timeCursor` doing it is 5.6 ms. The difference is the element's
+own bookkeeping - `textStyle`, `timeScale("resolve")`, the view check,
+the date format, `layout` register and setData, and one 11-property
+`set` - and it is slightly MORE than the mechanism it wraps. At PV-234's
+1280 frames that is 7.2 s of the film's render, against 3.3 s for the
+bare mechanism and 27 s if the cursor were recreated per frame. Not
+optimised here: a fast path conditional on "same options as last time"
+is a second code path for a cost PV-234 can afford, and it would be
+written without the per-frame measurement PV-234 is required to take.
+
+**Finding 4 - `geo.track` accepts a `Time` that nothing can consume.**
+A datetime or duration track BUILDS, exactly as its help promises, and
+then `geo.series` and `geo.splitTracks` both fail on `double(T.Time)`
+with `MATLAB:datetime:InvalidNumericConversion` - an identifier that is
+not geoMap's and says nothing about geoMap. Not repaired here, and the
+reason is the same one that filed PV-231's mask finding: the honest
+repair is a CHOICE between refusing at the gate and converting through
+`timeScale`, the second changes what every existing datetime caller
+sees on the axis, and either wants its own measurement. **Filed as
+PV-241.**
+
+**Finding 5 - two of this round's own points were wrong on their first
+run, and both were the test rather than the code.** One read the
+`derived.Bands` handles AFTER the second call had replaced them
+(`MATLAB:class:InvalidHandle` - the replacement working, not failing);
+the other asserted that a one-sample record is a series, which
+`geo.splitTracks` refuses at `MinTrackPoints 2`. Recorded because the
+first ran green in the subset only after the fix, and a point that
+errors for its own reasons proves nothing about the code it names.
+
+**Finding 6 - `geo.series`' metamorphic exemption was false and is
+withdrawn.** It read "its invariances are the gap rule's, asserted
+there". The bridge creates one that is this element's own: the same call
+with and without a connector draws the same line, NaN for NaN. OB-5 says
+an exemption that has become false is a finding; this is the first time
+the re-read has produced one in this batch.
+
+**Finding 7, process - a session crash zeroed a driver file and
+`matlab -batch` ran it silently with exit 0.** After the session that
+started the first full-gate run was interrupted, `run_full2.m` was 194
+NUL bytes on disk, having read back correctly before the crash. MATLAB
+ran the file of nothing, printed nothing and exited **0**; three
+successive attempts - backgrounded, backgrounded with `-wait` and
+`-logfile`, then foreground - all produced an empty log and a zero exit,
+which is indistinguishable from a gate that passed without printing. A
+trivial `matlab -batch "disp(...)"` proving the installation healthy is
+what separated the two. **An empty log with exit 0 is not a pass**, and
+the existing pitfall - a long call that writes a file and runs something
+can lose the write - now has a second half: verify the driver, not only
+the file you meant to write.
+
+**Binding items a later stage could be wrong for not reading.**
+1. **PV-234 must wire the cursor into `geo.timeseries` itself**, and
+   that is deliberate rather than forgotten. `geo.panel` reaches a
+   series tile through `geo.timeseries(s.Data, nv{:})`, so the front is
+   where a panel's cursor has to be declared - but the front is an
+   L4 front at **183 executable lines against orchestrationPurity's
+   200-line budget**, and the declaration (Cursor, CursorOptions,
+   YearBands, BandOptions, SeriesOptions, TimeFormat plus the calls)
+   costs about 16. PV-234 is the row that knows where a per-frame epoch
+   comes from, and it is the row that should spend the headroom - or
+   split the front, which is C-108's ruling and not PV-232's to make.
+   Until then both elements take any axes directly, which is how every
+   point here drives them.
+2. **The cursor must be placed AFTER the series**, because it is refused
+   outside the axes' x limits and an empty axes has the default ones.
+3. **One cursor and one set of bands per axes**, by registry: a second
+   cursor call MOVES the first (same handle, measured) and a second
+   bands call DELETES the first set (the band count changes with the
+   span, so stale bands are worse than none).
+4. The decimalyear tolerance in the suite is **1e-3 s** and that is
+   eps-derived, not chosen: a decimal year near 2016 has eps 4.5e-13
+   years = 1.4e-5 s, and the round trip divides by the year's length and
+   multiplies back.

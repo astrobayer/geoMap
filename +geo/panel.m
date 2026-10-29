@@ -207,7 +207,8 @@ function H = panel(spec, options)
 %     found by nearest tile centre. A layout where that is ambiguous
 %     gets no correction rather than a guessed one.
 %
-%   See also GEO.MAP, GEO.TRACKMAP, GEO.POINTMAP, GEO.TIMESERIES.
+%   See also GEO.MAP, GEO.TRACKMAP, GEO.POINTMAP, GEO.TIMESERIES,
+%   GEO.ANIMATE, GEO.INTERNAL.TILESPEC.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 20-Aug-2026 | Claude Opus 5 (Anthropic)
@@ -268,7 +269,8 @@ if n == 0
     error('geo:panel:NoTiles', ...
         'The spec is empty. Give one element per tile.');
 end
-isMap = arrayfun(@(s) typeOf(s) ~= "series", spec);
+isMap = arrayfun( ...
+    @(s) geo.internal.tileSpec("type", s) ~= "series", spec);
 % THE GRID AND EVERY SEAT IN IT, BEFORE ANY AXES EXISTS (PV-205): the
 % row-major fill unless a spec element says otherwise with Tile, and per
 % tile whether a map really sits beneath or beside it - measured from the
@@ -384,20 +386,6 @@ catch err
 end
 end
 
-% ======================================================================
-function t = typeOf(s)
-%TYPEOF  The tile's kind, defaulting to a map.
-t = "map";
-if isfield(s, 'Type') && strlength(string(s.Type)) > 0
-    t = string(s.Type);
-end
-if ~any(t == ["map" "trackmap" "pointmap" "series"])
-    error('geo:panel:UnknownType', ...
-        ['"%s" is not a tile type. The four are map, trackmap, ' ...
-         'pointmap and series.'], t);
-end
-end
-
 function bar = barFor(k, n, isMap, options)
 %BARFOR  Which tiles get a colorbar, given the shared scale.
 switch options.Colorbar
@@ -413,13 +401,13 @@ end
 
 function out = fillTile(s, axH, cLim, shading, bar, options, place, shared)
 %FILLTILE  Hand the tile to the front that owns it, and nothing more.
-nv = tileOptions(s);
-if typeOf(s) ~= "series"
+nv = geo.internal.tileSpec("options", s);
+if geo.internal.tileSpec("type", s) ~= "series"
     nv = geo.internal.outerTileLabels(nv, place, shared);
 end
 nv = [nv, {'Parent'}, {axH}, {'FontName'}, {options.FontName}, ...
       {'FontSize'}, {options.FontSize}];
-t = typeOf(s);
+t = geo.internal.tileSpec("type", s);
 if t == "series"
     out = geo.timeseries(s.Data, nv{:});
     return
@@ -474,15 +462,4 @@ for k = 1:numel(maps)
 end
 shared.Lon = all(isfinite(lon), 'all') && all(abs(lon - lon(1, :)) < 1e-9, 'all');
 shared.Lat = all(isfinite(lat), 'all') && all(abs(lat - lat(1, :)) < 1e-9, 'all');
-end
-
-function nv = tileOptions(s)
-%TILEOPTIONS  The caller's own options for this tile.
-nv = {};
-if isfield(s, 'Options') && ~isempty(s.Options)
-    nv = s.Options;
-    if ~iscell(nv)
-        nv = {nv};
-    end
-end
 end

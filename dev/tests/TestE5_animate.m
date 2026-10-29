@@ -46,6 +46,82 @@ classdef TestE5_animate < GeoMapTestCase
             tc.addTeardown(@() delete(p + "*"));
         end
 
+        function s = polarRow(~, T, hemisphere)
+            %POLARROW  One tile's stack: T bridge payloads over one cap.
+            %   PAYLOADS, not geo.grid structs, because the frame's NAME
+            %   is what the label harvest reads and a grid has no such
+            %   field. The two hemispheres are DIFFERENT SIZES on
+            %   purpose: one tile has one frame size, two tiles need
+            %   not agree, and the reference film's Greenland and
+            %   Antarctica do not.
+            if hemisphere == "north"
+                lon = -75:5:-5;
+                lat = (59:4:83).';
+            else
+                lon = -180:10:180;
+                lat = (-89:4:-61).';
+            end
+            for k = T:-1:1
+                s(k) = struct('Z', (k / T) * 8 * cosd(lat) .* sind(lon), ...
+                    'lat', lat, 'lon', lon, 'Units', "cm", ...
+                    'LatType', "geodetic", 'Source', "test", ...
+                    'Name', "200" + string(k) + "-01", ...
+                    'FieldKind', "anomaly");
+            end
+        end
+
+        function spec = filmSpec(tc)
+            %FILMSPEC  The reference film's shape: two caps and a series.
+            %   The two map tiles leave Data EMPTY, which is what marks
+            %   them as filled from the stack; the series tile carries
+            %   its record, complete in every frame.
+            spec = struct('Type', {"map", "map", "series"}, ...
+                'Data', {[], [], tc.monthlyRecord()}, ...
+                'CRS', {geo.crs("polarstereographic", ...
+                                Hemisphere = "north"), ...
+                        geo.crs("polarstereographic", ...
+                                Hemisphere = "south"), []}, ...
+                'Options', {{}, {}, {'YLabel', "Gt"}}, ...
+                'Tile', {[1 1 1], [2 1 1], [3 1 2]});
+        end
+
+        function T = monthlyRecord(~)
+            %MONTHLYRECORD  Sixteen years of monthly values, in DATENUMS.
+            t = datenum(2003, 1:12*16, 15);
+            T = geo.track(zeros(size(t)), zeros(size(t)), Time = t, ...
+                Obs = -40 * (t - t(1)) / 365.25, Units = "cm");
+        end
+
+        function po = filmOptions(~, tile)
+            %FILMOPTIONS  What GEO.PANEL is told, for every frame.
+            po = {'Layout', [2 2], 'TileSize', tile, ...
+                  'Colorbar', "shared", 'ColorbarLabel', "cm"};
+        end
+
+        function c = mapClims(~, axList)
+            %MAPCLIMS  Every MAP tile's colour limits, one row each.
+            %   Which axes is a map is MEASURED - it carries a surface -
+            %   rather than taken from the spec's order: the hook is
+            %   handed axes, and a series tile has colour limits too
+            %   (MATLAB's own [0 1]) that would pass an equality test
+            %   for the wrong reason.
+            c = zeros(0, 2);
+            for i = 1:numel(axList)
+                if ~isempty(findobj(axList(i), 'Type', 'surface'))
+                    c(end + 1, :) = axList(i).CLim; %#ok<AGROW>
+                end
+            end
+        end
+
+        function v = cursorValues(~, axList)
+            %CURSORVALUES  Where every cursor in the frame stands.
+            v = [];
+            for i = 1:numel(axList)
+                h = findobj(axList(i), 'Type', 'constantline');
+                v = [v, arrayfun(@(x) x.Value, h)']; %#ok<AGROW>
+            end
+        end
+
         function s = frameReport(~, A, B)
             %FRAMEREPORT  Where two frames differ, for a log that has to
             %   be the instrument. The self-hosted runner is the only
@@ -621,6 +697,286 @@ classdef TestE5_animate < GeoMapTestCase
             geo.animate(s, fb, CRS = geo.crs("robinson"), Width = 4, ...
                 Resolution = 50);
             tc.verifyEqual(fileread(char(fb)), fileread(char(fa)));
+        end
+    end
+
+    % ==================================================================
+    % PV-234: a frame that is a whole composition.
+    methods (Test, TestTags = {'contract'})
+
+        function aFrameCanBeAWholePanel(tc)
+            % The row's first claim. The stack gains a ROW per tile that
+            % is filled from it, the spec says what the frame is, and
+            % the written file reads back to T frames of the panel's own
+            % page in pixels (O18).
+            tile = [230.4 129.6];
+            f = tc.scratch("e5_film.gif");
+            H = geo.animate([tc.polarRow(3, "north"); ...
+                             tc.polarRow(3, "south")], f, ...
+                Panel = tc.filmSpec(), PanelOptions = tc.filmOptions(tile), ...
+                Resolution = 60);
+            tc.verifyEqual(H.NumFrames, 3);
+            info = imfinfo(char(f));
+            tc.verifyEqual(numel(info), 3);
+            tc.verifyEqual(double([info(1).Height, info(1).Width]), ...
+                H.FrameSize, 'the file is the frame it reported');
+            % THE PAGE IS THE PANEL'S. Rows and columns of TileSize, in
+            % points, times the resolution over 72 - and WITHIN ONE
+            % PIXEL, not exactly: measured 960 x 541 against an
+            % arithmetic 960 x 540 at this very page, which is why the
+            % report carries the raster's own size and not the product.
+            want = fliplr(round([2 2] .* tile / 72 * 60));
+            tc.verifyLessThanOrEqual(abs(H.FrameSize - want), 1, ...
+                'the frame is the panel page at this resolution');
+            % NOTHING WAS STATED ABOUT THE PAGE, and the report says so
+            % rather than reporting a number nobody asked for (R5).
+            tc.verifyTrue(isnan(H.Width));
+        end
+
+        function oneColourScaleCoversEveryFrameAndEveryTile(tc)
+            % The row's central claim, and it is read off the AXES. The
+            % pooled range is the whole stack's, both hemispheres and
+            % every frame together - not any one frame's, which pooling
+            % per frame would give and which moved the lower limit by
+            % 8.44 of a 16-unit range when measured.
+            north = tc.polarRow(3, "north");
+            south = tc.polarRow(3, "south");
+            f = tc.scratch("e5_scale.gif");
+            setappdata(groot, 'e5clim', zeros(0, 2));
+            tc.addTeardown(@() rmappdata(groot, 'e5clim'));
+            H = geo.animate([north; south], f, Panel = tc.filmSpec(), ...
+                PanelOptions = tc.filmOptions([160 120]), ...
+                Resolution = 50, FrameFcn = @grab);
+            seen = getappdata(groot, 'e5clim');
+            tc.verifyEqual(size(seen, 1), 6, ...
+                'two map tiles in each of three frames');
+            tc.verifyEqual(unique(seen, 'rows'), H.CLim, ...
+                'one scale, measured on every tile of every frame');
+            % And it is the stack-wide symmetric range, because every
+            % payload says FieldKind = "anomaly".
+            zn = arrayfun(@(s) s.Z(:), north, 'UniformOutput', false);
+            zs = arrayfun(@(s) s.Z(:), south, 'UniformOutput', false);
+            pooled = vertcat(zn{:}, zs{:});
+            tc.verifyEqual(H.CLim, geo.symmetricLimits(pooled), AbsTol = 0);
+
+            function grab(axList, ~)
+                setappdata(groot, 'e5clim', ...
+                    [getappdata(groot, 'e5clim'); tc.mapClims(axList)]);
+            end
+        end
+
+        function theCursorStandsAtTheFrameEpoch(tc)
+            % PV-232 built a cursor that can be moved without redrawing
+            % the series; this is the consumer the row promised. One
+            % epoch per frame, and the drawn Value is that epoch EXACTLY
+            % - a frame dated by arithmetic of its own would be a second
+            % statement of when it is.
+            epochs = datenum(2005, [6 7 8], 15);
+            f = tc.scratch("e5_cursor.gif");
+            setappdata(groot, 'e5cur', []);
+            tc.addTeardown(@() rmappdata(groot, 'e5cur'));
+            geo.animate([tc.polarRow(3, "north"); ...
+                         tc.polarRow(3, "south")], f, ...
+                Panel = tc.filmSpec(), ...
+                PanelOptions = tc.filmOptions([160 120]), ...
+                Resolution = 50, Epochs = epochs, FrameFcn = @grab);
+            tc.verifyEqual(getappdata(groot, 'e5cur'), epochs, AbsTol = 0);
+
+            function grab(axList, ~)
+                setappdata(groot, 'e5cur', ...
+                    [getappdata(groot, 'e5cur'), tc.cursorValues(axList)]);
+            end
+        end
+
+        function thePanelRefusalsNameTheirCauses(tc)
+            % Every refusal the panel film can raise, and each one named
+            % by its own cause. They are raised BEFORE any figure
+            % exists - geo.internal.filmPlan creates nothing - which the
+            % figure point asserts separately.
+            tile = [160 120];
+            po = tc.filmOptions(tile);
+            spec = tc.filmSpec();
+            north = tc.polarRow(3, "north");
+            south = tc.polarRow(3, "south");
+            f = tc.scratch("e5_ref2.gif");
+            tc.verifyError(@() geo.animate([north; south], f), ...
+                'geo:animate:RowsNeedPanel');
+            tc.verifyError(@() geo.animate(north, f, Panel = spec, ...
+                PanelOptions = po), 'geo:animate:PanelRowsDisagree');
+            emptied = spec;
+            emptied(3).Data = [];
+            tc.verifyError(@() geo.animate([north; south; north], f, ...
+                Panel = emptied, PanelOptions = po), ...
+                'geo:animate:AnimatedTileNotAMap');
+            % QUOTED, not name=value: a cs-list expansion may not
+            % follow a name=value argument in one call.
+            for nv = {{'Width', 12}, {'Units', "points"}, ...
+                      {'CRS', "mollweide"}, {'GeoArgs', {'Colorbar', true}}}
+                tc.verifyError(@() geo.animate([north; south], f, ...
+                    'Panel', spec, 'PanelOptions', po, nv{1}{:}), ...
+                    'geo:animate:StatedTwiceWithPanel', ...
+                    sprintf('%s belongs to the panel', nv{1}{1}));
+            end
+            for extra = {{'SharedCLim', [-1 1]}, {'Visible', "on"}, ...
+                         {'Page', [0 0 0]}, {'Ink', [1 1 1]}, ...
+                         {'Export', "x.pdf"}, {'Title', "twice"}}
+                tc.verifyError(@() geo.animate([north; south], f, ...
+                    'Panel', spec, 'PanelOptions', [po, extra{1}]), ...
+                    'geo:animate:StatedTwiceWithPanel', ...
+                    sprintf('%s is this function''s to state', ...
+                            extra{1}{1}));
+            end
+            tc.verifyError(@() geo.animate([north; south], f, ...
+                Panel = spec, PanelOptions = po, Epochs = {1, 2, 3}), ...
+                'geo:animate:BadEpochs');
+            tc.verifyError(@() geo.animate([north; south], f, ...
+                Panel = spec, PanelOptions = po, Epochs = [1 2]), ...
+                'geo:animate:EpochCount');
+            tc.verifyError(@() geo.animate(north, f, Panel = spec(1), ...
+                PanelOptions = {'Layout', [1 1]}, ...
+                Epochs = datenum(2005, 1:3, 15)), ...
+                'geo:animate:EpochsNeedSeries');
+            stated = spec;
+            stated(3).Options = [stated(3).Options, {'Cursor'}, {0}];
+            tc.verifyError(@() geo.animate([north; south], f, ...
+                Panel = stated, PanelOptions = po, ...
+                Epochs = datenum(2005, 1:3, 15)), ...
+                'geo:animate:CursorStatedTwice');
+            out = south;
+            out(2).Name = "out-of-step";
+            tc.verifyError(@() geo.animate([north; out], f, ...
+                Panel = spec, PanelOptions = po), ...
+                'geo:animate:LabelDisagrees');
+            regridded = south;
+            regridded(2).Z = zeros(4, 4);
+            regridded(2).lat = (-80:4:-68).';
+            regridded(2).lon = -180:90:90;
+            tc.verifyError(@() geo.animate([north; regridded], f, ...
+                Panel = spec, PanelOptions = po), ...
+                'geo:animate:SizeDisagrees');
+            tc.verifyFalse(isfile(f), ...
+                'not one of those refusals wrote a file');
+        end
+    end
+
+    methods (Test, TestTags = {'precision'})
+
+        function reRenderingAPanelFrameIsByteIdentical(tc)
+            % D-036's criterion, carried from one map to a composition.
+            % A panel adds a layout, a shared bar and a tile-height
+            % correction, each of which settles over a drawnow - so the
+            % claim is not inherited from the single-map case, it is
+            % measured again here. Measured on the bridge, 0 of 4000500
+            % pixels differ between two builds of one spec.
+            rows = [tc.polarRow(2, "north"); tc.polarRow(2, "south")];
+            fa = tc.scratch("e5_pa.gif");
+            fb = tc.scratch("e5_pb.gif");
+            for f = [fa fb]
+                geo.animate(rows, f, Panel = tc.filmSpec(), ...
+                    PanelOptions = tc.filmOptions([160 120]), ...
+                    Resolution = 50);
+            end
+            tc.verifyEqual(fileread(char(fb)), fileread(char(fa)));
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic'})
+
+        function theStackWideScaleIsWhatEveryPanelFrameIsDrawnUnder(tc)
+            % Two related calls: the whole stack, and its last column
+            % alone. The pooled film is drawn under limits that the
+            % one-column film is NOT - which is the point of pooling,
+            % and the only way to show that the scale came from the
+            % stack rather than from the frame.
+            north = tc.polarRow(3, "north");
+            south = tc.polarRow(3, "south");
+            spec = tc.filmSpec();
+            po = tc.filmOptions([160 120]);
+            whole = geo.animate([north; south], tc.scratch("e5_m1.gif"), ...
+                Panel = spec, PanelOptions = po, Resolution = 50);
+            one = geo.animate([north(1); south(1)], ...
+                tc.scratch("e5_m2.gif"), Panel = spec, ...
+                PanelOptions = po, Resolution = 50);
+            tc.verifyNotEqual(one.CLim, whole.CLim, ...
+                'the weakest frame alone has a narrower scale');
+            tc.verifyGreaterThan(whole.CLim(2), one.CLim(2));
+        end
+    end
+
+    methods (Test, TestTags = {'robustness'})
+
+        function aPanelFilmRefusedMidFrameLeavesNothing(tc)
+            % A refusal the plan CANNOT see: a tile whose own Basemap
+            % fixes its colour limits is drawn on its own scale, which
+            % only the drawn axes can report (PV-237's reading). It is
+            % caught inside frame 1 - the figure exists at that moment -
+            % and must take the figure and the file with it.
+            %
+            % WHICH refusal depends on the bar, and both are right. With
+            % Colorbar = "shared" the PANEL refuses first, where the
+            % disagreement is visible: one bar cannot label two scales.
+            % Without a shared bar nothing in the panel minds, and
+            % animate's own read-back of every tile's limits is what
+            % catches it. The expectation here was geo:animate:
+            % ClimDisagrees alone and the run said otherwise, which is
+            % the measurement correcting the test rather than the code.
+            rows = [tc.polarRow(2, "north"); tc.polarRow(2, "south")];
+            spec = tc.filmSpec();
+            spec(2).Options = {'Basemap', struct('CLim', [-99 99])};
+            po = tc.filmOptions([160 120]);
+            each = [po(1:4), {'Colorbar', "each"}];
+            before = numel(findall(groot, 'Type', 'figure'));
+            f = tc.scratch("e5_mid.gif");
+            tc.verifyError(@() geo.animate(rows, f, Panel = spec, ...
+                PanelOptions = po, Resolution = 50), ...
+                'geo:panel:SharedBarNeedsOneScale', ...
+                'one bar cannot honestly label two scales');
+            g = tc.scratch("e5_mid2.gif");
+            tc.verifyError(@() geo.animate(rows, g, Panel = spec, ...
+                PanelOptions = each, Resolution = 50), ...
+                'geo:animate:ClimDisagrees', ...
+                'and with no shared bar the film reads the tiles itself');
+            tc.verifyEqual(numel(findall(groot, 'Type', 'figure')), ...
+                before, 'the frames that refused closed their figures');
+            tc.verifyFalse(isfile(f) || isfile(g), ...
+                'frame 1 refused before the container opened');
+        end
+    end
+
+    methods (Test, TestTags = {'speed'})
+
+        function aPanelFrameCostsLittleMoreThanOneMapFrame(tc)
+            % THE EXEMPTION THAT BECAME FALSE. geo.animate was exempt
+            % from speed because "an animate ratio would measure the
+            % renderer twice" - true while a frame was one map, and no
+            % longer true now that a frame is a composition: both sides
+            % of this ratio are the same renderer on the same page, and
+            % what differs between them is exactly what PV-234 added.
+            % OB-5 says an exemption that has become false is a finding.
+            %
+            % Measured on the bridge, 5 paired repeats: median 1.211,
+            % band 1.085 .. 1.248. The budget is placed at 1.8, between
+            % that band and the 2.4 a frame built TWICE measures - not
+            % at three times the expectation, which would admit the
+            % double build it exists to catch.
+            rows = [tc.polarRow(1, "north"); tc.polarRow(1, "south")];
+            one = tc.polarRow(1, "north");
+            spec = tc.filmSpec();
+            po = tc.filmOptions([160 120]);
+            fp = tc.scratch("e5_sp.gif");
+            fm = tc.scratch("e5_sm.gif");
+            tc.assertRatioBudget(@panelFrame, @mapFrame, 1.8, 1.21, ...
+                "a 3-tile panel frame vs one map frame, same page, N = 1", ...
+                Weak = true, Repeats = 6);
+
+            function panelFrame()
+                geo.animate(rows, fp, Panel = spec, PanelOptions = po, ...
+                    Resolution = 50);
+            end
+            function mapFrame()
+                geo.animate(one, fm, Width = 320, Height = 240, ...
+                    Units = "points", Resolution = 50);
+            end
         end
     end
 

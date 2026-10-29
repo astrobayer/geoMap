@@ -48,7 +48,7 @@ function R = pv233_page_probe(outDir)
 %     see whether a mark is there and not enough to judge an edge.
 %
 %   See also GEO.EXPORT, GEO.ANIMATE, GEO.INTERNAL.FIGUREPAGE,
-%   GEO.INTERNAL.TEXTSTYLE.
+%   GEO.INTERNAL.TEXTSTYLE, PROBECASE.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 29-Oct-2026 | Claude Opus 5 (Anthropic)
@@ -67,40 +67,17 @@ fprintf('MATLAB %s\n', version);
 fprintf('groot default InvertHardcopy: %s\n', ...
     string(get(groot, 'DefaultFigureInvertHardcopy')));
 
-R.C1 = runCase('C1 does figure Color survive print', @() c1_invert(outDir));
-R.C2 = runCase('C2 geo.export BackgroundColor to a file', @() c2_export(outDir));
-R.C3 = runCase('C3 print -RGBImage against the same question', @c3_rgbimage);
-R.C4 = runCase('C4 what disappears on a dark page', @() c4_ink(outDir));
-R.C5 = runCase('C5 which marks have no colour option', @c5_options);
-R.C6 = runCase('C6 what colour animate frames take', @() c6_animate(outDir));
-R.C7 = runCase('C7 page colour changed between frames', @c7_perFrame);
+R.C1 = probeCase('C1 does figure Color survive print', @() c1_invert(outDir));
+R.C2 = probeCase('C2 geo.export BackgroundColor to a file', @() c2_export(outDir));
+R.C3 = probeCase('C3 print -RGBImage against the same question', @c3_rgbimage);
+R.C4 = probeCase('C4 what disappears on a dark page', @() c4_ink(outDir));
+R.C5 = probeCase('C5 which marks have no colour option', @c5_options);
+R.C6 = probeCase('C6 what colour animate frames take', @() c6_animate(outDir));
+R.C7 = probeCase('C7 page colour changed between frames', @c7_perFrame);
 
 fprintf('\n================ END ================\n');
 end
 
-% ======================================================================
-function s = runCase(name, fn)
-%RUNCASE  One case, with the WARNING it raised as part of the result.
-%   The warning matters here as much as the value: the gate's inventory
-%   allows exactly one identifier in a clean run, so a page colour that
-%   makes `print` warn is a finding about the row and not a detail.
-fprintf('\n--- %s ---\n', name);
-lastwarn('');
-try
-    s = fn();
-    s.Status = "ok";
-catch err
-    s = struct('Status', "error", 'Identifier', string(err.identifier), ...
-        'Message', string(err.message));
-    fprintf('  ERROR %s\n  %s\n', err.identifier, err.message);
-end
-[~, wid] = lastwarn;
-s.Warning = string(wid);
-if ~isempty(wid)
-    fprintf('  (case raised warning [%s])\n', wid);
-end
-close all force
-end
 
 function s = c1_invert(outDir)
 %C1_INVERT  A black figure, printed to a file, both ways.

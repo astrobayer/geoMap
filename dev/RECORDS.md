@@ -6241,3 +6241,217 @@ basemap.
 4. **`geo.timeseries` still declares nothing** - it is the front PV-232
    left at 183 of 200 executable lines, and PV-233 did not spend that
    headroom either.
+
+## R-076 - Stage K, PV-234: a frame that is a whole panel, 29-Oct-2026, **tier A (bridge, R2026a Update 4)**
+
+**Confirming run.** Branch `ccr-e78ce917-cp835m`. FULL gate on the bridge:
+`passed + failed + incomplete = 815 + 0 + 4 = 819`, suite size 819,
+per-class sum 819 - reconciled three ways and equal to the number
+predicted before the run (809 + 10) - `GREEN GATE: PASS`, all seven
+conditions, 31 of 31 speed-tagged points ran, 662.5 s. The audit's 19
+checks and the four Python gates pass here too.
+
+**What the row was.** `geo.animate` drew one map per frame; the
+reference film is a composition - two caps in two projections at
+different scales, a series with a moving cursor, a title, a date
+counter, a shared bar. `Panel` now takes a `geo.panel` spec and the
+frame IS that panel. The stack gains one ROW per tile filled from it
+and keeps one COLUMN per frame; a tile marks itself animated by
+leaving `Data` empty, a spelling that was FREE rather than chosen
+(measured: `geo.panel` refuses such a tile today with
+`geo:grid:NotAVector`, so nothing could already mean it by accident).
+
+**Numbers measured on the bridge.**
+
+```
+a panel frame at 1920 x 1080   1.917 s: 1.633 s building, 0.283 s
+                               printing. 1280 frames = 41 min
+the same, end to end through   1.653 s a frame = 35.3 min for 1280
+geo.animate
+a kept figure, field and       0.310 s a frame - 6.2x less (PV-243)
+cursor changed only
+two builds of one spec         byte-identical, 0 of 4000500 pixels
+a [2 2] layout of 460.8 x      prints 1920 x 1080 EXACTLY at r = 150
+259.2 pt tiles
+half that page                 prints 960 x 541 where the arithmetic
+                               says 960 x 540
+pooling per frame instead of   moves the lower limit by 8.44 of a
+over the stack                 16-unit range, over three frames
+the cursor moved on a panel    5.3 ms a call (5.6 ms in R-074)
+tile
+panel frame vs map frame,      1.211 standalone (band 1.085 .. 1.248),
+same page                      1.306 in the runner (band 1.273 .. 1.371)
+the same with the frame built  2.5 - the budget's broken band
+TWICE
+```
+
+**Eleven mechanisms fault-injected, one at a time, each failing alone:**
+
+```
+injection                       fails
+pooled from frame 1 only        oneColourScaleCoversEveryFrameAndEvery
+                                Tile + theStackWideScale... + the
+                                single-map reversingTheStack... too
+the cursor frozen at epoch 1    theCursorStandsAtTheFrameEpoch
+the row/tile counts unchecked   thePanelRefusalsNameTheirCauses
+a frame's two names accepted    thePanelRefusalsNameTheirCauses
+the page not the panel's        aFrameCanBeAWholePanel
+CLim not read back off the axes aPanelFilmRefusedMidFrameLeavesNothing
+                                + theReportedLimitsAre... + aFrame
+                                DrawnUnderOtherLimitsIsRefused
+the convention stated late      theTimeConventionIsStatedBeforeEither
+                                ElementDraws
+the time marks not declared     theSeriesDeclaresItsTimeMarks... +
+                                theCursorStandsAtTheFrameEpoch + the
+                                convention point
+the frame built twice           aPanelFrameCostsLittleMoreThanOneMap
+                                Frame (ratio 2.5 against budget 1.8)
+the frame's figure not closed    aPanelFilmRefusedMidFrameLeavesNothing
+a page stated in both places    thePanelRefusalsNameTheirCauses
+```
+
+**Finding 1 - the 400-line rule decided the architecture, and that is
+the rule working.** `geo.animate`'s main function stood at 393 lines of
+the 400 D-003 allows - the LONGEST function in the tree, `geo.basemap`
+next at 389 - so a whole second mode, with three options and nine new
+identifiers to document, could not go into it. The instrument counts
+the HELP BLOCK too: `checkLength` measures a function's SPAN on code
+whose comments are blanked but whose lines remain, so 195 lines of help
+are 195 lines of the budget. That could have been read as a defect in
+the instrument and answered by the documented escape hatch - a
+`LENGTH-JUSTIFIED: animate` line in this file. **It was not.** There is
+no such line anywhere in the tree and this round did not become the
+first; the pressure was answered by decomposition instead, and the
+decomposition is better than what it replaced: `geo.animate`'s body is
+now TWO lines, one plan and one render, and
+`geo.internal.filmPlan` creates no figure at all - so PV-231's
+property, that every refusal precedes any figure, stopped being a
+property of the order the body happened to be written in and became
+structural. A rule enforced mechanically produced a design decision
+nobody argued for. Widening it would have produced a 450-line function.
+
+**Finding 2 - PV-232's reuse path is NOT what this film uses, and
+saying so is the honest reading of its own row.** PV-232's text says the
+cursor "must be movable without redrawing the series, because PV-234
+moves it once per frame". Measured: `geo.animate` builds a FRESH
+invisible figure for every frame (D-036, so that frames come from the
+page and there is no capture race), so the film CREATES a cursor in
+each frame and never moves one. The move path is real, re-measured here
+at 5.3 ms on a panel tile, and it is what an interactive scrub and
+PV-243's kept-figure film need - but it is not exercised by anything
+that ships. R-074's claim was about a mechanism, not about this
+consumer, and the distinction is worth a reader's attention because the
+row's own wording invites the other reading.
+
+**Finding 3 - the kept figure is 6.2 times faster, is a row of its own,
+and the reason is layering rather than effort.** 0.310 s against
+1.917 s a frame; 6.6 minutes against 41 for the reference film. The
+saving is almost entirely real - the print alone is 0.283 s, so the
+floor is the print - and the obstacle is that nothing can refresh a
+basemap's field in place. The probe did it by reaching into
+`geo.map`'s surface handles, which is exactly the coupling F8 forbids:
+a renderer that knows which graphics object `geo.basemap` happens to
+draw the field with is a renderer that breaks when the element changes.
+Filed as **PV-243** with the design and the number. Its correctness
+criterion is already in hand and strong: a refreshed frame must be
+byte-identical to a rebuilt one, and this round measured that two
+rebuilds agree to 0 of 4000500 pixels, so that comparison is
+meaningful rather than aspirational.
+
+**Finding 4 - an exemption became false, and OB-5 is what caught it.**
+`geo.animate | speed` was exempt, and the reason given was sound:
+"Cost is T frames of geo.map plus an encoder; geo.map carries its own
+budgets, and an animate ratio would measure the renderer twice." That
+is true while a frame is ONE MAP - there is nothing in the numerator
+that is not in the denominator. It stops being true the moment a frame
+is a COMPOSITION: both sides of a panel-frame-against-map-frame ratio
+are the same renderer on the same page, and what differs between them
+is exactly what this row added. The exemption is REMOVED and the budget
+is born measured rather than set at three times the expectation: 1.211
+standalone, 1.306 inside the runner, against 2.5 for a frame built
+twice, with the threshold at **1.8** - between the two measured bands,
+with 39 per cent of headroom to the broken one. A budget at 3 x 1.21 =
+3.6 would have admitted the double build it exists to catch. The
+exemptions file is re-read at every stage boundary for exactly this.
+
+**Finding 5 - four locals in two files were one fact.** The film needs
+a spec element's TYPE (to find the series tile), its OPTIONS (to merge
+the colour flag in) and its VALUES (to pool a scale over the tiles that
+are not animated); `geo.panel` had the first two as locals and
+`geo.internal.panelSharedLimits` the third. Promoted to
+`geo.internal.tileSpec`, one verb-dispatched authority in the shape
+`pageStyle` and `timeScale` already use, rather than three files or
+four copies. The audit's `duplicateLocalFunctions` also found the
+PROBE's case runner copied from PV-233's probe and said so; that is now
+`probeCase`, shared. The probes are record artefacts and they are also
+code in this tree, held to the same rule - and re-running PV-233's
+probe against the shared runner reproduced its answers.
+
+**Finding 6 - the frame's pixel size is MEASURED, and one refusal's
+remedy pointed at an option that does not exist in that mode.** A
+921.6 x 518.4 pt page prints exactly 1920 x 1080 at 150 dpi; half that
+page prints 960 x **541** where the arithmetic says 540. The window
+held BOTH pages exactly - `geo.internal.panelPage` read them back to
+the point - so the extra pixel is in `print`'s own rounding of
+inches x dpi, not in the page. The report has always carried the
+measured size, so nothing was wrong; but `geo:animate:
+OddDimensionForMp4` said "Nudge Width or Resolution" and **Width is
+REFUSED in panel mode**, so the remedy sent its reader at an error.
+It now names TileSize there, and says why an odd dimension is likelier
+in a panel film. A message is part of the contract.
+
+**Finding 7 - the time convention's required location depended on which
+element drew first.** `geo.internal.timeMarks` draws the bands before
+the cursor, because the bands go behind. A caller who stated
+`TimeFormat` only in `CursorOptions` therefore got
+`geo:timeScale:FormatUnstated` from `geo.timeBands` - a refusal, in a
+figure whose cursor had been told the answer perfectly well. Which of
+two elements a caller happens to tell is not a fact about their figure.
+The statement is lifted out of both and made to the AXES once, before
+either draws; two DIFFERENT statements are still refused, by
+`geo.internal.timeScale`, which is the only thing that may arbitrate
+them. Found by the smoke run on the first film that asked for both
+marks, which is the sort of defect no reasoning about the option table
+surfaces.
+
+**Finding 8 - the panel's own bar guard fires before the film's, and
+both are right.** The robustness point expected
+`geo:animate:ClimDisagrees` from a tile whose own `Basemap` fixed its
+limits, and got `geo:panel:SharedBarNeedsOneScale`. The panel is
+correct to refuse first and in a better place: with `Colorbar =
+"shared"` the disagreement is visible AT THE BAR, and one bar cannot
+honestly label two scales. Without a shared bar nothing in the panel
+minds and the film's own read-back of every tile's limits is what
+catches it. The point now asserts BOTH, which documents the
+interaction; the reference film asks for a shared bar, so the panel's
+refusal is the one its caller would meet.
+
+**Finding 9 - a group heading mixed into an ungrouped ERRORS list is
+absorbed, and it was the gate's only failure.** 1 of 819,
+`TestF2_docbuild/everyGroupHeadingSurvivesIntoTheArtefact`:
+`geo.timeseries` listed its three identifiers with no group heading at
+all, and the heading added for the propagated ones was absorbed into
+the row above it. This is the PV-192 / PV-209 family for the THIRD
+time - an OPTIONS row needs two spaces after the name, an ERRORS entry
+must not absorb the heading below it, and now an ERRORS block must be
+grouped consistently or not at all. The block is regrouped by cause,
+the shape `geo.timeCursor`'s page is already built from. The static
+audit passed before and after; only the generated page could see it,
+which is PV-220's lesson again.
+
+**Binding items a later stage could be wrong for not reading.**
+1. **PV-239 is the only row of batch K still open**, and it waits on
+   one command on Matthias's own desktop; PV-240 to PV-243 are filed
+   and not started.
+2. **A panel film's report carries `Width` = NaN**, deliberately:
+   nothing was stated, the panel owns the page, and `FrameSize` is the
+   measured pixels in both modes. A reader expecting a number there
+   would be reading an answer nobody gave (R5).
+3. **`FrameFcn` is handed the panel's AXES VECTOR in panel mode**, not
+   one axes. A composition has no single axes, and a hook given the
+   first one would be drawing into whichever tile the spec listed
+   first.
+4. **The film's frames are byte-identical, and PV-243 must keep them
+   so.** That is the criterion, not a nicety: 0 of 4000500 pixels
+   between two builds is what makes "a refreshed frame equals a rebuilt
+   one" a test rather than a hope.

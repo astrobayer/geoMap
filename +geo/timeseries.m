@@ -32,6 +32,16 @@ function H = timeseries(T, options)
 %     whose offsets were not exactly what it reported would be
 %     unreadable. H.Offsets is what was applied.
 %
+%     IT CAN SAY WHEN THE FIGURE IS (PV-234). Cursor draws
+%     GEO.TIMECURSOR at one instant and Bands draws GEO.TIMEBANDS
+%     behind the traces, both DECLARED here and drawn by those
+%     elements. They come last, after every series has set the limits,
+%     because the bands take their span from the axes and the cursor
+%     refuses an epoch outside it - GEO.INTERNAL.TIMEMARKS owns that
+%     order. A film sets the cursor once per frame; the series itself
+%     is identical in every frame, which is the whole point of its
+%     being a separate statement (R-074).
+%
 %     ON THE Y LABEL AND THE AXES SETTINGS. This function writes
 %     axH.YLabel.String and the axis limits directly. That is
 %     CONFIGURATION of objects the axes already owns, not drawing: no
@@ -69,6 +79,22 @@ function H = timeseries(T, options)
 %                           map title on.
 %     LineWidth     1
 %     Marker        "none"
+%     Cursor        []      EMPTY (R5): no cursor. A number in the
+%                           tracks' own time units, or a datetime,
+%                           draws GEO.TIMECURSOR at that instant with
+%                           the date beneath it. A film sets this once
+%                           per frame (PV-234).
+%     CursorOptions   struct()  Forwarded to GEO.TIMECURSOR verbatim -
+%                           TimeFormat, DateFormat, Color, Layer. Its
+%                           table is deliberately NOT restated here:
+%                           mirroring another function's options is how
+%                           two callers drift apart.
+%     Bands         []      EMPTY (R5): none. TRUE draws GEO.TIMEBANDS
+%                           behind the traces, alternating calendar
+%                           periods, which is what makes a fourteen-year
+%                           record readable without counting ticks.
+%     BandOptions   struct()  Forwarded to GEO.TIMEBANDS verbatim -
+%                           Period, Edges, Span, Color, Alpha, Parity.
 %     FontName      ""  Empty: Helvetica.
 %     FontSize      []  Empty: derived from the axes by
 %                GEO.INTERNAL.TEXTSTYLE (PV-173); a number is obeyed.
@@ -84,6 +110,10 @@ function H = timeseries(T, options)
 %          Reference (1,:) struct  One per reference line.
 %          Offsets  (1,:) double  As applied, in the order given.
 %          Spacing  (1,1) double  The spacing used, computed or given.
+%          Bands    (1,:) struct  GEO.TIMEBANDS' report, empty when
+%                                 none was asked for.
+%          Cursor   (1,:) struct  GEO.TIMECURSOR's report, empty when
+%                                 none was asked for.
 %
 %   ACCURACY
 %     Exact, and asserted: the drawn ordinate of series k equals its Obs
@@ -91,9 +121,19 @@ function H = timeseries(T, options)
 %     spaced by H.Spacing when they were computed rather than given.
 %
 %   ERRORS
-%     geo:timeseries:NoSeries      - an empty array of tracks
-%     geo:timeseries:OffsetCount   - explicit offsets, wrong number
-%     geo:timeseries:LabelCount    - explicit labels, wrong number
+%     Series:
+%       geo:timeseries:NoSeries       - an empty array of tracks
+%       geo:timeseries:OffsetCount    - explicit offsets, wrong number
+%       geo:timeseries:LabelCount     - explicit labels, wrong number
+%     Raised by the time elements and propagated undisguised:
+%       geo:timeCursor:EpochOutsideView - the epoch is not in the view
+%       geo:timeCursor:EpochNotFinite   - NaN or Inf
+%       geo:timeScale:FormatUnstated    - a date was wanted and no
+%                                         convention is known
+%       geo:timeScale:FormatConflict    - the two elements were given
+%                                         different conventions
+%       geo:timeBands:EdgesAndPeriod    - Edges and Period both state
+%                                         where the boundaries are
 %
 %   EXAMPLE
 %     H = geo.timeseries([gps1 gps2 gps3], ...
@@ -106,7 +146,8 @@ function H = timeseries(T, options)
 %     datenums to dates, because it cannot know which convention a
 %     caller's numbers follow.
 %
-%   See also GEO.SERIES, GEO.TRACK, GEO.SPLITTRACKS, GEO.PANEL.
+%   See also GEO.SERIES, GEO.TRACK, GEO.SPLITTRACKS, GEO.PANEL,
+%   GEO.TIMECURSOR, GEO.TIMEBANDS.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 20-Aug-2026 | Claude Opus 5 (Anthropic)
@@ -126,6 +167,16 @@ arguments
     options.Title (1,1) string = ""
     options.LineWidth (1,1) double {mustBePositive} = 1
     options.Marker (1,1) string = "none"
+    % EMPTY (R5, PV-234): an omission draws no cursor, so every call
+    % that predates this option renders exactly as it did. UNCONSTRAINED
+    % because the epoch may be a number or a datetime and the refusal
+    % belongs to GEO.TIMECURSOR, which names the cause.
+    options.Cursor = []
+    options.CursorOptions struct = struct()
+    % EMPTY, not FALSE (R5): false SAYS no bands and empty says nothing
+    % was said, and only the second may ever change meaning later.
+    options.Bands {mustBeScalarOrEmpty, mustBeNumericOrLogical} = []
+    options.BandOptions struct = struct()
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
     options.FontName string {mustBeScalarOrEmpty} = ""
@@ -155,6 +206,11 @@ axH.FontSize = options.FontSize;
 if strlength(options.Title) > 0
     axH.Title.String = char(options.Title);
 end
+
+% THE TIME MARKS LAST, and before the export so a written file carries
+% them: both read the axes back, which is only honest once every series
+% has set the limits (R-074).
+[H.Bands, H.Cursor] = geo.internal.timeMarks(axH, options);
 
 if strlength(options.Export) > 0
     nv = namedargs2cell(options.ExportOptions);

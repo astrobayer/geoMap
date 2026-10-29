@@ -47,9 +47,13 @@ function cLim = panelSharedLimits(spec, isMap, options)
 %   LIMITATIONS
 %     Reads Z from a grid and Obs from a track or point set; any other
 %     Data contributes nothing, so a panel of only such tiles shares no
-%     scale and says so with NaN.
+%     scale and says so with NaN. WHICH numbers those are is
+%     GEO.INTERNAL.TILESPEC's answer, not this function's: PV-234's film
+%     pools the same tiles under a different rule, and the reading had
+%     to stop being a local here before it was copied (F6).
 %
-%   See also GEO.PANEL, GEO.QUANTILE, GEO.INTERNAL.PANELSHAREDBAR.
+%   See also GEO.PANEL, GEO.QUANTILE, GEO.INTERNAL.PANELSHAREDBAR,
+%   GEO.INTERNAL.TILESPEC.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 06-Sep-2026 | Claude Fable 5.1 (Anthropic)
@@ -75,7 +79,7 @@ end
 parts = cell(1, numel(spec));
 for k = 1:numel(spec)
     if ~isMap(k), continue, end
-    parts{k} = valuesOf(spec(k));
+    parts{k} = geo.internal.tileSpec("values", spec(k));
 end
 v = vertcat(parts{:});
 v = v(isfinite(v));
@@ -85,18 +89,5 @@ end
 cLim = geo.quantile(v, [2 98]);
 if cLim(1) == cLim(2)
     cLim = cLim + [-1 1];
-end
-end
-
-% ======================================================================
-function v = valuesOf(s)
-%VALUESOF  The field a map tile will colour by, as a column.
-d = s.Data;
-if isstruct(d) && isfield(d, 'Z')
-    v = double(d.Z(:));
-elseif isstruct(d) && isfield(d, 'Obs')
-    v = double(d.Obs(:));
-else
-    v = [];
 end
 end

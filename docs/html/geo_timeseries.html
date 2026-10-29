@@ -14,6 +14,7 @@
 <p>IT DRAWS NOTHING ITSELF. Every mark on the figure is made by GEO.SERIES, including the reference lines - a horizontal line at a constant value over the time span IS a series, and treating it as one is why there is no second line-drawing path here. That is the whole reason GEO.SERIES exists: v1's geoImagescTimeSeries inlined its plotting, its gap detection and its band drawing, and the gap detection then disagreed with the one in the track plotter.</p>
 <p>THE OFFSET IS COMPUTED FROM THE DATA, ONCE. The default spacing is a robust measure of how much room a station needs - the median of the per-station 5-to-95 percentile ranges - so a single noisy station does not push every trace apart, and a single flat one does not let them collide. v1 defaulted to the maximum range, which is that first failure exactly.</p>
 <p>THE OFFSETS ARE REPORTED, and that matters more than it looks: a stacked plot is read by subtracting the offsets by eye, so a plot whose offsets were not exactly what it reported would be unreadable. H.Offsets is what was applied.</p>
+<p>IT CAN SAY WHEN THE FIGURE IS (PV-234). Cursor draws GEO.TIMECURSOR at one instant and Bands draws GEO.TIMEBANDS behind the traces, both DECLARED here and drawn by those elements. They come last, after every series has set the limits, because the bands take their span from the axes and the cursor refuses an epoch outside it - GEO.INTERNAL.TIMEMARKS owns that order. A film sets the cursor once per frame; the series itself is identical in every frame, which is the whole point of its being a separate statement (R-074).</p>
 <p>ON THE Y LABEL AND THE AXES SETTINGS. This function writes axH.YLabel.String and the axis limits directly. That is CONFIGURATION of objects the axes already owns, not drawing: no graphics object is created, and the same is true of XLim. Calling ylabel() would create one, which is why ylabel is on the audit's banned list and this is not. The distinction is narrow enough to be worth stating rather than leaving to be inferred.</p>
 
 <h2>Inputs</h2>
@@ -32,20 +33,31 @@
 <tr><td><code>Title</code></td><td>&quot;&quot;</td><td>Drawn by GEO.TITLE if the axes carries a map, and set as the axes title otherwise - a series plot has no plotted box to hang a map title on.</td></tr>
 <tr><td><code>LineWidth</code></td><td></td><td>1</td></tr>
 <tr><td><code>Marker</code></td><td></td><td>&quot;none&quot;</td></tr>
+<tr><td><code>Cursor</code></td><td>[]</td><td>EMPTY (R5): no cursor. A number in the tracks' own time units, or a datetime, draws GEO.TIMECURSOR at that instant with the date beneath it. A film sets this once per frame (PV-234).</td></tr>
+<tr><td><code>CursorOptions</code></td><td>struct()</td><td>Forwarded to GEO.TIMECURSOR verbatim - TimeFormat, DateFormat, Color, Layer. Its table is deliberately NOT restated here: mirroring another function's options is how two callers drift apart.</td></tr>
+<tr><td><code>Bands</code></td><td>[]</td><td>EMPTY (R5): none. TRUE draws GEO.TIMEBANDS behind the traces, alternating calendar periods, which is what makes a fourteen-year record readable without counting ticks.</td></tr>
+<tr><td><code>BandOptions</code></td><td>struct()</td><td>Forwarded to GEO.TIMEBANDS verbatim - Period, Edges, Span, Color, Alpha, Parity.</td></tr>
 <tr><td><code>FontName</code></td><td>&quot;&quot;</td><td>Empty: Helvetica.</td></tr>
 <tr><td><code>FontSize</code></td><td>[]</td><td>Empty: derived from the axes by GEO.INTERNAL.TEXTSTYLE (PV-173); a number is obeyed.</td></tr>
 <tr><td><code>Parent</code></td><td>[]</td><td>An axes to draw into.</td></tr>
 <tr><td><code>Export</code></td><td>&quot;&quot;</td><td>A path, handed to GEO.EXPORT.</td></tr>
 <tr><td><code>ExportOptions</code></td><td></td><td>struct()</td></tr></table>
 <h2>Outputs</h2>
-<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Fields: Figure   (1,1) matlab.ui.Figure Axes     (1,1) matlab.graphics.axis.Axes Series   (1,:) struct  One GEO.SERIES result per station. Reference (1,:) struct  One per reference line. Offsets  (1,:) double  As applied, in the order given. Spacing  (1,1) double  The spacing used, computed or given.</td></tr></table>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Fields: Figure   (1,1) matlab.ui.Figure Axes     (1,1) matlab.graphics.axis.Axes Series   (1,:) struct  One GEO.SERIES result per station. Reference (1,:) struct  One per reference line. Offsets  (1,:) double  As applied, in the order given. Spacing  (1,1) double  The spacing used, computed or given. Bands    (1,:) struct  GEO.TIMEBANDS' report, empty when none was asked for. Cursor   (1,:) struct  GEO.TIMECURSOR's report, empty when none was asked for.</td></tr></table>
 <h2>Accuracy</h2>
 <div class="accuracy"><p>Exact, and asserted: the drawn ordinate of series k equals its Obs plus H.Offsets(k) at every sample, and the offsets are evenly spaced by H.Spacing when they were computed rather than given.</p>
 </div>
 <h2>Errors</h2>
+<p class="errgroup">Series:</p>
 <dl class="errors"><dt><code>geo:timeseries:NoSeries</code></dt><dd>an empty array of tracks</dd>
 <dt><code>geo:timeseries:OffsetCount</code></dt><dd>explicit offsets, wrong number</dd>
 <dt><code>geo:timeseries:LabelCount</code></dt><dd>explicit labels, wrong number</dd></dl>
+<p class="errgroup">Raised by the time elements and propagated undisguised:</p>
+<dl class="errors"><dt><code>geo:timeCursor:EpochOutsideView</code></dt><dd>the epoch is not in the view</dd>
+<dt><code>geo:timeCursor:EpochNotFinite</code></dt><dd>NaN or Inf</dd>
+<dt><code>geo:timeScale:FormatUnstated</code></dt><dd>a date was wanted and no convention is known</dd>
+<dt><code>geo:timeScale:FormatConflict</code></dt><dd>the two elements were given different conventions</dd>
+<dt><code>geo:timeBands:EdgesAndPeriod</code></dt><dd>Edges and Period both state where the boundaries are</dd></dl>
 
 <h2>Example</h2>
 <pre class="example">H = geo.timeseries([gps1 gps2 gps3], ...
@@ -55,7 +67,7 @@
 <p>One axes. Series beside a map is GEO.PANEL's job. Time is drawn as whatever numeric value the tracks carry; this does not convert datenums to dates, because it cannot know which convention a caller's numbers follow.</p>
 
 <h2>See also</h2>
-<p><a href="geo_series.html"><code>geo.series</code></a>, <a href="geo_track.html"><code>geo.track</code></a>, <a href="geo_splitTracks.html"><code>geo.splitTracks</code></a>, <a href="geo_panel.html"><code>geo.panel</code></a></p>
+<p><a href="geo_series.html"><code>geo.series</code></a>, <a href="geo_track.html"><code>geo.track</code></a>, <a href="geo_splitTracks.html"><code>geo.splitTracks</code></a>, <a href="geo_panel.html"><code>geo.panel</code></a>, <a href="geo_timeCursor.html"><code>geo.timeCursor</code></a>, <a href="geo_timeBands.html"><code>geo.timeBands</code></a></p>
 <footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
 </body></html>
-<!-- helpsha256: bfcc28f096e3f54e7bb2c96de943c5e92f96184b59a1a789c3608637afd2280e -->
+<!-- helpsha256: ac46b75ac7c4c311c5913d24423c6fdd9fb6836ab1d1fe9c053e9060d7dd894d -->

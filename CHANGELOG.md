@@ -11,6 +11,65 @@ test-point count, and say so in their own words.
 
 ---
 
+## 2.2.0 - 2026-10-29
+
+**MINOR, and it is batch K: the capabilities JPL's polar-ice film needs
+that this toolbox did not have.** Seven rows, each filed against a real
+frame of that film rather than against a wish list, and every one of them
+measured before it was designed. Nothing here is a breaking change; every
+option added defaults to EMPTY, so a call written before this release
+draws the same pixels after it (R5).
+
+**A frame can be a whole composition (PV-234).** `geo.animate` drew one
+map per frame. `Panel` now takes a `geo.panel` spec and the frame IS that
+panel - two caps in two projections at different scales, a time series, a
+shared colour bar - with the stack gaining one ROW per tile filled from it
+and keeping one COLUMN per frame. One colour scale is pooled over every
+frame AND every tile; `Epochs` sets a cursor at each frame's own instant.
+Measured: a [2 2] layout of 460.8 x 259.2 pt tiles renders exactly
+1920 x 1080 at 150 dpi, two builds of one spec are byte-identical, and
+pooling per frame instead of over the stack would move the lower limit by
+8.44 of a 16-unit range.
+
+**A figure can say WHEN it is (PV-232).** `geo.timeCursor` marks one
+instant with a line and its date and MOVES when called again - 5.6 ms
+against 19 ms to redraw the series beneath it; `geo.timeBands` paints
+alternating calendar periods behind the data; `geo.series` gained
+`GapBridge`, a drawn connector across a gap that interpolates nothing.
+`geo.timeseries` declares both. `geo.internal.timeScale` is the one
+authority for what a number on a time axis means, because the numbers
+cannot say: 736696, 1483228800 and 2017.0 are all 1 January 2017.
+
+**The page and the ink are one statement (PV-233).** `Page` and `Ink` on
+`geo.map`, `geo.panel` and `geo.animate`, read by nine elements that each
+carried their own black literal before. It works because every grey the
+toolbox ships is already a mixture of page and ink - 0.35 is 65 per cent
+of the way from a white page to black ink - so no stored figure moved:
+measured, a map drawn after declaring the DEFAULT page is pixel-identical
+to one drawn with no declaration.
+
+**A field can be drawn over an image, with its opacity following its
+value (PV-231).** And `geo.colorbar` no longer dies in MATLAB's validator
+on an image basemap (PV-236).
+
+**A south polar map can be animated (PV-235).** `geo.animate`'s `CRS`
+takes a projection name OR a `geo.crs` struct, so a hemisphere can reach
+a frame; a `CRS` hidden in `GeoArgs` is refused rather than silently
+dropped.
+
+**And `geo.animate` no longer reports limits it did not draw (PV-237):**
+`H.CLim` is read back off the rendered axes, which differs from the pooled
+range whenever the caller's own `Basemap` set the limits.
+
+**Evidence.** 819 test points, green gate on all seven conditions on the
+bridge (R2026a Update 4) and on the self-hosted runner; 31 speed-tagged
+points; records entries R-070 through R-076. The `geo.animate | speed`
+exemption was retired in this release because it became false: a ratio
+between a panel frame and a map frame on one page measures what was added
+rather than measuring the renderer twice.
+
+---
+
 ## 2.1.763 - 2026-09-20
 
 **The version line joins the release line this repository already

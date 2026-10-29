@@ -116,6 +116,80 @@ classdef TestE3_series < GeoMapTestCase
     end
 
     % ==================================================================
+    % PV-234: the front that declares the time marks (R-074's item).
+    methods (Test, TestTags = {'contract'})
+
+        function theSeriesDeclaresItsTimeMarksAndNothingByDefault(tc)
+            % R-074 left geo.timeseries declaring NEITHER element, so a
+            % stacked record could not say when the figure was and a
+            % film had nowhere to put its cursor. Both are declared now,
+            % and an omission still draws neither - which is asserted
+            % about the MARKS and the RASTER, not only about the report.
+            T = tc.monthlyWithHiatus();
+            axBare = axes('Parent', tc.figureFor([420 260]));
+            bareH = geo.timeseries(T, Parent = axBare);
+            bare = tc.renderOf(axBare);
+            tc.verifyEmpty(bareH.Cursor, 'nothing said, no cursor');
+            tc.verifyEmpty(bareH.Bands, 'nothing said, no bands');
+            tc.verifyEqual(tc.cursorCount(axBare), 0);
+
+            ax = axes('Parent', tc.figureFor([420 260]));
+            epoch = datenum(2017, 1, 15);
+            H = geo.timeseries(T, Parent = ax, Cursor = epoch, ...
+                Bands = true, BandOptions = struct('TimeFormat', "datenum"));
+            tc.verifyEqual(H.Cursor.Epoch, epoch, 'the epoch as given', ...
+                AbsTol = 0);
+            tc.verifyEqual(H.Cursor.Cursor.Value, epoch, ...
+                'and the line stands there', AbsTol = 0);
+            tc.verifyEqual(tc.cursorCount(ax), 1, 'one cursor, not two');
+            tc.verifyEqual(H.Bands.Period, "year");
+            tc.verifyEqual(H.Bands.TimeFormat, "datenum");
+            tc.verifyNotEmpty(H.Bands.Bands);
+            % The marks reached the page: the two rasters are the same
+            % size and must not be the same pixels.
+            marked = tc.renderOf(ax);
+            tc.assertEqual(size(marked), size(bare), ...
+                'the comparison needs one page');
+            tc.verifyNotEqual(marked, bare, ...
+                'the bands and the cursor are drawn, not merely reported');
+        end
+
+        function theTimeConventionIsStatedBeforeEitherElementDraws(tc)
+            % MEASURED, and the repair is PV-234's. The bands are drawn
+            % first, so a TimeFormat given only in CursorOptions reached
+            % the axes too late: geo.timeBands refused the figure with
+            % geo:timeScale:FormatUnstated while the cursor beside it
+            % had been told the answer. Which of the two elements a
+            % caller happens to tell is not a fact about their figure,
+            % so the convention is stated to the axes once, before
+            % either draws.
+            T = tc.monthlyWithHiatus();
+            epoch = datenum(2017, 1, 15);
+            onCursor = geo.timeseries(T, ...
+                Parent = axes('Parent', tc.figureFor([420 260])), ...
+                Bands = true, Cursor = epoch, ...
+                CursorOptions = struct('TimeFormat', "datenum"));
+            tc.verifyEqual(onCursor.Bands.TimeFormat, "datenum", ...
+                'the bands read a convention stated on the cursor');
+            tc.verifyEqual(onCursor.Cursor.TimeFormat, "datenum");
+            onBands = geo.timeseries(T, ...
+                Parent = axes('Parent', tc.figureFor([420 260])), ...
+                Bands = true, Cursor = epoch, ...
+                BandOptions = struct('TimeFormat', "datenum"));
+            tc.verifyEqual(onBands.Cursor.Label, "2017-01", ...
+                'and the cursor dates itself from one stated on the bands');
+            % TWO DIFFERENT STATEMENTS ARE STILL REFUSED, by the one
+            % authority, rather than ranked by which element draws first.
+            tc.verifyError(@() geo.timeseries(T, ...
+                Parent = axes('Parent', tc.figureFor([420 260])), ...
+                Bands = true, BandOptions = struct('TimeFormat', "datenum"), ...
+                Cursor = epoch, ...
+                CursorOptions = struct('TimeFormat', "decimalyear")), ...
+                'geo:timeScale:FormatConflict');
+        end
+    end
+
+    % ==================================================================
     methods (Test, TestTags = {'contract'})
 
         function geoTimeseriesIsAPureFront(tc)

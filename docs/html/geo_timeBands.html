@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>geo.timeBands - geoMap</title>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}p.errgroup{font-weight:600;margin:1em 0 .2em;color:#222}dl.errors{margin-top:.2em}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<nav><a href="index.html">geoMap</a></nav>
+<h1>geo.timeBands</h1>
+<p class="h1line">Alternating period bands behind a time series.</p>
+<h2>Syntax</h2>
+<pre class="syntax">     H = GEO.TIMEBANDS(AX)
+     H = GEO.TIMEBANDS(AX, Name, Value)
+</pre>
+<h2>Description</h2>
+<p>Paints every other calendar period across a time axis, behind everything drawn on it, so a reader can count years along the series without reading a tick label. The reference film this was built for alternates years; a decade is the same mechanism with a different boundary.</p>
+<p>BEHIND BY Z, NOT BY CALL ORDER, and that is measured rather than assumed. A band drawn at z = -1 AFTER a line at z = 0 took 0 of that line's 1610 pixels on the raster while adding 58490 of its own, so the bands may be added to a figure that is already drawn. Call order would have been the fragile answer: it survives until somebody draws one more thing.</p>
+<p>THE BANDS OUTLIVE THE LIMITS THEY WERE DRAWN UNDER. Each patch is wider and taller than the view and carries XLimInclude = &quot;off&quot; and YLimInclude = &quot;off&quot;, so it neither drags the automatic limits out to meet it nor stops covering the axes when the limits move (measured: with the limits on automatic, a band from -1e4 covered 297 of 300 raster rows and still covered 298 of 300 after YLim was changed, the axes' own limits unmoved at [1 10]). The alternative - clipping each band to the limits of the moment - would have been correct when drawn and wrong after the first zoom.</p>
+<p>A BAND NARROWER THAN A POINT IS REFUSED. Three centuries of year bands on a 400-point axis is 1.3 points each: a figure of grey hatching, not of years. The width is measured against the box the axes DRAWS in (GEO.INTERNAL.PLOTBOXPOINTS, PV-215), not against Position, because data coordinates map onto the plot box.</p>
+<p>THE CONVENTION IS THE AXES', NOT THIS CALL'S - see GEO.INTERNAL.TIMESCALE. A year boundary cannot be found in the numbers themselves, so TimeFormat says what they mean, once, and GEO.TIMECURSOR on the same axes reads the same answer.</p>
+
+<h2>Inputs</h2>
+<table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>axH</code></td><td>(1,1) matlab.graphics.axis.Axes</td><td>Any axes.</td></tr></table>
+<h2>Options</h2>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>TimeFormat</code></td><td>&quot;&quot;</td><td>&quot;datenum&quot;, &quot;posixtime&quot; or &quot;decimalyear&quot;. Empty reads whatever the axes already states.</td></tr>
+<tr><td><code>Period</code></td><td>&quot;&quot;</td><td>EMPTY (R5): &quot;year&quot; unless said otherwise. &quot;year&quot; | &quot;decade&quot;. Refused together with Edges, which would state the same fact twice.</td></tr>
+<tr><td><code>Edges</code></td><td>[]</td><td>Period boundaries in the axes' own units, given rather than derived. Needs no convention: a caller who knows where the boundaries are has already answered the question TimeFormat asks.</td></tr>
+<tr><td><code>Span</code></td><td>[]</td><td>Empty: the axes' current x limits.</td></tr>
+<tr><td><code>Color</code></td><td>[0.92 0.92 0.92]</td><td>Pale enough to sit under a line without competing with it.</td></tr>
+<tr><td><code>Alpha</code></td><td>1</td><td>Face alpha. 1 because the band is already pale; transparency over a white page only pales it further.</td></tr>
+<tr><td><code>Parity</code></td><td>&quot;&quot;</td><td>EMPTY (R5): &quot;odd&quot;. &quot;odd&quot; paints the first, third, fifth period of the span; &quot;even&quot; the others.</td></tr>
+<tr><td><code>ZLevel</code></td><td>-1</td><td>Base z. Below GEO.SERIES' band (ZLevel - 0.1) and its line (ZLevel), which is what puts it behind.</td></tr></table>
+<h2>Outputs</h2>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Fields: Bands       (1,:) Patch   One per painted period. Edges       (1,:) double  Every boundary, as applied - derived or given, reported either way. Period      (1,1) string  &quot;year&quot;, &quot;decade&quot;, or &quot;&quot; when the edges were given. TimeFormat  (1,1) string  The convention in force, &quot;&quot; when the edges were given and none was needed. Span        (1,2) double  As applied. All         (1,:)</td></tr></table>
+<h2>Accuracy</h2>
+<div class="accuracy"><p>The edges are the calendar's own, exactly: GEO.INTERNAL.TIMESCALE round-trips 1 January of 2016 to 2020 to 0 s under &quot;datenum&quot; and &quot;posixtime&quot;, and under &quot;decimalyear&quot; the boundaries are integers. Nothing here is interpolated.</p>
+</div>
+<h2>Errors</h2>
+<p class="errgroup">Statement:</p>
+<dl class="errors"><dt><code>geo:timeBands:EdgesAndPeriod</code></dt><dd>Edges and Period both state where the boundaries are</dd>
+<dt><code>geo:timeBands:BadEdges</code></dt><dd>fewer than two edges, or not finite and strictly ascending</dd>
+<dt><code>geo:timeBands:BadSpan</code></dt><dd>a span that is not two ascending finite numbers</dd></dl>
+<p class="errgroup">Drawability:</p>
+<dl class="errors"><dt><code>geo:timeBands:BandsNarrowerThanAPoint</code></dt><dd>the narrowest band would be under one point wide</dd></dl>
+<p class="errgroup">Raised by GEO.INTERNAL.TIMESCALE and propagated:</p>
+<dl class="errors"><dt><code>geo:timeScale:BadFormat</code></dt><dd>TimeFormat is not one of the three conventions</dd>
+<dt><code>geo:timeScale:FormatConflict</code></dt><dd>the axes states another one</dd>
+<dt><code>geo:timeScale:FormatUnstated</code></dt><dd>the edges have to be derived and no convention is known</dd>
+<dt><code>geo:timeScale:BadPeriod</code></dt><dd>not &quot;year&quot; or &quot;decade&quot;</dd></dl>
+
+<h2>Example</h2>
+<pre class="example">ax = axes(figure);
+geo.series(ax, T);
+geo.timeBands(ax, TimeFormat = <span class="str">&quot;datenum&quot;</span>);
+geo.timeCursor(ax, datetime(2017, 7, 1));</pre>
+<h2>Limitations</h2>
+<p>Calendar periods only: a band every eleven days is an Edges list, not a Period. One set of bands per axes - a second call replaces the first, because the band count changes with the span and stale bands are worse than none. The oversized patches extend 5000 times the view's height above and below it, which covers any later zoom a reader would make and nothing beyond it.</p>
+
+<h2>See also</h2>
+<p><a href="geo_timeCursor.html"><code>geo.timeCursor</code></a>, <a href="geo_series.html"><code>geo.series</code></a>, <a href="geo_timeseries.html"><code>geo.timeseries</code></a></p>
+<footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
+</body></html>
+<!-- helpsha256: 7d75d4edc37c87f2c4eaf4c916d25dd1ff81571dbb86679b97bb119f70c889ae -->

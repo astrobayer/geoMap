@@ -14,6 +14,7 @@
 <p>WHY THIS EXISTS. GEO.TIMESERIES is one of Stage E's six fronts, and a front draws nothing - it orchestrates public elements. There was no element that drew a series, so the rule fired exactly as it did for the title: the missing capability belongs at L3. This is it. Without it, GEO.TIMESERIES would have been v1's geoImagescTimeSeries with the plotting inlined, which is where every one of F8's 3413 lines came from.</p>
 <p>THE GAP LOGIC IS GEO.SPLITTRACKS', NOT A SECOND COPY. A break is where the sampling stops, and deciding that from the median step is a real algorithm with real edge cases - repeated timestamps, a single sample, an unsorted record. v1 wrote it twice, once here and once in the track plotter, and the two used different thresholds. Handover 4.1 names this as the thing not to repeat.</p>
 <p>THE BAND IS DRAWN FIRST AND SITS BEHIND, at a lower z than the line it belongs to, so an uncertainty envelope never hides the measurement it describes. Both are drawn per segment, so a gap in the record is a gap in the band as well - a band that bridged a gap would assert a confidence over an interval with no data.</p>
+<p>A BRIDGE IS A CONNECTOR, NOT DATA (PV-232). GapBridge draws a line from the last sample before each gap to the first after it, in its own style and - by default - its own grey rather than the series' colour, so the eye follows the record across the GRACE to GRACE-FO hiatus without reading eleven months of invented values. THE GAP STAYS A GAP: the line is still broken, the band is still absent, nothing is interpolated, and omitting the option leaves the break that GEO.SPLITTRACKS found exactly as it was. The connector's ends are the samples either side of the break, taken from where the break was MADE rather than found again afterwards - a NaN in the drawn array is not proof of a gap, since a record may carry its own.</p>
 
 <h2>Inputs</h2>
 <table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>axH</code></td><td>(1,1) matlab.graphics.axis.Axes</td><td>Any axes. Unlike the map elements this needs no basemap, because a series is not on a map.</td></tr>
@@ -30,20 +31,23 @@
 <tr><td><code>BandColor</code></td><td>[]</td><td>Empty uses Color.</td></tr>
 <tr><td><code>GapThreshold</code></td><td>&quot;auto&quot;</td><td>Passed to GEO.SPLITTRACKS as TimeGapThreshold; &quot;none&quot; never breaks.</td></tr>
 <tr><td><code>GapFactor</code></td><td>5</td><td>Passed as TimeGapFactor.</td></tr>
+<tr><td><code>GapBridge</code></td><td>&quot;&quot;</td><td>EMPTY (R5): no connector, which is what every figure drawn before PV-232 got. A line style - &quot;:&quot;, &quot;--&quot;, &quot;-.&quot; or &quot;-&quot; - draws one across each gap. Refused together with GapThreshold = &quot;none&quot;, which says there are no gaps to cross.</td></tr>
+<tr><td><code>BridgeColor</code></td><td>[]</td><td>Empty uses [0.6 0.6 0.6], NOT Color: a connector in the series' own colour reads as data, which is the one thing it is not.</td></tr>
 <tr><td><code>Label</code></td><td>&quot;&quot;</td><td>Drawn at the end of the trace, in the series' own colour. AT THE TRACE, not in a legend: a legend makes the reader match a colour to a name across the figure, which is the task stacking was meant to remove.</td></tr>
 <tr><td><code>LabelSide</code></td><td>&quot;right&quot;</td><td>&quot;right&quot; | &quot;left&quot;.</td></tr>
 <tr><td><code>FontName</code></td><td>&quot;&quot;</td><td>Empty: Helvetica.</td></tr>
 <tr><td><code>FontSize</code></td><td>[]</td><td>Empty: derived from the axes by GEO.INTERNAL.TEXTSTYLE (PV-173); a number is obeyed.</td></tr>
 <tr><td><code>ZLevel</code></td><td>0</td><td>Base z. The band sits 0.1 below it.</td></tr></table>
 <h2>Outputs</h2>
-<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Fields: Line      (1,1) Line Band      (1,1) Patch or empty Label     (1,1) Text or empty NumGaps   (1,1) double  Breaks the gap rule found. Offset    (1,1) double  As applied. All       (1,:)</td></tr></table>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Fields: Line      (1,1) Line Band      (1,1) Patch or empty Bridge    (1,1) Line or empty  ONE line carrying every connector, NaN-separated, so the handle count does not grow with the number of gaps. Label     (1,1) Text or empty NumGaps   (1,1) double  Breaks the gap rule found. Offset    (1,1) double  As applied. All       (1,:)</td></tr></table>
 <h2>Accuracy</h2>
 <div class="accuracy"><p>One claim, and it is exact: the drawn ordinate equals Obs plus Offset at every sample. A stacked plot whose offsets were not exactly what it reported would be unreadable, because the reader subtracts them by eye.</p>
 </div>
 <h2>Errors</h2>
 <dl class="errors"><dt><code>geo:series:NoTime</code></dt><dd>the track carries no Time</dd>
 <dt><code>geo:series:NoObs</code></dt><dd>the track carries no Obs</dd>
-<dt><code>geo:series:UncertaintySize</code></dt><dd>Uncertainty is neither scalar nor one value per sample</dd></dl>
+<dt><code>geo:series:UncertaintySize</code></dt><dd>Uncertainty is neither scalar nor one value per sample</dd>
+<dt><code>geo:series:BridgeWithoutGaps</code></dt><dd>GapBridge asks for a connector across each gap and GapThreshold = &quot;none&quot; says there are none</dd></dl>
 
 <h2>Example</h2>
 <pre class="example">T = geo.track(lon, lat, Time = t, Obs = ewh, Units = <span class="str">&quot;cm&quot;</span>);
@@ -55,4 +59,4 @@ geo.series(ax, T, Uncertainty = sigma, Color = [0.8 0.1 0.1]);</pre>
 <p><a href="geo_timeseries.html"><code>geo.timeseries</code></a>, <a href="geo_track.html"><code>geo.track</code></a>, <a href="geo_splitTracks.html"><code>geo.splitTracks</code></a></p>
 <footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
 </body></html>
-<!-- helpsha256: b0b8e8905af96c70c8d9eaa89e37b8563440ab3dc287bd194e5ca233a68dca79 -->
+<!-- helpsha256: 537372850fdf511615879e49e0826e08475e6d595b6f5f70a1414adf9c785ba2 -->

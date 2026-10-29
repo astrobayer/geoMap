@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>geo.timeCursor - geoMap</title>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}p.errgroup{font-weight:600;margin:1em 0 .2em;color:#222}dl.errors{margin-top:.2em}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<nav><a href="index.html">geoMap</a></nav>
+<h1>geo.timeCursor</h1>
+<p class="h1line">Where in time the figure is: one line, with its date.</p>
+<h2>Syntax</h2>
+<pre class="syntax">     H = GEO.TIMECURSOR(AX, EPOCH)
+     H = GEO.TIMECURSOR(AX, EPOCH, Name, Value)
+</pre>
+<h2>Description</h2>
+<p>Marks one instant on a time axis with a vertical line and, beneath it, the date it stands for. Called again with another epoch, it MOVES - the same object, a new value - and the series it stands over is not redrawn.</p>
+<p>WHY MOVING MATTERS ENOUGH TO BE THE DESIGN. An animation sets the cursor once per frame: about 1280 times for the film this was built for. Measured on the bridge, three mechanisms cost 2.6 ms (one ConstantLine, moved by its Value), 24.2 ms (delete the objects and draw them again) and 19.0 ms (redraw the whole series). Delete-and-redraw is the slowest of the three - creating two graphics objects costs more than re-creating the series' three - so this function REUSES the line it drew last time, and 1280 moves cost 3.3 s rather than 31 s.</p>
+<p>ONE OBJECT, NOT TWO, and that is a measurement too. A ConstantLine carries its own label, spans the y limits by itself, and follows a later YLim change with nothing to re-derive. A line plus a text would need the span recomputed and the label repositioned every time the axes changed shape, which is the staleness F15 was about.</p>
+<p>AN EPOCH OUTSIDE THE VIEW IS REFUSED, not drawn. A ConstantLine participates in the x limits whatever is asked of it: measured, a cursor at 500 on a view of [1 10] drags XLim to [0 500], and neither XLimInclude = &quot;off&quot; nor re-asserting XLimMode = &quot;auto&quot; undoes it. A cursor that rescales the axis to reach an instant off-screen is not a cursor; it is a change of view, and an animation that did it once per frame would rescale every frame.</p>
+<p>THE CONVENTION IS THE AXES', NOT THIS CALL'S. TimeFormat says what the numbers on the axis mean, and GEO.INTERNAL.TIMESCALE registers it on the axes so that GEO.TIMEBANDS and any later cursor read the same answer instead of being told again. State it once; a second, different statement is refused rather than resolved by precedence.</p>
+
+<h2>Inputs</h2>
+<table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>axH</code></td><td>(1,1) matlab.graphics.axis.Axes</td><td>Any axes. A series needs no basemap, and neither does its cursor.</td></tr>
+<tr><td><code>epoch</code></td><td></td><td>(1,1) double or datetime  The instant to mark. A number is in the axes' own time units and needs no convention; a datetime is converted, which needs TimeFormat.</td></tr></table>
+<h2>Options</h2>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>TimeFormat</code></td><td>&quot;&quot;</td><td>&quot;datenum&quot;, &quot;posixtime&quot; or &quot;decimalyear&quot;. Empty reads whatever the axes already states, and states nothing itself.</td></tr>
+<tr><td><code>Label</code></td><td>&quot;&quot;</td><td>A literal label, used verbatim. Empty derives the date instead.</td></tr>
+<tr><td><code>DateLabel</code></td><td>[]</td><td>EMPTY (R5): derive the date if the convention is known and draw no label if it is not. true derives it and REFUSES when no convention is known, rather than leaving a cursor silently undated. false draws none.</td></tr>
+<tr><td><code>DateFormat</code></td><td>&quot;&quot;</td><td>A datetime display format. Empty uses &quot;uuuu-MM&quot;: a monthly mass field is dated to the month, and a day would claim a precision the solution has not got.</td></tr>
+<tr><td><code>Color</code></td><td></td><td>[0.2 0.2 0.2]</td></tr>
+<tr><td><code>LineWidth</code></td><td></td><td>1</td></tr>
+<tr><td><code>LineStyle</code></td><td></td><td>&quot;-&quot;</td></tr>
+<tr><td><code>Layer</code></td><td>&quot;top&quot;</td><td>&quot;top&quot; | &quot;bottom&quot;. The cursor is over the data by default, because it is the thing being read.</td></tr>
+<tr><td><code>FontName</code></td><td>&quot;&quot;</td><td>Empty: Helvetica.</td></tr>
+<tr><td><code>FontSize</code></td><td>[]</td><td>Empty: derived from the axes by GEO.INTERNAL.TEXTSTYLE (PV-173); a number is obeyed.</td></tr></table>
+<h2>Outputs</h2>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Fields: Cursor      (1,1) ConstantLine Epoch       (1,1) double  Where it was drawn, in axes units. TimeFormat  (1,1) string  The convention in force, &quot;&quot; if none is - reported, not assumed. Label       (1,1) string  As drawn. All         (1,:)</td></tr></table>
+<h2>Accuracy</h2>
+<div class="accuracy"><p>Exact. The drawn Value equals the epoch in axes units bit for bit: a number passes through untouched, and a datetime is converted by GEO.INTERNAL.TIMESCALE, whose datenum and posixtime round trips were measured at 0 s.</p>
+</div>
+<h2>Errors</h2>
+<p class="errgroup">Epoch:</p>
+<dl class="errors"><dt><code>geo:timeCursor:EpochNotScalar</code></dt><dd>more than one instant</dd>
+<dt><code>geo:timeCursor:EpochNotFinite</code></dt><dd>NaN or Inf</dd>
+<dt><code>geo:timeCursor:EpochOutsideView</code></dt><dd>outside the axes' x limits</dd></dl>
+<p class="errgroup">Label:</p>
+<dl class="errors"><dt><code>geo:timeCursor:LabelTwice</code></dt><dd>Label and DateLabel both state what the label is</dd></dl>
+<p class="errgroup">Raised by GEO.INTERNAL.TIMESCALE and propagated:</p>
+<dl class="errors"><dt><code>geo:timeScale:BadWhen</code></dt><dd>an epoch of another type</dd>
+<dt><code>geo:timeScale:BadFormat</code></dt><dd>TimeFormat is not one of the three conventions</dd>
+<dt><code>geo:timeScale:FormatConflict</code></dt><dd>the axes states another one</dd>
+<dt><code>geo:timeScale:FormatUnstated</code></dt><dd>a date was asked for and no convention is known</dd></dl>
+
+<h2>Example</h2>
+<pre class="example">ax = axes(figure);
+geo.series(ax, T, Color = [0.8 0.1 0.1]);
+H = geo.timeCursor(ax, datetime(2017, 7, 1), TimeFormat = <span class="str">&quot;datenum&quot;</span>);
+geo.timeCursor(ax, datetime(2018, 5, 1));   <span class="cmt">% moves it; no redraw</span></pre>
+<h2>Limitations</h2>
+<p>One cursor per axes: a second call moves the first rather than adding another, because two cursors are two claims about where &quot;now&quot; is. The label is the ConstantLine's own, so it is placed by MATLAB relative to the line and not by the layout manager - it takes no footprint and dodges nothing.</p>
+
+<h2>See also</h2>
+<p><a href="geo_timeBands.html"><code>geo.timeBands</code></a>, <a href="geo_series.html"><code>geo.series</code></a>, <a href="geo_timeseries.html"><code>geo.timeseries</code></a>, <a href="geo_animate.html"><code>geo.animate</code></a></p>
+<footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
+</body></html>
+<!-- helpsha256: cedd285dc139ad9a79905e7e87739ced77cd3ca10b62a04fc97ea828214163f7 -->

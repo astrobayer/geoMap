@@ -16,7 +16,11 @@ classdef TestE0_export < GeoMapTestCase
 %   ACCURACY
 %     PDF page width within 0.05 cm of the request, read from the
 %     MediaBox. Raster pixel count within 1 px of width/2.54*dpi. Both
-%     read back out of the produced file.
+%     read back out of the produced file. A vector export of a map
+%     carrying 17 circle markers holds at least one CIRCLE element per
+%     marker, and the same map without the overlay holds none - 289
+%     against 0, measured on the bridge. The bound is one per point and
+%     not 289, because a count is a platform fact.
 %
 %   ERRORS
 %     (none raised; this is a test class)
@@ -27,7 +31,9 @@ classdef TestE0_export < GeoMapTestCase
 %   LIMITATIONS
 %     The MediaBox is read as text, which MATLAB's own PDF writer
 %     produces and which is not true of PDFs in general. Nothing here
-%     asserts that the page CONTENT is correct, only its size.
+%     asserts that the page CONTENT is correct, only its size - and for
+%     the marker points, only that the markers are IN the file, never
+%     that they are in the right place on it, which is Stage D's claim.
 %
 %   See also GEO.EXPORT, GEO.INTERNAL.WRITEFIGUREFILE.
 %
@@ -368,6 +374,62 @@ classdef TestE0_export < GeoMapTestCase
             tc.verifyEqual(H.Resolution, 150);
             tc.verifyEqual(H.NumWritten, 1);
         end
+
+        function aVectorFileCarriesTheMarkersItWasGiven(tc)
+            % PV-239's coverage gap, and it was a real one: every export
+            % in this class ran over a SURFACE, so the one combination
+            % the crash implicated - PRINT -VECTOR over
+            % GEO.OVERLAYPOINTS, which draws the only circle markers in
+            % the toolbox - was never run here at all.
+            %
+            % It asserts that the markers reach the FILE, not that the
+            % call returns - and it asserts it on the file's CONTENT,
+            % because the first form of this point compared byte counts
+            % and its own fixture refuted it. Over a bare graticule the
+            % marker-bearing PDF was 1.91 times the marker-free one; over
+            % THIS class's map, where the surface dominates the file, the
+            % same comparison reads 1.0955, and a proxy whose margin
+            % depends on what else is on the page is not a claim about
+            % markers. MATLAB's PDF writer Flate-compresses its content
+            % stream, but its SVG writer emits one CIRCLE element per
+            % marker, so the SVG is where they can be counted: 289
+            % elements here against ZERO for the same map without the
+            % overlay. The bound is one per point and not 289 - a count
+            % is a platform fact - and the marker-free file is counted
+            % too, because 289 is evidence of the overlay only if the
+            % same map without it carries none.
+            %
+            % The PDF page is read back as well, so the PDF route is
+            % exercised over the markers and not only the SVG one: a
+            % route that wrote the markers and mangled the page would
+            % otherwise pass here, and the page is the claim this class
+            % exists for.
+            d = tc.scratchDir();
+            lon = -160:20:160;
+            P = geo.points(lon, 20 * cosd(lon / 3), Obs = sind(lon));
+
+            axWith = tc.mapAxes();
+            geo.overlayPoints(axWith, P);
+            figWith = ancestor(axWith, 'figure');
+            withSvg = fullfile(d, "markers.svg");
+            withPdf = fullfile(d, "markers.pdf");
+            geo.export(figWith, withSvg, Width = 12);
+            geo.export(figWith, withPdf, Width = 12);
+
+            axNone = tc.mapAxes();
+            noneSvg = fullfile(d, "plain.svg");
+            geo.export(ancestor(axNone, 'figure'), noneSvg, Width = 12);
+
+            tc.verifyAndRecord(count(fileread(withSvg), "<circle"), ...
+                numel(lon), "circle elements in a vector export of " + ...
+                numel(lon) + " circle markers", "elements", ">=");
+            tc.verifyEqual(count(fileread(noneSvg), "<circle"), 0, ...
+                "the same map without the overlay already carries " + ...
+                "circles, so the count above is not evidence of markers");
+            tc.verifyAndRecord(abs(tc.pageWidthCm(withPdf) - 12), 0.05, ...
+                "page width of a marker-bearing vector export " + ...
+                "vs the requested 12.0 cm", "cm");
+        end
     end
 
     % ==================================================================
@@ -483,6 +545,43 @@ classdef TestE0_export < GeoMapTestCase
             geo.export({@() figure('Visible', 'off', 'Color', 'w')}, ...
                 fullfile(d, "a.png"), Width = 5);
             tc.verifyEqual(numel(findall(groot, 'Type', 'figure')), before);
+        end
+
+        function markersAtTheGeometryOfPV239StillReachTheFile(tc)
+            % The geometry PV-239's dump implicates, inside geoMap and
+            % now shipped: a NaN coordinate, an Inf one, two points far
+            % outside the extent, and MarkerSize at 400. Those are the
+            % marker POSITIONS and the one marker-SCALING option that an
+            % access violation in QPAINTER::DRAWARC with its registers at
+            % the 32-bit edge points at, since drawArc takes an integer
+            % DEVICE rectangle. GEO.POINTS accepts non-finite coordinates
+            % - measured, not assumed - so the whole family is reachable
+            % through the public API rather than only through a raw
+            % SCATTER3, which is where the probe had to build it.
+            %
+            % It claims only that each vector format is written and
+            % non-empty, which is all that can honestly be claimed here:
+            % an access violation inside PRINT takes the MATLAB process
+            % with it, so this point's failure mode is the GATE dying,
+            % not a red point - and an unmissable gate death is the
+            % detection the row asked for. PV-239 itself is PARKED, not
+            % reproduced: three machine/build combinations write all
+            % three of these files.
+            d = tc.scratchDir();
+            lon = -160:20:160;
+            P = geo.points([lon NaN Inf -400 1e4], ...
+                [20 * cosd(lon / 3) 10 10 85 0]);
+            ax = tc.mapAxes();
+            geo.overlayPoints(ax, P, MarkerSize = 400);
+            figH = ancestor(ax, 'figure');
+            for ext = ["pdf" "eps" "svg"]
+                file = fullfile(d, "pv239." + ext);
+                geo.export(figH, file, Width = 12);
+                written = dir(file);
+                tc.verifyTrue(isfile(file) && written.bytes > 0, ...
+                    "no " + ext + " written for a map whose markers " + ...
+                    "include a NaN, an Inf and two points off the map");
+            end
         end
     end
 

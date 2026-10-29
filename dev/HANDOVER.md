@@ -210,54 +210,61 @@ Stages B and D are delivered in checkpoints — consecutive turns within one cha
 
 #### Work order for the open PV rows
 
-**HAND-OFF, 27-Oct-2026 (cloud session -> a session on the bridge machine).**
+**HAND-OFF, 29-Oct-2026 (a session on the bridge machine).**
 Read this block first; it supersedes the narrative below it for batch K.
 
-*Where `main` stands.* #134-#138 merged. The green gate has SEVEN
-conditions (PV-238); the version is printed, not judged, and is still
-2.1.763. Batch K's rows PV-231 ... PV-239 are on the ledger. Probes for
-PV-231 (R-070, R-071) and PV-239 are in `dev/records/probes/`.
+*Where the branch stands.* `ccr-e78ce917-cp835m`, on top of a merge of
+`origin/main`: PV-233 (`pageStyle`, R-075), then PV-234's code and tests,
+the ERRORS regrouping the gate forced, R-076, and the batch close. FULL
+gate on the bridge, R2026a Update 4:
+`815 + 0 + 4 = 819`, suite size 819, per-class sum 819, all seven
+conditions, 31 of 31 speed-tagged points, 662.5 s.
 
-*In flight - PV-235, branch `ccr-e78ce917-cp835m`, NO PR yet.* One code
-commit on top of `main` (`geo.animate` takes a CRS name or `geo.crs`
-struct; `CRS` in `GeoArgs` refused; three new `TestE5_animate` points)
-plus this note. **Missing: the regenerated `docs/html/geo_animate.html`**
-- its help changed, so the audit's documentationSync check fails without
-it. Next steps, in order:
-1. Check out the branch; `preflight(Audit=false, Suites="TestE5_animate")`
-   - the three new points must pass on the bridge before anything else.
-2. `cd dev/docbuild; build_help` - expect EXACTLY ONE changed page,
-   `geo_animate.html`; any other changed page is a finding, stop.
-3. `preflight(Suite=false)` (audit), commit the page alone, push
-   `HEAD:refs/heads/ccr-e78ce917-cp835m`, read the SHA back.
-4. Open the PR (template in `.github/`), batch K, PV-235. CI runs the
-   full suite on the self-hosted runner.
-A `regen_help_pages` run (40519082169) is QUEUED on the runner for the
-same page; once the page is committed from the bridge, cancel it.
+*Batch K's rows.* PV-231, PV-232, PV-233, PV-234, PV-235, PV-236 and
+PV-237 are DONE (R-070 ... R-076). **PV-239 is the only row of the batch
+still open**, and it waits on one command on Matthias's own DESKTOP
+(R2026a Update 4, where the crash happened):
+`addpath dev/records/probes; crash_vector_markers("C:\temp\crash")` - a
+case left at START there and absent on Update 5 means MathWorks fixed it;
+nothing crashing there means the trigger is in the real figure. The
+vector-export-with-markers test point is owed either way. Filed and not
+started: PV-240 (an explicit `Mask` is not rolled while `Z` is), PV-241
+(a datetime `Time` no consumer can use), PV-242 (the map area does not
+follow the page), PV-243 (a kept figure renders a film 6.2 times faster).
 
-*Open after PV-235, in order* (batch row below): PV-231 is an API row
-(R-070: image below the basemap at z < 0, basemap opacity from the
-field; acceptance on ONE-CELL pixels, 3 levels, R-071) -> PV-232 -> PV-233
--> PV-234. PV-236 and PV-237 are small and independent. PV-239 waits on
-one command on Matthias's DESKTOP (R2026a Update 4, where the crash
-happened): `addpath dev/records/probes; crash_vector_markers("C:\temp\crash")`
-- a case left at START there and absent on Update 5 means MathWorks fixed
-it; nothing crashing there means the trigger is in the real figure. The
-vector-export-with-markers test point is owed either way.
+*The version moved ONCE, at the batch's end (D-062):* 2.1.763 ->
+**2.2.0**, semantically - MINOR, because the batch added capabilities and
+broke nothing (every option it added defaults to empty). The PDF manual
+was rebuilt AFTER the bump, as the rule requires, and reads 2.2.0: 142
+pages, 53 functions, 19 projection figures, 4.2 MB. That discharges item
+(4) of the 27-Oct block, which is why this one replaces it.
 
-*Learned this session, not yet elsewhere.* (1) The self-hosted runner is
-ONE runner shared with other chats: a long queue means busy, not offline.
-(2) A Tier-B session cannot download artefacts (the proxy refuses the
+*What the next session could be wrong for not reading.*
+(1) **`geo.animate`'s body is two lines**: `geo.internal.filmPlan`, then
+`geo.internal.filmFrames`. Every refusal about what the CALLER SAID lives
+in the plan, which creates no figure at all; everything the renderer
+refuses, it MEASURED off a drawn frame. Do not put validation back into
+the front - its main function stood at 393 of D-003's 400 lines, the
+longest in the tree, and that is what forced the decomposition (R-076,
+finding 1). The escape hatch (`LENGTH-JUSTIFIED:`) is still unused
+anywhere in this project.
+(2) **An ERRORS block is grouped consistently or not at all.** One
+heading among ungrouped rows is absorbed into the row above it and never
+renders - the gate's only failure this round, and the third appearance of
+the PV-192 / PV-209 family. The static audit cannot see it; only the
+generated page can (D-071).
+(3) The self-hosted runner is ONE runner shared with other chats: a long
+queue means busy, not offline. The MATLAB suite takes 15-19 min against
+the job's 20-min `timeout-minutes`.
+(4) A Tier-B session cannot download artefacts (the proxy refuses the
 blob host) but can read job logs, which is why
 `dev/records/probes/regen_help_pages.m` prints changed pages as base64
-with their SHA-256; `audit-probe.yml` runs any `dev/records/**/*.m`
-probe by `workflow_dispatch` input. (3) The MATLAB suite takes 15-19 min
-against the job's 20-min `timeout-minutes`; one run was cancelled at 25.
-(4) The PDF manual has NOT been rebuilt since the `geo.version` and
-`geo.animate` help changes - `build_manual` on the bridge before the
-batch's version bump. (5) The version moves once, at batch K's end
-(D-062), semantically: PV-235 adds a capability.
-
+with their SHA-256; `audit-probe.yml` runs any `dev/records/**/*.m` probe
+by `workflow_dispatch` input.
+(5) **The film is correct and slow.** 41 minutes for the reference
+film's 1280 frames at 1920 x 1080, and a kept figure would be 6.2 times
+faster. That is PV-243, with its own measurement and its own correctness
+criterion; it is not a defect in what shipped.
 
 *Rewritten 02-Sep-2026 (Tier B), after #71 through #91. Re-derived from the
 ledger rather than from the previous version: two statuses were found

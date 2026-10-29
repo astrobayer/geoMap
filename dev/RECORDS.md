@@ -6455,3 +6455,69 @@ which is PV-220's lesson again.
    so.** That is the criterion, not a nicety: 0 of 4000500 pixels
    between two builds is what makes "a refreshed frame equals a rebuilt
    one" a test rather than a hope.
+
+## R-077 - Stage K, PV-239's probe on the build that crashed, 29-Oct-2026, **tier A (Matthias's desktop AND the bridge)**
+
+**What was asked, and what came back.** PV-239 was filed on a crash on
+Matthias's desktop: R2026a Update 4, 27-Oct-2026, an access violation
+inside the VECTOR exporter while it painted a CIRCLE marker - `print`
+-> `generateGraphicsOutput` -> `VectorDriver` ->
+`PainterRenderer::drawMarker` -> `drawCircle` -> `QPainter::drawArc` ->
+`memmove`, with registers at the edges of 32-bit integer range. The row
+named one discharge: run `crash_vector_markers` on that machine, and a
+case left at START means the crash reproduces.
+
+It was run there on 29-Oct. **All ten cases wrote their files.**
+
+```
+machine                     build                       verdict
+Matthias's desktop          26.1.0.3312084 Update 4     10 of 10 ok
+the bridge                  26.1.0.3312084 Update 4     10 of 10 ok
+CI, self-hosted (run        Update 5                    10 of 10 ok
+40495391716)
+```
+
+Five cases use no geoMap at all - `scatter3` circle markers at finite,
+Inf, NaN and far-out-of-axes positions, and a line with an Inf in it,
+each exported to vector PDF - and five go through `geo.export`:
+equirectangular PDF, Mercator with points at the pole, markers at
+FaceAlpha 0.5, SVG, and PNG as the raster control. Each ran in its own
+child MATLAB, so a crash would have cost only that case; the verdict is
+read from the child's status file and not from its exit code, because a
+crash leaves START written and an exit code says nothing.
+
+**The reading, and it closes one half of the row.** The ten calls do not
+contain the trigger, on either Update or on either machine. In
+particular **MathWorks did not fix it between Update 4 and Update 5** -
+the hypothesis the row's own discharge condition was built around -
+because it does not reproduce on either. What remains is the REAL
+figure: something it does that none of these cases does.
+
+**Where to look next, from the dump rather than from a guess.**
+`QPainter::drawArc` takes an integer device rectangle, so registers at
+the edges of 32-bit integer range are DEVICE-space coordinates, not data
+coordinates. The probe varied the data extremely - Inf, NaN, 1e10 out of
+axes - and left every scaling factor at its default: page `Width`,
+`Resolution`, and `MarkerSize` all multiply into device space and none
+of them was moved. The next measurement is therefore the export that
+actually died, and failing that a case matrix over those three. Until
+one of them reproduces, nothing here licenses a repair: a case that does
+not crash proves nothing about a call it does not make.
+
+**Finding - a row can be parked on a resource the project already
+has.** This row waited two days on "one command on Matthias's DESKTOP
+(R2026a Update 4, where the crash happened)". The bridge prints
+`26.1.0.3312084 (R2026a) Update 4` - the same build string, visible in
+every probe banner this session printed, including PV-234's. The version
+half of the question was answerable here the whole time, and the run on
+the desktop adds only the machine, which for a CPU-side Qt paint is the
+weaker of the two variables. The condition was written from where the
+crash happened rather than from what would answer it, and nobody
+measured the premise. A blocking condition is a claim about what is
+unavailable; it is worth checking like any other claim.
+
+**Still owed, and not done here.** The vector-export-with-markers test
+point in `TestE0_export` is a coverage gap whatever the verdict - that
+suite exports PDFs without markers only. It is held back from #143
+deliberately: it moves the suite count, and 819 reconciled three ways is
+that PR's evidence.

@@ -6455,3 +6455,217 @@ which is PV-220's lesson again.
    so.** That is the criterion, not a nicety: 0 of 4000500 pixels
    between two builds is what makes "a refreshed frame equals a rebuilt
    one" a test rather than a hope.
+
+## R-077 - Stage K, PV-239's probe on the build that crashed, 29-Oct-2026, **tier A (Matthias's desktop AND the bridge)**
+
+**What was asked, and what came back.** PV-239 was filed on a crash on
+Matthias's desktop: R2026a Update 4, 27-Oct-2026, an access violation
+inside the VECTOR exporter while it painted a CIRCLE marker - `print`
+-> `generateGraphicsOutput` -> `VectorDriver` ->
+`PainterRenderer::drawMarker` -> `drawCircle` -> `QPainter::drawArc` ->
+`memmove`, with registers at the edges of 32-bit integer range. The row
+named one discharge: run `crash_vector_markers` on that machine, and a
+case left at START means the crash reproduces.
+
+It was run there on 29-Oct. **All ten cases wrote their files.**
+
+```
+machine                     build                       verdict
+Matthias's desktop          26.1.0.3312084 Update 4     10 of 10 ok
+the bridge                  26.1.0.3312084 Update 4     10 of 10 ok
+CI, self-hosted (run        Update 5                    10 of 10 ok
+40495391716)
+```
+
+Five cases use no geoMap at all - `scatter3` circle markers at finite,
+Inf, NaN and far-out-of-axes positions, and a line with an Inf in it,
+each exported to vector PDF - and five go through `geo.export`:
+equirectangular PDF, Mercator with points at the pole, markers at
+FaceAlpha 0.5, SVG, and PNG as the raster control. Each ran in its own
+child MATLAB, so a crash would have cost only that case; the verdict is
+read from the child's status file and not from its exit code, because a
+crash leaves START written and an exit code says nothing.
+
+**The reading, and it closes one half of the row.** The ten calls do not
+contain the trigger, on either Update or on either machine. In
+particular **MathWorks did not fix it between Update 4 and Update 5** -
+the hypothesis the row's own discharge condition was built around -
+because it does not reproduce on either. What remains is the REAL
+figure: something it does that none of these cases does.
+
+**Where to look next, from the dump rather than from a guess.**
+`QPainter::drawArc` takes an integer device rectangle, so registers at
+the edges of 32-bit integer range are DEVICE-space coordinates, not data
+coordinates. The probe varied the data extremely - Inf, NaN, 1e10 out of
+axes - and left every scaling factor at its default: page `Width`,
+`Resolution`, and `MarkerSize` all multiply into device space and none
+of them was moved. The next measurement is therefore the export that
+actually died, and failing that a case matrix over those three. Until
+one of them reproduces, nothing here licenses a repair: a case that does
+not crash proves nothing about a call it does not make.
+
+**Finding - a row can be parked on a resource the project already
+has.** This row waited two days on "one command on Matthias's DESKTOP
+(R2026a Update 4, where the crash happened)". The bridge prints
+`26.1.0.3312084 (R2026a) Update 4` - the same build string, visible in
+every probe banner this session printed, including PV-234's. The version
+half of the question was answerable here the whole time, and the run on
+the desktop adds only the machine, which for a CPU-side Qt paint is the
+weaker of the two variables. The condition was written from where the
+crash happened rather than from what would answer it, and nobody
+measured the premise. A blocking condition is a claim about what is
+unavailable; it is worth checking like any other claim.
+
+**Still owed, and not done here.** The vector-export-with-markers test
+point in `TestE0_export` is a coverage gap whatever the verdict - that
+suite exports PDFs without markers only. It is held back from #143
+deliberately: it moves the suite count, and 819 reconciled three ways is
+that PR's evidence.
+
+### R-077, addendum the same day - the owner's ruling, and a citation gap
+
+**The ruling.** Matthias, 29-Oct-2026, asked for the crashing export
+call: *"No, I do not have it. I just observed. Maybe it is fine now.
+Just continue. We will review it if it occurs again."* PV-239 is
+therefore **PARKED**, not open-and-waiting, and the distinction is the
+same one D-056 drew for PV-191: the row stays on the board so the
+knowledge is not rediscovered, and it stays OUT of the queue because no
+measurement available here can advance it. Nothing else on the board is
+blocked on it, and no repair is licensed - the probe's ten cases prove
+only what they ran.
+
+**What re-opens it, stated so the next occurrence is not wasted.** The
+crash must be caught WITH its call: the figure, the page `Width`, the
+`Resolution`, the `MarkerSize`, and the dump. The dump already says
+where to look - `QPainter::drawArc` takes an integer device rectangle,
+the registers sat at the 32-bit edge, and those three options are
+exactly what scale data into device space, all three left at their
+defaults by every probe case. A second observation without them would
+leave the row exactly where it is now.
+
+**Finding, found while writing this entry - two decisions are cited and
+have no row.** `CLAUDE.md` states **D-070** (the development tree lives
+under `dev/`; the root is what a user receives - PV-221) and **D-071** (a
+generated document proves reproducibility, not correctness - PV-220),
+and the hand-off block cites D-071. The decisions table in
+`dev/HANDOVER.md` ends at **D-069**. So two decisions are quotable from
+the summary and unfindable in the point of truth, which inverts the rule
+that governs those two files - `CLAUDE.md` is supposed to be the stale
+one. The facts behind both are real and recorded; what is absent is the
+two rows, each of which must state the rejected alternative and the
+deciding reason. Those are not reconstructed here: inventing a
+decision's reasoning from a one-line summary is precisely what D-071
+itself warns about, which is a small irony and also the reason to leave
+it to the owner. `ledger_sync` does not inspect the decisions table at
+all, which is why nothing caught it - noted rather than fixed, because a
+gate that invents the rule it enforces is worse than the gap.
+
+**Unchanged by this entry.** No code, no test, no help text, no
+generated page. The 819-point verdict in R-076 still describes the tree.
+
+## R-078 - Stage K, PV-239's owed coverage: the vector route over the toolbox's markers, 29-Oct-2026, **tier A (the bridge)**
+
+**What was owed.** PV-239's row carried a clause independent of the
+crash: `TestE0_export` exported a SURFACE only, so `print -vector` over
+`geo.overlayPoints` - the only circle markers in the toolbox - was never
+run in the suite that owns export. It was held out of #143 because it
+moves the suite count and 819 reconciled three ways was that PR's
+evidence. #143 merged, so it ships here.
+
+**The first form of the point was wrong, and its own fixture said so.**
+It compared byte counts: the same map exported to vector PDF with the
+overlay and without it, the marker-bearing file asserted at >= 1.5x.
+Measured on a bare graticule while the point was being designed: 7793
+against 4080 bytes, **1.91**, with a spread of **0** over three repeats
+of each. Run inside the suite it read **1.0955** and failed, because
+`mapAxes` puts a full surface on the page and the surface dominates the
+file - 13 051 `<path>` elements of it. A proxy whose margin depends on
+what ELSE is on the page is not a claim about markers, and a bound
+measured on a different fixture than the one that ships is not a bound.
+The number to quote is always the one the shipped fixture produces.
+
+**The repair is a content claim, and the file format decided which
+file.** MATLAB's PDF writer Flate-compresses its content stream
+(measured: `/FlateDecode` present, so the markers are not greppable),
+while its SVG writer emits a literal `<circle cx=... cy=... r="4"/>` per
+marker. Counted on the shipped fixture:
+
+```
+                      <circle   <path    bytes
+with the overlay          289   13 340   4 829 034
+without it                  0   13 051   4 615 327
+```
+
+The point asserts `>= numel(lon)` - one per point, 17 - and NOT 289,
+because a count is a platform fact and the discriminator that matters is
+between none and some. It also counts the marker-FREE file and requires
+0: 289 is evidence of the overlay only if the same map without it
+carries none. The PDF page width is read back in the same point, so the
+PDF route is exercised over markers too and a route that wrote the
+markers while mangling the page cannot pass.
+
+**The second point ships the dump's geometry inside geoMap.** A NaN
+coordinate, an Inf one, two points far outside the extent, and
+`MarkerSize` at 400, to `.pdf`, `.eps` and `.svg`. Those are the marker
+POSITIONS and the one marker-SCALING option that an access violation in
+`QPainter::drawArc` with its registers at the 32-bit edge points at,
+since `drawArc` takes an integer DEVICE rectangle. **Measured, not
+assumed: `geo.points` accepts non-finite coordinates** (n = 19 from 17
+finite plus a NaN and an Inf), so the whole family is reachable through
+the public API rather than only through the raw `scatter3` the probe had
+to build. The point claims only that each format is written and
+non-empty, which is all that can honestly be claimed: an access
+violation inside `print` takes the MATLAB process with it, so its
+failure mode is the GATE dying rather than a red point - and an
+unmissable gate death is the detection the row asked for.
+
+**Both fault-injected, and each fails ALONE.**
+
+```
+injection                                            fails            passes
+markers.Visible = 'off' after the scatter3           contract: 0      robustness
+  (the markers exist as handles, draw nothing)         against 17
+viaPrint returns early for .eps                      robustness:      contract
+  (writes nothing and reports success)                 "no eps written
+                                                        for a map whose
+                                                        markers include
+                                                        a NaN, an Inf
+                                                        and two points
+                                                        off the map"
+```
+
+**Side-finding from injection B, and it is the more useful half.** With
+`.eps` silently unwritten, the ENTIRE suite passed except the new point.
+`.eps` had no coverage anywhere in `TestE0_export` - the class exported
+`.pdf` and `.png` - so a release that stopped writing EPS altogether
+would have been green. That is now covered, by the robustness point
+rather than by a point of its own, because the route and not the
+extension is what was missing.
+
+**One more number worth keeping.** Two exports of the SAME figure to PDF
+differ by 11 bytes (7793 vs 7804); two separate figures built from the
+same code do not differ at all (7793, 7793, 7793 and 4080, 4080, 4080).
+So any future file comparison in this area gives each file its own
+figure. This is consistent with the class's existing
+`theFirstExportIsTheSamePageIfNotTheSamePixels`.
+
+**The gate, on the bridge, R2026a Update 4 (26.1.0.3312084).**
+Predicted **821 = 819 + 2** before the run; measured
+`passed + failed + incomplete = 817 + 0 + 4 = 821`, suite size 821,
+per-class sum 821 - reconciled three ways and equal to the prediction.
+**GREEN GATE: PASS** on all seven conditions, 31 of 31 speed-tagged
+points, static audit 0 findings, 660.2 s. The four Python gates re-run
+clean with their self-tests passing.
+
+**No version bump, deliberately.** `+geo/` is untouched by this round -
+the change is two test points and these records - so what a user
+receives is byte-identical to 2.2.0 and a bump would claim a change
+nobody can observe. D-062 bumps once per BATCH, and batch K's bump
+already happened at 2.2.0; the three literals stay equal and
+`version_sync` stays green. The suite count is no longer a version
+component (D-058, superseded by the owner's ruling), which is what makes
+adding two points mid-release cost nothing.
+
+**PV-239 itself is unchanged by this round: still PARKED.** The coverage
+clause is discharged; the trigger is not found, and nothing here claims
+otherwise.

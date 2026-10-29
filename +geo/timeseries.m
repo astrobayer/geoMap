@@ -121,14 +121,17 @@ function H = timeseries(T, options)
 %     spaced by H.Spacing when they were computed rather than given.
 %
 %   ERRORS
-%     geo:timeseries:NoSeries      - an empty array of tracks
-%     geo:timeseries:OffsetCount   - explicit offsets, wrong number
-%     geo:timeseries:LabelCount    - explicit labels, wrong number
+%     Series:
+%       geo:timeseries:NoSeries       - an empty array of tracks
+%       geo:timeseries:OffsetCount    - explicit offsets, wrong number
+%       geo:timeseries:LabelCount     - explicit labels, wrong number
 %     Raised by the time elements and propagated undisguised:
 %       geo:timeCursor:EpochOutsideView - the epoch is not in the view
 %       geo:timeCursor:EpochNotFinite   - NaN or Inf
 %       geo:timeScale:FormatUnstated    - a date was wanted and no
 %                                         convention is known
+%       geo:timeScale:FormatConflict    - the two elements were given
+%                                         different conventions
 %       geo:timeBands:EdgesAndPeriod    - Edges and Period both state
 %                                         where the boundaries are
 %

@@ -82,7 +82,8 @@ function H = graticule(axH, crs, options)
 %     StepLat     (1,1)         "auto"
 %     LonLimit    (1,2) double  []      Extent; defaults to the basemap's.
 %     LatLimit    (1,2) double  []
-%     Color       (1,3) double  [0.35 0.35 0.35]
+%     Color       (1,3) double  []  Empty: the grid ink in force
+%                 (PV-233), which is [0.35 0.35 0.35]
 %     LineStyle   (1,1) string  "--"
 %     LineWidth   (1,1) double  0.5
 %     Labels      (1,1) logical true
@@ -250,7 +251,11 @@ arguments
         ["auto" "outside" "inside"])} = "auto"
     options.LonLimit (1,2) double = [NaN NaN]
     options.LatLimit (1,2) double = [NaN NaN]
-    options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = [0.35 0.35 0.35]
+    % EMPTY (R5, PV-233): the colour resolves through
+    % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
+    % page or an ink has been stated on this figure; a colour given
+    % here is obeyed exactly, on any page.
+    options.Color double = []
     options.LineStyle (1,1) string = "--"
     options.LineWidth (1,1) double {mustBePositive} = 0.5
     options.Labels (1,1) logical = true
@@ -274,6 +279,7 @@ arguments
     options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
 
+options.Color = geo.internal.pageStyle("of", axH, "grid", options.Color);
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
     FontSize = options.FontSize, FontName = options.FontName);
 
@@ -908,7 +914,8 @@ function h = drawLabel(axH, x, y, str, options)
 h = text('Parent', axH, 'Position', [x y 3], 'String', str, ...
     'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle', ...
     'FontName', options.FontName, 'FontSize', options.FontSize, ...
-    'Color', [0 0 0], 'Clipping', 'off');
+    'Color', geo.internal.pageStyle("of", axH, "ink"), ...
+    'Clipping', 'off');
 end
 
 function fmt = resolveFormat(want, ticks)

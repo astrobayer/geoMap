@@ -55,7 +55,8 @@ function H = northarrow(axH, crs, options)
 %                            margin.
 %     Outside    []          Beyond the named edge; EMPTY is inside.
 %     Size       0.08         Height, as a fraction of the map diagonal.
-%     Colors     [1 1 1; 0 0 0]  Left half, right half. Row 2 is also the
+%     Colors     []  Empty: page then ink (PV-233), which is
+%                [1 1 1; 0 0 0]. Left half, right half. Row 2 is also the
 %                             outline and the label.
 %     LineWidth  1
 %     Label      "N"          Set to "" to omit it.
@@ -119,7 +120,11 @@ arguments
     options.Offset (1,2) double {mustBeFinite} = [0 0]
     options.Outside {mustBeScalarOrEmpty} = []
     options.Size (1,1) double {mustBePositive} = 0.08
-    options.Colors (2,3) double {mustBeInRange(options.Colors, 0, 1)} = [1 1 1; 0 0 0]
+    % EMPTY (R5, PV-233): the colour resolves through
+    % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
+    % page or an ink has been stated on this figure; a colour given
+    % here is obeyed exactly, on any page.
+    options.Colors double = []
     options.LineWidth (1,1) double {mustBePositive} = 1
     options.Label (1,1) string = "N"
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
@@ -128,6 +133,12 @@ arguments
     options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
 
+% PAGE THEN INK, which is the reverse of a frame rail: the arrow's
+% left half is the light one. FLIPUD only where nothing was stated -
+% a caller who names both halves means the order they wrote.
+if isempty(options.Colors)
+    options.Colors = flipud(geo.internal.pageStyle("of", axH, "rail"));
+end
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, "emblem", ...
     FontSize = options.FontSize, FontName = options.FontName);
 

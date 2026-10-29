@@ -190,8 +190,16 @@ classdef GeoMapTestCase < matlab.unittest.TestCase
     % Fixtures
     % ------------------------------------------------------------------
     methods
-        function d = scratch(tc)
-            %SCRATCH  A directory of our own, removed on teardown.
+        function d = scratchDir(tc)
+            %SCRATCHDIR  A directory of our own, removed on teardown.
+            %   NAMED FOR WHAT IT RETURNS, and that is not cosmetic: a
+            %   public `scratch` here collided with TESTE5_ANIMATE's
+            %   PRIVATE scratch(name), which returns a file path. A
+            %   subclass may not narrow an inherited method's access, so
+            %   the class failed to load - and MATLAB reports that as
+            %   the WARNING MATLAB:unittest:TestSuite:FileExcluded, not
+            %   as an error. Seventeen points left the run silently and
+            %   only the predicted count caught it.
             %   PROMOTED FROM TESTE0_EXPORT (PV-233): a second suite
             %   needed one, the audit's duplicateLocalFunctions named
             %   the copy, and a scratch directory is a fixture like the

@@ -6079,3 +6079,165 @@ the file you meant to write.
    eps-derived, not chosen: a decimal year near 2016 has eps 4.5e-13
    years = 1.4e-5 s, and the round trip divides by the year's length and
    multiplies back.
+
+## R-075 - Stage K, PV-233 implemented: one page, one ink, 29-Oct-2026, **tier A (bridge, R2026a Update 4)**
+
+**Confirming run.** Branch `ccr-e78ce917-cp835m` at `30ba353` plus the
+corrections below, PR to follow. FULL gate on the bridge:
+`passed + failed + incomplete = 805 + 0 + 4 = 809`, suite size 809,
+per-class sum 809 - reconciled three ways and equal to the number
+predicted before the run (799 + 10) - `GREEN GATE: PASS`, all seven
+conditions, 30 of 30 speed-tagged points ran, 593.8 s. The audit's 19
+checks and the five static Python gates pass here too.
+
+**What the row was, and what it was not.** The defect is not that a
+dark page is impossible: it already was possible, awkwardly. A
+`FrameFcn` setting `fig.Color` reaches a frame of `geo.animate`
+(measured, corner [6 10 3] on a GIF, within palette error), and
+`geo.export`'s `BackgroundColor` reaches a written file today (corner
+[255 0 0] for red). The defect is that THE INK DOES NOT FOLLOW: the
+furniture paints 2888 near-black pixels on a white page, and on a black
+page those marks are the page's own colour. So the row is an authority
+for colour, not a mechanism for a page.
+
+**Every grey the toolbox ships is already a mixture**, which is what
+made one authority possible without moving a stored figure. Read back
+out of the code rather than invented:
+
+```
+role      fraction  literal            who asks
+ink        1.00     [0 0 0]            title, labels, rules, bar box
+grid       0.65     [0.35 0.35 0.35]   the graticule's lines
+cursor     0.80     [0.2 0.2 0.2]      geo.timeCursor
+band       0.08     [0.92 0.92 0.92]   geo.timeBands
+page       0.00     [1 1 1]            the north arrow's light half
+rail         -      [0 0 0; 1 1 1]     frame and scale-bar bands
+```
+
+0.35 IS 65 per cent of the way from a white page to black ink. The
+frame's `[0 0 0; 1 1 1]` IS ink and page. Nothing was chosen here.
+
+**Numbers measured on the bridge.**
+
+```
+furniture on a white page   11885 px (with minus without, same page)
+furniture on a black page   11771 px, ratio 0.990 - the ink followed;
+                            the 1 per cent is antialiasing against a
+                            different background
+default page declared       0 pixels differ from no declaration at all
+asking the authority        63.9 us undeclared, 76.0 us declared
+                            (the mixture path), against 548.1 us to
+                            create one text object: ratio 7.8 in the
+                            runner
+derived ink                 white below luma 0.5, black at and above
+refusals                    6 identifiers, each naming its own cause
+```
+
+**Eight mechanisms fault-injected, one at a time, each failing alone:**
+
+```
+injection                       fails
+the mixture always (no literal) nothingStatedIsNothingChanged
+a stated colour ignored         aStatedColourIsObeyedOnAnyPage +
+                                thePageStyleRefusalsNameTheirCauses
+the ink always dark             theDerivedInkFollowsTheRec601Threshold
+                                + three more
+a second statement allowed      thePageStyleRefusalsNameTheirCauses
+fractional luma weights         thePageSurvivesTheAwkwardFigures +
+                                theDerivedInkFollowsTheRec601Threshold
+the page remembered, not read   thePageSurvivesTheAwkwardFigures
+the rails reversed              aStatedColourIsObeyedOnAnyPage +
+                                declaringTheDefaultPageChangesNoPixel
+geo.title's ink hardcoded       theFrontsCanStateThePage
+```
+
+**Finding 1 - the obvious implementation step is both unnecessary and
+fatal to the gate.** `InvertHardcopy` defaults to 'on' and forces a
+white background on print, so forcing it off is the first thing anyone
+would reach for. Measured: it is not needed - an explicitly set
+`figH.Color` already wins, and a black page prints black with the
+property on or off (corner [0 0 0] both ways, `-dpng` and
+`-RGBImage`). Worse, setting it EXPLICITLY makes `print` warn
+`MATLAB:print:InvertHardcopyIgnoredFigureColorUsed`, and the gate's
+warning inventory allows exactly ONE identifier in a clean run. So the
+step would have bought nothing and failed the gate. `geo.export` does
+not warn today precisely because it never touches the property.
+
+**Finding 2 - one role does not round-trip, and that decided the
+design.** With the default page and ink stated, five of six roles
+reproduce their literal bitwise; `cursor` does not - `1 - 0.8` differs
+from `0.2` by 5.55e-17, one ulp of 0.2. So the table carries the
+LITERAL as well as the fraction, and hands the literal back whenever
+nothing has been stated: the "default unchanged" claim is structural
+rather than arithmetic. Rendered, the two are the same 8-bit colour,
+which `declaringTheDefaultPageChangesNoPixel` asserts at 0 pixels -
+both points are needed, and they say different things.
+
+**Finding 3 - the luma threshold was ill-conditioned at mid-grey.**
+Written in the published fractional form, `0.299 R + 0.587 G + 0.114 B
+< 0.5` put a page of exactly `[0.5 0.5 0.5]` at 0.49999999999999994
+and gave it LIGHT ink - the wrong side of the rule as documented, and
+decided by round-off rather than by the rule. The weights are scaled to
+integers: `299 + 587 + 114` is 1000 exactly, every product of a halved
+channel is exact, and mid-grey lands on 500. This is the arccos lesson
+again (CLAUDE.md): improve the instrument rather than move the
+threshold, and say which was done.
+
+**Finding 4 - a suite can leave the run as a WARNING, and only the
+predicted count notices.** Promoting a `scratch` helper to
+`GeoMapTestCase` - which the audit's duplicateLocalFunctions asked for
+- collided with `TestE5_animate`'s PRIVATE `scratch(tc, name)`, which
+returns a file path. A subclass may not narrow an inherited method's
+access, so the class failed to load, and MATLAB reports that as
+`MATLAB:unittest:TestSuite:FileExcluded` - a warning. The suite
+vanished from FILES LOADED, 17 points left the run, every remaining
+point passed, and the gate's own count read 792 against a predicted
+809. **A missed prediction is the cheapest signal available, and this
+is the clearest case of it the project has had:** nothing else in the
+run said anything was wrong. The helper is now `scratchDir`, named for
+what it returns.
+
+**Finding 5 - the audit's duplicateLocalFunctions fired three times on
+the first run, all mine, and each wanted a different answer.**
+`figureOf` in `pageStyle` was a copy of `layout`'s - fixed by measuring
+that `ancestor(fig, 'figure')` returns the figure, so the `isa` branch
+that made them identical was never needed. The probe's `runCase` was a
+copy of PV-232's probe - differentiated because THIS probe's subject is
+a print warning, so its case runner records `lastwarn` per case.
+`scratch` was promoted, which is finding 4.
+
+**Finding 6 - the footprint instrument is coarse, and the handle-level
+one is sharp.** Hardcoding `geo.title`'s ink was NOT caught by
+`theInkFollowsThePage`: one title is well inside that point's 10 per
+cent budget on 11771 pixels. It was caught by `theFrontsCanStateThePage`,
+which reads the colour off the handle. Neither point replaces the
+other, and a reader of this file should not expect the raster count to
+catch a single element.
+
+**Finding 7 - `NaNColor` was in scope, was implemented, and was
+reverted.** The axes background is the NaN colour, the NaN colour is
+the page showing through where the field does not cover the map, and
+making it page-derived is one option row. It does not work in that
+shape: `faceColours` computes every colour BEFORE `resolveAxes` creates
+the figure, deliberately, so that every refusal happens before a figure
+exists - the property PV-231's `theLayerRefusalsNameTheirCauses`
+asserts. Resolving a page from an axes that does not exist yet is not
+possible, and moving figure creation earlier breaks a tested property.
+Reverted whole rather than left half-done. **Filed as PV-242**, with
+the design that would work: a pure mixing verb plus `Page`/`Ink` on the
+basemap.
+
+**Binding items a later stage could be wrong for not reading.**
+1. **PV-234 gets the dark page through `geo.animate(Page = ...)`**,
+   which declares on EVERY frame's figure. The statement is identical
+   each time, so the page cannot drift between frame 1 and frame 1280 -
+   and the figure is per frame, so there is nothing to clean up.
+2. **The map area is still white on a dark page** (PV-242). The
+   reference film's maps are full-coverage, so this shows only at the
+   rim - but a reader comparing against the reference will see it.
+3. **A stated colour is obeyed on any page.** A caller who wrote
+   `Color = [1 0 0]` gets red on black, and nine elements were changed
+   without changing that.
+4. **`geo.timeseries` still declares nothing** - it is the front PV-232
+   left at 183 of 200 executable lines, and PV-233 did not spend that
+   headroom either.

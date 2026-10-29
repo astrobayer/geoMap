@@ -78,6 +78,13 @@ classdef TestD5_pageStyle < GeoMapTestCase
 
         function H = furniture(tc, ax)
             %FURNITURE  Everything on a map that is ink rather than data.
+            %   THE SCALE BAR WARNS ON PURPOSE here: an equirectangular
+            %   map 28 degrees tall has a scale that varies across it,
+            %   geo.scalebar says so, and drawing it anyway is that
+            %   element's documented choice. Suppressed by identifier
+            %   rather than left to show up in the gate's inventory as
+            %   something nobody meant.
+            tc.suppressWarning('geo:scalebar:ScaleVaries');
             crs = geo.crs("equirectangular");
             geo.basemap(tc.field(), crs, Parent = ax);
             g = geo.graticule(ax, crs);
@@ -141,6 +148,14 @@ classdef TestD5_pageStyle < GeoMapTestCase
             tc.verifyEqual(geo.internal.pageStyle("of", ax, "rail", ...
                 [1 0 0; 0 1 0]), [1 0 0; 0 1 0], ...
                 'and a stated pair is not reordered');
+            % THE ORDER OF AN UNSTATED PAIR IS INK THEN PAGE, and it is
+            % asserted on a DARK page because that is the only place
+            % the two can be told apart: on a white page the pair is
+            % [0 0 0; 1 1 1] either way round only if you already know
+            % which is which.
+            tc.verifyEqual(geo.internal.pageStyle("of", ax, "rail"), ...
+                [1 1 1; 0 0 0], ...
+                'a banded frame alternates ink then page, in that order');
         end
 
         function thePageStyleRefusalsNameTheirCauses(tc)
@@ -176,7 +191,7 @@ classdef TestD5_pageStyle < GeoMapTestCase
             tc.verifyEqual(H.Figure.Color, [0 0 0]);
             tc.verifyEqual(H.Title.Text.Color, [1 1 1], ...
                 'the ink followed the page the front stated');
-            d = tc.scratch();
+            d = tc.scratchDir();
             f = fullfile(d, "dark.gif");
             geo.animate([tc.field() tc.field()], f, Width = 6, ...
                 FrameRate = 4, Page = [0 0 0]);

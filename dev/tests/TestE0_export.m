@@ -186,7 +186,7 @@ classdef TestE0_export < GeoMapTestCase
                     zeros(diff(ext{k}(2,:)) + 1, diff(ext{k}(1,:)) + 1));
                 geo.basemap(G, geo.crs("equirectangular"), Parent = ax);
                 base = geo.internal.layout("data", ax, "basemap");
-                out = fullfile(tc.scratch(), sprintf("scale%d.png", k));
+                out = fullfile(tc.scratchDir(), sprintf("scale%d.png", k));
                 H = geo.export(f, out, Scale = "1:" + N, Resolution = 72);
                 pb = geo.internal.plottedBox(ax);
                 px = getpixelposition(f);
@@ -209,7 +209,7 @@ classdef TestE0_export < GeoMapTestCase
             % which is what a reader measures.
             ax = tc.mapAxes();
             f = ancestor(ax, 'figure');
-            out = fullfile(tc.scratch(), "mapwidth.png");
+            out = fullfile(tc.scratchDir(), "mapwidth.png");
             H = geo.export(f, out, MapWidth = 12, Resolution = 100);
             pb = geo.internal.plottedBox(ax);
             px = getpixelposition(f);
@@ -229,7 +229,7 @@ classdef TestE0_export < GeoMapTestCase
             % refused as such; a figure with no map cannot be scaled.
             ax = tc.mapAxes();
             f = ancestor(ax, 'figure');
-            out = fullfile(tc.scratch(), "x.png");
+            out = fullfile(tc.scratchDir(), "x.png");
             tc.verifyError(@() geo.export(f, out, Width = 10, Scale = 1e7), ...
                 'geo:export:SizeOverspecified');
             tc.verifyError(@() geo.export(f, out, Scale = "wide"), ...
@@ -300,7 +300,7 @@ classdef TestE0_export < GeoMapTestCase
         end
 
         function aBuilderMustReturnItsFigure(tc)
-            d = tc.scratch();
+            d = tc.scratchDir();
             tc.verifyError(@() geo.export({@() 42}, fullfile(d, "a.png")), ...
                 'geo:export:BuilderReturnedNothing');
         end
@@ -308,7 +308,7 @@ classdef TestE0_export < GeoMapTestCase
         function theRouteThatWroteEachFileIsReported(tc)
             % An export that silently changed instrument has silently
             % changed size, so the instrument is part of the result.
-            d = tc.scratch();
+            d = tc.scratchDir();
             f = tc.exportFigure();
             H = geo.export(f, fullfile(d, "a.pdf"), Width = 8);
             tc.verifyEqual(H.Method, "print");
@@ -319,14 +319,14 @@ classdef TestE0_export < GeoMapTestCase
         function gifHasNoPrintDriverSoItGoesTheOtherWay(tc)
             % Measured: print(-dgif) raises MATLAB:print:InvalidDeviceOption.
             % The route is chosen from the format, not from a failure.
-            d = tc.scratch();
+            d = tc.scratchDir();
             H = geo.export(tc.exportFigure(), fullfile(d, "a.gif"), Width = 6);
             tc.verifyEqual(H.Method, "exportgraphics");
             tc.verifyTrue(isfile(fullfile(d, "a.gif")));
         end
 
         function cropIsADifferentInstrumentAndSaysSo(tc)
-            d = tc.scratch();
+            d = tc.scratchDir();
             H = geo.export(tc.exportFigure(), fullfile(d, "c.png"), ...
                 Width = 8, Crop = true);
             tc.verifyEqual(H.Method, "exportgraphics");
@@ -335,7 +335,7 @@ classdef TestE0_export < GeoMapTestCase
         end
 
         function heightFollowsTheFigureWhenItIsNotGiven(tc)
-            d = tc.scratch();
+            d = tc.scratchDir();
             f = tc.exportFigure();
             f.Units = 'centimeters';
             f.Position(3:4) = [20 10];
@@ -347,7 +347,7 @@ classdef TestE0_export < GeoMapTestCase
         function neverIsNeverEvenWhenItCould(tc)
             % Builders, more than one, toolbox present - and still serial,
             % because "never" is an instruction and not a preference.
-            d = tc.scratch();
+            d = tc.scratchDir();
             H = geo.export({@() figure('Visible', 'off'), ...
                             @() figure('Visible', 'off')}, ...
                 fullfile(d, ["a.png" "b.png"]), Width = 5, ...
@@ -356,7 +356,7 @@ classdef TestE0_export < GeoMapTestCase
         end
 
         function theResultCarriesWhatWasAsked(tc)
-            d = tc.scratch();
+            d = tc.scratchDir();
             H = geo.export(tc.exportFigure(), fullfile(d, "a.png"), ...
                 Width = 9, Height = 6, Units = "centimeters", ...
                 Resolution = 150);
@@ -376,7 +376,7 @@ classdef TestE0_export < GeoMapTestCase
         function aSeventeenCentimetrePageIsSeventeenCentimetres(tc)
             % The claim this class exists for, read off the file the
             % operating system wrote. The oracle is the PDF itself.
-            d = tc.scratch();
+            d = tc.scratchDir();
             file = fullfile(d, "j.pdf");
             geo.export(tc.exportFigure(), file, Width = 17, Height = 12);
             tc.verifyAndRecord(abs(tc.pageWidthCm(file) - 17), 0.05, ...
@@ -385,7 +385,7 @@ classdef TestE0_export < GeoMapTestCase
 
         function aRasterHasTheRequestedPixelCount(tc)
             % width/2.54*dpi, to within the one pixel PRINT rounds up by.
-            d = tc.scratch();
+            d = tc.scratchDir();
             file = fullfile(d, "j.png");
             geo.export(tc.exportFigure(), file, Width = 17, Height = 12, ...
                 Resolution = 300);
@@ -404,7 +404,7 @@ classdef TestE0_export < GeoMapTestCase
             % MathWorks ever makes EXPORTGRAPHICS honour a page size this
             % test fails, and that failure is the correct signal: the
             % reason for the PRINT route would have gone away.
-            d = tc.scratch();
+            d = tc.scratchDir();
             f = tc.exportFigure();
             f.Units = 'centimeters';
             f.Position(3:4) = [17 12];
@@ -422,7 +422,7 @@ classdef TestE0_export < GeoMapTestCase
         function theThreeUnitsDescribeOnePage(tc)
             % 17 cm, 6.69291 in and 481.89 pt are one length. If the unit
             % handling were wrong anywhere, these would not agree.
-            d = tc.scratch();
+            d = tc.scratchDir();
             f = tc.exportFigure();
             geo.export(f, fullfile(d, "cm.pdf"), Width = 17, ...
                 Height = 12, Units = "centimeters");
@@ -442,7 +442,7 @@ classdef TestE0_export < GeoMapTestCase
     methods (Test, TestTags = {'robustness'})
 
         function aMissingFolderSaysSoBeforeAnythingIsWritten(tc)
-            d = tc.scratch();
+            d = tc.scratchDir();
             tc.verifyError(@() geo.export(tc.exportFigure(), ...
                 fullfile(d, "nosuch", "a.png")), 'geo:export:CannotWrite');
         end
@@ -451,7 +451,7 @@ classdef TestE0_export < GeoMapTestCase
             % An export is a READ of the figure. A caller who exports and
             % then keeps working must not find the paper properties
             % rewritten underneath.
-            d = tc.scratch();
+            d = tc.scratchDir();
             f = tc.exportFigure([0.9 0.9 0.8]);
             before = get(f, {'PaperUnits', 'PaperPosition', 'PaperSize', ...
                              'PaperPositionMode', 'Units', 'Color'});
@@ -465,7 +465,7 @@ classdef TestE0_export < GeoMapTestCase
 
         function andUnchangedAfterAFailedWrite(tc)
             % The restore is under ONCLEANUP precisely so this holds.
-            d = tc.scratch();
+            d = tc.scratchDir();
             f = tc.exportFigure();
             before = get(f, {'PaperPosition', 'PaperSize', 'Color'});
             try
@@ -478,7 +478,7 @@ classdef TestE0_export < GeoMapTestCase
 
         function aFigureThisFunctionBuiltIsAFigureThisFunctionCloses(tc)
             % A batch of 200 builders would otherwise leak 200 figures.
-            d = tc.scratch();
+            d = tc.scratchDir();
             before = numel(findall(groot, 'Type', 'figure'));
             geo.export({@() figure('Visible', 'off', 'Color', 'w')}, ...
                 fullfile(d, "a.png"), Width = 5);
@@ -545,7 +545,7 @@ classdef TestE0_export < GeoMapTestCase
             % The pixel content belongs to MATLAB's software rasteriser.
             % If bit-identity is ever wanted back, it needs an
             % explanation for the A,A,B,B first.
-            d = tc.scratch();
+            d = tc.scratchDir();
             for i = 1:4
                 f = tc.exportFigure();
                 tc.realise(f, d);
@@ -585,7 +585,7 @@ classdef TestE0_export < GeoMapTestCase
             % visible in the log to anyone reading it - it is simply no
             % longer asserted, because it was never a property of this
             % function.
-            d = tc.scratch();
+            d = tc.scratchDir();
             f = tc.exportFigure([1 1 1]);
             g = tc.exportFigure([0.5 0.5 0.5]);
             tc.realise(f, d);
@@ -639,7 +639,7 @@ classdef TestE0_export < GeoMapTestCase
             % builds a figure and exports it once - which is the whole
             % builder and batch workflow - gets a file of the size they
             % asked for.
-            d = tc.scratch();
+            d = tc.scratchDir();
             f = tc.exportFigure();
             a = geo.export(f, fullfile(d, "a.png"), Width = 8, ...
                 Height = 6, Resolution = 150);
@@ -666,7 +666,7 @@ classdef TestE0_export < GeoMapTestCase
             % graphics stack, so the denominator is neither stable nor
             % ours. It is here to catch an order-of-magnitude change, and
             % nothing finer should be read into it.
-            d = tc.scratch();
+            d = tc.scratchDir();
             f = tc.exportFigure();
             f.PaperUnits = 'centimeters';
             f.PaperPositionMode = 'manual';

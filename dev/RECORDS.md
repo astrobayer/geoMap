@@ -6562,3 +6562,110 @@ gate that invents the rule it enforces is worse than the gap.
 
 **Unchanged by this entry.** No code, no test, no help text, no
 generated page. The 819-point verdict in R-076 still describes the tree.
+
+## R-078 - Stage K, PV-239's owed coverage: the vector route over the toolbox's markers, 29-Oct-2026, **tier A (the bridge)**
+
+**What was owed.** PV-239's row carried a clause independent of the
+crash: `TestE0_export` exported a SURFACE only, so `print -vector` over
+`geo.overlayPoints` - the only circle markers in the toolbox - was never
+run in the suite that owns export. It was held out of #143 because it
+moves the suite count and 819 reconciled three ways was that PR's
+evidence. #143 merged, so it ships here.
+
+**The first form of the point was wrong, and its own fixture said so.**
+It compared byte counts: the same map exported to vector PDF with the
+overlay and without it, the marker-bearing file asserted at >= 1.5x.
+Measured on a bare graticule while the point was being designed: 7793
+against 4080 bytes, **1.91**, with a spread of **0** over three repeats
+of each. Run inside the suite it read **1.0955** and failed, because
+`mapAxes` puts a full surface on the page and the surface dominates the
+file - 13 051 `<path>` elements of it. A proxy whose margin depends on
+what ELSE is on the page is not a claim about markers, and a bound
+measured on a different fixture than the one that ships is not a bound.
+The number to quote is always the one the shipped fixture produces.
+
+**The repair is a content claim, and the file format decided which
+file.** MATLAB's PDF writer Flate-compresses its content stream
+(measured: `/FlateDecode` present, so the markers are not greppable),
+while its SVG writer emits a literal `<circle cx=... cy=... r="4"/>` per
+marker. Counted on the shipped fixture:
+
+```
+                      <circle   <path    bytes
+with the overlay          289   13 340   4 829 034
+without it                  0   13 051   4 615 327
+```
+
+The point asserts `>= numel(lon)` - one per point, 17 - and NOT 289,
+because a count is a platform fact and the discriminator that matters is
+between none and some. It also counts the marker-FREE file and requires
+0: 289 is evidence of the overlay only if the same map without it
+carries none. The PDF page width is read back in the same point, so the
+PDF route is exercised over markers too and a route that wrote the
+markers while mangling the page cannot pass.
+
+**The second point ships the dump's geometry inside geoMap.** A NaN
+coordinate, an Inf one, two points far outside the extent, and
+`MarkerSize` at 400, to `.pdf`, `.eps` and `.svg`. Those are the marker
+POSITIONS and the one marker-SCALING option that an access violation in
+`QPainter::drawArc` with its registers at the 32-bit edge points at,
+since `drawArc` takes an integer DEVICE rectangle. **Measured, not
+assumed: `geo.points` accepts non-finite coordinates** (n = 19 from 17
+finite plus a NaN and an Inf), so the whole family is reachable through
+the public API rather than only through the raw `scatter3` the probe had
+to build. The point claims only that each format is written and
+non-empty, which is all that can honestly be claimed: an access
+violation inside `print` takes the MATLAB process with it, so its
+failure mode is the GATE dying rather than a red point - and an
+unmissable gate death is the detection the row asked for.
+
+**Both fault-injected, and each fails ALONE.**
+
+```
+injection                                            fails            passes
+markers.Visible = 'off' after the scatter3           contract: 0      robustness
+  (the markers exist as handles, draw nothing)         against 17
+viaPrint returns early for .eps                      robustness:      contract
+  (writes nothing and reports success)                 "no eps written
+                                                        for a map whose
+                                                        markers include
+                                                        a NaN, an Inf
+                                                        and two points
+                                                        off the map"
+```
+
+**Side-finding from injection B, and it is the more useful half.** With
+`.eps` silently unwritten, the ENTIRE suite passed except the new point.
+`.eps` had no coverage anywhere in `TestE0_export` - the class exported
+`.pdf` and `.png` - so a release that stopped writing EPS altogether
+would have been green. That is now covered, by the robustness point
+rather than by a point of its own, because the route and not the
+extension is what was missing.
+
+**One more number worth keeping.** Two exports of the SAME figure to PDF
+differ by 11 bytes (7793 vs 7804); two separate figures built from the
+same code do not differ at all (7793, 7793, 7793 and 4080, 4080, 4080).
+So any future file comparison in this area gives each file its own
+figure. This is consistent with the class's existing
+`theFirstExportIsTheSamePageIfNotTheSamePixels`.
+
+**The gate, on the bridge, R2026a Update 4 (26.1.0.3312084).**
+Predicted **821 = 819 + 2** before the run; measured
+`passed + failed + incomplete = 817 + 0 + 4 = 821`, suite size 821,
+per-class sum 821 - reconciled three ways and equal to the prediction.
+**GREEN GATE: PASS** on all seven conditions, 31 of 31 speed-tagged
+points, static audit 0 findings, 660.2 s. The four Python gates re-run
+clean with their self-tests passing.
+
+**No version bump, deliberately.** `+geo/` is untouched by this round -
+the change is two test points and these records - so what a user
+receives is byte-identical to 2.2.0 and a bump would claim a change
+nobody can observe. D-062 bumps once per BATCH, and batch K's bump
+already happened at 2.2.0; the three literals stay equal and
+`version_sync` stays green. The suite count is no longer a version
+component (D-058, superseded by the owner's ruling), which is what makes
+adding two points mid-release cost nothing.
+
+**PV-239 itself is unchanged by this round: still PARKED.** The coverage
+clause is discharged; the trigger is not found, and nothing here claims
+otherwise.

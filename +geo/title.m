@@ -44,7 +44,8 @@ function H = title(axH, str, options)
 %     FontSize    []  Empty: derived from the axes by
 %                GEO.INTERNAL.TEXTSTYLE (PV-173); a number is obeyed.
 %     FontWeight  "bold"      "normal" | "bold"
-%     Color       [0 0 0]
+%     Color       []  Empty: the ink in force (PV-233), which is
+%                 [0 0 0] unless a page has been stated.
 %     Gap         0.03        Clearance from the map along the axes the
 %                             Reference names, as a fraction of the
 %                             plotted diagonal - the grammar's Margin.
@@ -103,7 +104,11 @@ arguments
     options.FontName string {mustBeScalarOrEmpty} = ""
     options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
     options.FontWeight (1,1) string {mustBeMember(options.FontWeight, ["normal" "bold"])} = "bold"
-    options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = [0 0 0]
+    % EMPTY (R5, PV-233): the colour resolves through
+    % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
+    % page or an ink has been stated on this figure; a colour given
+    % here is obeyed exactly, on any page.
+    options.Color double = []
     options.Gap (1,1) double {mustBeNonnegative} = 0.03
     options.Interpreter (1,1) string {mustBeMember(options.Interpreter, ["none" "tex" "latex"])} = "none"
     % PV-168, the last element. A title had no placement at all: above
@@ -119,6 +124,7 @@ arguments
     options.Outside {mustBeScalarOrEmpty} = []
 end
 
+options.Color = geo.internal.pageStyle("of", axH, "ink", options.Color);
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, "title", ...
     FontSize = options.FontSize, FontName = options.FontName);
 

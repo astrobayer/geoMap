@@ -54,7 +54,8 @@ function H = timeBands(axH, options)
 %                 who knows where the boundaries are has already
 %                 answered the question TimeFormat asks.
 %     Span        []   Empty: the axes' current x limits.
-%     Color       [0.92 0.92 0.92]  Pale enough to sit under a line
+%     Color       []  Empty: the band ink in force (PV-233), which is
+%                 [0.92 0.92 0.92] - pale enough to sit under a line
 %                 without competing with it.
 %     Alpha       1    Face alpha. 1 because the band is already pale;
 %                 transparency over a white page only pales it further.
@@ -125,14 +126,18 @@ arguments
     options.Period (1,1) string = ""
     options.Edges double = []
     options.Span double = []
-    options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = ...
-        [0.92 0.92 0.92]
+    % EMPTY (R5, PV-233): the colour resolves through
+    % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
+    % page or an ink has been stated on this figure; a colour given
+    % here is obeyed exactly, on any page.
+    options.Color double = []
     options.Alpha (1,1) double {mustBeInRange(options.Alpha, 0, 1)} = 1
     options.Parity (1,1) string ...
         {mustBeMember(options.Parity, ["" "odd" "even"])} = ""
     options.ZLevel (1,1) double {mustBeFinite} = -1
 end
 
+options.Color = geo.internal.pageStyle("of", axH, "band", options.Color);
 span = spanOf(options, axH);
 [edges, period, fmt] = edgesOf(options, axH, span);
 mustBeWideEnough(edges, span, axH);

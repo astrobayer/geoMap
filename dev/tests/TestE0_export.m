@@ -107,13 +107,6 @@ classdef TestE0_export < GeoMapTestCase
 
     methods (Access = private)
 
-        function d = scratch(tc)
-            %SCRATCH  A directory of our own, removed on teardown.
-            d = string(tempname());
-            mkdir(d);
-            tc.addTeardown(@() rmdir(d, 's'));
-        end
-
         function f = exportFigure(tc, colour)
             %EXPORTFIGURE  A figure with something on it, closed on teardown.
             if nargin < 2, colour = [1 1 1]; end

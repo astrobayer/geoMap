@@ -190,6 +190,17 @@ classdef GeoMapTestCase < matlab.unittest.TestCase
     % Fixtures
     % ------------------------------------------------------------------
     methods
+        function d = scratch(tc)
+            %SCRATCH  A directory of our own, removed on teardown.
+            %   PROMOTED FROM TESTE0_EXPORT (PV-233): a second suite
+            %   needed one, the audit's duplicateLocalFunctions named
+            %   the copy, and a scratch directory is a fixture like the
+            %   figure below it rather than one suite's private trick.
+            d = string(tempname());
+            mkdir(d);
+            tc.addTeardown(@() rmdir(d, 's'));
+        end
+
         function f = figureFor(tc, sizePx)
             %FIGUREFOR  Invisible figure, closed on teardown; sized AFTER
             %   creation when a size is given.

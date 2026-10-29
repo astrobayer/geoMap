@@ -110,6 +110,13 @@ function H = animate(stack, file, options)
 %                                      its own (D-039). Errors inside
 %                                      the callback are the caller's,
 %                                      raised undisguised.
+%     Page         []  EMPTY: the frame's page is left white, which is
+%                  what every frame got before PV-233. An RGB row sets
+%                  it on every frame, and the ink follows by Rec. 601
+%                  luma - the reference film is light text on black.
+%     Ink          []  Empty derives the ink from the page; an RGB row
+%                  states it. Every element that draws furniture reads
+%                  it rather than its own black literal.
 %     GeoArgs      (1,:) cell {}       Name-value pairs forwarded to
 %                                      GEO.MAP verbatim. geoMap's
 %                                      options are deliberately NOT
@@ -203,6 +210,12 @@ arguments
     options.Height double {mustBeScalarOrEmpty, mustBePositive} = []
     options.Units (1, 1) string = "centimeters"
     options.Resolution (1, 1) double {mustBePositive} = 150
+    % EMPTY (R5, PV-233): nothing stated leaves the page and every
+    % element's colour exactly as they shipped. A statement here is
+    % registered on the FIGURE by GEO.INTERNAL.PAGESTYLE, so the
+    % elements read one answer rather than being told nine times.
+    options.Page double = []
+    options.Ink double = []
     options.GeoArgs (1, :) cell = {}
     options.FrameFcn = []
 end
@@ -300,6 +313,12 @@ drawnLim = [];
 for k = 1:T
     fig = figure('Visible', 'off', 'Color', 'w');
     closer = onCleanup(@() close(fig)); %#ok<NASGU>
+    % PER FRAME, because the figure is per frame. The statement is
+    % the same every time, so the page a reader sees cannot drift
+    % between frame 1 and frame 1280 - and PV-233's row is here
+    % because this call used to hand figurePage an EMPTY background
+    % and no option could reach it.
+    geo.internal.pageStyle("declare", fig, options.Page, options.Ink);
     % PV-212. THE PAGE IS APPLIED FIRST AND THE FIGURE IS SIZED TO IT,
     % so the layout is computed at the geometry it will be rendered at.
     % It used to be applied after the map was drawn, and the map was

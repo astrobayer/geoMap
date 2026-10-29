@@ -5877,8 +5877,15 @@ entry, PR #140. FULL gate on the bridge: `passed + failed + incomplete =
 ways and equal to the number predicted before the run (776 + 23) -
 `GREEN GATE: PASS`, all seven conditions, 29 of 29 speed-tagged points
 ran, 596.8 s. The five static Python gates and the audit's 19 checks
-pass here too. CI's run on the same commit is the cross-tier
-confirmation.
+pass here too.
+
+**Cross-tier, 29-Oct-2026.** CI run 40767708255 on the self-hosted
+Windows runner read the SAME figures - `795 + 0 + 4 = 799`, suite size
+799, `GREEN GATE: PASS` - in 18m41s, with the mirror and the static
+gates green beside it. PR #141 green on all three checks. The two tiers
+no longer cover different ground (same OS, same MATLAB), so this
+agreement confirms the transfer and the manifest, not a second
+platform.
 
 **The probe came first, and it decided the design rather than confirming
 it** (`dev/records/probes/pv232_cursor_probe.m`, twelve cases). Four of

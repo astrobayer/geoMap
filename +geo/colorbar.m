@@ -131,6 +131,9 @@ function H = colorbar(axH, options)
 %     Thickness  12        Bar thickness, in points.
 %     CLim       []        Defaults to the basemap's.
 %     Colormap   []        Defaults to the basemap's.
+%     Color      []        The bar's rule, box and labels. Empty: the
+%                ink in force (PV-233), which is [0 0 0]. The bar had
+%                no colour option at all before that row.
 %     DiscreteLevels   NaN   Draw N blocks with separators.
 %     SecondCLim  []       "dual" only: the second field's limits.
 %     SecondLabel   ""       "dual" only.
@@ -230,6 +233,11 @@ arguments
     options.Thickness (1,1) double {mustBePositive} = 12
     options.CLim double = []
     options.Colormap double = []
+    % EMPTY (R5, PV-233): the colour resolves through
+    % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
+    % page or an ink has been stated on this figure; a colour given
+    % here is obeyed exactly, on any page.
+    options.Color double = []
     options.DiscreteLevels (1,1) double = NaN
     options.SecondCLim double = []
     options.SecondLabel (1,1) string = ""
@@ -330,7 +338,9 @@ cbAx = axes('Parent', ancestor(axH, 'figure'), 'Units', 'points', ...
 hold(cbAx, 'on');
 
 strip = drawStrip(cbAx, geom, cmap);
-box = line('Parent', cbAx, 'Color', [0 0 0], 'LineWidth', 1, ...
+box = line('Parent', cbAx, ...
+    'Color', geo.internal.pageStyle("of", axH, "ink", options.Color), ...
+    'LineWidth', 1, ...
     'XData', geom.BarX([1 2 2 1 1]), 'YData', geom.BarY([1 1 2 2 1]));
 
 [ticks, labels] = drawTicks(cbAx, geom, cLim, options, "primary");
@@ -807,7 +817,8 @@ for k = 1:m
     ys2(3 * k - 2:3 * k - 1) = [y1 y2];
 end
 tickLine = line('Parent', cbAx, 'XData', [xs xs2], 'YData', [ys ys2], ...
-    'Color', [0 0 0], 'LineWidth', 0.75);
+    'Color', geo.internal.pageStyle("of", cbAx, "ink", options.Color), ...
+    'LineWidth', 0.75);
 
 labels = gobjects(1, n);
 for k = 1:n

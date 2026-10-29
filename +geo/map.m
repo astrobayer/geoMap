@@ -91,6 +91,14 @@ function H = map(G, crs, Z, options)
 %
 %     And four of its own:
 %
+%     Page        []  EMPTY: the figure's page is left as it is, which
+%                 is what every stored figure got before PV-233. An RGB
+%                 row sets it, and the ink follows: light ink on a dark
+%                 page, by Rec. 601 luma.
+%     Ink         []  Empty derives the ink from the page. An RGB row
+%                 states it, and every element that draws furniture -
+%                 title, frame, graticule, colour bar, scale bar, north
+%                 arrow - reads it instead of its own black literal.
 %     FontName    ""           Given to every element that draws text,
 %     FontSize    []           unless that element's own struct says
 %                              otherwise. One typeface per figure was
@@ -181,6 +189,12 @@ arguments
     options.ExportOptions struct = struct()
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
+    % EMPTY (R5, PV-233): nothing stated leaves the page and every
+    % element's colour exactly as they shipped. A statement here is
+    % registered on the FIGURE by GEO.INTERNAL.PAGESTYLE, so the
+    % elements read one answer rather than being told nine times.
+    options.Page double = []
+    options.Ink double = []
     options.FontName string {mustBeScalarOrEmpty} = ""
     % EMPTY, not 9 (R5, PV-164): the fronts must not hand a hard
     % size down, or geo.graticule can never size the labels to the
@@ -275,6 +289,10 @@ if ~isempty(options.Parent) && ~any(string(baseNv(1:2:end)) == "Parent")
     baseNv = [baseNv, {'Parent'}, {options.Parent}];
 end
 [figH, axH, base] = geo.basemap(G, crs, baseNv{:});
+% BEFORE ANY OTHER ELEMENT DRAWS, so each one reads the page rather
+% than its own literal. The basemap goes first because it is what
+% creates the figure there is a page to state.
+geo.internal.pageStyle("declare", figH, options.Page, options.Ink);
 
 % THE LADDER IS THE DANGEROUS PART, and until PV-149 nothing owned the
 % figure while it was climbed. Every rung below can raise - a missing

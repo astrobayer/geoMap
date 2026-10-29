@@ -99,7 +99,8 @@ function H = frame(axH, crs, options)
 %                        GEO.MAP does this; a caller assembling a map by
 %                        hand can too. The later full draw lands on the
 %                        same limits.
-%     Colors    (2,3) double  [0 0 0; 1 1 1]  Alternated. Row 1 also
+%     Colors    (2,3) double  []  Empty: the rails in force (PV-233),
+%               which are [0 0 0; 1 1 1]. Alternated. Row 1 also
 %                                     fills the corners.
 %     Style     (1,1) string  "auto"  "auto" | "graticule" | "rectangle"
 %                                     | "fixed". "auto" picks rectangle
@@ -249,7 +250,11 @@ arguments
     % front can reserve the band BEFORE any element converts points to
     % data and the scale never moves under a consumer.
     options.ReserveOnly (1,1) logical = false
-    options.Colors (2,3) double {mustBeInRange(options.Colors, 0, 1)} = [0 0 0; 1 1 1]
+    % EMPTY (R5, PV-233): the colour resolves through
+    % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
+    % page or an ink has been stated on this figure; a colour given
+    % here is obeyed exactly, on any page.
+    options.Colors double = []
     options.Style (1,1) string {mustBeMember(options.Style, ["auto" "graticule" "rectangle" "fixed"])} = "auto"
     options.Segments (1,1) double {mustBeInteger, mustBePositive} = 16
     options.StepLon = "auto"
@@ -265,6 +270,7 @@ arguments
     options.LatLimit (1,2) double = [NaN NaN]
 end
 
+options.Colors = geo.internal.pageStyle("of", axH, "rail", options.Colors);
 H = drawFrame(axH, crs, options);
 if options.ReserveOnly
     return                              % limits set; nothing to keep
@@ -968,7 +974,8 @@ else
         xs = [B.RingX, B.RingX(1)];
         ys = [B.RingY, B.RingY(1)];
         h = line('Parent', axH, 'XData', xs, 'YData', ys, ...
-            'ZData', 6 * ones(size(xs)), 'Color', [0 0 0], ...
+            'ZData', 6 * ones(size(xs)), ...
+            'Color', geo.internal.pageStyle("of", axH, "ink"), ...
             'LineStyle', '-');
         return
     end
@@ -993,7 +1000,8 @@ else
     end
 end
 h = line('Parent', axH, 'XData', xs, 'YData', ys, ...
-    'ZData', 6 * ones(size(xs)), 'Color', [0 0 0], 'LineStyle', '-');
+    'ZData', 6 * ones(size(xs)), ...
+    'Color', geo.internal.pageStyle("of", axH, "ink"), 'LineStyle', '-');
 end
 
 function h = tickMarks(axH, crs, style, lonBreaks, latBreaks, L, pen)
@@ -1009,7 +1017,8 @@ x = x(ok);  y = y(ok);  nx = nx(ok);  ny = ny(ok);
 X = [x; x + L * nx; nan(size(x))];
 Y = [y; y + L * ny; nan(size(y))];
 h = line('Parent', axH, 'XData', X(:).', 'YData', Y(:).', ...
-    'ZData', 6 * ones(1, numel(X)), 'Color', [0 0 0], 'LineWidth', pen);
+    'ZData', 6 * ones(1, numel(X)), ...
+    'Color', geo.internal.pageStyle("of", axH, "ink"), 'LineWidth', pen);
 end
 
 function c = bandColour(i, colors)

@@ -77,7 +77,8 @@ function H = scalebar(axH, crs, options)
 %                             margin.
 %     Outside     []          Place the bar beyond the named edge; EMPTY
 %                             is inside.
-%     Colors      [0 0 0; 1 1 1]
+%     Colors      []  Empty: the rails in force (PV-233), which are
+%                 [0 0 0; 1 1 1] - ink then page
 %     Thickness   0.012       Bar height, as a fraction of the map
 %                             diagonal - the same unit GEO.FRAME uses.
 %     FontName    ""  Empty: Helvetica.
@@ -165,7 +166,11 @@ arguments
         ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
     options.Offset (1,2) double {mustBeFinite} = [0 0]
     options.Outside {mustBeScalarOrEmpty} = []
-    options.Colors (2,3) double {mustBeInRange(options.Colors, 0, 1)} = [0 0 0; 1 1 1]
+    % EMPTY (R5, PV-233): the colour resolves through
+    % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
+    % page or an ink has been stated on this figure; a colour given
+    % here is obeyed exactly, on any page.
+    options.Colors double = []
     options.Thickness (1,1) double {mustBePositive} = 0.012
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
@@ -174,6 +179,7 @@ arguments
     options.WarnAbove (1,1) double {mustBePositive} = 1.05
 end
 
+options.Colors = geo.internal.pageStyle("of", axH, "rail", options.Colors);
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
     FontSize = options.FontSize, FontName = options.FontName);
 
@@ -419,5 +425,6 @@ function h = label(axH, x, y, str, va, options)
 h = text('Parent', axH, 'Position', [x y 6], 'String', str, ...
     'HorizontalAlignment', 'center', 'VerticalAlignment', va, ...
     'FontName', options.FontName, 'FontSize', options.FontSize, ...
-    'Color', [0 0 0], 'Clipping', 'off');
+    'Color', geo.internal.pageStyle("of", axH, "ink"), ...
+    'Clipping', 'off');
 end

@@ -111,6 +111,14 @@ function H = panel(spec, options)
 %     LinkX        true       Link the x limits of the series tiles.
 %     EqualHeights   true       The correction above.
 %     Title        ""         Written to the layout's own Title.
+%     Page        []  EMPTY: the figure's page is left as it is, which
+%                 is what every stored figure got before PV-233. An RGB
+%                 row sets it, and the ink follows: light ink on a dark
+%                 page, by Rec. 601 luma.
+%     Ink         []  Empty derives the ink from the page. An RGB row
+%                 states it, and every element that draws furniture -
+%                 title, frame, graticule, colour bar, scale bar, north
+%                 arrow - reads it instead of its own black literal.
 %     FontName     ""  Empty: Helvetica.
 %     FontSize     []         Empty lets each tile size its text to its
 %                             axes (GEO.INTERNAL.TEXTSTYLE); a
@@ -240,6 +248,12 @@ arguments
     options.Title (1,1) string = ""
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
+    % EMPTY (R5, PV-233): nothing stated leaves the page and every
+    % element's colour exactly as they shipped. A statement here is
+    % registered on the FIGURE by GEO.INTERNAL.PAGESTYLE, so the
+    % elements read one answer rather than being told nine times.
+    options.Page double = []
+    options.Ink double = []
     options.FontName string {mustBeScalarOrEmpty} = ""
     % EMPTY, not 9 (R5, PV-164): the fronts must not hand a hard
     % size down, or geo.graticule can never size the labels to the
@@ -273,6 +287,8 @@ isMap = arrayfun(@(s) typeOf(s) ~= "series", spec);
 % when the window is shown is the screen's business and is said in
 % LIMITATIONS.
 figH = figure('Color', 'w', 'Visible', 'off');
+% One page for the whole sheet, stated before a tile is filled.
+geo.internal.pageStyle("declare", figH, options.Page, options.Ink);
 % A FAILED CALL LEAVES NOTHING BEHIND (PV-149): from here on the figure
 % exists, and a refusal below - a bad TileSize was the one the census
 % caught, three figures from one point - must take it with it.

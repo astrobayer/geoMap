@@ -61,7 +61,8 @@ function H = timeCursor(axH, epoch, options)
 %     DateFormat  ""   A datetime display format. Empty uses "uuuu-MM":
 %                 a monthly mass field is dated to the month, and a day
 %                 would claim a precision the solution has not got.
-%     Color       [0.2 0.2 0.2]
+%     Color       []  Empty: the cursor ink in force (PV-233), which
+%                 is [0.2 0.2 0.2] unless a page has been stated.
 %     LineWidth   1
 %     LineStyle   "-"
 %     Layer       "top"  "top" | "bottom". The cursor is over the data
@@ -129,8 +130,11 @@ arguments
     options.Label (1,1) string = ""
     options.DateLabel {mustBeScalarOrEmpty} = []
     options.DateFormat (1,1) string = ""
-    options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = ...
-        [0.2 0.2 0.2]
+    % EMPTY (R5, PV-233): the colour resolves through
+    % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
+    % page or an ink has been stated on this figure; a colour given
+    % here is obeyed exactly, on any page.
+    options.Color double = []
     options.LineWidth (1,1) double {mustBePositive} = 1
     options.LineStyle (1,1) string = "-"
     options.Layer (1,1) string ...
@@ -141,6 +145,7 @@ arguments
     options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
 
+options.Color = geo.internal.pageStyle("of", axH, "cursor", options.Color);
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, ...
     "annotation", FontSize = options.FontSize, ...
     FontName = options.FontName);

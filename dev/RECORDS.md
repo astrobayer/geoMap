@@ -6521,3 +6521,44 @@ point in `TestE0_export` is a coverage gap whatever the verdict - that
 suite exports PDFs without markers only. It is held back from #143
 deliberately: it moves the suite count, and 819 reconciled three ways is
 that PR's evidence.
+
+### R-077, addendum the same day - the owner's ruling, and a citation gap
+
+**The ruling.** Matthias, 29-Oct-2026, asked for the crashing export
+call: *"No, I do not have it. I just observed. Maybe it is fine now.
+Just continue. We will review it if it occurs again."* PV-239 is
+therefore **PARKED**, not open-and-waiting, and the distinction is the
+same one D-056 drew for PV-191: the row stays on the board so the
+knowledge is not rediscovered, and it stays OUT of the queue because no
+measurement available here can advance it. Nothing else on the board is
+blocked on it, and no repair is licensed - the probe's ten cases prove
+only what they ran.
+
+**What re-opens it, stated so the next occurrence is not wasted.** The
+crash must be caught WITH its call: the figure, the page `Width`, the
+`Resolution`, the `MarkerSize`, and the dump. The dump already says
+where to look - `QPainter::drawArc` takes an integer device rectangle,
+the registers sat at the 32-bit edge, and those three options are
+exactly what scale data into device space, all three left at their
+defaults by every probe case. A second observation without them would
+leave the row exactly where it is now.
+
+**Finding, found while writing this entry - two decisions are cited and
+have no row.** `CLAUDE.md` states **D-070** (the development tree lives
+under `dev/`; the root is what a user receives - PV-221) and **D-071** (a
+generated document proves reproducibility, not correctness - PV-220),
+and the hand-off block cites D-071. The decisions table in
+`dev/HANDOVER.md` ends at **D-069**. So two decisions are quotable from
+the summary and unfindable in the point of truth, which inverts the rule
+that governs those two files - `CLAUDE.md` is supposed to be the stale
+one. The facts behind both are real and recorded; what is absent is the
+two rows, each of which must state the rejected alternative and the
+deciding reason. Those are not reconstructed here: inventing a
+decision's reasoning from a one-line summary is precisely what D-071
+itself warns about, which is a small irony and also the reason to leave
+it to the owner. `ledger_sync` does not inspect the decisions table at
+all, which is why nothing caught it - noted rather than fixed, because a
+gate that invents the rule it enforces is worse than the gap.
+
+**Unchanged by this entry.** No code, no test, no help text, no
+generated page. The 819-point verdict in R-076 still describes the tree.

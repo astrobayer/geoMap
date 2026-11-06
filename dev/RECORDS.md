@@ -7375,3 +7375,106 @@ the list of things that move with the field. Anything added to
 `geo.basemap` that is the size of `Z` belongs in it, and the test that
 catches a new omission is the metamorphic one: draw the same thing from
 two storages and require one picture.
+
+---
+
+## R-084 - Stage P, PV-241: a documented input, accepted at the gate and refused downstream, 06-Nov-2026, **tier A (the bridge, R2026a Update 4)**
+
+**What the row was, and what it asked for.** `geo.track`'s help says
+`Time` may be "Datetime, duration or numeric" and the gate accepts all
+three. `geo.series` and `geo.splitTracks` then do `double(T.Time)` and
+MATLAB raises `MATLAB:datetime:InvalidNumericConversion`. The row
+offered TWO honest answers - refuse the type, or accept it by
+converting through `geo.internal.timeScale` - and asked for the choice
+to be made by measurement rather than by taste.
+
+**The measurement, and it chose.**
+
+```
+path                      numeric   datetime                 duration
+geo.track                 builds    builds                   builds
+geo.overlayTrack (a map)  works     WORKS                    WORKS
+geo.series                works     MATLAB:datetime:Invalid… MATLAB:duration:…
+geo.splitTracks           works     same                     same
+geo.timeseries            works     same                     same
+```
+
+A map never reads `Time`. A datetime track draws there exactly as a
+numeric one does, which makes refusing the type at `geo.track` a
+removal of a documented capability that WORKS - so the refusal belongs
+in the three consumers that need numbers, and `geo.track` keeps taking
+all three.
+
+**The row named two consumers and there are three.** `geo.timeseries`
+does `double(T(k).Time(:))` in `timeSpan` and was not in the row.
+Reading the tree for the shape rather than for the named instances is
+the only reason it is in this round.
+
+**Each refusal gives its OWN reason, which is why they are not one
+shared helper.** `geo.series`: the axis stays numeric because a
+datetime ruler loses the uncertainty band - `patch` refuses a datetime
+in the name-value form the band uses, which `geo.internal.timeScale`
+measured on R2026a Update 4 - so the caller picks between 736696,
+1483228800 and 2017.0 rather than this function guessing.
+`geo.splitTracks`: the gap rule works in Time's own units, and the same
+gap is 1 in days and 86400 in seconds. `geo.timeseries`: a stack shares
+ONE axis, so the refusal names which record is wrong instead of which
+line of its own source reached `double()` first.
+
+**What is NOT done, and it is the row's other answer.** Accepting a
+datetime by converting it through `timeScale` would pick a convention
+on the caller's behalf, register it on the axes, and change what
+`geo.splitTracks`' thresholds mean. That is the D-063/D-065 pattern
+exactly: measurement can argue for making a path AVAILABLE, and making
+it automatic is a separate decision because a default reaches every
+stored figure. Filed for the owner rather than taken in passing - which
+is also what PV-232 declined to do, and said so.
+
+**Three points, and the third is the decision itself.**
+
+```
+aDatetimeOrDurationTimeIsRefusedByName    TestE3_series
+aDatetimeTimeHasNoUnitsForTheGapRule      TestA3_region
+aTrackWhoseTimeIsADatetimeStillDrawsHere  TestD3b_dataOverlays
+```
+
+**Fault injection, four, each applied alone.**
+
+```
+A  the geo.series refusal removed
+     aDatetimeOrDurationTimeIsRefusedByName    RED (44 + 1 + 0)
+B  the geo.splitTracks refusal removed
+     aDatetimeTimeHasNoUnitsForTheGapRule      RED, alone (29 + 1 + 0)
+C  the geo.timeseries refusal removed
+     aDatetimeOrDurationTimeIsRefusedByName    RED - so the stack
+       assertion inside that point is live and not decoration
+D  the ALTERNATIVE DESIGN: geo.track refuses a non-numeric Time
+     all THREE points RED, the map one among them
+```
+
+**D is the record of the decision.** Had the refusal gone at the gate -
+the row's first option, and the smaller change - the point that says a
+datetime track still draws on a map goes red with the others. That is
+the cost of the alternative, in the gate's own terms rather than in an
+argument.
+
+**The gate.** Full gate on the bridge, R2026a Update 4: **GREEN GATE:
+PASS**, `passed + failed + incomplete = 853 + 0 + 5 = 858`, suite size
+858, per-class sum 858, against a prediction of **858** made before the
+run - 855 + 3, one point per suite that owns a consumer. All seven
+conditions, 32 of 32 speed-tagged points ran, figure census 0 leaking
+methods, static audit 0 findings, 674.0 s, version 2.4.2 reported. The
+five Python gates read 0 with every self-test passing, and `build_help`
+rewrote exactly the four pages whose help blocks moved.
+
+**The version.** 2.4.1 -> **2.4.2**, PATCH: a crash with a foreign
+identifier becomes a refusal with this toolbox's own. Four public help
+blocks moved (`geo.series`, `geo.splitTracks`, `geo.timeseries`,
+`geo.track`), so `docs/html` and the PDF manual are regenerated after
+the bump, in that order.
+
+**Binding for the next session.** "Accepted at the gate and refused
+downstream" is a shape, not an incident: a type a constructor documents
+is a promise the whole system makes. Where a consumer cannot keep it,
+the consumer says so in geoMap's terms - and where a consumer never
+reads the field at all, the constructor must not refuse on its behalf.

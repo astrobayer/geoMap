@@ -1,0 +1,81 @@
+function cLim = resolveCLim(options, Z)
+%GEO.INTERNAL.RESOLVECLIM  The colour limits of a field, by geoMap's one rule.
+%
+%   SYNTAX
+%     CLIM = GEO.INTERNAL.RESOLVECLIM(OPTIONS, Z)
+%
+%   DESCRIPTION
+%     Explicit, symmetric, percentile or plain range - in that order. This
+%     is the rule that decides what colour a value gets, so it is the one
+%     number a reader of a mass map most needs to trust, and it has ONE
+%     home. Until PV-245 it was a local function of GEO.BASEMAP; D-072's
+%     GMT compiler must state the same limits to GMT, and a copy there
+%     would have been a second authority (R1). Both renderers now read it.
+%
+%     SYMMETRIC EVEN WHEN THE DATA IS ONE-SIDED. An all-positive field
+%     with Divergent = true still gets limits about zero, because the
+%     colormap's midpoint means zero and moving it would put the neutral
+%     colour on a value that is not neutral.
+%
+%   INPUTS
+%     options  (1,1) struct  The fields GEO.BASEMAP validates, read here:
+%                            CLim (1,2) double, data units, NaN when not
+%                            given; Divergent (1,1) logical; CLimMode
+%                            (1,1) string, "auto" | "percentile";
+%                            CLimPercentile (1,2) double, percent.
+%     Z        double        The field, any size; NaN is a gap.
+%
+%   OUTPUTS
+%     cLim  (1,2) double  Data units. NaN when Z holds no finite value and
+%                         no explicit limits were given - refusing that is
+%                         the CALLER's decision, because only the caller
+%                         knows whether an empty field is an error.
+%
+%   OPTIONS
+%     (none)
+%
+%   ACCURACY
+%     Exact: no arithmetic beyond GEO.QUANTILE and GEO.SYMMETRICLIMITS,
+%     whose own ACCURACY blocks hold. Moved from GEO.BASEMAP unchanged, so
+%     every figure drawn before PV-245 draws the same pixels after it; the
+%     native suite is the guard.
+%
+%   ERRORS
+%     (none; validation is GEO.BASEMAP's)
+%
+%   EXAMPLE
+%     o = struct(CLim = [NaN NaN], Divergent = true, CLimMode = "auto", ...
+%         CLimPercentile = [2 98]);
+%     cLim = geo.internal.resolveCLim(o, peaks(50))
+%
+%   LIMITATIONS
+%     Reads the four fields named above and nothing else; a caller that
+%     wants a different rule is asking for a different decision, not an
+%     option of this one.
+%
+%   See also GEO.BASEMAP, GEO.GMTSCRIPT, GEO.QUANTILE, GEO.SYMMETRICLIMITS.
+%
+%   ---------------------------------------------------------------------
+%   geoMap v2.0 | 06-Nov-2026 | Claude Opus 5.5 (Anthropic)
+%   Reviewed by a human before release. Updates append below this line.
+
+arguments
+    options (1,1) struct
+    Z double
+end
+
+if ~any(isnan(options.CLim))
+    cLim = options.CLim;
+elseif options.Divergent
+    if options.CLimMode == "percentile"
+        cLim = geo.symmetricLimits(Z, max(options.CLimPercentile));
+    else
+        cLim = geo.symmetricLimits(Z);
+    end
+elseif options.CLimMode == "percentile"
+    cLim = [geo.quantile(Z, options.CLimPercentile(1) / 100), ...
+            geo.quantile(Z, options.CLimPercentile(2) / 100)];
+else
+    cLim = [min(Z(:), [], 'omitnan'), max(Z(:), [], 'omitnan')];
+end
+end

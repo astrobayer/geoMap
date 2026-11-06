@@ -6669,3 +6669,105 @@ adding two points mid-release cost nothing.
 **PV-239 itself is unchanged by this round: still PARKED.** The coverage
 clause is discharged; the trigger is not found, and nothing here claims
 otherwise.
+
+## R-079 - Stage L, PV-244: oblique Mercator drew a mirror image of the Earth, 06-Nov-2026, **tier A (the bridge) and CI**
+
+**How it was found.** Not by this suite. A GMT backend prototype (a
+draft decision, outside the tree) compiles `geo.map`'s arguments into a
+GMT script, and its projection table is certified against GMT 6.5.0
+`mapproject` in scale form. Seventeen of nineteen projections agreed to
+<= 2e-13 Earth radii; oblique Mercator agreed only up to a constant
+x-offset of 1.4177 R and **a sign flip in y**. A reflection is not a
+convention: one of the two had to be wrong.
+
+**Three measurements, each independent of the others.**
+
+```
+                                                      sin(east->north)
+geo.project obliquemercator (2.2.0), 3 points         < 0 everywhere
+every other projection (18)                           > 0
+PROJ 9.8.1 omerc, no_rot (PV-183's reference)         -1   (left-handed)
+PROJ 9.8.1 omerc, rectified (its default)             +1
+GMT 6.5.0 / 6.7.0 -JOc                                agrees with the
+                                                      corrected y
+```
+
+And the raster settles it without arithmetic: on 2.2.0 a strip centred
+10E 50N, azimuth 60, drew 60N below 40N with longitude still increasing
+to the right - Scandinavia under Italy.
+
+**Why PV-183's certification could not see it.** It WAS signed: v
+absolutely, u as a constant offset, 1.2e-15. But the reference was
+`omerc` with `no_rot`, whose raw skew axes are themselves a mirror. A
+signed comparison against a mirrored reference certifies the mirror.
+Every MATLAB point on the projection was sign-blind besides: v = 0 on the
+oblique equator, h/k from `hypot`, the forms compared between AXES.
+**The property nobody asserted was orientation**, and for a map it is
+the first one.
+
+**The repair, in the order the row set.**
+
+1. `everyProjectionPreservesOrientation` (precision, O3) written and run
+   on 2.2.0 FIRST: oblique Mercator **-0.999999999999898**, the other
+   eighteen above the 1e-3 floor. The defect is the fault injection.
+2. `geo.project` y and `geo.unproject`'s inverse change sign for this
+   projection only. The mirror's kernel follows; its PROJ comparison is
+   against no_rot's **-v** (u stays comparable as an offset, which is why
+   no_rot is kept), and it now MEASURES orientation three ways - its own
+   kernel, PROJ rectified (the reference direction certified rather than
+   assumed) and the margin by which no_rot is left-handed. All three are
+   last-bit noise about an exact value (3.3e-16, 5.6e-16, 3.3e-16),
+   registered in DRIFT.md AND in `check_reference_sync.py`'s REGISTER at
+   acceptance.json's 1e-6. **CI caught the second half missing**: DRIFT
+   listed 13 rows, the check enforced 12. One authority per fact.
+3. Re-read. Only `project` and `unproject` read `ObliquePole`; the frame
+   and rim work (PV-228/230) go through them and the +/-pi cut is in x.
+   **One fixture depended on the sign**: `TestA3_region`'s corner-form
+   corners were lower-left/upper-right only on the mirrored map, and the
+   corrected projection refuses them (`geo:region:InvalidBoundingBox`).
+   Same two points, given the right way round. Its premise also moved
+   axis: the extent's difference from the lon-lat box was 31.76-59.88 N
+   against 35-55 (latitude) on the mirror and is -8.20..30.54 E against
+   -5..25 (longitude) now, so the premise measures both axes. PV-186's
+   row and the 2.0.706 CHANGELOG quote the mirrored numbers and are left
+   as the history they are.
+4. 2.2.1 (PATCH, the 21-Sep-2026 ruling), bumped FIRST, then
+   `build_help` (byte-identical: no figures, no version) and the manual,
+   whose 4.19 now reads Europe above Africa, Iberia west of Arabia.
+
+**A session-state finding on the way, and it cost one red subset.**
+Three `TestD1_elements` raster points failed on the bridge at 330 x 312
+against 300 x 300 - in a session where earlier work had changed the
+figure defaults. In a FRESH process the same three passed on `main` AND
+on this branch. A cluster of unrelated failures sharing one symptom is
+session state, not code; every number below comes from a fresh process.
+Also: a `matlab -batch` started with `start /min` has no stdout, and
+`fprintf` then throws "Error writing to output stream" - the first gate
+attempt died in `geoMapAudit` after 30 s. Redirect stdout to a file.
+
+**The gates, per tier.** Predicted **822 = 821 + 1** before either run.
+
+```
+bridge, R2026a Update 4, fresh process, c8a89be      818 + 0 + 4 = 822   PASS
+  suite size 822, per-class sum 822, all seven conditions,
+  31 of 31 speed-tagged points, 652.4 s
+CI MATLAB (self-hosted, the same PC), c8a89be        817 + 0 + 5 = 822   PASS
+CI mirror + frozen acceptance, b6c5355               FAIL -> repaired: the
+  REGISTER entry above; locally check_reference_sync 0 unregistered,
+  check_acceptance 113 criteria 0 breaches
+```
+
+**The bridge/CI difference is one point, and it is not this change.** CI
+filtered `TestIntegration/serialEqualsParallel` on the registered
+`geo:filter:parallelPoolWouldNotStart` (PoolRunValidation); the bridge
+ran it. CI's MATLAB job started in the same SECOND as the first bridge
+attempt, on the same machine, and the pool failed to validate while two
+MATLAB processes were starting; run alone, it starts. The self-hosted
+runner and the bridge share a PC, so **a bridge gate and a CI MATLAB job
+must not overlap** - wait for one before starting the other.
+
+**Binding for the next session.** Oblique Mercator's y now points to the
+oblique pole. Any number measured on an oblique map before 2.2.1 -
+extents, label positions, frame vertices - was measured on its mirror.
+The orientation point is the guard; a projection added later inherits it
+through `geo.internal.projectionNames`.

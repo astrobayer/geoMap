@@ -124,8 +124,8 @@ function S = gmtScript(G, crs, Z, options)
 %     region: GMT's page and geoMap's agree to 1e-10 cm - the printing
 %     precision of both, not a tolerance - over seven control points on
 %     a Europe strip and five across the antimeridian (PV-248). The
-%     oblique translation O24 records between the two projections
-%     cancels, because the corner form is stated GEOGRAPHICALLY and GMT
+%     oblique translation O24 records between geoMap's oblique Mercator
+%     and GMT's cancels, because it is stated GEOGRAPHICALLY and GMT
 %     re-derives its own projected frame from it. The coastline is GMT's
 %     GSHHG, not geoMap's builtin set, so the two differ in detail at
 %     small scale.

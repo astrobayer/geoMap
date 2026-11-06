@@ -410,10 +410,20 @@ classdef TestE6_gmt < GeoMapTestCase
             % drifts, the rectangles stop coinciding here.
             [S, crs] = tc.obliqueStrip();
             v = tc.cornersOf(S);
-            reg = geo.region(v', Corners = true, CRS = crs);
-            [ox, oy] = geo.project(reg.Outline(:, 1)', reg.Outline(:, 2)', crs);
             [xll, yll] = geo.project(v(1), v(2), crs);
             [xur, yur] = geo.project(v(3), v(4), crs);
+            % THE ORDER IS CHECKED HERE RATHER THAN BY GEO.REGION, which
+            % refuses a swapped pair with geo:region:InvalidBoundingBox.
+            % That refusal is correct and it reaches the runner as an
+            % ERRORED point, printing its message in place of this one
+            % and naming neither rectangle (R-081, one row ago). Fault
+            % injection B - the two corners swapped - lands here.
+            tc.assertTrue(xur > xll && yur > yll, ...
+                "the script's corners are not a lower-left and an " + ...
+                "upper-right: they project to [" + xll + " " + yll + ...
+                "] and [" + xur + " " + yur + "]");
+            reg = geo.region(v', Corners = true, CRS = crs);
+            [ox, oy] = geo.project(reg.Outline(:, 1)', reg.Outline(:, 2)', crs);
             % 1e-12 Earth radii: geo.project's own ACCURACY, and the
             % outline is that rectangle's perimeter unprojected and
             % projected again, so nothing else enters.

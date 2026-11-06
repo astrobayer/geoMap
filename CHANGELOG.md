@@ -11,6 +11,34 @@ test-point count, and say so in their own words.
 
 ---
 
+## 2.2.1 - 2026-11-06
+
+**PATCH, and it is a correctness fix: oblique Mercator drew a MIRROR IMAGE
+of the Earth (PV-244).** Since 2.0.706 (PV-183) `obliquemercator` put the
+oblique pole's side DOWN while keeping east to the right - a reflection,
+which no rotation produces: on a strip centred 10E 50N, azimuth 60, 60N
+sat below 40N and Scandinavia below Italy. `geo.project`'s y and
+`geo.unproject`'s inverse change sign for this projection only; the
+other eighteen are untouched, bit for bit.
+
+**Why the certification missed it.** PV-183 compared against PROJ's
+`omerc` with `no_rot`, signed, to 1.2e-15. Those raw skew axes are
+themselves LEFT-handed (PROJ 9.8.1: sin(east->north) = -1 at every
+sample; its default rectified output is +1). A signed comparison against
+a mirrored reference cannot see a mirror. The mirror now compares v
+against PROJ's -v and MEASURES the handedness of both its own kernel and
+PROJ's two outputs, and `TestB1_projection` gains
+`everyProjectionPreservesOrientation` - fired on 2.2.0 before the fix,
+where it read -0.9999999999999 on oblique Mercator and passed on the
+other eighteen. Found by GMT 6.5/6.7 `mapproject -JOc`, which agrees with
+the corrected projection up to a constant offset.
+
+**Visible change:** every oblique Mercator figure is the mirror of what
+2.2.0 drew - which is to say, now correct. The manual's 4.19 is
+regenerated. Nothing else moves.
+
+---
+
 ## 2.2.0 - 2026-10-29
 
 **MINOR, and it is batch K: the capabilities JPL's polar-ice film needs

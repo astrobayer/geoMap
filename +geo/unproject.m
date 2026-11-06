@@ -105,7 +105,7 @@ switch crs.Name
         % inverse is closed form and the rotation is orthogonal.
         p = crs.ObliquePole;
         sp = sind(p(2));  cp = cosd(p(2));
-        A = -tanh(y);                       % inverse of -atanh(A)
+        A = tanh(y);                        % inverse of atanh(A); PV-244
         phi = asin(min(max(A * sp + sqrt(max(1 - A.^2, 0)) .* cp .* sin(x), -1), 1));
         lam = (p(1) - crs.CenterLongitude) * pi / 180 + ...
             atan2(sqrt(max(1 - A.^2, 0)) .* cos(x), ...

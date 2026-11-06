@@ -151,9 +151,9 @@ switch crs.Name
     case "obliquemercator"
         % PV-183. Mercator about a pole that is not the Earth's: u runs
         % along the oblique equator, v across it. Certified against
-        % PROJ's omerc at 1.2e-15 - v absolutely, u as a constant
-        % offset, because PROJ puts its centre at the origin and the
-        % SHAPE is what is claimed.
+        % PROJ's omerc at 1.2e-15 - v against PROJ's -v (PV-244), u as a
+        % constant offset, because PROJ puts its centre at the origin and
+        % the SHAPE is what is claimed.
         p = crs.ObliquePole;
         % LAM IS ALREADY RELATIVE TO CenterLongitude (line 112), so the
         % pole's longitude must be measured from the same origin. Taking
@@ -164,7 +164,13 @@ switch crs.Name
         sp = sind(p(2));  cp = cosd(p(2));
         A = sp * sin(phi) + cp * cos(phi) .* cos(dl);
         x = atan2(tan(phi) * cp - sp * cos(dl), sin(dl));
-        y = -0.5 * log((1 + A) ./ (1 - A));
+        % PV-244: y is POSITIVE toward the oblique pole, as Mercator's y
+        % is toward the Earth's. It was negated until 06-Nov-2026, which
+        % drew the MIRROR IMAGE of the Earth: PROJ's omerc with no_rot,
+        % the certifying reference, has left-handed raw axes, so a signed
+        % comparison matched the reflection to 1.2e-15.
+        % TestB1_projection/everyProjectionPreservesOrientation guards it.
+        y = 0.5 * log((1 + A) ./ (1 - A));
         % The poles of the OBLIQUE sphere are infinitely far, as
         % Mercator's own are: |A| = 1 there.
         far = abs(A) >= 1 - eps;

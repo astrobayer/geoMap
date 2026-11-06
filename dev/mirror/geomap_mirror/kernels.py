@@ -93,6 +93,13 @@ def oblique_forward(lon, lat, lonp, latp):
     geometry, rotated. PROJ's omerc offsets u so that its centre is the
     origin; the SHAPE is what is compared, so u is certified as a
     constant offset and v absolutely.
+
+    PV-244: v is POSITIVE toward the oblique pole, as Mercator's y is
+    toward the Earth's. It was negative until 06-Nov-2026, which made the
+    map a MIRROR IMAGE (east-to-north turned clockwise). That sign was
+    copied from PROJ's omerc with no_rot, whose raw skew axes are
+    themselves left-handed - so the signed comparison against them agreed
+    to 1.2e-15 and could not see the reflection.
     """
     dl = lon * D2R - lonp
     phi = lat * D2R
@@ -100,7 +107,7 @@ def oblique_forward(lon, lat, lonp, latp):
     u = np.arctan2(np.tan(phi) * np.cos(latp) - np.sin(latp) * np.cos(dl),
                    np.sin(dl))
     with np.errstate(divide="ignore", invalid="ignore"):
-        v = -0.5 * np.log((1.0 + A) / (1.0 - A))
+        v = 0.5 * np.log((1.0 + A) / (1.0 - A))
     return u, v
 
 PROJECTIONS = (

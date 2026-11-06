@@ -50,7 +50,12 @@ classdef TestA3_region < GeoMapTestCase
             % counting vertices, which would pass on any closed curve.
             crs = geo.crs("obliquemercator", CenterLongitude = 10, ...
                 CenterLatitude = 45, Azimuth = 30);
-            r = geo.region([-5 35 25 55], Corners = true, CRS = crs);
+            % PV-244: the corners are (25 E, 35 N) and (-5 E, 55 N). Until
+            % 06-Nov-2026 they were given the other way round, which was
+            % lower-left/upper-right only on the MIRRORED map oblique
+            % Mercator then drew; on the corrected map that order is
+            % refused (geo:region:InvalidBoundingBox), as it should be.
+            r = geo.region([25 35 -5 55], Corners = true, CRS = crs);
             [x, y] = geo.project(r.Outline(:, 1).', r.Outline(:, 2).', crs);
             onEdge = abs(x - min(x)) < 1e-9 | abs(x - max(x)) < 1e-9 | ...
                 abs(y - min(y)) < 1e-9 | abs(y - max(y)) < 1e-9;
@@ -60,8 +65,14 @@ classdef TestA3_region < GeoMapTestCase
                 "a corner region is not a lon-lat rectangle and must not claim to be");
             % THE PREMISE: it must differ from the naive lon/lat box, or
             % the form would be an expensive way to say the same thing.
+            % Measured on BOTH axes: on the mirrored map the difference
+            % showed in latitude (31.76-59.88 against 35-55), on the
+            % corrected one it shows in longitude (-8.20..30.54 against
+            % -5..25) and the latitude span coincides with the box's. An
+            % assertion on one axis passed or failed with the mirror.
             box = geo.region([-5 25 35 55]);
-            tc.verifyGreaterThan(abs(r.LatLim(1) - box.LatLim(1)), 1, ...
+            tc.verifyGreaterThan(max(abs([r.LonLim - box.LonLim, ...
+                r.LatLim - box.LatLim])), 1, ...
                 "the corner form gave the same extent as a lon-lat box");
         end
 

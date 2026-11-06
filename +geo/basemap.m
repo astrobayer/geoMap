@@ -344,29 +344,7 @@ if ~isempty(underIdx), extras.UnderIdx = underIdx; end
 if isnumeric(opacitySpec) && ~isempty(opacitySpec)
     extras.Opacity = opacitySpec;
 end
-% PV-240. AN EXPLICIT MASK IS A GRID, so it rides with the others.
-% RESOLVEMASK took options.Mask as given and checked it against the
-% ROLLED Z - the same SIZE, different CELLS - so on any grid the roll
-% actually permutes, the mask landed on the wrong cells and every pixel
-% stayed a plausible colour. Measured before the repair, a band planted
-% at 100.5..119.5E on a 0..360 grid centred at 0: drawn at -79.5..-60.5
-% on the rolled axis, 34.7 per cent across the page where it belonged
-% at 78. ROLLTOCENTRE's own comment already said a duplicated rim node
-% "breaks the step, the midpoints and the mask".
-%
-% THE SIZE CHECK MOVES WITH IT, whole rather than copied (PV-245): after
-% the roll a wrong-sized mask fails inside the permutation with MATLAB's
-% own index error in place of the documented identifier.
-if options.MaskMethod == "explicit" && ~isempty(options.Mask)
-    if ~isequal(size(options.Mask), size(G.Z))
-        error('geo:basemap:MaskSizeMismatch', ...
-            ['Mask is %dx%d but Z is %dx%d. A mask that does not ' ...
-             'match the grid cannot be applied to it.'], ...
-            size(options.Mask, 1), size(options.Mask, 2), ...
-            size(G.Z, 1), size(G.Z, 2));
-    end
-    extras.Mask = logical(options.Mask);
-end
+extras = withExplicitMask(extras, options, G);   % PV-240, and it rolls
 [lon, lat, Z, topo, extras] = ...
     rollToCentre(G, crs.CenterLongitude, extras);
 
@@ -780,6 +758,40 @@ function CData = gatherBands(RGB, idx, n)
 CData = cat(3, reshape(RGB(idx), size(idx)), ...
                reshape(RGB(idx + n), size(idx)), ...
                reshape(RGB(idx + 2 * n), size(idx)));
+end
+
+function extras = withExplicitMask(extras, options, G)
+%WITHEXPLICITMASK  An explicit mask joins the grids that ride the roll.
+%   PV-240. A mask is a GRID, and RESOLVEMASK took the caller's as given
+%   and checked it against the ROLLED Z - the same SIZE and different
+%   CELLS - so on any grid the projection's centre has to permute, the
+%   mask landed on the wrong cells. Measured: a band planted at
+%   100.5..119.5E of a grid stored 0..360 and centred on 0 was drawn at
+%   -79.5..-60.5, half a world away, with every pixel still a plausible
+%   colour. ROLLTOCENTRE's own comment already said a duplicated rim
+%   node "breaks the step, the midpoints and the mask".
+%
+%   THE SIZE CHECK LIVES HERE, whole rather than copied (PV-245),
+%   because it has to run BEFORE the roll: behind it a wrong-sized mask
+%   dies inside the permutation with MATLAB:badsubscript and the
+%   documented identifier never fires - measured, not predicted.
+%
+%   A LOCAL FUNCTION AND NOT TWENTY LINES IN THE BODY: inline, this put
+%   BASEMAP's main function at 412 lines against D-003's 400, and the
+%   gate said so. The escape hatch is still unused in this project and
+%   this is not the row to spend it on (R-076 split instead, for the
+%   same reason).
+if options.MaskMethod ~= "explicit" || isempty(options.Mask)
+    return
+end
+if ~isequal(size(options.Mask), size(G.Z))
+    error('geo:basemap:MaskSizeMismatch', ...
+        ['Mask is %dx%d but Z is %dx%d. A mask that does not match ' ...
+         'the grid cannot be applied to it.'], ...
+        size(options.Mask, 1), size(options.Mask, 2), ...
+        size(G.Z, 1), size(G.Z, 2));
+end
+extras.Mask = logical(options.Mask);
 end
 
 function [lon, lat, Z, topo, extras] = rollToCentre(G, lon0, extras)

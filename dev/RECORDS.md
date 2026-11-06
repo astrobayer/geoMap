@@ -6771,3 +6771,132 @@ oblique pole. Any number measured on an oblique map before 2.2.1 -
 extents, label positions, frame vertices - was measured on its mirror.
 The orientation point is the guard; a projection added later inherits it
 through `geo.internal.projectionNames`.
+
+## R-080 - Stage M, D-072: an optional GMT backend, and the two copies it would have carried, 06-Nov-2026, **tier A (the bridge) and CI**
+
+**What the batch is.** `geo.gmtScript` compiles exactly the arguments
+`geo.map` takes into a GMT 6 modern-mode script and needs no GMT;
+`geo.gmtRender` runs it as one shell process and needs GMT 6 on the
+path. D-072 records why both are TOP-LEVEL: `Contents.m`, `docs/html`,
+the coverage judge and `TestContentsConsistency` all enumerate
+`+geo/*.m`, so the prototype's `+geo/+gmt` namespace would have shipped
+outside every instrument that checks a public function.
+
+**Built from a prototype outside the tree (05/06-Nov-2026), and the
+prototype's numbers are not this record's.** What carried over is what
+was measured there: the projection table against GMT `mapproject`
+(O24), the offset-sign table of the anchor grammar, and three defects
+only rendering on the real machine found - cmd.exe expanding `%` in a
+.bat (a 60 cm colour bar), the scale bar's scale taken at the bar's own
+position without `+c` (a 136 530 px page), and a rose GMT cannot orient
+off the globe.
+
+**PV-245 is the lesson of this batch, and it was found twice.**
+`resolveCLim` was a local function of `geo.basemap`. The first move cut
+it at the first column-0 `end` - which closes its `if`-chain, not the
+function - and orphaned the widening of a range-less field into the body
+of `geo.basemap`:
+
+```
+subset TestD1/D2/D2b/E1 on the truncated move     38 + 151 + 143
+  143 x MATLAB:m_illegal_reserved_keyword_usage, basemap.m line 898
+same subset after moving the WHOLE function       189 + 0 + 0
+```
+
+**The GMT prototype's hand copy of the same rule had the same
+truncation**, so it never widened a constant or all-NaN field and refused
+an all-NaN map where `geo.basemap` draws one. Its "bitwise" comparison
+with the native renderer passed on five cases, none constant or all-NaN.
+A copy that agrees on the cases someone thought of is the R1 failure
+exactly; the promotion makes the comparison unnecessary rather than
+passing, and `bothRenderersStateOneLimit` now includes the two cases the
+copy missed. The instrument that found the truncation the second time
+was the diff of code lines - after the same awk that cut the function
+had also cut the comparison, and was replaced.
+
+**And the static audit passed over a file that did not parse.** The
+subset run's audit read `codeAnalyzer ok` on the truncated `basemap.m`.
+Recorded as a finding, not repaired here: the audit's `codeAnalyzer`
+check does not report a parse error as a finding.
+
+**Scope, refused by name rather than dropped (R4).** Contours, polygons,
+stipple, region, track, points, inset. `obliquemercator`: GMT reads a
+lon/lat `-R` in the ROTATED system for `-JO` - rendered, a strip over
+Europe came out as a box over North America - and documents the corner
+form `-R...+r` for oblique maps; the translation is its own row.
+`equalearth`: the PROJ string projects (O24) but GMT 6.5 cannot clip a
+coastline to it ("Bad case in gmt_map_clip_path"). A north arrow on a
+whole-world pseudocylindrical or azimuthal map.
+
+**Oracle O24.** Frozen from GMT 6.5.0 by the committed
+`dev/mirror/make_gmt_fixture.py`, re-derived on 6.7.0 at <= 3.6e-15 R.
+After PV-244, oblique Mercator agrees with GMT `-JOc` up to the
+translation of its centre, to 2.8e-15 - before it, by a reflection.
+
+**A CORRECTION TO R-079, and it is a claim that was never measured.**
+R-079 says the self-hosted runner and the bridge "share a PC" and that
+the CI run's fifth incomplete point - `serialEqualsParallel`, filtered
+on `parallelPoolWouldNotStart` - was the two tiers' MATLAB processes
+starting together on one machine. **The runner is `A8`** (its own log:
+`Machine name: 'A8'`, work tree `C:\actions-runner\_work`), **the
+bridge is `MATTHIASPC`**. They are two machines. The coincidence in
+time was real; the mechanism was invented to fit it. What R-079 should
+have said: the pool failed to validate on A8 once and started on the
+next run, cause unknown. Its "binding" rule - a bridge gate and a CI job
+must not overlap - has no basis and is withdrawn. Asserting a mechanism
+from a timestamp is the error R-063 warned against; a machine name
+printed in the job log refuted it in one read.
+
+**And A8 went offline during this batch.** The CI MATLAB job for
+`a615cb0` sat `queued` with no `Runner.Listener` anywhere this session
+could see. A8 also has no GMT, so on CI the three points that run GMT
+filter on `gmtAbsent` and `gmtPresent` does not fire - the reverse of
+the bridge, which is exactly what the two filters were registered for.
+
+**The gates, per tier.** Predicted **847 = 822 + 25** before either run,
+with 5 incomplete on the bridge (4 + `gmtPresent`) and 7 on CI if its
+runner had no GMT (4 + 3 x `gmtAbsent`).
+
+```
+bridge MATTHIASPC, R2026a U4, fresh process, 6ed816f   842 + 0 + 5 = 847  PASS
+  suite size 847, per-class sum 847, all seven conditions,
+  32 of 32 speed-tagged points, 666.2 s
+CI A8 (self-hosted, no GMT), 6ed816f                    840 + 0 + 7 = 847  PASS
+CI static gates, mirror + frozen acceptance, 6ed816f    PASS
+```
+
+**Two red runs on the way, both caught by a gate and not by review.**
+The first full bridge gate (`a615cb0`) counted 847 and failed the
+WARNING INVENTORY: `shadingWarnsWhenItIsNotGeoMaps` used `verifyWarning`,
+which observes the identifier and leaves it in `lastwarn`, so the runner
+counted `geo:gmtScript:ShadingNotEquivalent` as new. Handover 2.5's
+pattern - `suppressWarning`, provoke, read `lastwarn` - is now used, and a
+disabled warning still setting `lastwarn` is what lets the silent half be
+asserted the same way. Before that, CI's static gates failed `ee480a0`
+on three findings the Python gates would have shown locally in seconds
+(an inline `if ... end` that `mcheck` counts as an unmatched `end`, a
+test class without DESCRIPTION and See also, O24 cited while still OPEN).
+**Run the five Python gates before every push** - CLAUDE.md says so,
+and this batch is what skipping it costs.
+
+**The new budget was baselined, not widened.** The prototype predicted
+`gmtScript / basemap` at 0.12 timing a new figure per native draw; the
+harness redraws into one axes, a cheaper denominator, and measured
+**0.2377** (bridge) and **0.2091** (CI), both inside the old 0.37. The
+prediction is replaced by the baseline: expected 0.22, budget 0.66 = 3x.
+
+**O24, as the gate measured it** (`[value]` records, bridge): 17 rows at
+<= 1.3e-15 R, polar stereographic 6.2e-15, Winkel tripel 4.86e-5,
+oblique Mercator 2.2e-15 after removing its translation. The CPT's
+worst rounding 0.0019061 of full scale against 0.5/255 = 0.0019608. The
+rendered page 1860 px wide, inside [1771.65, 2362.2] - the bound the
+cmd.exe `%` defect crossed at 7103.
+
+**Binding for the next session.** The GMT backend is optional by
+construction: nothing outside `geo.gmtScript`/`geo.gmtRender` calls GMT,
+and a host without GMT reports three points as not run, never as
+passed. A projection added to `geo.crs` is REFUSED by
+`gmtProjectionFlag` until it has a row there AND in
+`make_gmt_fixture.py`, together. And the runner is a different machine
+from the bridge (A8): a CI/bridge difference is a difference between
+two hosts, as CLAUDE.md always said, not one host's state.

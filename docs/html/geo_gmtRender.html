@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>geo.gmtRender - geoMap</title>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}p.errgroup{font-weight:600;margin:1em 0 .2em;color:#222}dl.errors{margin-top:.2em}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<nav><a href="index.html">geoMap</a></nav>
+<h1>geo.gmtRender</h1>
+<p class="h1line">Run a compiled GMT script and return the figure it wrote.</p>
+<h2>Syntax</h2>
+<pre class="syntax">     FILE = GEO.GMTRENDER(S)
+     FILE = GEO.GMTRENDER(S, Folder = f, Keep = true)
+</pre>
+<h2>Description</h2>
+<p>Writes the two files S reads (field.nc, field.cpt) and the script itself into a working folder, runs it with the system's GMT and returns the path of the figure GMT END produced. The other half of D-072: GEO.GMTSCRIPT compiles and needs no GMT; this runs, and needs GMT 6 on the system path.</p>
+<p>THROUGH THE SHELL, AS ONE PROCESS, NOT THROUGH GMTMEX. GMT's modern mode keys its session to the parent process, so commands issued by separate SYSTEM calls would each see a different session. gmtmex would avoid the shell but loads GMT's shared libraries into MATLAB's own process, which its maintainers call fragile outside Windows. And the script is the artefact a reader can rerun without MATLAB, so running exactly that text is the honest test of it.</p>
+<p>ON WINDOWS EVERY % IS DOUBLED. cmd.exe expands %...% in a .bat even inside quotes, so GMT's percentage lengths (&quot;+w60%&quot;) arrived as &quot;+w60&quot; - a 60 cm colour bar - until this was measured on the machine, 06-Nov-2026. The Linux sandbox that pre-validated the scripts runs sh and could not see it.</p>
+<p>THE GRID IS WRITTEN AS GMT WRITES ONE: COARDS netCDF, lon and lat as cell centres, and the global attribute node_offset = 1 for a cell-registered GEO.GRID - read from GMT 6.5.0's own GRDMATH -r output, not from documentation.</p>
+
+<h2>Inputs</h2>
+<table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>S</code></td><td>(1,1) struct</td><td>From GEO.GMTSCRIPT.</td></tr></table>
+<h2>Options</h2>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>Folder</code></td><td>(1,1) string</td><td>&quot;&quot;     Working folder, created if absent. Empty: a fresh temporary folder, removed afterwards; the figure is copied out beside it first.</td></tr>
+<tr><td><code>Keep</code></td><td>(1,1) logical</td><td>false  Keep the temporary folder: the grid, the colour table and the script.</td></tr></table>
+<h2>Outputs</h2>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>file</code></td><td>(1,1) string</td><td>Absolute path of the figure.</td></tr></table>
+<h2>Accuracy</h2>
+<div class="accuracy"><p>Not numerical. The grid is written as double, unchanged.</p>
+</div>
+<h2>Errors</h2>
+<p class="errgroup">Input:</p>
+<dl class="errors"><dt><code>geo:gmtRender:NotAScript</code></dt><dd>S is not from GEO.GMTSCRIPT</dd></dl>
+<p class="errgroup">Environment:</p>
+<dl class="errors"><dt><code>geo:gmtRender:NoGMT</code></dt><dd>&quot;gmt --version&quot; fails here. A MATLAB started before GMT was installed keeps the old PATH.</dd></dl>
+<p class="errgroup">Execution:</p>
+<dl class="errors"><dt><code>geo:gmtRender:Failed</code></dt><dd>the script exited non-zero or wrote no figure; GMT's own messages follow</dd></dl>
+
+<h2>Example</h2>
+<pre class="example">lon = -179.5:179.5; lat = (-89.5:89.5)';
+G = geo.grid(lon, lat, cosd(lat) * sind(2 * lon));
+S = geo.gmtScript(G, <span class="str">&quot;robinson&quot;</span>, Basemap = struct(Hillshade = <span class="str">&quot;off&quot;</span>), ...
+    Output = <span class="str">&quot;robinson.png&quot;</span>);
+file = geo.gmtRender(S)</pre>
+<h2>Limitations</h2>
+<p>Needs GMT 6 on the system path. The script runs under cmd.exe on Windows and sh elsewhere.</p>
+
+<h2>See also</h2>
+<p><a href="geo_gmtScript.html"><code>geo.gmtScript</code></a>, <a href="geo_export.html"><code>geo.export</code></a></p>
+<footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
+</body></html>
+<!-- helpsha256: 160c7dc3074e4aa80d2cffc4deac6a4a698b73dd29cfdf63467ff1ae2595179d -->

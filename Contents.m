@@ -1,5 +1,5 @@
 % geoMap — cartographic visualisation in base MATLAB
-% Version 2.2.1 06-Nov-2026
+% Version 2.3.0 06-Nov-2026
 %
 %   THIS FILE IS THE VERSION AUTHORITY.
 %
@@ -90,6 +90,10 @@
 %     geo.export           - Write figures to files at an exact physical size.
 %     geo.animate          - A stack of grids to GIF/AVI/MP4 under ONE colour scale.
 %     geo.particles        - Tracers advected through a gridded velocity field.
+%
+%   L4 — the optional GMT backend (D-072): compile needs no GMT, rendering does
+%     geo.gmtScript        - geo.map's call, compiled to a GMT script - no GMT needed.
+%     geo.gmtRender        - Run a compiled GMT script and return the figure it wrote.
 %
 %   Compatibility
 %     geo.v1.imagesc       - v1's geoImagesc call, drawn by v2.

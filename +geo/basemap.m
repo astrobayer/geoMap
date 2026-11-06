@@ -888,35 +888,6 @@ elseif ~any(mask(:))
 end
 end
 
-function cLim = resolveCLim(options, Z)
-%RESOLVECLIM  Explicit, symmetric, percentile or plain range - in that order.
-if ~any(isnan(options.CLim))
-    cLim = options.CLim;
-elseif options.Divergent
-    % SYMMETRIC EVEN WHEN THE DATA IS ONE-SIDED. An all-positive field
-    % with Divergent = true still gets limits about zero, because the
-    % colormap's midpoint means zero and moving it would put the neutral
-    % colour on a value that is not neutral.
-    if options.CLimMode == "percentile"
-        cLim = geo.symmetricLimits(Z, max(options.CLimPercentile));
-    else
-        cLim = geo.symmetricLimits(Z);
-    end
-elseif options.CLimMode == "percentile"
-    cLim = [geo.quantile(Z, options.CLimPercentile(1) / 100), ...
-            geo.quantile(Z, options.CLimPercentile(2) / 100)];
-else
-    cLim = [min(Z(:), [], 'omitnan'), max(Z(:), [], 'omitnan')];
-end
-if ~all(isfinite(cLim)) || diff(cLim) <= 0
-    % A constant or all-NaN field has no range. Widening by half a unit
-    % keeps the colour mapping defined; refusing to draw would be worse.
-    mid = cLim(1);
-    if ~isfinite(mid), mid = 0; end
-    cLim = mid + [-0.5 0.5];
-end
-end
-
 function cmap = resolveColormap(options)
 %RESOLVECOLORMAP  Explicit array beats name; discretise last.
 if isempty(options.Colormap)
@@ -1133,7 +1104,7 @@ function [CData, cLim, cmap, shade] = faceColours(options, image, Z, ...
 %   it returns, which is what PV-236 later refused a colour bar over.
 if isempty(image)
     mask = resolveMask(options, Z, LON, LAT);
-    cLim = resolveCLim(options, Z);
+    cLim = geo.internal.resolveCLim(options, Z);   % PV-245: one rule, two renderers
     cmap = resolveColormap(options);
     shade = resolveShade(options, lon, lat, Z, topo);
     CData = geo.colormaps("truecolor", Z, cmap, ...

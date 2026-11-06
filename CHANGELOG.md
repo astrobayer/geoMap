@@ -11,6 +11,50 @@ test-point count, and say so in their own words.
 
 ---
 
+## 2.3.0 - 2026-11-06
+
+**MINOR, and it is batch M: GMT's competence without GMT's command line,
+made literal (D-072).** The same call `geo.map` takes, rendered by GMT:
+
+    S = geo.gmtScript(G, crs, Graticule = struct(StepLon = 30), Title = "EWH");
+    file = geo.gmtRender(S);
+
+`geo.gmtScript` compiles and needs **no GMT** - its output is the GMT 6
+modern-mode script, the grid and the colour table, an artefact a reader
+can copy, diff and rerun without MATLAB. `geo.gmtRender` runs it, as one
+shell process, and needs GMT 6 on the path. Base MATLAB stays the only
+requirement of the toolbox.
+
+**geoMap resolves, GMT is told.** Colour limits, the colormap (explicit
+colours, never a GMT palette name), the graticule interval, the arrows
+and every placement are decided by geoMap's rules and written into the
+script as numbers. Anything the compiler cannot express is refused by
+name - contours, polygons, stipple, region, track, points, inset;
+oblique Mercator and Equal Earth, which GMT cannot draw from this call;
+and a north arrow on a whole-world pseudocylindrical or azimuthal map,
+whose anchor GMT would have to orient off the globe.
+
+**Certified by GMT itself (oracle O24):** every `-J` flag projects like
+`geo.project` to <= 3.6e-15 Earth radii on GMT 6.5.0 and 6.7.0 alike, 18
+of 19 projections; Winkel tripel to 5.1e-5 (GMT's standard parallel, not
+PROJ's); oblique Mercator up to a translation, to 2.8e-15. That
+comparison is what found PV-244.
+
+**Three things rendering on the real machine found, which the Linux
+pre-validation could not:** cmd.exe expands `%` in a .bat (a 60 cm
+colour bar), GMT takes a scale bar's scale at its own position unless
+told the map centre (a 136 530 px page), and GMT cannot orient a rose
+whose position is off the globe.
+
+**Two copies removed on the way (R1).** `geo.basemap`'s colour-limit rule
+is now `geo.internal.resolveCLim` (PV-245), and the five embellishments'
+Location words are one table, `geo.internal.placementSugar` (PV-246). The
+GMT prototype's hand copy of the limit rule had silently lost the
+widening of a constant or all-NaN field; the shared function cannot.
+Nothing native moves: the element suites pass unchanged.
+
+---
+
 ## 2.2.1 - 2026-11-06
 
 **PATCH, and it is a correctness fix: oblique Mercator drew a MIRROR IMAGE

@@ -122,10 +122,19 @@ classdef TestE6_gmt < GeoMapTestCase
 
         function shadingWarnsWhenItIsNotGeoMaps(tc)
             % R5: geo.map shades by default and GMT cannot shade the same
-            % way, so an OMITTED Hillshade warns; "off" is silent.
-            tc.verifyWarning(@() geo.gmtScript(tc.G, "mollweide"), ...
-                'geo:gmtScript:ShadingNotEquivalent');
-            tc.verifyWarningFree(@() tc.compile());
+            % way, so an OMITTED Hillshade warns; "off" is silent. Read
+            % through LASTWARN under suppressWarning, as handover 2.5
+            % prescribes: a disabled warning still sets lastwarn, which is
+            % what lets the silent half be asserted the same way.
+            tc.suppressWarning('geo:gmtScript:ShadingNotEquivalent');
+            lastwarn('');
+            geo.gmtScript(tc.G, "mollweide");
+            [~, id] = lastwarn;
+            tc.verifyEqual(id, 'geo:gmtScript:ShadingNotEquivalent');
+            lastwarn('');
+            tc.compile();
+            [~, id] = lastwarn;
+            tc.verifyEqual(id, '', "Hillshade = ""off"" must not warn");
         end
 
         function theFlagTableRefusesWhatItCannotSay(tc)

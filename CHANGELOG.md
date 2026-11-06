@@ -11,6 +11,28 @@ test-point count, and say so in their own words.
 
 ---
 
+## 2.4.2 - 2026-11-06
+
+**PATCH: a datetime `Time` is refused in geoMap's own words (PV-241).**
+`geo.track` documents `Time` as datetime, duration or numeric and
+accepts all three. `geo.series`, `geo.timeseries` and `geo.splitTracks`
+then converted it with `double()`, so a documented input was accepted at
+the gate and refused downstream by `MATLAB:datetime:InvalidNumericConversion`
+— an identifier that is not this toolbox's and says nothing about what to
+do in its terms.
+
+Those three now refuse it by name, each giving its own reason and the
+conversion to make: the series axis stays numeric (a datetime ruler
+loses the uncertainty band), the gap rule needs units a datetime does
+not have, and a stack names which record is wrong.
+
+**`geo.track` still accepts all three, deliberately.** A map never reads
+`Time`, so `geo.overlayTrack` draws a datetime track exactly as it draws
+a numeric one — measured, and now asserted. Refusing the type at the
+gate would have removed a documented capability that works.
+
+---
+
 ## 2.4.1 - 2026-11-06
 
 **PATCH: an explicit `Mask` is drawn where it was planted (PV-240).**

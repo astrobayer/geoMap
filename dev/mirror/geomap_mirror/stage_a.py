@@ -190,6 +190,21 @@ def check_oblique_mercator():
     origin, so v is compared absolutely and u as a constant offset - the
     spread of (mine - PROJ) over the sample, which is zero when the two
     differ only by where the origin sits.
+
+    PV-244, AND WHY THE COMPARISON IS AGAINST -v. PROJ's no_rot output is
+    its raw skew (u, v) system, and that system is LEFT-HANDED: the
+    image of east turns clockwise to the image of north. PROJ's default,
+    rectified output is right-handed, like every other projection. Until
+    06-Nov-2026 this kernel matched no_rot's v sign to 1.2e-15 and so drew
+    a mirror image of the Earth; a signed comparison against a mirrored
+    reference cannot see a mirror. no_rot is kept - it is the only PROJ
+    output whose u runs along the oblique equator, so u stays comparable
+    as an offset - and v is compared against PROJ's -v. The orientation
+    measurements below are what catch this class of error: the deficit of
+    sin(east->north) from 1 for this kernel AND for PROJ's rectified
+    output (the reference direction is certified, not assumed), and the
+    margin by which no_rot is left-handed (the explanation is measured,
+    not asserted).
     """
     import pyproj
 
@@ -207,7 +222,7 @@ def check_oblique_mercator():
         lat = np.clip(latc + rng.uniform(-25.0, 25.0, 400), -85.0, 85.0)
         u, v = K.oblique_forward(lon, lat, lonp, latp)
         px, py = pj(lon, lat)
-        worst_v = max(worst_v, float(np.nanmax(np.abs(v - py))))
+        worst_v = max(worst_v, float(np.nanmax(np.abs(v + py))))
         d = u - px
         worst_u_spread = max(worst_u_spread,
                              float(np.nanmax(d) - np.nanmin(d)))
@@ -230,7 +245,7 @@ def check_oblique_mercator():
         lat = np.linspace(lat1 - 5.0, lat2 + 5.0, 60)
         u, v = K.oblique_forward(lon, lat, lonp, latp)
         px, py = pj(lon, lat)
-        worst_v2 = max(worst_v2, float(np.nanmax(np.abs(v - py))))
+        worst_v2 = max(worst_v2, float(np.nanmax(np.abs(v + py))))
         _, ve = K.oblique_forward(np.array([lon1, lon2]),
                                   np.array([lat1, lat2]), lonp, latp)
         on_equator = max(on_equator, float(np.nanmax(np.abs(ve))))
@@ -296,7 +311,28 @@ def check_oblique_mercator():
     u2, v2 = K.oblique_forward(LO, LA - d, lonp, latp)
     kk = np.hypot((u1 - u0) / (2 * d), (v1 - v0) / (2 * d)) / (D2R * np.cos(LA * D2R))
     hh = np.hypot((u3 - u2) / (2 * d), (v3 - v2) / (2 * d)) / D2R
+    # PV-244: ORIENTATION, the property every point above is blind to.
+    # sin(east->north) = det(J) / (|J e| |J n|): 1 for a conformal map,
+    # -1 for its mirror image. Central differences on the same grid.
+    def orientation_sin(fwd):
+        x1, y1 = fwd(LO + d, LA)
+        x0, y0 = fwd(LO - d, LA)
+        x3, y3 = fwd(LO, LA + d)
+        x2, y2 = fwd(LO, LA - d)
+        ex, ey = x1 - x0, y1 - y0
+        nx, ny = x3 - x2, y3 - y2
+        return (ex * ny - ey * nx) / (np.hypot(ex, ey) * np.hypot(nx, ny))
+    s_mine = orientation_sin(lambda lo, la: K.oblique_forward(lo, la, lonp, latp))
+    rect = pyproj.Proj(proj="omerc", R=1.0, lonc=10.0, lat_0=45.0, alpha=30.0,
+                       no_off=True)
+    s_rect = orientation_sin(lambda lo, la: rect(lo, la))
+    raw = pyproj.Proj(proj="omerc", R=1.0, lonc=10.0, lat_0=45.0, alpha=30.0,
+                      gamma=30.0, no_rot=True, no_off=True)
+    s_raw = orientation_sin(lambda lo, la: raw(lo, la))
     return {
+        "orientation_deficit_max": float(np.nanmax(1.0 - s_mine)),
+        "O4_rectified_orientation_deficit_max": float(np.nanmax(1.0 - s_rect)),
+        "O4_no_rot_left_handed_margin": float(np.nanmax(1.0 + s_raw)),
         "centre_azimuth_vs_O4_max_abs_v": worst_v,
         "centre_azimuth_vs_O4_u_offset_spread": worst_u_spread,
         "two_points_vs_O4_max_abs_v": worst_v2,

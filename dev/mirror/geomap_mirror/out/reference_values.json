@@ -651,6 +651,9 @@
       "n_points": 4000
     },
     "projection_oblique_mercator_pv183": {
+      "orientation_deficit_max": 3.3306690738754696e-16,
+      "O4_rectified_orientation_deficit_max": 5.551115123125783e-16,
+      "O4_no_rot_left_handed_margin": 3.3306690738754696e-16,
       "centre_azimuth_vs_O4_max_abs_v": 1.2212453270876722e-15,
       "centre_azimuth_vs_O4_u_offset_spread": 9.992007221626409e-16,
       "two_points_vs_O4_max_abs_v": 3.0531133177191805e-16,

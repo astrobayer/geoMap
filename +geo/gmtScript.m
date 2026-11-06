@@ -97,8 +97,13 @@ function S = gmtScript(G, crs, Z, options)
 %     ScaleBar    false  Units Length Location Reference Justify Offset
 %                        Outside. Length is required.
 %     NorthArrow  false  Location Reference Justify Offset Outside
-%     Contours    false  Refused unless false, as are Polygons, Stipple,
-%                        Region, Track, Points and Inset.
+%     Contours    false  Not compiled; anything but false is refused.
+%     Polygons    false  Not compiled; anything but false is refused.
+%     Stipple     false  Not compiled; anything but false is refused.
+%     Region      false  Not compiled; anything but false is refused.
+%     Track       false  Not compiled; anything but false is refused.
+%     Points      false  Not compiled; anything but false is refused.
+%     Inset       false  Not compiled; anything but false is refused.
 %     Export      ""     Refused: GEO.GMTRENDER writes the file.
 %     Width       "15c"  (1,1) string. Map width, GMT units c, i or p.
 %     Output      "map.pdf"  (1,1) string. Name and format GMT END
@@ -180,7 +185,7 @@ arguments
     options.Output (1,1) string = "map.pdf"
 end
 
-[G, crs] = geo.internal.resolveMapInput(G, crs, Z, options.CRS);
+[G, crs] = geo.internal.resolveMapInput(G, crs, Z, CRS = options.CRS);
 mustBeWidth(options.Width);
 [outName, outFormat] = outputParts(options.Output);
 
@@ -519,7 +524,7 @@ P = geo.internal.placementOf(o, Sugar = s.Sugar, SugarOutside = s.SugarOutside, 
                  'Overspecified', 'geo:gmtScript:PlacementOverspecified'));
 end
 
-function line = colorbarLine(cb, Z, cLim)
+function cbLine = colorbarLine(cb, Z, cLim)
 cbo = withDefaults(cb, struct('Label', "", 'Length', 0.6, 'Thickness', 12, ...
     'Arrows', "auto"));
 mustHaveNoQuote(cbo.Label);
@@ -535,10 +540,10 @@ switch cbo.Arrows
         e = "";
         if under && over, e = "+e"; elseif under, e = "+eb"; elseif over, e = "+ef"; end
 end
-line = sprintf("gmt colorbar -Cfield.cpt -D%s+w%g%%/%gp%s%s -Baf", ...
+cbLine = sprintf("gmt colorbar -Cfield.cpt -D%s+w%g%%/%gp%s%s -Baf", ...
     geo.internal.gmtAnchor(P), 100 * cbo.Length, cbo.Thickness, hv, e);
 if strlength(cbo.Label) > 0
-    line = line + "+l""" + cbo.Label + """";
+    cbLine = cbLine + "+l""" + cbo.Label + """";
 end
 end
 

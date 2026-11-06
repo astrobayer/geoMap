@@ -217,7 +217,7 @@ if isequal(options.Basemap, false)
         'Basemap = false leaves nothing to draw on. Every other element is optional.');
 end
 
-[G, crs] = geo.internal.resolveMapInput(G, crs, Z, options.CRS);
+[G, crs] = geo.internal.resolveMapInput(G, crs, Z, CRS = options.CRS);
 [figH, axH, H] = drawLadder(G, crs, options);
 
 if strlength(options.Export) > 0

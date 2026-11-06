@@ -506,6 +506,7 @@ Every budget is a ratio. `N` is stated; `expected` is the mirror's prediction (o
 | D | `basemap` / bare `surf` of the same grid | 181×361 | ~4 | 12 | Graphics — weaker evidence, see below. |
 | D | each element / `basemap` | ditto | ≤ 0.15 | 0.4 | Marginal cost of an element against the map it decorates. |
 | E | `geo.map` / `geo.basemap` | ditto | ~2.5 | 5 | §5.5 again: the front's orchestration overhead against the engine. |
+| E | `geo.gmtScript` / `geo.basemap` (D-072) | 180×360 | ~0.12 (prototype, four runs 0.098-0.124) | 0.37 | Compile against the drawing it replaces; **PREDICTED** until this harness records its own baseline. Rendering through GMT has no budget: its cost is an external process's, not this toolbox's. |
 
 **Graphics budgets are weaker evidence and are marked so in their own tests.** Rendering timings depend on renderer, display, and figure visibility. They are tagged `speed` and additionally `weak`; the runner reports them separately; a red graphics budget opens an investigation, it does not block a release on its own.
 

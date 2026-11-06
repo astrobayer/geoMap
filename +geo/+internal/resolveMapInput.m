@@ -1,8 +1,8 @@
-function [G, crs] = resolveMapInput(G, crs, Z, crsOption)
+function [G, crs] = resolveMapInput(G, crs, Z, options)
 %GEO.INTERNAL.RESOLVEMAPINPUT  A front's two call shapes, one grid and one crs out.
 %
 %   SYNTAX
-%     [G, CRS] = GEO.INTERNAL.RESOLVEMAPINPUT(G, CRS, Z, CRSOPTION)
+%     [G, CRS] = GEO.INTERNAL.RESOLVEMAPINPUT(G, CRS, Z, CRS = OPTION)
 %
 %   DESCRIPTION
 %     GEO.MAP takes a grid and a CRS, or the raw triplet LON, LAT, Z with
@@ -28,7 +28,6 @@ function [G, crs] = resolveMapInput(G, crs, Z, crsOption)
 %     crs        A GEO.CRS, a projection name, [] - or LAT in the triplet
 %                form.
 %     Z          [] for the two-argument form; the field in the triplet.
-%     crsOption  The front's CRS = ... option: a GEO.CRS, a name, or [].
 %
 %   OUTPUTS
 %     G    (1,1) struct  A GEO.GRID.
@@ -36,7 +35,8 @@ function [G, crs] = resolveMapInput(G, crs, Z, crsOption)
 %                        said (D-064).
 %
 %   OPTIONS
-%     (none)
+%     CRS  []  The front's own CRS = ... option, passed through: a
+%              GEO.CRS, a name, or [].
 %
 %   ACCURACY
 %     Not applicable: dispatch to GEO.GRID and GEO.CRS, whose validation
@@ -47,7 +47,7 @@ function [G, crs] = resolveMapInput(G, crs, Z, crsOption)
 %
 %   EXAMPLE
 %     [G, c] = geo.internal.resolveMapInput(-179.5:179.5, (-89.5:89.5)', ...
-%         zeros(180, 360), "mollweide");
+%         zeros(180, 360), CRS = "mollweide");
 %
 %   LIMITATIONS
 %     Two call shapes; a third would be a change to both fronts.
@@ -62,7 +62,7 @@ arguments
     G
     crs
     Z
-    crsOption
+    options.CRS = []
 end
 
 if ~isempty(Z)
@@ -71,7 +71,7 @@ if ~isempty(Z)
 end
 G = geo.grid(G);
 if isempty(crs)
-    crs = crsOption;
+    crs = options.CRS;
 end
 if isempty(crs)
     crs = "equirectangular";

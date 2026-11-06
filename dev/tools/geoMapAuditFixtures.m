@@ -125,6 +125,8 @@ reg = [ ...
       "contract exempted for a function that validates its arguments") ...
     r("analyzer", "codeAnalyzer", ...
       "a parse error MATLAB's own reader sees and a text checker does not") ...
+    r("analyzerorphan", "codeAnalyzer", ...
+      "PV-245: a truncated move left statements after a function's END and one END closing nothing - the parse error this project has actually committed, where the bracket above is one nobody here has written") ...
     r("purity", "orchestrationPurity", ...
       "F8: an L4 front that draws instead of orchestrating - one text()") ...
     r("puritylength", "orchestrationPurity", ...
@@ -234,6 +236,20 @@ switch name
         % is real - three stale AGROW pragmas reached a green run because
         % only the Code Analyzer could see them (RECORDS R-004).
         writeText(fullfile(d, '+geo', 'broken.m'), brokenSource());
+    case "analyzerorphan"
+        % THE PARSE ERROR THIS PROJECT HAS ACTUALLY COMMITTED, in the
+        % shape it took. PV-245 moved a local function out of
+        % GEO.BASEMAP with an awk that cut at the first column-0 `end` -
+        % which closes the if-chain, not the function - leaving the tail
+        % of the body at file scope and one `end` with nothing to close.
+        % It reached a commit (6076dc6) and 143 points of one subset
+        % read MATLAB:m_illegal_reserved_keyword_usage before the second
+        % move repaired it. BROKENSOURCE's unmatched bracket is the
+        % defect someone imagined; this is the one that shipped, and a
+        % check proved only against the imagined one is proved against
+        % the wrong thing (the lesson of R-078, and of this batch's own
+        % hand-copied rule).
+        writeText(fullfile(d, '+geo', 'truncated.m'), orphanEndSource());
     case "purity"
         % ONE primitive, in the form the erosion actually takes: not a
         % rewrite, just a label the front drew itself "for now" because
@@ -618,6 +634,61 @@ s = join([
 "%   geoMap v2.0 | 15-Aug-2026 | Claude Opus 5 (Anthropic)"
 ""
 "y = sum(x * 2;"
+"end"
+], newline);
+end
+
+function s = orphanEndSource()
+%ORPHANENDSOURCE  The orphan END a truncated move leaves behind.
+%   Every line here is valid on its own, the brackets all close, and the
+%   file does not parse: the statements after the function's own END sit
+%   at file scope and the last END closes nothing. MATLAB raises
+%   MATLAB:m_illegal_reserved_keyword_usage on it, PCODE refuses to
+%   compile it, and a line-oriented text checker reads all of it and has
+%   nothing to say - which is why the fixture is written as the defect
+%   rather than as something the check is known to catch.
+s = join([
+"function y = truncated(x)"
+"%GEO.TRUNCATED  Carries the orphan END left by a half-moved rule."
+"%"
+"%   SYNTAX"
+"%     Y = GEO.TRUNCATED(X)"
+"%"
+"%   DESCRIPTION"
+"%     The tail below was cut off from the function it belonged to. It"
+"%     reads as code, it is indented like code, and it is outside every"
+"%     function in the file."
+"%"
+"%   INPUTS"
+"%     x  (1,:) double  Input."
+"%"
+"%   OUTPUTS"
+"%     y  (1,:) double  Output."
+"%"
+"%   ACCURACY"
+"%     None; it does not run."
+"%"
+"%   ERRORS"
+"%     (none raised)"
+"%"
+"%   EXAMPLE"
+"%     y = geo.truncated([1 2]);"
+"%"
+"%   LIMITATIONS"
+"%     A fixture. It is deliberately unparseable."
+"%"
+"%   See also GEOMAPAUDIT."
+"%"
+"%   ---------------------------------------------------------------------"
+"%   geoMap v2.0 | 15-Aug-2026 | Claude Opus 5 (Anthropic)"
+""
+"y = x;"
+"end"
+""
+"if y > 0"
+"    % The half of the rule the cut left behind."
+"    y = 1;"
+"end"
 "end"
 ], newline);
 end

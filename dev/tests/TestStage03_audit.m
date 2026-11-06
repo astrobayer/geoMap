@@ -14,6 +14,10 @@ classdef TestStage03_audit < GeoMapTestCase
 %     that the audit is deterministic across runs, and that its documented
 %     error identifiers actually fire.
 %
+%     And one claim neither the audit nor its self-test can make, because
+%     both read the file through CODEISSUES: that a file the audit passes
+%     is a file MATLAB can compile. PCODE is the second reader (PV-249).
+%
 %   ACCURACY
 %     No numerical claim of its own. The v1 reference tests use oracle
 %     O12 - v1 as installed - which is an authority on exactly one
@@ -157,7 +161,20 @@ classdef TestStage03_audit < GeoMapTestCase
                 if reg(i).check == "", continue, end
                 d = tc.buildFixture(reg(i).name);
                 [~, f] = geoMapAudit(d, SelfTest = false, Verbose = false);
-                tc.verifyTrue(any([f.check] == reg(i).check), ...
+                % TYPED EMPTY, and this time the bug was in the READER,
+                % not in the audit. [f.check] on an empty findings struct
+                % is a 0x0 DOUBLE, so on the one outcome this point
+                % exists to report - a check that fired on nothing - it
+                % raised MATLAB:string:ComparisonNotDefined instead.
+                % GEOMAPAUDIT's own self-test fixed exactly this in its
+                % own loop, with a comment, and left the outside reader
+                % carrying it. PV-249's fault injection made it ERROR
+                % where it should have FAILED, and an errored point never
+                % prints the diagnostic below - the fixture's name and
+                % the defect it plants.
+                fired = strings(1, 0);
+                if ~isempty(f), fired = unique(string({f.check})); end
+                tc.verifyTrue(any(fired == reg(i).check), ...
                     sprintf(['check "%s" did not fire on fixture "%s" ' ...
                              '(%s). A check with no fixture proving it ' ...
                              'fires is not a check.'], ...
@@ -256,8 +273,92 @@ classdef TestStage03_audit < GeoMapTestCase
             [~, all] = geoMapAudit(d, SelfTest = false, Verbose = false);
             [~, one] = geoMapAudit(d, SelfTest = false, Verbose = false, ...
                 Only = "shadowedBuiltins");
+            % THE SAME TYPED EMPTY, and here it passes VACUOUSLY instead
+            % of erroring: with no findings on either side both brackets
+            % are 0x0 doubles and the comparison holds, so an audit gone
+            % completely silent would satisfy this point. The fixture is
+            % therefore asserted to have produced something first.
             fromAll = all([all.check] == "shadowedBuiltins");
-            tc.verifyEqual([one.message], [fromAll.message]);
+            tc.assertNotEmpty(fromAll, "the shadowed fixture produced " + ...
+                "no finding at all, so the comparison below would hold " + ...
+                "between two empties");
+            tc.verifyEqual(string({one.message}), string({fromAll.message}));
+        end
+
+        function noFileTheAuditPassesIsOneMatlabsCompilerRefuses(tc)
+            % PV-249, and it is the gap that row was filed about rather
+            % than the one it named. CHECKCODEANALYZER asks CODEISSUES
+            % whether a file parses, and the contract point above asks
+            % the audit the same question again: one reader, consulted
+            % twice. PCODE is a SECOND reader - it compiles a file
+            % without executing it - and on an orphan END it raises
+            % MATLAB:m_illegal_reserved_keyword_usage, the identifier 143
+            % points raised when that shape reached a commit (PV-245).
+            %
+            % ONE DIRECTION, because the readers are not equals and
+            % measurement says which way: the audit may be STRICTER than
+            % PCODE, and a file it flags that PCODE still compiles is one
+            % the audit refuses to ship, which is safe. The unsafe
+            % direction is the one asserted - silence from the audit on a
+            % file MATLAB will not compile.
+            d = tc.scratchDir();
+            name = ["plainOk" "orphanEnd" "openBracket" "utf16Source"];
+            body = ["y = x + 1;", ...
+                    "y = x;" + newline + "end" + newline + newline + ...
+                        "if y > 0" + newline + "    y = 1;" + ...
+                        newline + "end", ...
+                    "y = sum(x * 2;", ...
+                    "y = x + 1;"];
+            for i = 1:numel(name)
+                src = "function y = " + name(i) + "(x)" + newline + ...
+                      body(i) + newline + "end" + newline;
+                bytes = unicode2native(char(src), 'UTF-8');
+                if name(i) == "utf16Source"
+                    % WHAT THIS MACHINE'S OWN TOOLCHAIN WRITES. PowerShell
+                    % redirection produces UTF-16LE with a BOM, and R2026a
+                    % reads such a file, compiles it and runs it: both
+                    % readers accept it, measured rather than assumed. It
+                    % is planted so that a release which stops reading it
+                    % is caught here and not in a release build.
+                    c = double(char(src));
+                    bytes = uint8([255 254 ...
+                        reshape([c; zeros(1, numel(c))], 1, [])]);
+                end
+                fid = fopen(fullfile(d, name(i) + ".m"), 'w');
+                tc.assertNotEqual(fid, -1, "could not plant the file");
+                fwrite(fid, bytes);
+                fclose(fid);
+            end
+
+            [~, f] = geoMapAudit(d, SelfTest = false, Verbose = false, ...
+                Only = "codeAnalyzer");
+            flagged = strings(1, 0);
+            if ~isempty(f), flagged = unique(string({f.file})); end
+            refused = strings(1, 0);
+            for i = 1:numel(name)
+                try
+                    pcode(char(fullfile(d, name(i) + ".m")), '-inplace');
+                catch
+                    refused(end+1) = name(i) + ".m";        %#ok<AGROW>
+                end
+            end
+
+            missed = setdiff(refused, flagged);
+            tc.verifyEmpty(missed, "the audit stayed silent on a file " + ...
+                "MATLAB's own compiler refuses: " + joinOrNone(missed) + ...
+                ". A codeAnalyzer that reads ok is then not evidence " + ...
+                "that the tree parses");
+
+            % AND NOT VACUOUS: the claim above holds trivially over a
+            % tree with nothing wrong in it, so the planted shapes must
+            % still divide into the two MATLAB refuses and the two it
+            % takes, and the audit must still name both of the first.
+            tc.verifyEqual(sort(refused), ["openBracket.m" "orphanEnd.m"], ...
+                "the planted shapes no longer divide two and two; " + ...
+                "refused: " + joinOrNone(refused));
+            tc.verifyTrue(all(ismember(["openBracket.m" "orphanEnd.m"], ...
+                flagged)), "the audit no longer reports both shapes " + ...
+                "MATLAB refuses: " + joinOrNone(flagged));
         end
     end
 end
@@ -280,4 +381,16 @@ if isempty(findings)
     return
 end
 s = strjoin(unique(string({findings.(field)})), " | ");
+end
+
+function s = joinOrNone(names)
+%JOINORNONE  A list of file names, joined - EMPTY-SAFE, as LISTOF is.
+%   Same trap, one function along: the diagnostic is built whether or not
+%   the assertion holds, so a message that errors on the empty case
+%   errors exactly when everything is fine.
+if isempty(names)
+    s = "(none)";
+    return
+end
+s = strjoin(names, ", ");
 end

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>geo.gmtScript - geoMap</title>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}p.errgroup{font-weight:600;margin:1em 0 .2em;color:#222}dl.errors{margin-top:.2em}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<nav><a href="index.html">geoMap</a></nav>
+<h1>geo.gmtScript</h1>
+<p class="h1line">geo.map's call, compiled to a GMT script - no GMT needed.</p>
+<h2>Syntax</h2>
+<pre class="syntax">     S = GEO.GMTSCRIPT(G)
+     S = GEO.GMTSCRIPT(G, CRS)
+     S = GEO.GMTSCRIPT(LON, LAT, Z, CRS = ...)
+     S = GEO.GMTSCRIPT(..., Name, Value)
+</pre>
+<h2>Description</h2>
+<p>Takes exactly what GEO.MAP takes - a grid, a CRS, and one option per element that is false, true or a struct of that element's own name-value pairs - and returns the GMT 6 modern-mode script that draws the same map, with the two data files it reads. Nothing is drawn and GMT is not needed; GEO.GMTRENDER runs the script. D-072.</p>
+<p>geo.map(G, crs, Graticule = struct(StepLon = 30), Title = &quot;EWH&quot;) S = geo.gmtScript(G, crs, Graticule = struct(StepLon = 30), Title = &quot;EWH&quot;); file = geo.gmtRender(S);</p>
+<p>WHY COMPILE AND RUN ARE TWO FUNCTIONS. Every claim this file makes can then be tested on a machine without GMT, and the script is an artefact in its own right: a reader can copy it, diff it, and rerun it without MATLAB.</p>
+<p>GEOMAP RESOLVES, GMT IS TOLD. The colour limits (GEO.INTERNAL.RESOLVECLIM), the colormap (as explicit colours, never a GMT palette name), the graticule interval (GEO.NICETICKS), the colour-bar arrows and every placement (GEO.INTERNAL.PLACEMENTOF through GEO.INTERNAL.PLACEMENTSUGAR) are decided by geoMap's own rules and written into the script as numbers, so GMT applies no rule of its own where geoMap has one. The SHADING is the exception: geoMap's hillshade is not GMT's, so a shaded basemap is drawn with GMT's illumination and a warning says so.</p>
+<p>REFUSE, DON'T DROP (R4). An element or a field this file cannot express raises an error naming it. A GMT figure that silently lost the stippling the native one had would be worse than no GMT figure. Three refusals are GMT's limits rather than this file's, each measured on 6.5.0 and 6.7.0: - obliquemercator: GMT reads a lon/lat -R in the ROTATED system for -JO, and documents the corner form for oblique maps; the translation is its own row. - equalearth: GMT has no native code; the PROJ string projects (oracle O24) but GMT cannot clip a coastline to it. - a north arrow on a whole-world pseudocylindrical or azimuthal map: GMT orients its rose by inverse-projecting the rose's own position, and those frames have their corners OFF the globe - Robinson aborts on a NaN, Mollweide draws an arrow that points at nothing.</p>
+<p>THE SPHERE IS SET ONCE. geoMap projects on a sphere; GMT's default is WGS-84 and it honours that for the transverse Mercator, the conics and the azimuthals, so the second line of every script is PROJ_ELLIPSOID Sphere.</p>
+<p>THE ORDER IS GEO.MAP'S: basemap, graticule lines, coastline, rivers, frame with annotations and title, colour bar, scale bar, north arrow. GMT draws grid lines and frame from one -B, so they are split over two BASEMAP calls and the coastline lands between them.</p>
+
+<h2>Inputs</h2>
+<table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>G</code></td><td></td><td>A GEO.GRID or anything GEO.GRID accepts; LON in the triplet.</td></tr>
+<tr><td><code>crs</code></td><td></td><td>A GEO.CRS or a projection name [equirectangular]; LAT in the triplet.</td></tr>
+<tr><td><code>Z</code></td><td></td><td>The field, in the triplet form only.</td></tr></table>
+<h2>Options</h2>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>CRS</code></td><td>[]</td><td>The projection in the triplet form, as GEO.MAP.</td></tr>
+<tr><td><code>Basemap</code></td><td>true</td><td>Colormap ColormapName CLim CLimMode CLimPercentile Divergent DiscreteLevels Hillshade Azimuth NaNColor. Cannot be false.</td></tr>
+<tr><td><code>Graticule</code></td><td>true</td><td>StepLon StepLat GridStepLon GridStepLat Color LineStyle LineWidth Labels LabelFormat LabelSign LonLabelEdge LatLabelEdge</td></tr>
+<tr><td><code>Coastline</code></td><td>true</td><td>Color LineWidth LineStyle Resolution</td></tr>
+<tr><td><code>Rivers</code></td><td>false</td><td>As Coastline.</td></tr>
+<tr><td><code>Frame</code></td><td>true</td><td>Type TickLength FrameStepLon FrameStepLat</td></tr>
+<tr><td><code>Colorbar</code></td><td>true</td><td>Location Reference Justify Offset Outside Orientation Label Length Thickness Arrows</td></tr>
+<tr><td><code>Title</code></td><td>&quot;&quot;</td><td>A string, or a struct with Text FontSize FontWeight Color.</td></tr>
+<tr><td><code>ScaleBar</code></td><td>false</td><td>Units Length Location Reference Justify Offset Outside. Length is required.</td></tr>
+<tr><td><code>NorthArrow</code></td><td>false</td><td>Location Reference Justify Offset Outside</td></tr>
+<tr><td><code>Contours</code></td><td>false</td><td>Not compiled; anything but false is refused.</td></tr>
+<tr><td><code>Polygons</code></td><td>false</td><td>Not compiled; anything but false is refused.</td></tr>
+<tr><td><code>Stipple</code></td><td>false</td><td>Not compiled; anything but false is refused.</td></tr>
+<tr><td><code>Region</code></td><td>false</td><td>Not compiled; anything but false is refused.</td></tr>
+<tr><td><code>Track</code></td><td>false</td><td>Not compiled; anything but false is refused.</td></tr>
+<tr><td><code>Points</code></td><td>false</td><td>Not compiled; anything but false is refused.</td></tr>
+<tr><td><code>Inset</code></td><td>false</td><td>Not compiled; anything but false is refused.</td></tr>
+<tr><td><code>Export</code></td><td>&quot;&quot;</td><td>Refused: GEO.GMTRENDER writes the file.</td></tr>
+<tr><td><code>Width</code></td><td>&quot;15c&quot;</td><td>(1,1) string. Map width, GMT units c, i or p.</td></tr>
+<tr><td><code>Output</code></td><td>&quot;map.pdf&quot;</td><td>(1,1) string. Name and format GMT END writes: pdf, png, jpg, eps or tif.</td></tr></table>
+<h2>Outputs</h2>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>S</code></td><td>(1,1) struct</td><td>Fields: Identity  (1,1) string  &quot;geo.gmtScript&quot;. Lines     (:,1) string  The script, &quot;gmt begin&quot; to &quot;gmt end&quot;; it reads field.nc and field.cpt. Grid      (1,1) struct  The GEO.GRID written as field.nc. Cpt       (:,1) string  field.cpt (GEO.INTERNAL.COLORMAPTOCPT). CLim      (1,2) double  Data units: the limits resolved. Crs       (1,1) struct  The GEO.CRS compiled. Output    (1,1) string  The file &quot;gmt end&quot; writes.</td></tr></table>
+<h2>Accuracy</h2>
+<div class="accuracy"><p>Projection: GEO.INTERNAL.GMTPROJECTIONFLAG's, oracle O24. Colour limits: GEO.INTERNAL.RESOLVECLIM itself, the function GEO.BASEMAP calls, so the two renderers cannot disagree. Colours: integer RGB, &lt;= 0.5/255 per channel (GEO.INTERNAL.COLORMAPTOCPT). Placement offsets: the sign table GEO.INTERNAL.GMTANCHOR measured. The coastline is GMT's GSHHG, not geoMap's builtin set, so the two differ in detail at small scale.</p>
+</div>
+<h2>Errors</h2>
+<p class="errgroup">Elements:</p>
+<dl class="errors"><dt><code>geo:gmtScript:Unsupported</code></dt><dd>an element not compiled</dd>
+<dt><code>geo:gmtScript:UnsupportedOption</code></dt><dd>a field not compiled</dd>
+<dt><code>geo:gmtScript:BadElement</code></dt><dd>not false, true or a struct</dd>
+<dt><code>geo:gmtScript:ScaleBarLength</code></dt><dd>a scale bar without Length</dd>
+<dt><code>geo:gmtScript:NorthArrowOffGlobe</code></dt><dd>a rose GMT cannot orient</dd>
+<dt><code>geo:gmtScript:BadLocation</code></dt><dd>a Location word the element does not take</dd>
+<dt><code>geo:gmtScript:PlacementOverspecified</code></dt><dd>Location beside the grammar</dd></dl>
+<p class="errgroup">Projection:</p>
+<dl class="errors"><dt><code>geo:gmtScript:ProjectionNotDrawn</code></dt><dd>obliquemercator, equalearth</dd></dl>
+<p class="errgroup">Input:</p>
+<dl class="errors"><dt><code>geo:gmtScript:BadWidth</code></dt><dd>Width not &quot;&lt;n&gt;[cip]&quot;</dd>
+<dt><code>geo:gmtScript:BadOutput</code></dt><dd>an output GMT END cannot write</dd>
+<dt><code>geo:gmtScript:QuoteInText</code></dt><dd>a double quote in a title or label, which no shell passes portably</dd></dl>
+<p class="errgroup">Warnings:</p>
+<dl class="errors"><dt><code>geo:gmtScript:ShadingNotEquivalent</code></dt><dd>drawn with GMT's illumination</dd></dl>
+
+<h2>Example</h2>
+<pre class="example">lon = -179.5:179.5; lat = (-89.5:89.5)';
+G = geo.grid(lon, lat, cosd(lat) * sind(2 * lon));
+S = geo.gmtScript(G, geo.crs(<span class="str">&quot;mollweide&quot;</span>), ...
+    Basemap = struct(Hillshade = <span class="str">&quot;off&quot;</span>), Title = <span class="str">&quot;Test field&quot;</span>);
+disp(S.Lines)</pre>
+<h2>Limitations</h2>
+<p>One grid, graticule, coastline, rivers, frame, title, colour bar, scale bar and north arrow. A title is top-centre only. The colour bar is GMT's; Style &quot;half&quot; and &quot;dual&quot; are not options here. GMT's fancy frame falls back to plain on a non-rectangular map, and GMT annotates no longitude on a curved boundary such as Mollweide's.</p>
+
+<h2>See also</h2>
+<p><a href="geo_gmtRender.html"><code>geo.gmtRender</code></a>, <a href="geo_map.html"><code>geo.map</code></a>, <code>GEO.INTERNAL.GMTPROJECTIONFLAG</code></p>
+<footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
+</body></html>
+<!-- helpsha256: 63f8249c9e3c23c73f0f7a497b2bf1ab12a25bf221d7e9bc034a6fa10ffe7c8e -->

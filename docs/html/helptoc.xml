@@ -65,6 +65,10 @@
     <tocitem target="geo_animate.html">geo.animate</tocitem>
     <tocitem target="geo_particles.html">geo.particles</tocitem>
   </tocitem>
+  <tocitem target="index.html">L4 — the optional GMT backend (D-072): compile needs no GMT, rendering does
+    <tocitem target="geo_gmtScript.html">geo.gmtScript</tocitem>
+    <tocitem target="geo_gmtRender.html">geo.gmtRender</tocitem>
+  </tocitem>
   <tocitem target="index.html">Compatibility
     <tocitem target="geo_v1_imagesc.html">geo.v1.imagesc</tocitem>
   </tocitem>

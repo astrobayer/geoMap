@@ -5,7 +5,8 @@ function cLim = resolveCLim(options, Z)
 %     CLIM = GEO.INTERNAL.RESOLVECLIM(OPTIONS, Z)
 %
 %   DESCRIPTION
-%     Explicit, symmetric, percentile or plain range - in that order. This
+%     Explicit, symmetric, percentile or plain range - in that order -
+%     then a range-less result widened by half a unit. This
 %     is the rule that decides what colour a value gets, so it is the one
 %     number a reader of a mass map most needs to trust, and it has ONE
 %     home. Until PV-245 it was a local function of GEO.BASEMAP; D-072's
@@ -26,10 +27,11 @@ function cLim = resolveCLim(options, Z)
 %     Z        double        The field, any size; NaN is a gap.
 %
 %   OUTPUTS
-%     cLim  (1,2) double  Data units. NaN when Z holds no finite value and
-%                         no explicit limits were given - refusing that is
-%                         the CALLER's decision, because only the caller
-%                         knows whether an empty field is an error.
+%     cLim  (1,2) double  Data units, finite and increasing ALWAYS. A
+%                         constant or all-NaN field, which has no range,
+%                         gets mid +/- 0.5 (mid 0 when nothing is finite):
+%                         widening keeps the colour mapping defined, and
+%                         refusing to draw would be worse.
 %
 %   OPTIONS
 %     (none)
@@ -38,7 +40,10 @@ function cLim = resolveCLim(options, Z)
 %     Exact: no arithmetic beyond GEO.QUANTILE and GEO.SYMMETRICLIMITS,
 %     whose own ACCURACY blocks hold. Moved from GEO.BASEMAP unchanged, so
 %     every figure drawn before PV-245 draws the same pixels after it; the
-%     native suite is the guard.
+%     native suite is the guard. MOVED WHOLE, AND THAT IS THE POINT: the
+%     GMT prototype's hand copy of this rule stopped at the first END and
+%     so never had the widening - its "bitwise" agreement held on five
+%     cases none of which was constant or all-NaN (R-080).
 %
 %   ERRORS
 %     (none; validation is GEO.BASEMAP's)
@@ -77,5 +82,12 @@ elseif options.CLimMode == "percentile"
             geo.quantile(Z, options.CLimPercentile(2) / 100)];
 else
     cLim = [min(Z(:), [], 'omitnan'), max(Z(:), [], 'omitnan')];
+end
+if ~all(isfinite(cLim)) || diff(cLim) <= 0
+    % A constant or all-NaN field has no range. Widening by half a unit
+    % keeps the colour mapping defined; refusing to draw would be worse.
+    mid = cLim(1);
+    if ~isfinite(mid), mid = 0; end
+    cLim = mid + [-0.5 0.5];
 end
 end

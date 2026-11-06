@@ -888,15 +888,6 @@ elseif ~any(mask(:))
 end
 end
 
-if ~all(isfinite(cLim)) || diff(cLim) <= 0
-    % A constant or all-NaN field has no range. Widening by half a unit
-    % keeps the colour mapping defined; refusing to draw would be worse.
-    mid = cLim(1);
-    if ~isfinite(mid), mid = 0; end
-    cLim = mid + [-0.5 0.5];
-end
-end
-
 function cmap = resolveColormap(options)
 %RESOLVECOLORMAP  Explicit array beats name; discretise last.
 if isempty(options.Colormap)

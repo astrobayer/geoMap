@@ -1043,6 +1043,17 @@ classdef TestD1_elements < GeoMapTestCase
             tc.verifyError(@() geo.basemap(G, "equirectangular", ...
                 Parent = tc.axesFor(), Mask = true(3, 3)), ...
                 'geo:basemap:MaskSizeMismatch');
+            % AND ON A GRID THE ROLL PERMUTES (PV-240). The size check
+            % moved ahead of the roll with the mask itself; behind it, a
+            % wrong-sized mask fails inside the permutation with
+            % MATLAB's own index error and the documented identifier
+            % never fires.
+            R = geo.grid(0.5:1:359.5, (-80:20:80)', ...
+                repmat(sind(0.5:1:359.5), 9, 1));
+            tc.verifyError(@() geo.basemap(R, ...
+                geo.crs("equirectangular", CenterLongitude = 0), ...
+                Parent = tc.axesFor(), Mask = true(3, 3)), ...
+                'geo:basemap:MaskSizeMismatch');
         end
 
         function graticuleAndFrameNeedAProjectionFromSomewhere(tc)
@@ -1318,6 +1329,26 @@ classdef TestD1_elements < GeoMapTestCase
             tc.verifyAndRecord(worst, tc.TolGeom, ...
                 "meridian label anchor unprojected to its own longitude", "deg");
         end
+
+        function theMaskedCellsAreTheLongitudesItWasPlantedAt(tc)
+            % PV-240. A mask is a GRID and the roll permutes grids.
+            % RESOLVEMASK took the caller's mask as given and checked it
+            % against the ROLLED Z - the same SIZE, different CELLS - so
+            % on a grid stored 0..360 and centred on 0, a band planted at
+            % 100.5..119.5E was DRAWN at -79.5..-60.5: half a world away,
+            % every pixel still a plausible colour, which is why nothing
+            % noticed it for as long as the option has existed.
+            [G, M] = tc.bandGrid(0);
+            ax = tc.axesFor();
+            geo.basemap(G, geo.crs("equirectangular", CenterLongitude = 0), ...
+                Parent = ax, Hillshade = "off", Mask = M, ...
+                MaskColor = [1 0 0]);
+            rolled = sort(geo.wrapLongitude(G.Lon, 0));
+            tc.verifyEqual(rolled(tc.maskedColumns(ax)), 100.5:1:119.5, ...
+                'AbsTol', 1e-9, ...
+                "the cells drawn in the mask colour are not the " + ...
+                "longitudes the mask was planted at");
+        end
     end
 
     % ==================================================================
@@ -1394,6 +1425,32 @@ classdef TestD1_elements < GeoMapTestCase
             tc.verifyEqual(r(1), 100, "the named edge did not hold");
             tc.verifyGreaterThan(r(1) + r(3), box(1) + box(3), ...
                 "an oversized item was silently clamped");
+        end
+
+        function aMaskLosesTheSameRimColumnItsFieldDoes(tc)
+            % PV-240's other half. A grid written -180:20:180 holds both
+            % rims of the world, the roll lands them on each other and
+            % one column is DROPPED - and ROLLTOCENTRE's own comment
+            % says a duplicated node "breaks the step, the midpoints and
+            % the mask". Riding EXTRAS means the mask takes that drop
+            % too; a mask one column longer than its field is a mask
+            % applied to the wrong cells from the seam onwards.
+            % BOTH AXES POSTING-REGISTERED, nodes on the rims and the
+            % poles: a lon that holds both rims against a lat that looks
+            % cell-registered is refused outright by geo.grid, which is
+            % R4 being right about an ambiguity rather than guessing.
+            lon = -180:20:180;
+            lat = (-90:20:90)';
+            M = repmat(lon >= 60 & lon <= 100, numel(lat), 1);
+            ax = tc.axesFor();
+            geo.basemap(geo.grid(lon, lat, repmat(sind(lon), numel(lat), 1)), ...
+                geo.crs("equirectangular", CenterLongitude = 0), ...
+                Parent = ax, Hillshade = "off", Mask = M, ...
+                MaskColor = [1 0 0]);
+            kept = unique(sort(geo.wrapLongitude(lon, 0)));   % the drop
+            tc.verifyEqual(kept(tc.maskedColumns(ax)), 60:20:100, ...
+                'AbsTol', 1e-9, ...
+                "the mask did not lose the rim column its field lost");
         end
 
         function noTwoLabelsOverlapInAFinishedMap(tc)
@@ -1618,6 +1675,40 @@ classdef TestD1_elements < GeoMapTestCase
                 "the premise: an unreserved frame moves the scale");
         end
 
+        function theMaskIsDrawnInOnePlaceHoweverTheGridIsStored(tc)
+            % PV-240, read off the RASTER and off no conversion at all,
+            % which is the condition the row set. The two maps are the
+            % same field and the same PHYSICAL band, stored 0..360 and
+            % -180..180: one storage the roll has to permute, one it
+            % leaves alone. Where the mask pixels land cannot depend on
+            % that, and before the repair they landed half a world
+            % apart.
+            d = tc.scratchDir();
+            starts = [0 -180];
+            files = strings(1, 2);
+            for k = 1:2
+                [G, M] = tc.bandGrid(starts(k));
+                ax = axes('Parent', tc.figureFor([480 320]));
+                geo.basemap(G, ...
+                    geo.crs("equirectangular", CenterLongitude = 0), ...
+                    Parent = ax, Hillshade = "off", Mask = M, ...
+                    MaskColor = [1 0 0]);
+                files(k) = fullfile(d, "store" + k + ".png");
+                geo.export(ancestor(ax, 'figure'), files(k), ...
+                    Width = 8, Resolution = 100);
+            end
+            A = imread(files(1));
+            B = imread(files(2));
+            tc.assertEqual(size(A), size(B), "the two pages differ in size");
+            redA = A(:, :, 1) > 230 & A(:, :, 2) < 60 & A(:, :, 3) < 60;
+            redB = B(:, :, 1) > 230 & B(:, :, 2) < 60 & B(:, :, 3) < 60;
+            tc.assertGreaterThan(nnz(redA), 100, ...
+                "the premise: the rolled page carries mask pixels at all");
+            tc.verifyEqual(nnz(xor(redA, redB)), 0, ...
+                "mask pixels fall in different places depending on " + ...
+                "whether the grid was stored 0..360 or -180..180");
+        end
+
         function movingTheBoxMovesTheItemWithIt(tc)
             % Translation equivariance, and it is the property that
             % makes this safe to call on a map that has just been
@@ -1797,6 +1888,34 @@ classdef TestD1_elements < GeoMapTestCase
         function G = smallGrid(~)
             G = geo.grid(-170:20:170, (-80:20:80)', ...
                 repmat((1:9)', 1, 18) + repmat(1:18, 9, 1));
+        end
+
+        function [G, M] = bandGrid(~, lonStart)
+            %BANDGRID  One field and one PHYSICAL band, stored two ways.
+            %   lonStart = 0 gives 0.5 .. 359.5, which a centre of 0 has
+            %   to permute; lonStart = -180 gives the same field already
+            %   in that window, where the permutation is 1:n. The field
+            %   and the band are functions of absolute longitude, so the
+            %   two grids differ only in the order their columns are
+            %   stored - which is the whole of PV-240.
+            lon = lonStart + (0.5:1:359.5);
+            lat = (-89.5:2:89.5)';
+            w = geo.wrapLongitude(lon, 0);
+            G = geo.grid(lon, lat, repmat(sind(lon), numel(lat), 1));
+            M = repmat(w >= 100 & w <= 120, numel(lat), 1);
+        end
+
+        function cols = maskedColumns(tc, ax)
+            %MASKEDCOLUMNS  Which drawn columns carry the mask colour.
+            %   Read off the surface the renderer was handed, and the
+            %   mask colour is pure red against a default colormap that
+            %   holds none: measured, the band comes back as exactly its
+            %   own column count.
+            s = findobj(ax, 'Type', 'surface');
+            tc.assertNumElements(s, 1, "one surface per basemap");
+            C = s.CData;
+            red = C(:, :, 1) > 0.9 & C(:, :, 2) < 0.1 & C(:, :, 3) < 0.1;
+            cols = find(any(red, 1));
         end
 
 

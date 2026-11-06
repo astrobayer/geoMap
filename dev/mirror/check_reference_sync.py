@@ -81,6 +81,12 @@ REGISTER = [
      "bound", 1e-7),
     (re.compile(r"/conformality_h_over_k_max_abs_error$"), "bound", 1e-6),
     (re.compile(r"/forms_agree_on_equator_max_deg$"), "bound", 1e-12),
+    # PV-244. Three maxima over central differences of sin(east->north),
+    # which is exactly +1 (or -1) in the algebra: last-bit noise around
+    # an exact value. ONE DRIFT row, so one entry - the three keys share
+    # the statistic and the bound acceptance.json asserts.
+    (re.compile(r"/(orientation_deficit_max|O4_rectified_orientation_deficit_max"
+                r"|O4_no_rot_left_handed_margin)$"), "bound", 1e-6),
 ]
 
 

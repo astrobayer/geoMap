@@ -11,6 +11,25 @@ test-point count, and say so in their own words.
 
 ---
 
+## 2.4.1 - 2026-11-06
+
+**PATCH: an explicit `Mask` is drawn where it was planted (PV-240).**
+`geo.basemap` permutes a grid's columns when the projection's centre
+requires it, and an explicit mask was not permuted with them. It was
+checked against the *rolled* field — the same size, different cells — so
+it silently masked the wrong part of the map, with every pixel still a
+plausible colour.
+
+Measured on a grid stored 0..360 drawn centred on 0: a band planted at
+100.5–119.5°E was drawn at −79.5…−60.5°, half a world away. A mask now
+rides the same permutation and the same rim-duplicate column drop as the
+field, the opacity and the underlay index map.
+
+Threshold and polygon masks were never affected: both are derived from
+the rolled field inside the draw.
+
+---
+
 ## 2.4.0 - 2026-11-06
 
 **MINOR: GMT draws the oblique Mercator it used to refuse (PV-248).**

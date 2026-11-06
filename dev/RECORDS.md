@@ -7254,3 +7254,124 @@ now states one thing GMT's way and one thing geoMap's way for the same
 map; if a third form is ever added, the comparison that keeps them
 honest is the one that walks the extent independently, not the one that
 re-reads the flag.
+
+---
+
+## R-083 - Stage O, PV-240: the mask that stayed put while its field moved, 06-Nov-2026, **tier A (the bridge, R2026a Update 4)**
+
+**What the row was.** `geo.basemap` permutes a grid's columns when the
+projection's centre requires it - `rollToCentre` - and an explicit
+`Mask` was not permuted with them. `resolveMask` took `options.Mask` as
+given and checked it against the ROLLED `Z`: the same SIZE, different
+CELLS. Filed 27-Oct-2026 while deciding how PV-231's opacity should
+travel, and not started until now.
+
+**Reproduced both ways the row asked for**, on a grid stored 0..360 with
+`CenterLongitude = 0`, a band planted on 20 columns at 100.5..119.5E and
+`MaskColor` pure red:
+
+```
+                     before the repair              after
+CData   red columns  indices 101..120               281..300
+        which is     lon -79.5 .. -60.5             lon 100.5 .. 119.5
+RASTER  red pixels   34.7% .. 38.7% across          73.6% .. 77.6%
+```
+
+Half a world away, and every pixel a plausible colour - which is the
+whole reason an option this old had never been caught.
+
+**The repair is the machinery the file already had.** `rollToCentre`
+takes an `extras` struct and gives every grid in it the same permutation
+AND the same rim-duplicate column drop as `Z`; PV-231 put the opacity
+and the underlay index map there for exactly this reason, and its own
+comment says a duplicated node "breaks the step, the midpoints and the
+mask". The mask now rides with them. **It was the only grid-shaped
+option left out** - read, not assumed: `Opacity` and `Underlay` both
+ride, and no other option is compared against `size(Z)`.
+
+**The size check moved whole, and that is PV-245's lesson applied
+rather than quoted.** `geo:basemap:MaskSizeMismatch` now fires before
+the roll, against the grid the caller gave the mask for. Behind the
+roll it cannot fire at all: a wrong-sized mask dies inside the
+permutation with MATLAB's own `MATLAB:badsubscript`, which is measured
+below, not predicted.
+
+**Threshold and polygon masks were never affected** and are not
+touched: both are DERIVED inside the draw from the rolled `Z` and the
+rolled `LON`/`LAT`, so they are rolled by construction. That asymmetry
+is now stated in `resolveMask`'s own help, because the next reader will
+wonder why one branch takes a grid and two compute one.
+
+**Three points, and one case added to an existing one.**
+
+```
+theMaskedCellsAreTheLongitudesItWasPlantedAt    precision
+theMaskIsDrawnInOnePlaceHoweverTheGridIsStored  metamorphic, off the raster
+aMaskLosesTheSameRimColumnItsFieldDoes          robustness
+theMaskMethodsNeedTheirOwnInputs                contract, + a rolling grid
+```
+
+The metamorphic point is the row's own condition - "read off the RASTER
+rather than off another conversion" - and it converts nothing: the same
+field and the same physical band are stored 0..360 and -180..180, one
+storage the roll must permute and one it leaves alone, and the two
+pages' mask pixels must be the same pixels. `nnz(xor(redA, redB))` is
+asserted at 0, which it is, so the claim needs no tolerance at all.
+
+**Fault injection, three, each applied alone.**
+
+```
+A  resolveMask takes options.Mask again, unrolled
+     theMaskedCellsAreTheLongitudesItWasPlantedAt    RED
+     theMaskIsDrawnInOnePlaceHoweverTheGridIsStored  RED
+     aMaskLosesTheSameRimColumnItsFieldDoes          GREEN
+B  the size check left behind the roll
+     theMaskMethodsNeedTheirOwnInputs   RED, ALONE, and the actual
+       exception is MATLAB:badsubscript where the documented
+       geo:basemap:MaskSizeMismatch belongs
+C  the mask rides the roll but skips the duplicate-column drop
+     aMaskLosesTheSameRimColumnItsFieldDoes  RED, ALONE
+```
+
+**A leaves the rim point green, and that is worth knowing rather than
+tidying away.** On a grid written -180:20:180 the roll's net effect on
+the kept columns is the identity - both rims wrap to -180, the stable
+sort keeps the first, and the drop removes the second - so a mask that
+is not rolled is still right there. The rim point is about the DROP, not
+the permutation, which is why it needs injection C to prove it fires.
+Three points, three injections, no two of them interchangeable.
+
+**The first full gate was RED, and the finding was mine.** Inline, the
+mask block put `geo.basemap`'s main function at **412 lines** against
+D-003's 400, and `functionLength` said so - with two points red behind
+that one finding: `TestStage03_audit/theRealTreeIsClean`, and
+`TestF2_docbuild/theSyncGateCatchesAStalePage`, whose premise is "the
+tree must be clean before it is broken". One audit finding, two red
+points, one cause. The repair is a local function,
+`withExplicitMask` - which is what R-076 did at 393 lines rather than
+spend the `LENGTH-JUSTIFIED` hatch, still unused anywhere in this
+project. Worth recording that in the red run the COUNT was already
+right, 848 + 2 + 5 = 855 three ways: a correct prediction says nothing
+about the gate's other six conditions.
+
+**The gate.** Full gate on the bridge, R2026a Update 4: **GREEN GATE:
+PASS**, `passed + failed + incomplete = 850 + 0 + 5 = 855`, suite size
+855, per-class sum 855, against a prediction of **855** made before the
+first run - 852 + 3. All seven conditions, 32 of 32 speed-tagged points
+ran, figure census 0 leaking methods, static audit 0 findings, 809.2 s,
+version 2.4.1 reported. The five Python gates read 0 with every
+self-test passing. The five incomplete are the standing filters: four
+on the v1 tree this machine no longer carries (R-081) and one because
+GMT is installed here.
+
+**The version.** 2.4.0 -> **2.4.1**, PATCH: a fix, nothing added. The
+help text did not move - the `Mask` option's line was already true and
+is now also honest - so `build_help` changed no page; the PDF manual is
+rebuilt for its stamp alone, which is the cost of a version being a
+promise about the whole tree.
+
+**Binding for the next session.** `extras` is not a convenience, it is
+the list of things that move with the field. Anything added to
+`geo.basemap` that is the size of `Z` belongs in it, and the test that
+catches a new omission is the metamorphic one: draw the same thing from
+two storages and require one picture.

@@ -344,6 +344,7 @@ if ~isempty(underIdx), extras.UnderIdx = underIdx; end
 if isnumeric(opacitySpec) && ~isempty(opacitySpec)
     extras.Opacity = opacitySpec;
 end
+extras = withExplicitMask(extras, options, G);   % PV-240, and it rolls
 [lon, lat, Z, topo, extras] = ...
     rollToCentre(G, crs.CenterLongitude, extras);
 
@@ -356,7 +357,7 @@ end
 % What each face is coloured, and the scale it was coloured against - one
 % answer for a field, another for an image. Split out for D-003 (PV-231).
 [CData, cLim, cmap, shade] = ...
-    faceColours(options, image, Z, LON, LAT, lon, lat, topo);
+    faceColours(options, image, Z, LON, LAT, lon, lat, topo, extras);
 alphaGrid = opacityFrom(opacitySpec, extras, Z, cLim);
 
 [figH, axH, createdFigure] = resolveAxes(options.Parent, options.NaNColor);
@@ -759,6 +760,40 @@ CData = cat(3, reshape(RGB(idx), size(idx)), ...
                reshape(RGB(idx + 2 * n), size(idx)));
 end
 
+function extras = withExplicitMask(extras, options, G)
+%WITHEXPLICITMASK  An explicit mask joins the grids that ride the roll.
+%   PV-240. A mask is a GRID, and RESOLVEMASK took the caller's as given
+%   and checked it against the ROLLED Z - the same SIZE and different
+%   CELLS - so on any grid the projection's centre has to permute, the
+%   mask landed on the wrong cells. Measured: a band planted at
+%   100.5..119.5E of a grid stored 0..360 and centred on 0 was drawn at
+%   -79.5..-60.5, half a world away, with every pixel still a plausible
+%   colour. ROLLTOCENTRE's own comment already said a duplicated rim
+%   node "breaks the step, the midpoints and the mask".
+%
+%   THE SIZE CHECK LIVES HERE, whole rather than copied (PV-245),
+%   because it has to run BEFORE the roll: behind it a wrong-sized mask
+%   dies inside the permutation with MATLAB:badsubscript and the
+%   documented identifier never fires - measured, not predicted.
+%
+%   A LOCAL FUNCTION AND NOT TWENTY LINES IN THE BODY: inline, this put
+%   BASEMAP's main function at 412 lines against D-003's 400, and the
+%   gate said so. The escape hatch is still unused in this project and
+%   this is not the row to spend it on (R-076 split instead, for the
+%   same reason).
+if options.MaskMethod ~= "explicit" || isempty(options.Mask)
+    return
+end
+if ~isequal(size(options.Mask), size(G.Z))
+    error('geo:basemap:MaskSizeMismatch', ...
+        ['Mask is %dx%d but Z is %dx%d. A mask that does not match ' ...
+         'the grid cannot be applied to it.'], ...
+        size(options.Mask, 1), size(options.Mask, 2), ...
+        size(G.Z, 1), size(G.Z, 2));
+end
+extras.Mask = logical(options.Mask);
+end
+
 function [lon, lat, Z, topo, extras] = rollToCentre(G, lon0, extras)
 %ROLLTOCENTRE  Re-order columns so longitude runs monotonically about lon0.
 %   EXTRAS is a struct of grids the size of G.Z - PV-231's opacity and
@@ -833,21 +868,20 @@ if any(dup)
 end
 end
 
-function mask = resolveMask(options, Z, LON, LAT)
+function mask = resolveMask(options, Z, LON, LAT, extras)
 %RESOLVEMASK  One logical mask from whichever of three ways was asked.
+%   THE EXPLICIT MASK ARRIVES ROLLED, through EXTRAS, and its size was
+%   checked against the grid the caller gave it for, before the roll
+%   (PV-240). The other two are DERIVED here from the rolled Z and the
+%   rolled LON/LAT, so they are rolled by construction and no permutation
+%   can be forgotten for them.
 mask = [];
 switch options.MaskMethod
     case "explicit"
-        if isempty(options.Mask)
+        if ~isfield(extras, 'Mask')
             return
         end
-        mask = logical(options.Mask);
-        if ~isequal(size(mask), size(Z))
-            error('geo:basemap:MaskSizeMismatch', ...
-                ['Mask is %dx%d but Z is %dx%d. A mask that does not ' ...
-                 'match the grid cannot be applied to it.'], ...
-                size(mask, 1), size(mask, 2), size(Z, 1), size(Z, 2));
-        end
+        mask = extras.Mask;
     case "threshold"
         if isnan(options.MaskThreshold)
             error('geo:basemap:MaskMethodMismatch', ...
@@ -1097,13 +1131,13 @@ end
 
 % ======================================================================
 function [CData, cLim, cmap, shade] = faceColours(options, image, Z, ...
-        LON, LAT, lon, lat, topo)
+        LON, LAT, lon, lat, topo, extras)
 %FACECOLOURS  What each face is painted, and the scale it was painted on.
 %   Moved out of BASEMAP whole for D-003's length rule (PV-231). A field
 %   resolves a colour scale; an image has none and says so in the values
 %   it returns, which is what PV-236 later refused a colour bar over.
 if isempty(image)
-    mask = resolveMask(options, Z, LON, LAT);
+    mask = resolveMask(options, Z, LON, LAT, extras);
     cLim = geo.internal.resolveCLim(options, Z);   % PV-245: one rule, two renderers
     cmap = resolveColormap(options);
     shade = resolveShade(options, lon, lat, Z, topo);

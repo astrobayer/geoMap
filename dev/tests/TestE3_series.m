@@ -204,6 +204,32 @@ classdef TestE3_series < GeoMapTestCase
                 geo.track([0 1], [0 1], Time = [1 2])), 'geo:series:NoObs');
         end
 
+        function aDatetimeOrDurationTimeIsRefusedByName(tc)
+            % PV-241. geo.track documents Time as datetime, duration OR
+            % numeric and accepts all three - measured, all three
+            % BUILD, and all three draw on a map, because
+            % geo.overlayTrack never reads Time. These two reached
+            % double() instead and raised
+            % MATLAB:datetime:InvalidNumericConversion: a documented
+            % input, accepted at the gate and refused downstream by an
+            % identifier that is not this toolbox's and says nothing
+            % about what to do in its terms.
+            ax = tc.plainAxes();
+            when = datetime(2020, 1, 1) + days(0:2);
+            tc.verifyError(@() geo.series(ax, geo.track([0 1 2], ...
+                [0 1 2], Time = when, Obs = [1 2 3])), ...
+                'geo:series:TimeNotNumeric');
+            tc.verifyError(@() geo.series(ax, geo.track([0 1 2], ...
+                [0 1 2], Time = days(0:2), Obs = [1 2 3])), ...
+                'geo:series:TimeNotNumeric');
+            % AND THE STACK NAMES THE STATION, not the line of its own
+            % source that happened to reach double() first.
+            good = geo.track([0 1 2], [0 1 2], Time = 1:3, Obs = [1 2 3]);
+            bad = geo.track([0 1 2], [0 1 2], Time = when, Obs = [1 2 3]);
+            tc.verifyError(@() geo.timeseries([good bad], ...
+                Parent = tc.plainAxes()), 'geo:timeseries:TimeNotNumeric');
+        end
+
         function uncertaintyIsScalarOrOnePerSample(tc)
             ax = tc.plainAxes();
             T = tc.station(1, 1);

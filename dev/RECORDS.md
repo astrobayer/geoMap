@@ -6900,3 +6900,197 @@ passed. A projection added to `geo.crs` is REFUSED by
 `make_gmt_fixture.py`, together. And the runner is a different machine
 from the bridge (A8): a CI/bridge difference is a difference between
 two hosts, as CLAUDE.md always said, not one host's state.
+
+---
+
+## R-081 - Stage N, PV-249: the audit already reads what MATLAB cannot parse, 06-Nov-2026, **tier A (the bridge, R2026a Update 4, 26.1.0.3312084)**
+
+**What the row claimed, and what it is.** PV-249 was filed from batch M:
+"the static audit passed a file that does not parse", with R-080 stating
+the mechanism as "the audit's `codeAnalyzer` check does not report a
+parse error as a finding". That mechanism is **false**. The check
+reports one, has done since R-004, and an outside point has asserted it
+since Stage 0.3.
+
+**The claim had an artefact, which is the only reason refuting it was
+cheap.** The truncated `geo.basemap` was COMMITTED: `6076dc6` carries it
+and `0aca35f` repaired it by removing the nine orphaned lines. So the
+file the row is about could be fetched and measured rather than
+remembered:
+
+```
+geoMapAudit(<tree holding 6076dc6:+geo/basemap.m>, Only = "codeAnalyzer")
+  ok        = 0
+  findings  = 2
+    [codeAnalyzer] +geo\basemap.m:1   FCONF  Unable to define local
+                                             function 'basemap' ...
+    [codeAnalyzer] +geo\basemap.m:898 SYNER  Parse error at END
+```
+
+Line **898** is the line `MATLAB:m_illegal_reserved_keyword_usage` named
+in the 143 failing points. The audit names the same line, with two
+findings rather than one, and returns `ok = 0`.
+
+**And the behaviour was already under test.**
+`TestStage03_audit/aFileThatCannotBeParsedIsAFindingNotAnError` asserts
+`ok == false` and a `codeAnalyzer` finding on the `analyzer` fixture; it
+is green in every gate, batch M's own 847 included. The fixture
+register's row has read "a parse error MATLAB's own reader sees and a
+text checker does not" since R-004. **The row was filed against an
+instrument nobody re-read** - the same shape as R-033's four wrong
+oracle rows, as (5) of the 29-Oct hand-off (a row parked on a resource
+the project already had), and as this batch's own hand-copied rule.
+
+**What the check actually covers, measured over eight planted shapes.**
+`codeIssues` first, then MATLAB itself - `pcode`, which compiles a file
+without executing it, and where noted the interpreter:
+
+```
+shape                                   codeIssues      MATLAB itself
+-----------------------------------------------------------------------
+6076dc6 basemap.m (the committed one)   FCONF + SYNER   143 points red
+orphan end, minimal                     FCONF + SYNER   pcode refuses,
+                                                        m_illegal_reserved_keyword_usage
+unmatched bracket (shipped fixture)     NOPAR           pcode refuses,
+                                                        m_improper_grouping
+UTF-16LE + BOM, valid code              clean           pcode compiles,
+                                                        interpreter RAN it
+valid code + 50 NUL bytes               clean           pcode compiles
+NUL bytes inside the body               clean           interpreter RAN it
+5 000 bytes of binary                   BADCH (error)   -
+a file named 9bad.m                     BDFIL (error)   -
+```
+
+Two consequences. First, where the check is silent, MATLAB accepts the
+file - its silence tracks the interpreter rather than being blind. The
+UTF-16 row matters on this machine specifically: PowerShell redirection
+writes UTF-16LE with a BOM, and R2026a reads, compiles and runs such a
+file. Second, **`codeIssues` threw on none of the eight**, so the
+check's `catch ... continue` is not reachable from anything a file can
+contain. It is defensive code, and a finding behind it cannot be
+fault-injected from a tree fixture - which is why PV-250 is filed rather
+than fixed here.
+
+**A measurement of mine was wrong first, and the inconsistency caught
+it.** The first version of that table had the UTF-16 and NUL-padded
+shapes reported as parse errors. Their fixture was built with
+`sprintf('function y = %s(x)\n...')` called with no argument, so sprintf
+stopped at the unmatched `%s` and every file was the truncated header
+`function y = ` - a parse error, measured honestly, of something I had
+not planted. It surfaced when the same shape read differently in two
+probes. A fixture is a measurement too, and the thing most worth
+checking about it is that it contains what it was meant to contain.
+
+**What ships anyway, because the register lacked it.** The fixture the
+row asked for now exists: `analyzerorphan` plants `+geo/truncated.m` -
+statements orphaned after a function's `end`, and one `end` closing
+nothing. The shipped `analyzer` fixture is an unmatched bracket: a
+defect nobody in this project has written. The orphan `end` is the one
+that reached a commit, twice in one batch (the awk truncation and its
+hand-copied twin, R-080). A check proved only against the imagined
+defect is proved against the wrong thing, which is R-078's lesson in
+another dress.
+
+**One new point, for the reader it adds.**
+`noFileTheAuditPassesIsOneMatlabsCompilerRefuses` (metamorphic) plants
+four shapes and asserts that nothing `pcode` refuses is a file the audit
+stayed silent about. `checkCodeAnalyzer` asks `codeIssues`, and the
+older point asks the audit the same question again: one reader,
+consulted twice. `pcode` is a second reader, and on the orphan `end` it
+raises exactly the identifier the 143 points raised. The claim is
+one-directional, because measurement says the readers are not equals:
+the audit flags the UTF-16 source that `pcode` compiles, and a stricter
+audit is safe. The unsafe direction - silence from the audit on a file
+MATLAB will not compile - is the one asserted.
+
+**Fault injection, and it found a second defect.**
+
+```
+A: checkCodeAnalyzer blind to SYNER and FCONF (the orphan-end shape)
+   noFileTheAuditPassesIsOneMatlabsCompilerRefuses  RED, naming orphanEnd.m
+   everyCheckFiresOnItsOwnDefect                    ERRORED
+   aFileThatCannotBeParsedIsAFindingNotAnError      GREEN
+   subset 14 + 2 + 3
+
+B: the planted file repaired so that it parses
+   everyCheckFiresOnItsOwnDefect                    RED, alone, naming
+                                                    "analyzerorphan" and its why
+   noFileTheAuditPassesIsOneMatlabsCompilerRefuses  GREEN
+   subset 15 + 1 + 2
+
+clean  16 + 0 + 2 = 18 points, where the class had 17
+```
+
+Two things to read there. **The pre-existing point is green under
+injection A**: a check that went blind to the shape this project has
+actually committed was invisible to the only point watching it, because
+that point reads the bracket fixture, whose `NOPAR` error survives the
+injection. That is what the new fixture buys.
+
+And `everyCheckFiresOnItsOwnDefect` **errored where it should have
+failed**: `[f.check]` on an empty findings struct is a 0x0 DOUBLE, so
+`any([f.check] == reg(i).check)` raised
+`MATLAB:string:ComparisonNotDefined` on the one outcome the point exists
+to report. `geoMapAudit`'s own self-test fixed exactly this inside its
+own loop, with a comment, and left the outside reader carrying it. An
+errored point reports "Errored", never prints its diagnostic, and so
+names neither the fixture nor the defect. Repaired with the same typed
+empty; under injection A it now fails and prints the fixture's name and
+its `why` line. `findingsAreIndependentOfCheckOrder` carried the trap in
+the other direction - with no findings on either side both brackets are
+0x0 doubles and `verifyEqual` HOLDS, so an audit gone entirely silent
+satisfied it - and the fixture is now asserted to have produced a
+finding before the two are compared.
+
+**The gate.** Full gate on the bridge, R2026a Update 4: **GREEN GATE:
+PASS**, `passed + failed + incomplete = 843 + 0 + 5 = 848`, suite size
+848, per-class sum 848, against a prediction of **848** made before the
+run - 847 + 1, because `analyzerorphan` adds no point: the audit's
+self-test and `everyCheckFiresOnItsOwnDefect` each loop over the whole
+register inside ONE point. All seven conditions, 32 of 32 speed-tagged
+points ran, figure census 0 leaking methods, static audit 0 findings,
+706.3 s. The five Python gates read 0 with every self-test passing.
+
+**Five incomplete, every one filtered loudly - and four of them are news
+about this machine rather than about the code.**
+`TestE6_gmt/renderWithoutGmtRefuses` filters because GMT IS installed
+here, which is R-080's arrangement. The other four -
+`TestE1c_v1Options` twice and `TestStage03_audit` twice - filter because
+**the v1 tree is no longer on the bridge**: the resolver searched 26
+candidate folders under `C:\Users\matth\Documents\MATLAB` for
+`geoProject.m` and `GEOMAP_V1_ROOT` is unset, so oracle O12 is
+unreachable from here. R-037 recorded the opposite - "0 filtered against
+CI's 16", the v1 tree among the things the bridge had and CI did not -
+so the bridge has lost that advantage since, and four points that used
+to RUN on this tier now only run nowhere. The filter says it in its own
+words ("Filtered, not passed", "a breach of OB-7 anywhere else"). It is
+machine state, not a code row: restoring the tree or setting
+`GEOMAP_V1_ROOT` is Matthias's to do, and until then no tier executes
+those four.
+
+**Named and not done, PV-250.** `checkCodeAnalyzer` returns no findings
+when `exist('codeIssues', 'file') ~= 2`, and the banner then prints
+`codeAnalyzer ok` - a check that DID NOT RUN, reported as one that read
+all 202 files and found nothing. It is the only mechanism left that
+could produce the banner PV-249 described; on this platform the guard
+never fires (`exist` reads 2, measured). It is not repaired here because
+it cannot be proved from a tree fixture, and this project does not ship
+a check it cannot prove fires. The design is the three-state row the
+suite already uses for speed (F.5, A-1). The same row carries the other
+half: the audit prints the scanned-file count but nothing identifying
+the tree it read, so an audit run before a mutation and one run after
+are indistinguishable in the log.
+
+**One convention followed rather than corrected.** The register's `why`
+strings run past the 100-column rule - four rows did before this one and
+five do now, the longest at 230. One line per fixture is what keeps that
+table greppable; wrapping one row among five would have been worse than
+the rule it obeys. Named here rather than left for a reader to find.
+
+**Binding for the next session.** A row filed against an instrument is a
+claim about the instrument and is measurable like any other: read what it
+inspects, and keep the artefact it allegedly passed. The claim that cost
+this round was the one with no artefact behind it - a banner in a log -
+while the claim with an artefact took one measurement to settle. No
+version bump: `+geo/` is untouched, so what a user receives is
+byte-identical to 2.3.0.

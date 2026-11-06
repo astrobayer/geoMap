@@ -7094,3 +7094,163 @@ this round was the one with no artefact behind it - a banner in a log -
 while the claim with an artefact took one measurement to settle. No
 version bump: `+geo/` is untouched, so what a user receives is
 byte-identical to 2.3.0.
+
+---
+
+## R-082 - Stage N, PV-248: GMT draws the oblique Mercator, from its corners, 06-Nov-2026, **tier A (the bridge, GMT 6.7.0, R2026a Update 4)**
+
+**What the row was.** `geo.gmtScript` compiled every projection in the GMT
+table but refused `obliquemercator` by name, although O24 certified its
+flag: GMT reads a lon/lat `-R` in the ROTATED system for `-JO`, and the
+rendered proof in R-080 was a strip over Europe arriving as a box over
+North America.
+
+**The translation is three lines.** Walk the extent's perimeter, take the
+projected bounding box, unproject its lower-left and upper-right, and
+write GMT's corner form `-R<ll>/<ur>+r`. That rectangle is not an
+approximation of what geoMap draws: it IS what geoMap draws, because
+geoMap frames an oblique map on the same projected box.
+
+**Measured against GMT itself** - Europe strip, centre 10E/48N, azimuth
+30, 16 cm wide:
+
+```
+                         geoMap                GMT 6.7.0
+page height              16.5162322295 cm      16.5162322295 cm
+10E 48N                   8.2980930142 9.3344972939    identical
+ 0E 50N                   7.7803294923 12.4855279164   identical
+25E 45N                   9.9684044563 4.6049205769    identical
+10W 35N                   0.0000000000 13.3199976193   identical
+30E 60N                  16.0000000000 8.4567593947    identical
+ 5W 58N                  10.8487655504 15.0773577403   identical
+28E 38N                   8.1923286182 1.5735463043    identical
+```
+
+Every digit, on both sides, to 1e-10 cm - the printing precision, not a
+tolerance. Two of the seven sit exactly on the edges whose extremum they
+attain, which checks the box construction from the other side. **The
+oblique translation O24 records cancels**: the corner form is stated
+GEOGRAPHICALLY and GMT re-derives its own projected frame, so the fact
+that GMT puts the centre at its origin and geoMap does not never enters.
+
+**The negative control, in numbers rather than in a raster.** The same
+map with the lon/lat form, `-R-10/30/35/60`, gives a 16 x 15.2205394242 cm
+page and puts 10E/48N at **y = -14.96 cm** - fifteen centimetres below
+the page. That is R-080's "box over North America", measured.
+
+**The antimeridian needs no special code**, and that was measured rather
+than assumed: a strip at 170-210E agrees with GMT to the same precision
+(page 16 x 16.81189891 cm, five control points identical), the
+perimeter's largest step in projected x is 0.0027 - no wrap - and the
+lower-left longitude leaves as 200.25, which GMT takes without complaint.
+
+**The dense walk earns its place, and only a measurement shows it.** The
+perimeter is walked at 200 points an edge rather than through the four
+vertices. On the Europe strip the two give the IDENTICAL rectangle, so
+the fixture the row was written around cannot justify the walk:
+
+```
+extent                                   dense vs four vertices
+Europe   -10..30E   35..60N   az 30      identical
+cut      170..210E  15..45N   az 30      identical
+equator  -40..40E  -30..30N   az 45      identical
+tall      -5..5E   -80..80N   az 45      identical
+wide    -120..120E  20..40N   az 15      dense 74% wider, 40% taller
+polar   -180..180E  60..85N   az  0      dense 59% wider, 99.6% taller
+straddle -60..60E  -70..70N   az 60      dense 14% taller
+```
+
+A rotated extent's extremes fall BETWEEN its vertices once it is wide
+enough, and on a polar band the four-vertex rectangle is essentially
+degenerate.
+
+**Where the inverse lives, and the alternative is named.**
+`geo.region(Corners = true)` already reads this correspondence in the
+other direction (PV-186b, and its help cites GMT's `-R...+r` by name).
+R1 allows a second statement of one convention only with a mechanical
+comparison between them, and `theCornerFormIsGeoRegionsCornerForm` is
+that comparison: the region `geo.region` reads back from the script's
+corners is the rectangle the script stated, to 1e-12 Earth radii. The
+rejected alternative was a shared `geo.internal` - which would owe all
+seven test categories, a speed ratio among them, for four lines of
+geometry.
+
+**Fault injection, three, each applied alone.**
+
+```
+A  the corner branch disabled, the lon/lat form restored
+     all FOUR new points red, each naming the region it found
+B  the two corners swapped
+     hostileObliqueExtentsStillStateTwoCorners  RED, all three cases
+     theCornerFormIsGeoRegionsCornerForm        RED
+     theObliqueRegionPutsThePageWhereGeoMapPutsIt  GREEN
+C  four vertices instead of the walk
+     hostileObliqueExtentsStillStateTwoCorners  RED, ALONE, case 2:
+       1.4 of the span outside, against a bound of 2e-4
+     everything else                            GREEN
+```
+
+**B is the one worth reading.** The reference point - GMT against geoMap
+- stayed GREEN on a swapped rectangle, because both sides read the
+corners the script wrote: a WRONG rectangle read alike still agrees.
+What that point asserts is that GMT and geoMap mean the same thing by
+the flag; what the rectangle IS gets asserted by the robustness point,
+which walks the extent independently. The two looked like one claim
+until an injection separated them, and the containment check was added
+because of it.
+
+**B also moved a diagnostic.** Swapped corners made the metamorphic
+point ERROR on `geo:region:InvalidBoundingBox` - geo.region refusing,
+correctly - and an errored point prints that message instead of its own,
+which is R-081's finding one row old. The order is now a premise
+asserted first, so the injection fails with a diagnostic naming both
+rectangles.
+
+**The bound of 2e-4 is a sampling difference, not a margin for error.**
+The script walks 200 points an edge and the point walks 97; neither set
+of parameter values contains the other, so each finds extremes the other
+misses - 4.9e-5 of the span on the polar band, the worst of the three
+cases. What the bound exists to catch is four vertices instead of a
+walk, which leaves 1.4 of the span outside: four decades above it.
+
+**Two audit findings, both mine, and the second is the audit doing its
+job.** `documentationSync` fired because `geo.gmtScript`'s help changed
+and its page had not been rebuilt - expected, and the reason the
+generated documents are in this round. `projectionCount` fired on my own
+ACCURACY prose: "the oblique translation O24 records between the two
+projections" reads as a claim that there are two projections, where
+there are 19. The repair is to name the things rather than count them.
+
+**A method note, because it cost two runs.** Twice in this round
+`run(testsuite(...))` through the MATLAB MCP bridge returned NO output
+at all and left the session's working directory in a temp folder - the
+symptom a crashed or hung interpreter leaves, and indistinguishable from
+a gate that passed quietly. The same suite run from `matlab -batch` with
+a log finished all 29 points, twice, exit 0. A driver in a file and a
+log is not only for long runs.
+
+**The version.** 2.3.0 -> **2.4.0**, MINOR by the semantic rule: a
+capability added, nothing broken. `+geo/` changed, so a user receiving
+2.3.0 and a user receiving this tree would otherwise get different code
+under one number. `docs/html/geo_gmtScript.html` regenerated - it was
+the only page that moved, because the generated pages carry no version
+stamp - and the PDF manual rebuilt, its title page having read 2.3.0 and
+its `geo.gmtScript` page having carried the refusal this row removes.
+
+**The gate.** Full gate on the bridge, R2026a Update 4, GMT 6.7.0:
+**GREEN GATE: PASS**, `passed + failed + incomplete = 847 + 0 + 5 =
+852`, suite size 852, per-class sum 852, against a prediction of **852**
+made before the run - 848 + 4, one point per category the claim touches.
+All seven conditions, 32 of 32 speed-tagged points ran, figure census 0
+leaking methods, static audit 0 findings, 726.6 s, version 2.4.0
+reported. The five Python gates read 0 with every self-test passing.
+Five incomplete, every one filtered loudly and all of them pre-existing:
+four on the v1 tree this machine no longer carries (R-081) and one
+because GMT IS installed here, which is R-080's arrangement.
+
+**Binding for the next session.** A point that compares two readers of
+the same artefact cannot tell you the artefact is right. `geo.gmtScript`
+now states one thing GMT's way and one thing geoMap's way for the same
+map; if a third form is ever added, the comparison that keeps them
+honest is the one that walks the extent independently, not the one that
+re-reads the flag.

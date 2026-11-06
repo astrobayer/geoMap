@@ -11,6 +11,29 @@ test-point count, and say so in their own words.
 
 ---
 
+## 2.4.0 - 2026-11-06
+
+**MINOR: GMT draws the oblique Mercator it used to refuse (PV-248).**
+`geo.gmtScript` compiled every projection in the GMT table except
+`obliquemercator`, which it refused by name. GMT reads a lon/lat `-R` in
+the ROTATED system for `-JO`, so the extent named a different map:
+measured, it put the centre of a Europe strip 15 cm below a 15.2 cm
+page. The extent is now written in GMT's corner form, `-R<ll>/<ur>+r` -
+the two geographic corners of the PROJECTED rectangle, which is the
+rectangle geoMap itself draws.
+
+Measured against GMT 6.7.0: the page and seven control points agree with
+geoMap's own to **1e-10 cm**, the printing precision of both sides, and
+five more agree across the antimeridian. The translation that oracle O24
+records between geoMap's oblique Mercator and GMT's cancels here,
+because the corner form is stated geographically and GMT re-derives its
+own projected frame from it.
+
+`equalearth` is still refused, for its own measured reason: GMT has no
+native code for it and cannot clip a coastline to a PROJ string.
+
+---
+
 ## 2.3.0 - 2026-11-06
 
 **MINOR, and it is batch M: GMT's competence without GMT's command line,

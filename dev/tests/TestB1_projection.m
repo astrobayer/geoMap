@@ -393,6 +393,42 @@ classdef TestB1_projection < GeoMapTestCase
             tc.verifyAndRecord(max(abs(s.k - 1)), 1e-6, ...
                 "LCC k on both standard parallels", "");
         end
+
+        function everyProjectionPreservesOrientation(tc)
+            % PV-244. A map must not mirror the Earth: the image of EAST,
+            % turned toward the image of NORTH, turns counter-clockwise.
+            % The statistic is the sine of that angle, det(J) divided by
+            % the two column norms - scale-free, 1 for a conformal map,
+            % NEGATIVE for a reflection. Oracle O3 (an analytic invariant,
+            % no file). obliquemercator read about -1 here before PV-244:
+            % PV-183 had certified it against PROJ's omerc with no_rot,
+            % whose skew axes are themselves left-handed, so a SIGNED
+            % comparison still could not see it. Every earlier oblique
+            % point is sign-blind (v = 0 on the equator, hypot-based
+            % conformality, axes compared up to their sign).
+            d = 1e-4;     % degrees: J's rounding is ~1e-12 relative, far
+                          % below the 1e-3 floor asserted, and d is small
+                          % enough that no sample's stencil leaves the domain
+            for name = geo.internal.projectionNames()
+                c = tc.crsFor(name);
+                lat0 = c.CenterLatitude;
+                if isnan(lat0), lat0 = 0; end
+                lon = c.CenterLongitude + [5 -10 20 -25];
+                lat = min(max(lat0 + [5 15 -10 -20], -80), 80);
+                [x0, y0] = geo.project(lon, lat, c);
+                [xe, ye] = geo.project(lon + d, lat, c);
+                [xn, yn] = geo.project(lon, lat + d, c);
+                e = [xe - x0; ye - y0];
+                n = [xn - x0; yn - y0];
+                s = (e(1, :) .* n(2, :) - e(2, :) .* n(1, :)) ...
+                    ./ (vecnorm(e) .* vecnorm(n));
+                ok = isfinite(s);
+                tc.assertGreaterThanOrEqual(nnz(ok), 3, name + ": premise - " ...
+                    + "fewer than three samples projected");
+                tc.verifyAndRecord(min(s(ok)), 1e-3, ...
+                    "orientation sin(east->north), " + name, "", ">");
+            end
+        end
     end
 
     % ==================================================================

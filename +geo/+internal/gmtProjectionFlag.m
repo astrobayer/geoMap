@@ -124,7 +124,10 @@ switch crs.Name
     case {"lambertconformal", "albers"}
         sp2 = crs.StandardParallel2;
         if isnan(sp2), sp2 = crs.StandardParallel; end   % tangent cone
-        code = "L"; if crs.Name == "albers", code = "B"; end
+        code = "L";
+        if crs.Name == "albers"
+            code = "B";
+        end
         parts = [lon0 lat0 crs.StandardParallel sp2];
     case "equalearth"
         flag = sprintf("-J+proj=eqearth+lon_0=%s+R=%s", num(lon0), num(crs.Radius * 1000));

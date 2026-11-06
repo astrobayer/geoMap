@@ -1,13 +1,16 @@
 classdef TestE6_gmt < GeoMapTestCase
 %TESTE6_GMT  The optional GMT backend: geo.gmtScript and geo.gmtRender (D-072).
 %
-%   PV-247. Compile is tested everywhere; it needs no GMT. The points that
-%   RUN GMT are conditional filters on `geo:filter:gmtAbsent` (FILTERS.md),
-%   the same probe geo.gmtRender makes, so a machine without GMT reports
-%   them as not run rather than as passed.
+%   DESCRIPTION
+%     PV-247. Compile is tested everywhere; it needs no GMT. The points that
+%     RUN GMT are conditional filters on `geo:filter:gmtAbsent`
+%     (FILTERS.md), the same probe geo.gmtRender makes, so a machine
+%     without GMT reports them as not run rather than as passed.
 %
-%   Oracle O24: GMT mapproject, frozen in dev/tests/data/gmt/
-%   gmt_mapproject.json by dev/mirror/make_gmt_fixture.py.
+%     Oracle O24: GMT mapproject, frozen in dev/tests/data/gmt/
+%     gmt_mapproject.json by dev/mirror/make_gmt_fixture.py.
+%
+%   See also GEO.GMTSCRIPT, GEO.GMTRENDER, GEO.INTERNAL.GMTPROJECTIONFLAG.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 06-Nov-2026 | Claude Opus 5.5 (Anthropic)

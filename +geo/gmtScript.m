@@ -36,11 +36,8 @@ function S = gmtScript(G, crs, Z, options)
 %     REFUSE, DON'T DROP (R4). An element or a field this file cannot
 %     express raises an error naming it. A GMT figure that silently lost
 %     the stippling the native one had would be worse than no GMT figure.
-%     Three refusals are GMT's limits rather than this file's, each
+%     Two refusals are GMT's limits rather than this file's, each
 %     measured on 6.5.0 and 6.7.0:
-%       - obliquemercator: GMT reads a lon/lat -R in the ROTATED system
-%         for -JO, and documents the corner form for oblique maps; the
-%         translation is its own row.
 %       - equalearth: GMT has no native code; the PROJ string projects
 %         (oracle O24) but GMT cannot clip a coastline to it.
 %       - a north arrow on a whole-world pseudocylindrical or azimuthal
@@ -48,6 +45,15 @@ function S = gmtScript(G, crs, Z, options)
 %         position, and those frames have their corners OFF the globe -
 %         Robinson aborts on a NaN, Mollweide draws an arrow that points
 %         at nothing.
+%
+%     OBLIQUE MERCATOR IS DRAWN, and it is the one projection whose
+%     REGION is not its extent (PV-248). GMT reads a lon/lat -R in the
+%     ROTATED system for -JO, so the extent is translated into GMT's
+%     corner form, -R<ll>/<ur>+r: the two GEOGRAPHIC corners of the
+%     PROJECTED rectangle, which is the rectangle geoMap itself draws.
+%     The lon/lat form is not a worse map here, it is a different one -
+%     measured, it put the centre of a Europe strip 15 cm below a
+%     15.2 cm page.
 %
 %     THE SPHERE IS SET ONCE. geoMap projects on a sphere; GMT's default
 %     is WGS-84 and it honours that for the transverse Mercator, the
@@ -114,9 +120,15 @@ function S = gmtScript(G, crs, Z, options)
 %     limits: GEO.INTERNAL.RESOLVECLIM itself, the function GEO.BASEMAP
 %     calls, so the two renderers cannot disagree. Colours: integer RGB,
 %     <= 0.5/255 per channel (GEO.INTERNAL.COLORMAPTOCPT). Placement
-%     offsets: the sign table GEO.INTERNAL.GMTANCHOR measured. The
-%     coastline is GMT's GSHHG, not geoMap's builtin set, so the two
-%     differ in detail at small scale.
+%     offsets: the sign table GEO.INTERNAL.GMTANCHOR measured. Oblique
+%     region: GMT's page and geoMap's agree to 1e-10 cm - the printing
+%     precision of both, not a tolerance - over seven control points on
+%     a Europe strip and five across the antimeridian (PV-248). The
+%     oblique translation O24 records between the two projections
+%     cancels, because the corner form is stated GEOGRAPHICALLY and GMT
+%     re-derives its own projected frame from it. The coastline is GMT's
+%     GSHHG, not geoMap's builtin set, so the two differ in detail at
+%     small scale.
 %
 %   ERRORS
 %     Elements:
@@ -129,7 +141,8 @@ function S = gmtScript(G, crs, Z, options)
 %                                           does not take
 %       geo:gmtScript:PlacementOverspecified - Location beside the grammar
 %     Projection:
-%       geo:gmtScript:ProjectionNotDrawn  - obliquemercator, equalearth
+%       geo:gmtScript:ProjectionNotDrawn  - equalearth (obliquemercator
+%                                           is drawn since PV-248)
 %     Input:
 %       geo:gmtScript:BadWidth            - Width not "<n>[cip]"
 %       geo:gmtScript:BadOutput           - an output GMT END cannot write
@@ -190,11 +203,12 @@ mustBeWidth(options.Width);
 [outName, outFormat] = outputParts(options.Output);
 
 % ---- refusals first: nothing is compiled from a call that will fail ----
-if any(crs.Name == ["obliquemercator" "equalearth"])
+if crs.Name == "equalearth"
     error('geo:gmtScript:ProjectionNotDrawn', ...
         ['%s projects under GMT (oracle O24) but GMT cannot draw it from ' ...
-         'this call: %s. Draw it natively with geo.map.'], crs.Name, ...
-        notDrawnReason(crs.Name));
+         'this call: GMT has no native Equal Earth, and cannot clip a ' ...
+         'coastline to a PROJ string. Draw it natively with geo.map.'], ...
+        crs.Name);
 end
 for name = ["Contours" "Polygons" "Stipple" "Region" "Track" "Points" "Inset"]
     if ~isequal(options.(name), false)
@@ -382,15 +396,6 @@ for k = string(fieldnames(d))'
 end
 end
 
-function r = notDrawnReason(name)
-if name == "obliquemercator"
-    r = ['GMT reads a lon/lat region in the ROTATED system for -JO and ' ...
-         'documents the corner form, -R...+r, for oblique maps'];
-else
-    r = 'GMT has no native Equal Earth, and cannot clip a coastline to a PROJ string';
-end
-end
-
 % ===== region, steps, pens ===================================================
 
 function R = regionFlag(crs, lonLim, latLim)
@@ -398,10 +403,58 @@ if crs.Class == "azimuthal"
     R = "-Rg";      % the horizon in -J bounds the map, not the region
     return
 end
+if crs.Name == "obliquemercator"
+    % PV-248. GMT reads -R in the ROTATED system for -JO, so the lon/lat
+    % form names a different map, not a worse one: measured, it put the
+    % centre of a Europe strip 15 cm below a 15.2 cm page. The corner
+    % form states the two GEOGRAPHIC corners of the PROJECTED rectangle,
+    % which is the rectangle geoMap draws, and GMT then reproduces that
+    % page to 1e-10 cm.
+    %
+    % NOT A SECOND AUTHORITY, and the alternative is named because it
+    % was the obvious one. GEO.REGION(Corners = true) reads this same
+    % correspondence in the other direction (PV-186b). R1 permits the
+    % pair only with a mechanical comparison between them, and
+    % theCornerFormIsGeoRegionsCornerForm in TestE6_gmt is that
+    % comparison. A shared GEO.INTERNAL would have been the other way,
+    % and it would owe all seven test categories - a speed ratio among
+    % them - for four lines of geometry.
+    c = obliqueCorners(crs, lonLim, latLim);
+    R = sprintf("-R%.15g/%.15g/%.15g/%.15g+r", c(1), c(2), c(3), c(4));
+    return
+end
 if crs.Name == "mercator"
     latLim = max(min(latLim, 85), -85);   % GMT refuses the poles
 end
 R = sprintf("-R%.15g/%.15g/%.15g/%.15g", lonLim(1), lonLim(2), latLim(1), latLim(2));
+end
+
+function c = obliqueCorners(crs, lonLim, latLim)
+%OBLIQUECORNERS  The projected rectangle's corners, back in lon/lat.
+%   The perimeter is walked DENSELY rather than through the four
+%   vertices: a straight edge in lon/lat is a curve in the map, and
+%   under a rotation the extremes of x and y fall BETWEEN the corners -
+%   the Europe strip's minimum x is attained at 10W/35N, a vertex, but
+%   its maximum y is not. 200 points an edge, the density GEO.REGION
+%   uses walking the other way.
+%
+%   NO REFUSAL FOR A CORNER THAT WILL NOT COME BACK, and that is
+%   measured rather than assumed: oblique Mercator is cylindrical in its
+%   rotated frame, so every finite (x, y) unprojects. Three hostile
+%   extents - a global-longitude polar band, a 0.2-degree square, and a
+%   160-degree-tall strip - project 800 of 800 perimeter points and
+%   return finite corners.
+n = 200;
+t = linspace(0, 1, n);
+lon = [lonLim(1) + diff(lonLim) * t, repmat(lonLim(2), 1, n), ...
+       lonLim(2) - diff(lonLim) * t, repmat(lonLim(1), 1, n)];
+lat = [repmat(latLim(1), 1, n), latLim(1) + diff(latLim) * t, ...
+       repmat(latLim(2), 1, n), latLim(2) - diff(latLim) * t];
+[x, y] = geo.project(lon, lat, crs);
+ok = isfinite(x) & isfinite(y);
+[lonLL, latLL] = geo.unproject(min(x(ok)), min(y(ok)), crs);
+[lonUR, latUR] = geo.unproject(max(x(ok)), max(y(ok)), crs);
+c = [lonLL latLL lonUR latUR];
 end
 
 function lon = lonLimits(G, crs)

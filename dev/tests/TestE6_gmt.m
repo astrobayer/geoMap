@@ -42,6 +42,34 @@ classdef TestE6_gmt < GeoMapTestCase
                 'Basemap', struct(Hillshade = "off"), varargin{:});
         end
 
+        function [S, crs, G2] = obliqueStrip(tc, varargin)
+            %OBLIQUESTRIP  The Europe strip PV-248 was measured on.
+            %   Azimuth 30 over central Europe: the case R-080 described
+            %   as "a strip over Europe came out as a box over North
+            %   America". 16 cm so the page numbers are the recorded
+            %   ones.
+            lon = -9.75:0.5:29.75;
+            lat = (35.25:0.5:59.75)';
+            G2 = geo.grid(lon, lat, sind(2 * lat) * cosd(3 * lon));
+            crs = geo.crs("obliquemercator", CenterLongitude = 10, ...
+                CenterLatitude = 48, Azimuth = 30);
+            % 'Name', value and not Name = value: a name=value argument
+            % may not precede varargin{:}, which is MATLAB:lang:
+            % NameValueNotLast and is why COMPILE above is written so.
+            S = geo.gmtScript(G2, crs, 'Basemap', struct(Hillshade = "off"), ...
+                'Width', "16c", varargin{:});
+            tc.assertEqual(S.Crs.Name, "obliquemercator");
+        end
+
+        function v = cornersOf(tc, S)
+            %CORNERSOF  The four numbers of the script's -R...+r.
+            R = string(regexp(strjoin(S.Lines, newline), '-R\S+', 'match', 'once'));
+            tc.assertTrue(endsWith(R, "+r"), ...
+                "the oblique region must be GMT's corner form: " + R);
+            v = sscanf(char(extractAfter(extractBefore(R, "+r"), "-R")), ...
+                '%f/%f/%f/%f');
+        end
+
         function requireGmt(tc)
             [status, ~] = system('gmt --version');
             if status ~= 0
@@ -113,11 +141,28 @@ classdef TestE6_gmt < GeoMapTestCase
             tc.verifyError(@() tc.compile(Width = "15"), 'geo:gmtScript:BadWidth');
             tc.verifyError(@() tc.compile(Output = "map.svg"), 'geo:gmtScript:BadOutput');
             tc.verifyError(@() tc.compile(Title = "a ""b"""), 'geo:gmtScript:QuoteInText');
+            % obliquemercator was here until PV-248 and is now DRAWN;
+            % the point below states the other half, that the identifier
+            % still fires for the projection GMT genuinely cannot draw.
             tc.verifyError(@() geo.gmtScript(tc.G, "equalearth"), ...
                 'geo:gmtScript:ProjectionNotDrawn');
-            tc.verifyError(@() geo.gmtScript(tc.G, geo.crs("obliquemercator", ...
-                CenterLatitude = 30, Pole = [-150 50])), ...
-                'geo:gmtScript:ProjectionNotDrawn');
+        end
+
+        function anObliqueStripIsDrawnFromItsCorners(tc)
+            % PV-248. GMT reads -R in the ROTATED system for -JO, so the
+            % extent is written as GMT's corner form. Asserted on EVERY
+            % -R in the script, not the first: a second command left in
+            % the lon/lat form would draw its layer somewhere else.
+            S = tc.obliqueStrip();
+            rs = string(regexp(strjoin(S.Lines, newline), '-R\S+', 'match'));
+            tc.assertNotEmpty(rs, "the script states no region at all");
+            tc.verifyTrue(all(endsWith(rs, "+r")), ...
+                "every region in an oblique script is the corner form; " + ...
+                "these are not: " + strjoin(rs(~endsWith(rs, "+r")), " "));
+            tc.verifyNumElements(tc.cornersOf(S), 4, ...
+                "the corner form carries two corners");
+            tc.verifyTrue(all(isfinite(tc.cornersOf(S))), ...
+                "a NaN corner would be written into the script verbatim");
         end
 
         function shadingWarnsWhenItIsNotGeoMaps(tc)
@@ -213,6 +258,58 @@ classdef TestE6_gmt < GeoMapTestCase
             end
         end
 
+        function theObliqueRegionPutsThePageWhereGeoMapPutsIt(tc)
+            % PV-248, and the oracle is GMT ITSELF rather than the frozen
+            % fixture: what is under test is the REGION this file writes,
+            % and O24 carries flags and projected points, not regions.
+            % geoMap's side is derived from the SCRIPT's own corners -
+            % projecting what it wrote - so the two sides share the flag
+            % and no code at all.
+            tc.requireGmt();
+            [S, crs] = tc.obliqueStrip();
+            txt = strjoin(S.Lines, newline);
+            R = string(regexp(txt, '-R\S+', 'match', 'once'));
+            J = string(regexp(txt, '-JO\S+', 'match', 'once'));
+            tc.assertNotEmpty(char(J), "no -JO flag in an oblique script");
+            v = tc.cornersOf(S);
+            [xll, yll] = geo.project(v(1), v(2), crs);
+            [xur, yur] = geo.project(v(3), v(4), crs);
+            W = 16;                        % the Width obliqueStrip asks for
+            H = W * (yur - yll) / (xur - xll);
+            ctrl = [10 48; 0 50; 25 45; -5 58; 28 38];
+            [px, py] = geo.project(ctrl(:, 1)', ctrl(:, 2)', crs);
+            want = [W * (px' - xll) / (xur - xll), ...
+                    H * (py' - yll) / (yur - yll)];
+
+            % GMT runs in a folder of its own, as geo.gmtRender does:
+            % mapproject leaves a gmt.history where it is run, and the
+            % working tree is not the place for it.
+            d = tc.scratchDir();
+            fid = fopen(fullfile(d, "ctrl.txt"), 'w');
+            tc.assertNotEqual(fid, -1, "could not write the control points");
+            fprintf(fid, '%.12g %.12g\n', ctrl');
+            fclose(fid);
+            if ispc, cdCmd = "cd /d "; else, cdCmd = "cd "; end
+            pre = cdCmd + """" + d + """ && gmt mapproject ";
+            [st, out] = system(pre + "ctrl.txt " + J + " " + R);
+            tc.assertEqual(st, 0, "gmt mapproject failed: " + string(out));
+            got = sscanf(out, '%f %f', [2 Inf])';
+            tc.assertSize(got, size(want), "gmt returned: " + string(out));
+            [st2, out2] = system(pre + J + " " + R + " -W");
+            tc.assertEqual(st2, 0, "gmt mapproject -W failed: " + string(out2));
+            page = sscanf(out2, '%f %f');
+
+            % 1e-6 cm. GMT prints twelve significant digits and the
+            % measured residual is zero at that precision, on this strip
+            % and on one across the antimeridian; the bound is five
+            % decades above the printing resolution and still far below
+            % anything a plotter can place.
+            tc.verifyAndRecord(abs(page(2) - H), 1e-6, ...
+                "GMT's oblique page height vs geoMap's", "cm");
+            tc.verifyAndRecord(max(abs(got(:) - want(:))), 1e-6, ...
+                "GMT's page position of five control points vs geoMap's", "cm");
+        end
+
         function gmtWritesThePage(tc)
             % End to end, GMT as the authority that writes the page: a
             % whole-world map with every element GMT can draw there.
@@ -302,6 +399,30 @@ classdef TestE6_gmt < GeoMapTestCase
                 "-R-180/180/", "-R-140/220/"), "-JN0/", "-JN40/"));
         end
 
+        function theCornerFormIsGeoRegionsCornerForm(tc)
+            % R1's OTHER remedy, and the reason gmtScript states this
+            % correspondence a second time instead of sharing an
+            % internal: geo.region(Corners = true) reads two corners
+            % INTO a region (PV-186b) and gmtScript writes a region OUT
+            % as two corners. Two statements of one convention are
+            % allowed only with a mechanical comparison between them,
+            % and this is it. If either side's idea of "lower-left"
+            % drifts, the rectangles stop coinciding here.
+            [S, crs] = tc.obliqueStrip();
+            v = tc.cornersOf(S);
+            reg = geo.region(v', Corners = true, CRS = crs);
+            [ox, oy] = geo.project(reg.Outline(:, 1)', reg.Outline(:, 2)', crs);
+            [xll, yll] = geo.project(v(1), v(2), crs);
+            [xur, yur] = geo.project(v(3), v(4), crs);
+            % 1e-12 Earth radii: geo.project's own ACCURACY, and the
+            % outline is that rectangle's perimeter unprojected and
+            % projected again, so nothing else enters.
+            tc.verifyAndRecord(max(abs([min(ox) - xll, max(ox) - xur, ...
+                min(oy) - yll, max(oy) - yur])), 1e-12, ...
+                "the rectangle geo.region reads back from gmtScript's " + ...
+                "corners vs the one gmtScript stated", "Earth radii");
+        end
+
         function theOffsetSignIsItsOwnInverse(tc)
             for r = ["T" "M" "B"]
                 for c = ["L" "C" "R"]
@@ -370,6 +491,77 @@ classdef TestE6_gmt < GeoMapTestCase
             S = geo.gmtScript(G2, "mercator", Basemap = struct(Hillshade = "off"));
             R = sprintf("-R%.15g/%.15g/%.15g/%.15g ", G2.LonRegion, G2.LatRegion);
             tc.verifyTrue(contains(S.Lines(3), R), S.Lines(3));
+        end
+
+        function hostileObliqueExtentsStillStateTwoCorners(tc)
+            % Three extents chosen against the bounding box rather than
+            % for it: one across the ANTIMERIDIAN, where geoMap's
+            % projected x wraps at +/- pi; one spanning every longitude
+            % in a polar band, where "lower-left" is barely meaningful;
+            % and one 0.5 degrees across, where the rectangle is nearly
+            % degenerate. A corner that failed to come back would be
+            % written into the script as the literal NaN and GMT would
+            % refuse the page - so finiteness is asserted, not assumed.
+            cases = {[169.75 210.25], [14.75 45.25], 190, 30, 30; ...
+                     [-179.75 179.75], [60.25 84.75], 0, 70, 0; ...
+                     [9.75 10.25], [47.75 48.25], 10, 48, 30};
+            for k = 1:size(cases, 1)
+                lon = cases{k, 1}(1):0.5:cases{k, 1}(2);
+                lat = (cases{k, 2}(1):0.5:cases{k, 2}(2))';
+                G2 = geo.grid(lon, lat, cosd(lat) * sind(lon));
+                crs = geo.crs("obliquemercator", ...
+                    CenterLongitude = cases{k, 3}, ...
+                    CenterLatitude = cases{k, 4}, Azimuth = cases{k, 5});
+                S = geo.gmtScript(G2, crs, ...
+                    Basemap = struct(Hillshade = "off"), Width = "16c");
+                v = tc.cornersOf(S);
+                tc.verifyNumElements(v, 4, "case " + k);
+                tc.verifyTrue(all(isfinite(v)), ...
+                    "case " + k + " wrote a non-finite corner: " + ...
+                    strjoin(string(v'), "/"));
+                tc.verifyTrue(all(abs(v([2 4])) <= 90), ...
+                    "case " + k + " wrote a corner latitude off the globe: " + ...
+                    strjoin(string(v'), "/"));
+
+                % AND THE RECTANGLE IS THE EXTENT'S. The reference point
+                % cannot see this: it reads the corners the script wrote
+                % and so does geoMap, and a WRONG rectangle read alike
+                % still agrees. Here the extent is walked independently,
+                % at 97 points an edge against the script's 200, and
+                % must lie inside the rectangle and touch it.
+                [xll, yll] = geo.project(v(1), v(2), crs);
+                [xur, yur] = geo.project(v(3), v(4), crs);
+                n = 97;
+                t = linspace(0, 1, n);
+                lo = [G2.LonRegion(1) + diff(G2.LonRegion) * t, ...
+                      repmat(G2.LonRegion(2), 1, n), ...
+                      G2.LonRegion(2) - diff(G2.LonRegion) * t, ...
+                      repmat(G2.LonRegion(1), 1, n)];
+                la = [repmat(G2.LatRegion(1), 1, n), ...
+                      G2.LatRegion(1) + diff(G2.LatRegion) * t, ...
+                      repmat(G2.LatRegion(2), 1, n), ...
+                      G2.LatRegion(2) - diff(G2.LatRegion) * t];
+                [ex, ey] = geo.project(lo, la, crs);
+                span = max(xur - xll, yur - yll);
+                % 2e-4 of the span, and the number is the difference
+                % between two perimeter samplings rather than a margin
+                % for error: neither 97 nor 200 points contains the
+                % other's parameter values, so each finds extremes the
+                % other misses - measured at 4.9e-5 on case 2, the worst
+                % of the three. What it has to catch is four VERTICES
+                % instead of a walk, which on case 2 leaves half the
+                % extent outside: 0.5, four decades above this bound.
+                tc.verifyLessThanOrEqual( ...
+                    max([xll - min(ex), max(ex) - xur, ...
+                         yll - min(ey), max(ey) - yur]) / span, 2e-4, ...
+                    "case " + k + ": the field's own extent projects " + ...
+                    "outside the rectangle the script states");
+                tc.verifyLessThanOrEqual( ...
+                    max([min(ex) - xll, xur - max(ex), ...
+                         min(ey) - yll, yur - max(ey)]) / span, 2e-4, ...
+                    "case " + k + ": the rectangle is not tight on the " + ...
+                    "extent, so GMT would draw a margin geoMap does not");
+            end
         end
 
         function anEmptyFieldIsWidenedNotRefused(tc)

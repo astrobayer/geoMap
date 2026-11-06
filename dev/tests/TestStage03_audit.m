@@ -161,7 +161,20 @@ classdef TestStage03_audit < GeoMapTestCase
                 if reg(i).check == "", continue, end
                 d = tc.buildFixture(reg(i).name);
                 [~, f] = geoMapAudit(d, SelfTest = false, Verbose = false);
-                tc.verifyTrue(any([f.check] == reg(i).check), ...
+                % TYPED EMPTY, and this time the bug was in the READER,
+                % not in the audit. [f.check] on an empty findings struct
+                % is a 0x0 DOUBLE, so on the one outcome this point
+                % exists to report - a check that fired on nothing - it
+                % raised MATLAB:string:ComparisonNotDefined instead.
+                % GEOMAPAUDIT's own self-test fixed exactly this in its
+                % own loop, with a comment, and left the outside reader
+                % carrying it. PV-249's fault injection made it ERROR
+                % where it should have FAILED, and an errored point never
+                % prints the diagnostic below - the fixture's name and
+                % the defect it plants.
+                fired = strings(1, 0);
+                if ~isempty(f), fired = unique(string({f.check})); end
+                tc.verifyTrue(any(fired == reg(i).check), ...
                     sprintf(['check "%s" did not fire on fixture "%s" ' ...
                              '(%s). A check with no fixture proving it ' ...
                              'fires is not a check.'], ...
@@ -260,8 +273,16 @@ classdef TestStage03_audit < GeoMapTestCase
             [~, all] = geoMapAudit(d, SelfTest = false, Verbose = false);
             [~, one] = geoMapAudit(d, SelfTest = false, Verbose = false, ...
                 Only = "shadowedBuiltins");
+            % THE SAME TYPED EMPTY, and here it passes VACUOUSLY instead
+            % of erroring: with no findings on either side both brackets
+            % are 0x0 doubles and the comparison holds, so an audit gone
+            % completely silent would satisfy this point. The fixture is
+            % therefore asserted to have produced something first.
             fromAll = all([all.check] == "shadowedBuiltins");
-            tc.verifyEqual([one.message], [fromAll.message]);
+            tc.assertNotEmpty(fromAll, "the shadowed fixture produced " + ...
+                "no finding at all, so the comparison below would hold " + ...
+                "between two empties");
+            tc.verifyEqual(string({one.message}), string({fromAll.message}));
         end
 
         function noFileTheAuditPassesIsOneMatlabsCompilerRefuses(tc)

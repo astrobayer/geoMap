@@ -402,17 +402,20 @@ classdef TestE6_gmt < GeoMapTestCase
     % ====================================================================
     methods (Test, TestTags = {'speed'})
         function compilingCostsLessThanDrawing(tc)
-            % Compile against the native basemap on the same 64 800-cell
-            % grid. expected 0.12 (prototype, 05-Nov-2026: 0.123, 0.124,
-            % 0.111, 0.098 over four runs on this machine); budget 0.37 =
-            % 3x. PREDICTED until this harness records its own baseline.
+            % Compile against the native basemap redrawn into ONE axes, on
+            % the same 64 800-cell grid. expected 0.22, budget 0.66 = 3x.
+            % BASELINED 06-Nov-2026 in this harness: 0.2377 on the bridge
+            % (MATTHIASPC), 0.2091 on CI (A8). The prototype predicted 0.12
+            % on a DIFFERENT pair - a new figure per native draw, a dearer
+            % denominator - and that prediction is replaced, not widened:
+            % both runs passed the old 0.37 (R-080).
             crs = geo.crs("mollweide");
             f = tc.figureFor([400 300]);
             ax = axes('Parent', f);
             tc.assertRatioBudget( ...
                 @() geo.gmtScript(tc.G, crs, Basemap = struct(Hillshade = "off")), ...
                 @() redraw(ax, tc.G, crs), ...
-                0.37, 0.12, "gmtScript / basemap, 64800 cells [PREDICTED]");
+                0.66, 0.22, "gmtScript / basemap, 64800 cells");
         end
     end
 end

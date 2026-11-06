@@ -107,6 +107,9 @@ function H = series(axH, T, options)
 %
 %   ERRORS
 %     geo:series:NoTime         - the track carries no Time
+%     geo:series:TimeNotNumeric - Time is a datetime or a duration; a
+%                                 series plots numbers and cannot pick
+%                                 the convention (PV-241)
 %     geo:series:NoObs          - the track carries no Obs
 %     geo:series:UncertaintySize - Uncertainty is neither scalar nor one
 %                                  value per sample
@@ -163,6 +166,26 @@ if isempty(T.Time)
         ['A series is Obs against Time and this geo.track carries no ' ...
          'Time. Build it with Time = , or draw it on a map with ' ...
          'geo.overlayTrack.']);
+end
+if ~isnumeric(T.Time)
+    % PV-241. GEO.TRACK documents Time as datetime, duration OR numeric
+    % and accepts all three; a datetime track draws on a MAP perfectly
+    % well, because GEO.OVERLAYTRACK never reads Time. Here it reaches
+    % double() and MATLAB raises
+    % MATLAB:datetime:InvalidNumericConversion - an identifier that is
+    % not this toolbox's and says nothing in its terms. Refused by name
+    % instead, and the conversion is named: the axis stays NUMBERS
+    % because a datetime ruler loses the uncertainty band (patch
+    % refuses one - geo.internal.timeScale measured it), so the caller
+    % picks the convention rather than this function guessing it.
+    error('geo:series:TimeNotNumeric', ...
+        ['Time is %s and a series plots numbers. 736696, 1483228800 ' ...
+         'and 2017.0 are one instant under three conventions and this ' ...
+         'function cannot tell which you mean, so convert first - ' ...
+         'datenum, posixtime or decimalyear - and tell the dated ' ...
+         'elements which you chose with TimeFormat (geo.timeBands, ' ...
+         'geo.timeCursor). A datetime track still draws on a map with ' ...
+         'geo.overlayTrack, which does not read Time.'], class(T.Time));
 end
 if isempty(T.Obs)
     error('geo:series:NoObs', ...

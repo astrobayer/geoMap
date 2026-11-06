@@ -37,6 +37,13 @@ function T = track(lon, lat, options)
 %   OPTIONS
 %     Time     same size as lon  []  Datetime, duration or numeric.
 %                                    Non-decreasing where finite.
+%                                    CARRIED AS GIVEN, and what reads it
+%                                    decides: a map ignores Time, so
+%                                    geo.overlayTrack draws any of the
+%                                    three, while geo.series,
+%                                    geo.timeseries and geo.splitTracks
+%                                    plot or threshold NUMBERS and refuse
+%                                    the other two by name (PV-241).
 %     Obs      same size as lon  []  The observed quantity.
 %     Source   (1,1) string      ""  Where the data came from.
 %     Units    (1,1) string      ""  Units of Obs.

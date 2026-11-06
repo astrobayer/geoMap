@@ -230,6 +230,22 @@ classdef TestA3_region < GeoMapTestCase
                 TimeGapThreshold = "10"), 'geo:splitTracks:NoTime');
         end
 
+        function aDatetimeTimeHasNoUnitsForTheGapRule(tc)
+            % PV-241, and here the reason is the THRESHOLD rather than
+            % an axis: TimeGapThreshold is stated in Time's own units,
+            % and the same gap is 1 in days and 86400 in seconds. The
+            % call used to reach double() and raise
+            % MATLAB:datetime:InvalidNumericConversion, which names
+            % neither this function nor the conversion to make.
+            when = datetime(2020, 1, 1) + days([0 1 9 10]);
+            tc.verifyError(@() geo.splitTracks( ...
+                geo.track([1 2 3 4], [1 2 3 4], Time = when)), ...
+                'geo:splitTracks:TimeNotNumeric');
+            tc.verifyError(@() geo.splitTracks( ...
+                geo.track([1 2 3 4], [1 2 3 4], Time = days([0 1 9 10]))), ...
+                'geo:splitTracks:TimeNotNumeric');
+        end
+
         function shortPassesAreDroppedLoudly(tc)
             % The warning is part of the contract, so it is asserted -
             % and suppressed with a cleanup-based restore, so a failing

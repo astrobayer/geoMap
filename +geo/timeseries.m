@@ -125,6 +125,10 @@ function H = timeseries(T, options)
 %       geo:timeseries:NoSeries       - an empty array of tracks
 %       geo:timeseries:OffsetCount    - explicit offsets, wrong number
 %       geo:timeseries:LabelCount     - explicit labels, wrong number
+%       geo:timeseries:TimeNotNumeric - a track carries Time as a
+%                                       datetime or a duration, named
+%                                       by its position in the stack
+%                                       (PV-241)
 %     Raised by the time elements and propagated undisguised:
 %       geo:timeCursor:EpochOutsideView - the epoch is not in the view
 %       geo:timeCursor:EpochNotFinite   - NaN or Inf
@@ -187,6 +191,21 @@ arguments
 end
 
 T = normalise(T);
+notNumeric = find(arrayfun(@(s) ~isempty(s.Time) && ~isnumeric(s.Time), T));
+if ~isempty(notNumeric)
+    % PV-241. A stack shares ONE time axis, so the refusal names the
+    % station rather than the first double() MATLAB happens to reach:
+    % with eight records and one datetime among them,
+    % MATLAB:datetime:InvalidNumericConversion said which LINE of this
+    % file failed and nothing about which record was wrong.
+    error('geo:timeseries:TimeNotNumeric', ...
+        ['Track %d of %d carries Time as %s, and a stack plots every ' ...
+         'record against one numeric axis. Convert it first - datenum, ' ...
+         'posixtime or decimalyear, the same convention for all of ' ...
+         'them - and say which with TimeFormat where an element asks ' ...
+         '(geo.timeBands, geo.timeCursor).'], notNumeric(1), numel(T), ...
+        class(T(notNumeric(1)).Time));
+end
 n = numel(T);
 [offsets, spacing] = offsetsFor(T, options);
 labels = labelsFor(T, options);

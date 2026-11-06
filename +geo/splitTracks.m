@@ -84,6 +84,10 @@ function [T, trackID] = splitTracks(track, options)
 %                                           length
 %       geo:splitTracks:InvalidThreshold  - TimeGapThreshold is neither
 %                                           "auto" nor numeric
+%       geo:splitTracks:TimeNotNumeric    - Time is a datetime or a
+%                                           duration, which has no "own
+%                                           units" for the gap rule to
+%                                           work in (PV-241)
 %     Outcome:
 %       geo:splitTracks:NoTracksSurvived  - every pass was shorter than
 %                                           MinTrackPoints
@@ -124,6 +128,21 @@ end
 
 geo.internal.mustBeIdentity(track, "geo.track", 'geo:track:NotATrack');
 
+if ~isempty(track.Time) && ~isnumeric(track.Time)
+    % PV-241, and here the reason is not the axis but the THRESHOLD.
+    % TimeGapThreshold and TimeGapFactor are stated in Time's own
+    % units, and "its own units" is not a question a datetime answers:
+    % the same gap is 1 in days and 86400 in seconds. Without this the
+    % call reached double() and raised
+    % MATLAB:datetime:InvalidNumericConversion, which names neither
+    % this function nor what to do about it.
+    error('geo:splitTracks:TimeNotNumeric', ...
+        ['Time is %s and the gap rule works in Time''s own units, ' ...
+         'which a %s does not have - the same gap is 1 in days and ' ...
+         '86400 in seconds. Convert Time to numbers first (datenum, ' ...
+         'posixtime or decimalyear) and state TimeGapThreshold in ' ...
+         'those units.'], class(track.Time), class(track.Time));
+end
 lon = double(track.Lon(:)).';
 lat = double(track.Lat(:)).';
 obs = double(track.Obs(:)).';

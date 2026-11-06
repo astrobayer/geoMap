@@ -370,6 +370,32 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'robustness'})
 
+        function aTrackWhoseTimeIsADatetimeStillDrawsHere(tc)
+            % PV-241 decided WHERE to refuse, and this point is why it
+            % is not at geo.track: a map never reads Time, so a datetime
+            % track draws here exactly as a numeric one does - measured
+            % before the row was touched, not argued. Refusing the type
+            % at the gate would have taken a documented capability that
+            % works; the three consumers that need NUMBERS refuse it
+            % themselves instead, by name.
+            lon = -40:5:40;
+            lat = 10 + 0.2 * lon;
+            obs = sind(lon);
+            when = datetime(2020, 1, 1) + days(0:numel(lon) - 1);
+            for T = [geo.track(lon, lat, Time = when, Obs = obs), ...
+                     geo.track(lon, lat, Time = days(0:numel(lon) - 1), ...
+                         Obs = obs), ...
+                     geo.track(lon, lat, Time = 1:numel(lon), Obs = obs)]
+                H = geo.overlayTrack(tc.mapAxes(), T);
+                tc.verifyNotEmpty(H.Objects, ...
+                    "a track whose Time is " + class(T.Time) + ...
+                    " drew nothing on a map");
+                tc.verifyTrue(all(isgraphics(H.Objects)), ...
+                    "a track whose Time is " + class(T.Time) + ...
+                    " left a dead handle behind");
+            end
+        end
+
         function aHighLevelCallMustNotWipeTheMap(tc)
             % REGRESSION, and it cost a whole map. scatter3 is a
             % high-level plotting call and resets the axes unless hold is

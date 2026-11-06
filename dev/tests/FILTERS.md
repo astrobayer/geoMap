@@ -43,6 +43,8 @@ filtering for, it is worth a line saying what would make it stop.
 | `geo:filter:noJvm` | No JVM, so the Java `MessageDigest` path is unavailable and the NIST hash vectors cannot be checked. | `-nojvm` sessions | never |
 | `geo:filter:mirrorUnavailable` | `dev/mirror/geomap_mirror/out/reference_values.json` is absent or lacks the key. | a tree where the Python mirror has not run | the mirror runs before the suite. **Related to audit finding A-2**: what this reference *is* — a committed artefact rather than the live oracle — is a separate open finding. |
 | `geo:filter:machineTooFast` | No array size up to 3.2e7 elements makes one pass reach the timing floor, so `assertRatioBudget`'s 10% accuracy claim cannot be asserted here. A property of the machine, not a defect — and the tolerance was **not** widened to make it pass. | very fast machines | never |
+| `geo:filter:gmtAbsent` | GMT 6 is not on this machine's path, so a compiled script cannot be RUN (`geo.gmtRender`) and oracle **O24**'s authority over the written page is out of reach. Compiling is still tested in full - it needs no GMT (D-072). | a host without GMT; a MATLAB session started before GMT was installed keeps the old PATH | GMT installed on the path, and MATLAB restarted after it |
+| `geo:filter:gmtPresent` | GMT IS on the path, so `geo:gmtRender:NoGMT` cannot fire: the one point that asserts the refusal needs a host WITHOUT GMT. The mirror image of `gmtAbsent`, and deliberately so - each host runs exactly one of the two. | every host with GMT (the bridge, and the self-hosted runner once its service sees the PATH) | never on such a host; it runs wherever `gmtAbsent` fires |
 
 ---
 

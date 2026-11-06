@@ -217,7 +217,7 @@ if isequal(options.Basemap, false)
         'Basemap = false leaves nothing to draw on. Every other element is optional.');
 end
 
-[G, crs] = resolveInput(G, crs, Z, options.CRS);
+[G, crs] = geo.internal.resolveMapInput(G, crs, Z, options.CRS);
 [figH, axH, H] = drawLadder(G, crs, options);
 
 if strlength(options.Export) > 0
@@ -239,36 +239,6 @@ H.CRS = crs;
 end
 
 % ======================================================================
-function [G, crs] = resolveInput(G, crs, Z, crsOption)
-%RESOLVEINPUT  Two call shapes, one grid and one crs out.
-if ~isempty(Z)
-    G = geo.grid(G, crs, Z);      % the raw triplet: lon, lat, Z
-    crs = [];
-end
-G = geo.grid(G);
-% CRS = ... FILLS THE POSITIONAL SLOT WHENEVER IT IS EMPTY, not only in
-% the triplet form. Written the narrow way first, it worked for
-% geo.map(lon, lat, Z, CRS = c) and was SILENTLY IGNORED by
-% geo.map(G, CRS = c) - which is the shape the v1 translator produces,
-% because v1 spelled the projection as an option and not as an
-% argument. The map drew, in the wrong projection, without complaint.
-if isempty(crs)
-    crs = crsOption;
-end
-if isempty(crs)
-    crs = "equirectangular";
-end
-% GEO.CRS IS THE ONE CONSTRUCTOR THAT IS NOT IDEMPOTENT. geo.grid,
-% geo.track, geo.points and geo.region all accept their own output and
-% return it unchanged, so a front can normalise by calling them; geo.crs
-% takes a NAME and rejects a crs struct. The guard is here rather than a
-% habit of remembering, because a front is exactly where a value of
-% unknown provenance arrives.
-if ~isstruct(crs)
-    crs = geo.crs(crs);
-end
-end
-
 function [figH, axH, H] = drawLadder(G, crs, options)
 %DRAWLADDER  The z-order, once, in one readable place.
 %   Every branch is the same three lines, which is what a front should

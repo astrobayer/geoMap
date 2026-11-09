@@ -36,3 +36,28 @@ indistinguishable from a green run by the pass count alone. The runner
 prints three reconciliations to compare against your prediction. **Do not
 write the number into any document** — it goes stale the way a maintained
 suite list does.
+
+## Third-party test data: `data/SOURCES.json`
+
+Three kinds of data feed the suite, and only one of them is fetched:
+
+| Where | What | How it gets there |
+|---|---|---|
+| `data/oracle/`, `data/gmt/` | the shipped oracle subsets and fixtures, with their `PROVENANCE.md` | committed |
+| the data pool, `geo.dataFolder()` | the FULL published products the reference points prefer | listed in **`data/SOURCES.json`**; toolboxInstaller provisions the pool from that list |
+| `tempdir` | files a test writes for itself | written by the test |
+
+`data/SOURCES.json` is the authority for the second row (PV-251):
+`{"schema": 1, "sources": [...]}`, one entry per download with `id`,
+`url`, `files`, `MB`, `licence`, `licenceText` and `description`.
+Three contract points in `TestC1_io` hold it to the code, in both
+directions: it is well-formed (unique ids, unique file names, every
+field present); every literal `tc.dataFile("...")` name is listed or
+shipped and every `tc.poolFile("...")` name is listed; and every listed
+file is named by some point (a shapefile's sidecars by their `.shp`).
+The one pool file the list does not carry, `gshhs_i.b`, is asserted as
+an exact set in `TestC1_io.PoolFilesNotListed`, with its reason.
+
+**Adding a point that reads a new pool file** therefore means adding its
+source to `data/SOURCES.json` in the same change, or the gate goes red.
+No test downloads anything: a file absent from the pool filters, loudly.

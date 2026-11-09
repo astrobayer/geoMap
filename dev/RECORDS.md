@@ -7478,3 +7478,84 @@ downstream" is a shape, not an incident: a type a constructor documents
 is a promise the whole system makes. Where a consumer cannot keep it,
 the consumer says so in geoMap's terms - and where a consumer never
 reads the field at all, the constructor must not refuse on its behalf.
+
+---
+
+## R-085 - Stage Q, PV-251: the repository owns its test-data list, 09-Nov-2026, **tier A (local `matlab -batch`, R2026a, in a worktree of `origin/main`)**
+
+**What the row was.** The full published products the reference points
+prefer from the data pool - ETOPO 2022 60" surface and bed, the Natural
+Earth 1:10m coastline - were listed only in toolboxInstaller's registry
+(`registry/geoMap.json`, `tests.data.sources`). Nothing tied that list
+to the names the suite opens. Matthias, 09-Nov-2026: the repository owns
+the list, and the installer reads it from here.
+
+**Where it lives, and why there.** `dev/tests/data/SOURCES.json`. The
+suite's folder is `dev/tests` (D-070), and `dev/tests/data` already
+means "the data the tests need" - the shipped oracle subsets and the GMT
+fixture, each with its `PROVENANCE.md`. The list sits beside them as the
+third kind: what must be FETCHED. Content: `{"schema": 1, "sources":
+[...]}`, the registry's array copied by `json.load` / `json.dump(
+ensure_ascii=False, indent=2)` and compared equal after a read-back -
+three sources, five files, not retyped.
+
+**Three points, in `TestC1_io`, the suite that owns both doors.**
+
+```
+theTestDataListIsWellFormed           schema 1; id url files MB licence
+                                      licenceText description; unique ids,
+                                      unique file names, bare names
+theListCoversEveryFileTheSuiteOpens   every literal tc.dataFile name listed
+                                      or shipped in data/oracle; every
+                                      literal tc.poolFile name listed, but
+                                      for PoolFilesNotListed (exact set)
+everyListedFileIsReadBySomePoint      every listed name in the suite's code
+                                      lines; .shx/.dbf/.prj by their .shp
+```
+
+The names are READ from the code - comment lines dropped, the receiver
+`tc.` part of the pattern, because `geo.internal.dataFile` is the
+toolbox's own shipped-data lookup under the same name and the first
+draft would have demanded `coast_110m.mat` be listed.
+
+**Found on the way, and it is the owner's call.**
+`theCacheIsWorthHaving` reads `gshhs_i.b` through `poolFile`, which
+refuses the 535 212-byte shipped prefix by design (PV-134): the budget
+is pinned to the 5 516 184-byte published file. No list - the registry's
+or now this one - carries a GSHHG source, so on an installed machine
+that point filters. It is the one entry of
+`TestC1_io.PoolFilesNotListed`, asserted as an exact set: listing a
+GSHHG source turns the point red until the entry goes, and a second
+unlisted pool name turns it red at once. The list itself was not
+extended, because the instruction was to copy it verbatim.
+
+**Fault injection, six, each applied alone to the committed list.**
+
+```
+A  schema 2                          wellFormed RED,   others pass
+B  source 2 takes source 1's id      wellFormed RED,   others pass
+C  licenceText removed from one      wellFormed RED,   others pass
+D  the coastline source dropped      covers RED,       others pass
+E  an unread file name added         read RED,         others pass
+F  gshhs_i.b added to a source       covers RED (the exact set), others pass
+G  control, the list as committed    all three pass
+```
+
+**The gate.** Full `preflight()` in a worktree of `origin/main` at
+`a7c2fe5`, R2026a: **GREEN GATE: PASS**, `passed + failed + incomplete =
+856 + 0 + 5 = 861`, suite size 861, per-class sum 861, against a
+prediction of **861 = 858 + 3** made before the run (and `count_tests`
+declared 861). All seven conditions; 32 of 32 speed-tagged points ran -
+this machine's pool holds the published `gshhs_i.b`, so
+`theCacheIsWorthHaving` ran rather than filtered; static audit 0
+findings; 979.1 s. The five filters are the usual four `v1TreeAbsent`
+and one `gmtPresent`.
+
+**No version bump, deliberately.** `+geo/` is untouched; what a user
+receives is byte-identical to 2.4.2 (R-078's and R-081's rule). No
+generated document moves.
+
+**Binding for the next session.** A point that reads a new pool file
+adds its source to `dev/tests/data/SOURCES.json` in the same change,
+or `theListCoversEveryFileTheSuiteOpens` is red. The installer's copy
+of the list is no longer the authority.

@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "sources": [
+    {
+      "id": "etopo2022-surface",
+      "url": "https://www.ngdc.noaa.gov/thredds/fileServer/global/ETOPO2022/60s/60s_surface_elev_netcdf/ETOPO_2022_v1_60s_N90W180_surface.nc",
+      "files": [
+        "ETOPO_2022_v1_60s_N90W180_surface.nc"
+      ],
+      "MB": 478,
+      "licence": "open",
+      "licenceText": "NOAA NCEI ETOPO 2022, a U.S. Government work: no restriction on use (attribution requested).",
+      "description": "ETOPO 2022 60 arc-second ice surface, global netCDF-4 (geoMap TestC1_io: dimension order, cell centring, windows, strides); 478 290 125 bytes, HDF5 signature, measured 2026-11-06 by a ranged GET."
+    },
+    {
+      "id": "etopo2022-bed",
+      "url": "https://www.ngdc.noaa.gov/thredds/fileServer/global/ETOPO2022/60s/60s_bed_elev_netcdf/ETOPO_2022_v1_60s_N90W180_bed.nc",
+      "files": [
+        "ETOPO_2022_v1_60s_N90W180_bed.nc"
+      ],
+      "MB": 491,
+      "licence": "open",
+      "licenceText": "NOAA NCEI ETOPO 2022, a U.S. Government work: no restriction on use (attribution requested).",
+      "description": "ETOPO 2022 60 arc-second bedrock, global netCDF-4 (bedrockAndIceSurfaceDifferByTheIceSheet); 491 284 376 bytes, measured 2026-11-06 by a ranged GET."
+    },
+    {
+      "id": "naturalearth-coastline",
+      "url": "https://naciscdn.org/naturalearth/10m/physical/ne_10m_coastline.zip",
+      "files": [
+        "ne_10m_coastline.shp",
+        "ne_10m_coastline.shx",
+        "ne_10m_coastline.dbf",
+        "ne_10m_coastline.prj"
+      ],
+      "MB": 7,
+      "licence": "open",
+      "licenceText": "Natural Earth, public domain: no permission is needed to use it.",
+      "description": "Natural Earth 1:10m coastline shapefile (TestC1_io shapefile reader, 410 957 points / 4 133 parts); a 3.1 MB zip, fetched end to end on 2026-11-06."
+    }
+  ]
+}

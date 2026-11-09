@@ -8,6 +8,11 @@ classdef TestC1_io < GeoMapTestCase
 %     loudly when the data folder is absent, which is the normal state on
 %     CI.
 %
+%     The files the data pool must hold are LISTED in
+%     tests/data/SOURCES.json, which toolboxInstaller provisions from;
+%     three contract points here hold that list to the names this suite
+%     opens, in both directions (PV-251, tests/README.md).
+%
 %     A reader validated only against files it wrote itself is checked
 %     against a copy of its own assumptions (§F3's corollary), which is
 %     why the generated fixtures here are CONTRACT instruments and the
@@ -864,6 +869,171 @@ classdef TestC1_io < GeoMapTestCase
         end
     end
     % ==================================================================
+    %  The test-data list, tests/data/SOURCES.json  (PV-251)
+    % ==================================================================
+    %  The third-party files the reference points above read from the data
+    %  pool are LISTED in tests/data/SOURCES.json, and toolboxInstaller
+    %  provisions the pool from that list. Until PV-251 the list lived in
+    %  the installer's registry, where nothing tied it to the names these
+    %  tests actually open: a point could ask for a file no list named and
+    %  filter on every installed machine for ever, or a list could carry a
+    %  file no point reads and download it for nothing. These three points
+    %  make the repository's list the authority by comparing it, in both
+    %  directions, with the names the suite's own code asks for - read
+    %  from the code, not restated here (R1).
+    properties (Constant, Access = private)
+        % ONE NAME the suite asks for that the list does not carry, and why
+        % it is allowed to be missing. Asserted as an EXACT set, so it can
+        % neither grow unseen nor outlive its reason: the day a GSHHG
+        % source joins the list, theListCoversEveryFileTheSuiteOpens goes
+        % red until this entry is deleted.
+        %
+        %   gshhs_i.b  theCacheIsWorthHaving times a cold parse against a
+        %              warm cache, a budget pinned to the 5 516 184-byte
+        %              PUBLISHED file (PV-134); the shipped one is a
+        %              535 212-byte prefix and is refused there. No source
+        %              for the full GSHHG archive was in the registry the
+        %              list was copied from (09-Nov-2026), so on an
+        %              installed machine that point filters, loudly, as it
+        %              does on CI. Adding one is the owner's call.
+        PoolFilesNotListed = "gshhs_i.b"
+    end
+
+    methods (Test, TestTags = {'contract'})
+
+        function theTestDataListIsWellFormed(tc)
+            % The installer's contract, and the only one: schema 1, and
+            % every source names its id, url, files, size, licence class,
+            % licence text and description. Ids are unique because the
+            % installer keys its state on them; file names are unique
+            % across sources because they all land in ONE folder, where
+            % the second of two same-named files overwrites the first.
+            S = tc.testDataList();
+            tc.verifyEqual(S.schema, 1, "SOURCES.json: schema");
+            src = S.sources;
+            tc.assertNotEmpty(src, "SOURCES.json lists no source");
+            text = ["id" "url" "licence" "licenceText" "description"];
+            ids = strings(1, numel(src));
+            names = cell(numel(src), 1);
+            for k = 1:numel(src)
+                s = src{k};
+                absent = setdiff([text "files" "MB"], string(fieldnames(s)'));
+                tc.verifyEmpty(absent, sprintf( ...
+                    "source %d lacks: %s", k, strjoin(absent, ", ")));
+                if ~isempty(absent)
+                    continue
+                end
+                for fld = text
+                    tc.verifyTrue(ischar(s.(fld)) && strlength(s.(fld)) > 0, ...
+                        sprintf("source %d: %s must be non-empty text", k, fld));
+                end
+                tc.verifyTrue(iscellstr(s.files) && ~isempty(s.files), ...
+                    sprintf("source %d: files must be a non-empty list", k));
+                tc.verifyTrue(isnumeric(s.MB) && isscalar(s.MB) ...
+                    && isfinite(s.MB) && s.MB > 0, ...
+                    sprintf("source %d: MB must be one positive number", k));
+                ids(k) = string(s.id);
+                names{k} = string(s.files(:));
+                % A bare name: the pool is flat, and a path here would
+                % name a place the suite never looks.
+                tc.verifyFalse(any(contains(names{k}, ["/" "\"])), ...
+                    sprintf("source %d: a file is a bare name", k));
+            end
+            names = vertcat(strings(0, 1), names{:});
+            tc.verifyEqual(numel(unique(ids)), numel(ids), ...
+                "SOURCES.json: duplicate id among " + strjoin(ids, ", "));
+            tc.verifyEqual(numel(unique(names)), numel(names), ...
+                "SOURCES.json: a file name appears in two sources");
+        end
+
+        function theListCoversEveryFileTheSuiteOpens(tc)
+            % DATAFILE accepts the pool or the shipped subset, so a name it
+            % asks for is covered by either. POOLFILE refuses the subset by
+            % design, so a name it asks for must be LISTED - or be in
+            % PoolFilesNotListed, with its reason.
+            [viaData, viaPool] = tc.namesTheSuiteOpens();
+            % An extraction that finds nothing is a broken instrument, not
+            % an empty requirement: the two calls are this file's own.
+            tc.assertNotEmpty(viaData, "no tc.dataFile(""..."") call found");
+            tc.assertNotEmpty(viaPool, "no tc.poolFile(""..."") call found");
+            listed = tc.listedFiles();
+            d = dir(fullfile(geoMapDevRoot(), "tests", "data", "oracle"));
+            shipped = string({d(~[d.isdir]).name});
+            tc.verifyEmpty(setdiff(viaData, [listed shipped]), ...
+                "dataFile names neither listed in SOURCES.json nor shipped");
+            tc.verifyEqual(setdiff(viaPool, listed), ...
+                sort(tc.PoolFilesNotListed), ...
+                "poolFile names not listed in SOURCES.json");
+        end
+
+        function everyListedFileIsReadBySomePoint(tc)
+            % The converse: a listed file no point names is a download for
+            % nothing. A shapefile is a SET - the reader opens the .shp and
+            % its index and attribute sidecars travel in the same archive -
+            % so a sidecar counts as read when its .shp is named.
+            code = tc.suiteCode();
+            listed = tc.listedFiles();
+            ext = lower(regexp(listed, '\.[^.]*$', 'match', 'once'));
+            stem = regexprep(listed, '\.[^.]*$', '');
+            sidecar = ismember(ext, [".shx" ".dbf" ".prj" ".cpg"]) ...
+                & arrayfun(@(s) contains(code, s + ".shp"), stem);
+            named = arrayfun(@(f) contains(code, f), listed);
+            tc.verifyEmpty(listed(~(named | sidecar)), ...
+                "listed in SOURCES.json but named by no point in tests/");
+        end
+    end
+
+    methods (Access = private)
+
+        function S = testDataList(tc)
+            %TESTDATALIST  tests/data/SOURCES.json, decoded.
+            p = fullfile(geoMapDevRoot(), "tests", "data", "SOURCES.json");
+            tc.assertTrue(isfile(p), "tests/data/SOURCES.json is missing");
+            S = jsondecode(fileread(p, Encoding = "UTF-8"));
+            tc.assertTrue(isfield(S, "schema") && isfield(S, "sources"), ...
+                "SOURCES.json needs schema and sources");
+            % jsondecode returns a struct array when every source has the
+            % same fields and a cell when they differ; one shape for both.
+            if isstruct(S.sources)
+                S.sources = num2cell(S.sources);
+            end
+        end
+
+        function f = listedFiles(tc)
+            %LISTEDFILES  Every file name the list carries, as a row.
+            S = tc.testDataList();
+            has = cellfun(@(s) isfield(s, "files"), S.sources);
+            f = cellfun(@(s) string(s.files(:)'), S.sources(has), ...
+                UniformOutput = false);
+            f = [strings(1, 0) f{:}];
+        end
+
+        function code = suiteCode(~)
+            %SUITECODE  Every test file's code lines, comment lines dropped.
+            %   Comment lines are dropped so that a name merely MENTIONED
+            %   in prose - this section's own, for one - does not count as
+            %   a point that reads it.
+            d = dir(fullfile(geoMapDevRoot(), "tests", "*.m"));
+            parts = strings(numel(d), 1);
+            for k = 1:numel(d)
+                L = string(splitlines(fileread( ...
+                    fullfile(d(k).folder, d(k).name))));
+                parts(k) = strjoin(L(~startsWith(strtrim(L), "%")), newline);
+            end
+            code = strjoin(parts, newline);
+        end
+
+        function [viaData, viaPool] = namesTheSuiteOpens(tc)
+            %NAMESTHESUITEOPENS  The literal names passed to the two doors.
+            %   A name built at run time ("gshhs_" + r + ".b") is not a
+            %   literal and is not seen; every such call in the suite today
+            %   resolves to the shipped subset.
+            code = tc.suiteCode();
+            viaData = literalsOf(code, 'dataFile');
+            viaPool = literalsOf(code, 'poolFile');
+        end
+    end
+    % ==================================================================
     %  geo.dataFolder  (G.1c)
     % ==================================================================
     methods (Access = private)
@@ -1276,6 +1446,14 @@ catch err
     end
     root = "";
 end
+end
+
+function names = literalsOf(code, door)
+%LITERALSOF  The distinct string literals passed to tc.DOOR("...") in CODE.
+% The receiver is part of the pattern: geo.internal.dataFile is the
+% toolbox's own shipped-data lookup, a different function of the same name.
+t = regexp(code, "tc\." + door + "\(""([^""]+)""\)", 'tokens');
+names = unique([strings(1, 0) string([t{:}])]);
 end
 
 function deleteIfPresent(p)

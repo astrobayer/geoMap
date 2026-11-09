@@ -8,6 +8,11 @@ classdef TestC1_io < GeoMapTestCase
 %     loudly when the data folder is absent, which is the normal state on
 %     CI.
 %
+%     The files the data pool must hold are LISTED in
+%     tests/data/SOURCES.json, which toolboxInstaller provisions from;
+%     three contract points here hold that list to the names this suite
+%     opens, in both directions (PV-251, tests/README.md).
+%
 %     A reader validated only against files it wrote itself is checked
 %     against a copy of its own assumptions (§F3's corollary), which is
 %     why the generated fixtures here are CONTRACT instruments and the

@@ -55,8 +55,9 @@ directions: it is well-formed (unique ids, unique file names, every
 field present); every literal `tc.dataFile("...")` name is listed or
 shipped and every `tc.poolFile("...")` name is listed; and every listed
 file is named by some point (a shapefile's sidecars by their `.shp`).
-The one pool file the list does not carry, `gshhs_i.b`, is asserted as
-an exact set in `TestC1_io.PoolFilesNotListed`, with its reason.
+A pool file the list does not carry would be asserted as an exact set
+in `TestC1_io.PoolFilesNotListed`, with its reason; the set is empty
+since the GSHHG archive joined the list (R-086).
 
 **Adding a point that reads a new pool file** therefore means adding its
 source to `data/SOURCES.json` in the same change, or the gate goes red.

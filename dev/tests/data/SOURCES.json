@@ -36,6 +36,17 @@
       "licence": "open",
       "licenceText": "Natural Earth, public domain: no permission is needed to use it.",
       "description": "Natural Earth 1:10m coastline shapefile (TestC1_io shapefile reader, 410 957 points / 4 133 parts); a 3.1 MB zip, fetched end to end on 2026-11-06."
+    },
+    {
+      "id": "gshhg-bin-2.3.7",
+      "url": "https://www.soest.hawaii.edu/pwessel/gshhg/gshhg-bin-2.3.7.zip",
+      "files": [
+        "gshhs_i.b"
+      ],
+      "MB": 119,
+      "licence": "open",
+      "licenceText": "GSHHG 2.3.7 (Wessel and Smith): GNU Lesser General Public License v3 (the archive's LICENSE.TXT and COPYING.LESSERv3).",
+      "description": "GSHHG 2.3.7 binary shorelines for geoMap TestC1_io: theCacheIsWorthHaving times the published 5 516 184-byte gshhs_i.b (the shipped oracle copy is a prefix). The archive, 118 617 033 bytes, holds all five resolutions at its top level and unzips them all; only the file a point names is listed. Measured 2026-11-09 by a HEAD request and a read of its central directory."
     }
   ]
 }

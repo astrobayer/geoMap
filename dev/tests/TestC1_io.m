@@ -882,21 +882,18 @@ classdef TestC1_io < GeoMapTestCase
     %  directions, with the names the suite's own code asks for - read
     %  from the code, not restated here (R1).
     properties (Constant, Access = private)
-        % ONE NAME the suite asks for that the list does not carry, and why
-        % it is allowed to be missing. Asserted as an EXACT set, so it can
+        % THE NAMES the suite asks for that the list does not carry, and why
+        % each is allowed to be missing. Asserted as an EXACT set, so it can
         % neither grow unseen nor outlive its reason: the day a GSHHG
         % source joins the list, theListCoversEveryFileTheSuiteOpens goes
         % red until this entry is deleted.
         %
-        %   gshhs_i.b  theCacheIsWorthHaving times a cold parse against a
-        %              warm cache, a budget pinned to the 5 516 184-byte
-        %              PUBLISHED file (PV-134); the shipped one is a
-        %              535 212-byte prefix and is refused there. No source
-        %              for the full GSHHG archive was in the registry the
-        %              list was copied from (09-Nov-2026), so on an
-        %              installed machine that point filters, loudly, as it
-        %              does on CI. Adding one is the owner's call.
-        PoolFilesNotListed = "gshhs_i.b"
+        %   NONE since 09-Nov-2026. gshhs_i.b was here until the GSHHG
+        %   archive joined the list (source gshhg-bin-2.3.7, the published
+        %   5 516 184-byte file theCacheIsWorthHaving is pinned to, PV-134):
+        %   no source for it was in the registry the list was copied from.
+        %   An installed machine with test data now runs that point.
+        PoolFilesNotListed = strings(1, 0)
     end
 
     methods (Test, TestTags = {'contract'})

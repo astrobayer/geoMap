@@ -253,8 +253,9 @@ untouched: PV-250 (a check that did not run reports `ok`).
 **PV-251 is DONE 09-Nov-2026 (R-085)** - the suite's third-party data
 list is `dev/tests/data/SOURCES.json`, held to the code by three
 `TestC1_io` points; toolboxInstaller reads it from the repository. Its
-one open question is the owner's: a GSHHG source for the published
-`gshhs_i.b` that `theCacheIsWorthHaving` needs (`PoolFilesNotListed`).
+one open question, a GSHHG source for the published `gshhs_i.b` that
+`theCacheIsWorthHaving` needs, is closed by R-086 (09-Nov-2026): the
+list carries `gshhg-bin-2.3.7` and `PoolFilesNotListed` is empty.
 PV-244 (oblique Mercator was a mirror image) is DONE in 2.2.1 (R-079):
 **any oblique measurement older than 2.2.1 was taken on the mirror.**
 Batch M (D-072, 2.3.0, R-080) is DONE: the optional GMT backend,

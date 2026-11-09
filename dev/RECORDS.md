@@ -7559,3 +7559,46 @@ generated document moves.
 adds its source to `dev/tests/data/SOURCES.json` in the same change,
 or `theListCoversEveryFileTheSuiteOpens` is red. The installer's copy
 of the list is no longer the authority.
+
+---
+
+## R-086 - Stage Q, PV-251 follow-up: a GSHHG source joins the test-data list, 09-Nov-2026, **tier A (local `matlab -batch`, R2026a, in a worktree of `origin/main`)**
+
+**What was open.** R-085 left one name the suite asks for and the list
+did not carry: the published `gshhs_i.b` (5 516 184 bytes) that
+`theCacheIsWorthHaving` times against a warm cache (PV-134). The shipped
+`data/oracle/gshhs_i.b` is a 535 212-byte prefix and is refused there,
+so on an installed machine that point filtered. Matthias, 09-Nov-2026:
+fix it.
+
+**The source.** `gshhg-bin-2.3.7`, the archive `data/oracle/PROVENANCE.md`
+already names: `https://www.soest.hawaii.edu/pwessel/gshhg/gshhg-bin-2.3.7.zip`,
+LGPL v3 (licence class `open`). Measured 2026-11-09 without downloading
+the archive: a HEAD request answers 200, `application/zip`,
+118 617 033 bytes, `Accept-Ranges: bytes`; the last 64 KiB hold its
+central directory, 18 entries, the five resolutions at the TOP LEVEL
+(`gshhs_c.b` 182 724, `gshhs_l.b` 1 212 340, `gshhs_i.b` 5 516 184,
+`gshhs_h.b` 22 540 096, `gshhs_f.b` 95 809 336 bytes) beside `LICENSE.TXT`
+and `COPYING.LESSERv3`. `gshhs_i.b` is exactly the size PV-134 pins. The
+installer unzips into the test-data folder, so the files land where
+`tc.dataFile` / `tc.poolFile` look.
+
+**File listed: `gshhs_i.b` alone**, the one a point names and the list
+lacked. `everyListedFileIsReadBySomePoint` refuses a listed file no point
+names LITERALLY, and `allFiveGshhgResolutionsParse` builds `gshhs_l.b`
+in a loop (`"gshhs_" + r + ".b"`), so listing `l` was red on the first
+run; `gshhs_c.b` ships complete already. The archive unzips all five
+resolutions anyway, and the pool's copy wins over a shipped prefix
+(`dataFile`'s order), so the bridge measures the real files.
+
+**`PoolFilesNotListed` is now empty**, as its own comment required: the
+exact-set assertion would otherwise have gone red the day the source
+joined the list. The installer's registry copy (`registry/geoMap.json`)
+gets the same source in toolboxInstaller 2.4.0, so the two stay equal
+(`tbi.lintDescriptor`).
+
+**Evidence.** `TestC1_io` in full, local R2026a in the worktree: **67 tests, 67
+passed, 0 failed, 0 incomplete**; the first run, with `gshhs_l.b` also
+listed, was 66/67 (`everyListedFileIsReadBySomePoint` red, as above).
+The archive itself was not downloaded here; the installer fetches it on
+"Get test data". No version bump (as R-085).

@@ -148,6 +148,11 @@ import matlab.unittest.TestRunner
 import matlab.unittest.selectors.HasTag
 
 suite = TestSuite.fromFolder(fullfile(geoMapDevRoot(), 'tests'));
+% Category coverage is judged on what the suites DECLARE, not on what
+% this selector runs (14-Nov-2026): the pull-request run selects
+% "default", which leaves the speed tier out, and a coverage judge fed
+% the selection would report every function MISSING: speed.
+declared = suite;
 if isempty(suite)
     error('geo:runner:NoTests', ...
         'No tests found in %s.', fullfile(geoMapDevRoot(), 'tests'));
@@ -327,7 +332,7 @@ end
 fprintf('\n-------------------------------------------------------------\n');
 fprintf(' TEST-CATEGORY COVERAGE BY FUNCTION\n');
 fprintf('-------------------------------------------------------------\n');
-covOk = reportCategoryCoverage(root, suite);
+covOk = reportCategoryCoverage(root, declared);
 
 fprintf('\n-------------------------------------------------------------\n');
 fprintf(' STATIC AUDIT\n');

@@ -107,7 +107,13 @@ jobs:
   # ------------------------------------------------------------------
   mirror:
     name: mirror + frozen acceptance
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: ubuntu-latest moved to 26.04 after 2026-11-09,
+    # and on it five mirror values move without a DRIFT.md row (one gdalwarp
+    # average with GDAL 3.12.2, four projection scale values, all below 1e-8
+    # relative); on 24.04 (GDAL 3.8.4) the committed reference holds within its
+    # registered movements (run 42719471214, attempt 1 green, attempt 2 red).
+    # Move the pin together with a DRIFT.md row or a regenerated reference.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

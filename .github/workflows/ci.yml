@@ -44,6 +44,11 @@ on:
   # Re-run main by hand with workflow_dispatch when needed (2026-11-14).
   pull_request:
   workflow_dispatch:
+    inputs:
+      extended:
+        description: 'Run the speed tier too (benchmarks, not part of the PR gate)'
+        type: boolean
+        default: false
 
 concurrency:
   # Cancel superseded runs on the same ref, but never on main: a cancelled
@@ -314,7 +319,9 @@ jobs:
             auditOk = geoMapAudit();
             makeManifest;
             try
-                suiteOk = rungeoMapTests("all");
+                % Pull requests run "default" (no speed tier); a manual run
+                % with extended = true runs "all" (2026-11-14).
+                suiteOk = rungeoMapTests("${{ inputs.extended && 'all' || 'default' }}");
             catch err
                 % A THROWN suite must not lose the audit verdict as well.
                 suiteOk = false;

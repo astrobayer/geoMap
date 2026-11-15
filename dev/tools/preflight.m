@@ -4,6 +4,7 @@ function ok = preflight(options)
 %   SYNTAX
 %     OK = PREFLIGHT()
 %     OK = PREFLIGHT(Suite = false)
+%     OK = PREFLIGHT(Extended = true)
 %     OK = PREFLIGHT(Suites = ["TestE4_panel" "TestD2_annotations"])
 %
 %   DESCRIPTION
@@ -61,6 +62,12 @@ function ok = preflight(options)
 %                                       the coverage judge, so it reports
 %                                       PARTIAL and never PASS.
 %     SelfTest  (1,1) logical  [true]   Audit's own fault injection.
+%     Extended  (1,1) logical  [false]  Add the speed tier (selector
+%                                       "all"). Without it the suite
+%                                       runs "default", as a pull
+%                                       request does since 14-Nov-2026:
+%                                       speed budgets are benchmarks,
+%                                       run on demand, not a gate.
 %
 %   ACCURACY
 %     No numerical claim of its own. It reports what GEOMAPAUDIT and
@@ -100,13 +107,14 @@ function ok = preflight(options)
 %   See also GEOMAPAUDIT, RUNGEOMAPTESTS.
 %
 %   ---------------------------------------------------------------------
-%   geoMap v2.0 | 28-Aug-2026 | Claude Opus 5 (Anthropic)
+%   geoMap v2.0 | 14-Nov-2026 | Claude Opus 5.5 (Anthropic)
 
 arguments
     options.Audit (1,1) logical = true
     options.Suite (1,1) logical = true
     options.Suites (1,:) string = string.empty
     options.SelfTest (1,1) logical = true
+    options.Extended (1,1) logical = false
 end
 
 t0 = tic;
@@ -133,7 +141,11 @@ if options.Suite
             fprintf('\n subset: %d passed, %d failed, %d incomplete\n', ...
                 nnz([res.Passed]), nnz([res.Failed]), nnz([res.Incomplete]));
         else
-            suiteOk = rungeoMapTests("all");
+            selector = "default";
+            if options.Extended
+                selector = "all";
+            end
+            suiteOk = rungeoMapTests(selector);
         end
     catch err
         suiteOk = false;

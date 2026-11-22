@@ -204,8 +204,8 @@ jobs:
   # (ETOPO 2022, a Natural Earth coastline) the repository does not carry
   # (D-028). The pool root reaches the run as READING_DATA_POOL from the
   # organisation variable (the repository variable GEOMAP_DATA_POOL is
-  # retired, CI_GUIDE B.2.7); the files are looked for at the root and in
-  # its DEM folder. No pool: the points filter as geo:filter:oracleDataAbsent.
+  # retired, CI_GUIDE B.2.7); the files are looked for anywhere below it,
+  # and geo.dataFolder is set only where they are found. No pool: the points filter as geo:filter:oracleDataAbsent.
   #
   # BOTH HALVES RUN, AND THE VERDICT IS TAKEN ONCE AT THE END: a red audit
   # must not hide the test results (one round used to pay two cycles).
@@ -239,12 +239,19 @@ jobs:
             want = ["ETOPO_2022_v1_60s_N90W180_surface.nc"
                     "ETOPO_2022_v1_60s_N90W180_bed.nc"
                     "ne_10m_coastline.shp"];
-            root = pool;
-            for cand = [pool, fullfile(pool, "DEM")]
-                if isfile(fullfile(cand, want(1))), root = cand; break; end
+            % The files are looked for anywhere below the pool (one recursive listing); the
+            % stored preference is set ONLY where they are found: geo.dataFolder persists
+            % per user, and on the local runner that user's own setting must not be
+            % overwritten with a folder that does not hold them.
+            hit = dir(fullfile(pool, "**", want(1)));
+            if isempty(hit)
+                root = pool;
+                fprintf('no %s below %s: geo.dataFolder left as it is (%s)\n', want(1), pool, geo.dataFolder());
+            else
+                root = string(hit(1).folder);
+                geo.dataFolder(Set = root);
+                fprintf('data folder set to: %s\n', geo.dataFolder());
             end
-            geo.dataFolder(Set = root);
-            fprintf('data folder set to: %s\n', geo.dataFolder());
             found = 0;
             for k = 1:numel(want)
                 present = isfile(fullfile(root, want(k)));

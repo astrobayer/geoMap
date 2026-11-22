@@ -50,14 +50,9 @@ on:
         type: boolean
         default: false
 
-concurrency:
-  # Cancel superseded runs on the same ref, but never on main: a cancelled
-  # main run loses the baseline durations the twin comparison needs.
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
 
@@ -200,181 +195,84 @@ jobs:
   # The static and mirror jobs STAY on ubuntu-latest: they need Python
   # and GDAL, no MATLAB and no licence, and they give Linux coverage a
   # Windows runner cannot.
-  matlab:
-    name: MATLAB suite
+  # THE MATLAB GATES on the local runner, through the organisation's shared
+  # workflow (CI_GUIDE stage 2, 2026-11-22): gate job, MATLAB probe,
+  # checkout and upload live there, so the three steps that were separate
+  # here are one MATLAB session. Check: "local / MATLAB local".
+  #
+  # ORACLE DATA. Ten reader points in TestC1_io want real third-party files
+  # (ETOPO 2022, a Natural Earth coastline) the repository does not carry
+  # (D-028). The pool root reaches the run as READING_DATA_POOL from the
+  # organisation variable (the repository variable GEOMAP_DATA_POOL is
+  # retired, CI_GUIDE B.2.7); the files are looked for at the root and in
+  # its DEM folder. No pool: the points filter as geo:filter:oracleDataAbsent.
+  #
+  # BOTH HALVES RUN, AND THE VERDICT IS TAKEN ONCE AT THE END: a red audit
+  # must not hide the test results (one round used to pay two cycles).
+  #
+  # THE MANUAL is regenerated AFTER the gate, never before it (the audit
+  # reads the COMMITTED tree), and also when the gate is red: that run's
+  # artefact fixes the branch. CI never commits it.
+  local:
     needs: static
-    runs-on: [self-hosted, Windows]
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-
-      # The probe and the reasoning behind it live in
-      # astrobayer/ci-actions. Six repositories carried this step
-      # byte-for-byte identically, and a copied step is what let one
-      # editing mistake cost three repositories a checkout each.
-      #
-      # PINNED TO AN IMMUTABLE TAG, not @v1 and not @main: a moving tag
-      # would let a commit in ci-actions change this repository's CI with
-      # nothing in its diff to explain it.
-      #
-      # timeout-minutes sits here and not in the action: GitHub's
-      # composite-action schema rejects the key on a step.
-      - uses: astrobayer/ci-actions/matlab-probe@v1.0.0
-        timeout-minutes: 2
-
-      # ORACLE DATA. Ten reader points in TestC1_io want real
-      # third-party files - ETOPO 2022 and a Natural Earth coastline -
-      # which this repository deliberately does not carry (D-028). With
-      # no data pool they filter themselves out as
-      # geo:filter:oracleDataAbsent: honest, but never exercised.
-      #
-      # An ephemeral runner could not fix that - the files are far too
-      # large to fetch per run. A self-hosted machine can hold them once,
-      # so those ten points become reachable for the first time.
-      #
-      # The PATH IS NOT IN THIS FILE. It comes from the repository
-      # variable GEOMAP_DATA_POOL, so the mechanism is version
-      # controlled while the machine-specific location is not, and a
-      # second runner needs no code change. Unset variable: the step
-      # skips and the suite filters exactly as before.
-      #
-      # Passed through env rather than interpolated into the command
-      # text: the value is read by getenv, so a path containing spaces,
-      # backslashes or quotes cannot break the script.
-      #
-      # geo.dataFolder persists via setpref, which is per USER - it
-      # lands in the prefdir of whatever account the runner service
-      # uses. Setting it here rather than by hand on the machine is what
-      # makes that irrelevant.
-      - name: Point geo.dataFolder at the oracle data pool
-        if: ${{ vars.GEOMAP_DATA_POOL != '' }}
-        timeout-minutes: 2
-        uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
-        env:
-          GEOMAP_DATA_POOL: ${{ vars.GEOMAP_DATA_POOL }}
-        with:
-          command: |
-            addpath(pwd); geoMapSetup;
-            pool = string(getenv("GEOMAP_DATA_POOL"));
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    with:
+      timeout-minutes: 20
+      artifact-name: docs-html-and-logs
+      artifacts: |
+        docs/html/
+        *.log
+        test-results/
+      command: |
+        fprintf('pwd: %s\n', pwd);
+        assert(isfolder('dev/tests'), 'repo layout: dev/tests missing in %s', pwd);
+        assert(isfolder('dev/tools'), 'repo layout: dev/tools missing in %s', pwd);
+        assert(isfolder('+geo'), 'repo layout: +geo missing in %s', pwd);
+        n = numel(dir(fullfile('dev','tests','*.m')));
+        fprintf('files in dev/tests: %d\n', n);
+        assert(n >= 6, 'repo layout: only %d files in dev/tests', n);
+        addpath(pwd); geoMapSetup;
+        pool = string(getenv("READING_DATA_POOL"));
+        if strlength(pool) > 0
             assert(isfolder(pool), 'geo:ci:dataPoolMissing', ...
-                'GEOMAP_DATA_POOL points at %s, which is not a folder.', pool);
-            geo.dataFolder(Set = pool);
-            fprintf('data folder set to: %s\n', geo.dataFolder());
-            % The lookup in TestC1_io is FLAT - fullfile(DataRoot, name).
-            % Report each expected name so a wrong layout shows up here,
-            % as a named list, instead of as ten filtered points further
-            % down that look identical to having no pool at all.
+                'READING_DATA_POOL points at %s, which is not a folder.', pool);
             want = ["ETOPO_2022_v1_60s_N90W180_surface.nc"
                     "ETOPO_2022_v1_60s_N90W180_bed.nc"
                     "ne_10m_coastline.shp"];
+            root = pool;
+            for cand = [pool, fullfile(pool, "DEM")]
+                if isfile(fullfile(cand, want(1))), root = cand; break; end
+            end
+            geo.dataFolder(Set = root);
+            fprintf('data folder set to: %s\n', geo.dataFolder());
             found = 0;
             for k = 1:numel(want)
-                f = fullfile(pool, want(k));
-                present = isfile(f);
+                present = isfile(fullfile(root, want(k)));
                 found = found + present;
                 fprintf('  %-45s %s\n', want(k), string(present));
             end
             fprintf('oracle files present: %d of %d\n', found, numel(want));
-            % Deliberately NOT an assertion. A partial pool should still
-            % run what it can; the remaining points filter themselves
-            % with their own reason, which is more informative than one
-            % failure here.
-
-      - name: Run the gates
-        uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
-        with:
-          # No display-server question on the self-hosted Windows runner,
-          # and every suite creates figures with 'Visible','off' anyway,
-          # so nothing here depends on a display being present.
-          #
-          # The manifest is regenerated and then verified. Under CI this
-          # exercises the manifest code path rather than relying on it:
-          # git's content addressing is the transfer integrity mechanism
-          # here. The manifest exists for the Tier-B chat handoff, where
-          # there is no git.
-          command: |
-            fprintf('pwd: %s\n', pwd);
-            % PV-221 moved the development tree under dev/. These
-            % assertions are the reason a wrong working directory fails
-            % here rather than as an empty suite forty lines later, so
-            % they follow the move rather than being dropped.
-            assert(isfolder('dev/tests'), 'repo layout: dev/tests missing in %s', pwd);
-            assert(isfolder('dev/tools'), 'repo layout: dev/tools missing in %s', pwd);
-            assert(isfolder('+geo'), 'repo layout: +geo missing in %s', pwd);
-            n = numel(dir(fullfile('dev','tests','*.m')));
-            fprintf('files in dev/tests: %d\n', n);
-            assert(n >= 6, 'repo layout: only %d files in dev/tests', n);
-            addpath(pwd); geoMapSetup;
-            % BOTH HALVES RUN, AND THE VERDICT IS TAKEN ONCE AT THE END.
-            % This used to assert the audit before the suite, on the
-            % reasoning that a red audit costs seconds instead of a full
-            % run. True for that run - and it hid every test result behind
-            % the audit, so a round paid TWO cycles: the audit was
-            % repaired, and the next run went red on two test failures
-            % that had been waiting the whole time. Runner minutes are
-            % free on a public repository; the wall clock is not.
-            % tools/gates.sh has always accumulated rather than aborted,
-            % and its header claims to be byte-identical to CI, so this
-            % also makes that claim true again.
-            auditOk = geoMapAudit();
-            makeManifest;
-            try
-                % Pull requests run "default" (no speed tier); a manual run
-                % with extended = true runs "all" (2026-11-14).
-                suiteOk = rungeoMapTests("${{ inputs.extended && 'all' || 'default' }}");
-            catch err
-                % A THROWN suite must not lose the audit verdict as well.
-                suiteOk = false;
-                fprintf(2, 'the suite THREW rather than failed: %s\n%s\n', ...
-                    err.identifier, err.message);
-            end
-            fprintf('\n=== verdicts ===\n  audit %s\n  suite %s\n', ...
-                string(auditOk), string(suiteOk));
-            ok = auditOk && suiteOk;
-            assert(ok, 'geo:ci:GateFailed', ...
-                ['The green gate is not the pass count. Read the log: ' ...
-                 'manifest, files loaded, warning inventory, speed ' ...
-                 'budgets and category coverage each gate independently.']);
-
-      # THE MANUAL IS GENERATED BY WHOEVER CAN RUN THE GENERATOR, AND FROM
-      # 22-Aug-2026 THAT IS CI (D-030, V16). The MATLAB bridge was
-      # withdrawn, so an authoring session can no longer run
-      # docbuild/build_help - and hand-writing a page is forbidden:
-      # DOCUMENTATION_GUIDE Part 3 keeps ONE generator as the authority,
-      # because a careful transcription that survives becomes a second
-      # generator with no tests.
-      #
-      # IT RUNS AFTER THE GATE, NEVER BEFORE IT. Building first and then
-      # auditing would make documentationSync check CI's own fresh output
-      # instead of the manual the repository ships, which is a gate
-      # grading its own homework. The audit reads the COMMITTED tree; this
-      # step then produces what the committed tree should contain, and a
-      # human or a later session commits it.
-      #
-      # if: always() because it is wanted MOST when the gate just went red
-      # on a stale page - that is the run whose artefact fixes the branch.
-      - name: Regenerate the manual (artefact only - CI never commits)
-        if: always()
-        uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
-        with:
-          command: |
-            addpath(pwd); geoMapSetup;
+        end
+        auditOk = geoMapAudit();
+        makeManifest;
+        try
+            % Pull requests run "default" (no speed tier); a manual run
+            % with extended = true runs "all" (2026-11-14).
+            suiteOk = rungeoMapTests("${{ inputs.extended && 'all' || 'default' }}");
+        catch err
+            suiteOk = false;
+            fprintf(2, 'the suite THREW rather than failed: %s\n%s\n', ...
+                err.identifier, err.message);
+        end
+        fprintf('\n=== verdicts ===\n  audit %s\n  suite %s\n', ...
+            string(auditOk), string(suiteOk));
+        try
             cd(fullfile('dev', 'docbuild')); build_help; cd(fullfile('..', '..'));
             disp('manual regenerated into docs/html');
-
-      - name: Upload the regenerated manual
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: docs-html
-          path: docs/html/
-
-      - name: Upload MATLAB logs
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: matlab-logs
-          path: |
-            *.log
-            test-results/
-          if-no-files-found: ignore
+        catch err
+            fprintf(2, 'build_help failed: %s\n', err.message);
+        end
+        assert(auditOk && suiteOk, 'geo:ci:GateFailed', ...
+            ['The green gate is not the pass count. Read the log: ' ...
+             'manifest, files loaded, warning inventory, speed ' ...
+             'budgets and category coverage each gate independently.']);

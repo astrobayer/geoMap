@@ -393,7 +393,7 @@ classdef TestStage0_instruments < GeoMapTestCase
             tc.isolatePool();
             saved = path;
             tc.addTeardown(@() path(saved));
-            out = tc.verifyWarning(@() geoMapSetup(Save = false, ...
+            out = tc.verifyWarningQuietly(@() geoMapSetup(Save = false, ...
                 Downloader = @(~, ~) error("test:called", "downloaded")), ...
                 "geo:setup:NoDataPool");
             tc.verifyNotEmpty(out);
@@ -407,7 +407,10 @@ classdef TestStage0_instruments < GeoMapTestCase
             setpref("geoMap", "DataFolder", char(old));
             saved = path;
             tc.addTeardown(@() path(saved));
-            tc.verifyWarning(@() geoMapSetup(Save = false, ...
+            % The pool is found only through the old preference, which
+            % warns first; NoDataPool is the claim, and it comes last.
+            tc.suppressWarning("geo:dataFolder:Legacy");
+            tc.verifyWarningQuietly(@() geoMapSetup(Save = false, ...
                 Downloader = @(~, ~) error("test:called", "downloaded")), ...
                 "geo:setup:NoDataPool");
             tc.verifyEmpty(setdiff(string({dir(old).name}), [".", ".."]));

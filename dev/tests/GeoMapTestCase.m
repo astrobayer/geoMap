@@ -209,6 +209,30 @@ classdef GeoMapTestCase < matlab.unittest.TestCase
             tc.addTeardown(@() rmdir(d, 's'));
         end
 
+        function varargout = verifyWarningQuietly(tc, fcn, id)
+            %VERIFYWARNINGQUIETLY  FCN warns ID; the inventory is not told.
+            %   VERIFYWARNING LEAVES ITS IDENTIFIER IN LASTWARN, and the
+            %   runner's inventory reads lastwarn around each method - so
+            %   a point that ASKED for a warning reported it as a leak
+            %   (measured, PV-252: five geo:dataFolder:Legacy, two
+            %   geo:setup:NoDataPool, one SetShadowed in the first gate).
+            %   This is SUPPRESSWARNING's discharge applied to an assertion:
+            %   the identifier is turned off for this test, LASTWARN - which
+            %   a disabled warning still sets - says whether it fired, and
+            %   teardown restores both. It must be the LAST warning FCN
+            %   raises; a point expecting others suppresses them first.
+            arguments
+                tc
+                fcn (1,1) function_handle
+                id (1,1) string
+            end
+            tc.suppressWarning(id);
+            lastwarn('', '');
+            [varargout{1:nargout}] = fcn();
+            [~, got] = lastwarn();
+            tc.verifyEqual(string(got), id, "the warning " + id + " was not raised");
+        end
+
         function isolatePool(tc)
             %ISOLATEPOOL  No data pool from anywhere; everything put back.
             %   Saves the environment variable DATAPOOL and both

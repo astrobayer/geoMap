@@ -185,7 +185,7 @@ classdef TestC2_dataPool < GeoMapTestCase
             [f, src] = geo.dataFolder();
             tc.verifyEqual([f src], [s "astrobayer/dataPool"]);
             rmpref("astrobayer", "dataPool");
-            [f, src] = tc.verifyWarning(@() geo.dataFolder(), ...
+            [f, src] = tc.verifyWarningQuietly(@() geo.dataFolder(), ...
                 "geo:dataFolder:Legacy");
             tc.verifyEqual([f src], [o "geoMap/DataFolder"]);
         end
@@ -217,7 +217,7 @@ classdef TestC2_dataPool < GeoMapTestCase
             % otherwise succeed and change nothing anyone can see.
             tc.isolatePool();
             setenv("DATAPOOL", tc.scratchDir());
-            tc.verifyWarning(@() geo.dataFolder(Set = tc.scratchDir()), ...
+            tc.verifyWarningQuietly(@() geo.dataFolder(Set = tc.scratchDir()), ...
                 "geo:dataFolder:SetShadowed");
         end
 
@@ -235,7 +235,7 @@ classdef TestC2_dataPool < GeoMapTestCase
             tc.isolatePool();
             p = tc.scratchDir();
             old = tc.plant(p, "geoMap", "ne_x.shp");
-            f = tc.verifyWarning(@() geo.dataFolder(File = "ne_x.shp", ...
+            f = tc.verifyWarningQuietly(@() geo.dataFolder(File = "ne_x.shp", ...
                 DataPool = p), "geo:dataFolder:Legacy");
             tc.verifyEqual(f, old);
             % Legacy = false: where it BELONGS, which MovePool moves to.
@@ -250,7 +250,7 @@ classdef TestC2_dataPool < GeoMapTestCase
             old = tc.scratchDir();
             setpref("geoMap", "DataFolder", char(old));
             want = tc.plant(old, "", "ETOPO_2022_x.nc");
-            f = tc.verifyWarning(@() geo.dataFolder(File = "ETOPO_2022_x.nc", ...
+            f = tc.verifyWarningQuietly(@() geo.dataFolder(File = "ETOPO_2022_x.nc", ...
                 DataPool = p), "geo:dataFolder:Legacy");
             tc.verifyEqual(f, want);
         end
@@ -274,13 +274,18 @@ classdef TestC2_dataPool < GeoMapTestCase
             p = tc.scratchDir();
             tc.plant(p, "geoMap", "ne_1.shp");
             tc.plant(p, "geoMap", "ne_2.shp");
-            tc.verifyWarning(@() geo.dataFolder(File = "ne_1.shp", ...
+            tc.verifyWarningQuietly(@() geo.dataFolder(File = "ne_1.shp", ...
                 DataPool = p), "geo:dataFolder:Legacy");
-            tc.verifyWarningFree(@() geo.dataFolder(File = "ne_2.shp", ...
-                DataPool = p));
+            % The identifier is now OFF for this test, and a disabled
+            % warning still sets LASTWARN - so LASTWARN, not
+            % verifyWarningFree, is what can see a second one.
+            lastwarn('', '');
+            geo.dataFolder(File = "ne_2.shp", DataPool = p);
+            [~, again] = lastwarn();
+            tc.verifyEmpty(again, "the same legacy folder warned twice");
             q = tc.scratchDir();
             tc.plant(q, "geoMap", "ne_1.shp");
-            tc.verifyWarning(@() geo.dataFolder(File = "ne_1.shp", ...
+            tc.verifyWarningQuietly(@() geo.dataFolder(File = "ne_1.shp", ...
                 DataPool = q), "geo:dataFolder:Legacy");
         end
     end
@@ -487,7 +492,7 @@ classdef TestC2_dataPool < GeoMapTestCase
             old = fullfile(p, "geoMap");
             mkdir(old);
             writeBytes(fullfile(old, "ne_legacy.shp"), uint8('abc'));
-            r = tc.verifyWarning(@() geo.fetchData(Sources = s, DataPool = p, ...
+            r = tc.verifyWarningQuietly(@() geo.fetchData(Sources = s, DataPool = p, ...
                 Downloader = @(~, ~) error("test:called", "downloaded")), ...
                 "geo:dataFolder:Legacy");
             tc.verifyEqual(r.Status, "present");

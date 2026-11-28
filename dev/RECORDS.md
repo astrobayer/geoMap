@@ -7602,3 +7602,77 @@ passed, 0 failed, 0 incomplete**; the first run, with `gshhs_l.b` also
 listed, was 66/67 (`everyListedFileIsReadBySomePoint` red, as above).
 The archive itself was not downloaded here; the installer fetches it on
 "Get test data". No version bump (as R-085).
+
+## R-087 - Stage R, PV-252: geoMap owns its products in the data pool, 28-Nov-2026, **tier A (local `matlab -batch`, R2026a Update 4, in a worktree of `origin/main` at 40bcb5d)**
+
+**What was open.** The owner retired toolboxInstaller on 28-Nov-2026. Each
+toolbox's own setup now does the whole installation, and all data follow
+one convention (`toolboxInstaller/DATA_POOL_CONVENTION.md`, approved the
+same day). Sections 1-5 of it are now `docs/DATA_POOL.md`, verbatim. A
+script checks the copy byte for byte: 6 015 characters. geoMap had a
+resolver that read only `geoMap/DataFolder`, had a flat folder, and had
+no fetch.
+
+**Decided first (D-073), then built.** The pool comes from the argument,
+then `DATAPOOL`, then `astrobayer/dataPool`, then for one release
+`geoMap/DataFolder`. geoMap's products live in `ETOPO/2022`,
+`NaturalEarth` and `GSHHG/2.3.7`. The catalogue is code,
+`geo.internal.dataProducts`, because `+geo` may not read `dev/`;
+`SOURCES.json` restates it and a test holds the two equal. `geo.fetchData`
+fetches. `geoMapSetup` saves and fetches by default.
+
+**The digests were measured, not downloaded.** On the bridge, the four
+products sat flat in `E:\DATAPOOL\Borders`, the folder of the old
+preference. Their sizes equal the byte counts the SOURCES.json
+descriptions record: 478 290 125, 491 284 376, 5 516 184 and the four
+shapefile parts. A HEAD request to each URL answered 200 with a matching
+Last-Modified date, or for the archives a matching Content-Length
+(GSHHG 118 617 033; Natural Earth 3 069 451, Last-Modified 8 Dec 2021,
+consistent with the pool's `VERSION.txt` of 5.0.0-pre9). `sha256sum`
+gave the eight digests. `geo.internal.sha256OfFile` reproduced the bed
+grid's digest in 1.83 s. **Debt, named:** no archive was fetched end to
+end here. If naciscdn or SOEST serve different bytes under the same URL,
+`geo.fetchData` refuses them with `geo:fetchData:DigestMismatch`.
+
+**Three measurements changed the design.**
+
+1. **A legacy warning in a reader point is an inventory leak.**
+   `geo.dataFolder` warns once per legacy folder per session
+   (`geo.internal.warnOnce`, with no Reset: re-arming every key would
+   re-arm the banner's). `rungeoMapTests`' banner resolves every listed
+   file before any test runs, so on a machine with old files the one
+   warning prints in the banner (measured: `E:\DATAPOOL\Borders`, once).
+2. **`verifyWarning` leaves its identifier in `lastwarn`.** The first gate
+   was red: 855 + 0 + 5, warning inventory FAILED with five
+   `geo:dataFolder:Legacy`, two `geo:setup:NoDataPool` and one
+   `geo:dataFolder:SetShadowed`, every one from a point that ASKED for
+   it. `GeoMapTestCase.verifyWarningQuietly` applies `suppressWarning`'s
+   discharge to the assertion. `verifyWarningFree` cannot see a disabled
+   warning, so the once-per-folder point reads `lastwarn` instead.
+3. **The first prediction missed, and the miss was the tier.** I
+   predicted 893 from the static count (861 - 6 moved out of TestC1_io
+   + 31 TestC2_dataPool + 7 TestStage0) and ran `preflight()`. That runs
+   the `"default"` selector: 860, which is 893 less 32 speed points and
+   1 convergence point. The green gate is defined over `"all"`, which is
+   `preflight(Extended = true)`.
+
+**Fault injection, same round.** `warnOnce` made silent: 5 points of
+TestC2 red (`theFourSourcesComeInTheConventionsOrder`, the three
+legacy-place points, `aProductFileInALegacyPlaceCountsAsPresent`).
+`warnOnce` made to warn every time: `aLegacyWarningComesOncePerFolder`
+red, alone. `noSuiteCallOfSetupSavesThePath` proves its scanner on three
+planted lines in the same point: two unsafe, one safe. The healthy tree
+was restored with `git checkout HEAD --` after a commit.
+
+**Evidence.** Full gate, `preflight(Extended = true)`, tier A:
+**888 + 0 + 5 = 893**, suite size 893, per-class sum 893, against a
+predicted 893. All seven conditions hold: 32 of 32 speed points ran,
+the warning inventory is clean, 0 audit findings. The 5 filters are
+`v1TreeAbsent` (4) and `gmtPresent` (1), as in R-085. No reader point
+filtered: the pool resolved from `DATAPOOL = E:\DATAPOOL`, and the files
+came from the legacy folder. `pathdef.m` kept its timestamp
+(22:31:44) and size (51 907 bytes) across the run. 815.7 s.
+
+**Not done here, deliberately.** No file in `E:\DATAPOOL` was moved.
+`MovePool` is the owner's to run, and the convention forbids doing it by
+default.

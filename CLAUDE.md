@@ -114,6 +114,7 @@ check.
 | D-069 | a capped projection is framed on its own RIM, sampled in bearing and drawn from its projected ring — the projection's limit, not the data's |
 | D-070 | the development tree lives under `dev/`; the root is what a user receives (PV-221) |
 | D-071 | a generated document proves reproducibility, not correctness: prose the GENERATOR owns needs its own comparison to an authority (PV-220) |
+| D-073 | geoMap owns `ETOPO/2022`, `NaturalEarth`, `GSHHG/2.3.7` in the shared data pool (`docs/DATA_POOL.md`) and fetches them (`geo.fetchData`); `geoMapSetup` saves and fetches by default. Harnesses and the suite call `geoMapSetup(Save = false, Fetch = "none")` (PV-252) |
 
 **The pattern in D-063/064/065:** measurement can say a new path is better; that
 argues for making it *available*. Making it *automatic* is a separate decision,

@@ -44,7 +44,7 @@ jobs:
       artifact-name: probe-out
       artifacts: probe-out/
       command: |
-        addpath(pwd); geoMapSetup;
+        addpath(pwd); geoMapSetup(Save = false, Fetch = "none");
         p = "${{ inputs.probe }}";
         assert(startsWith(p, "dev/records/") && endsWith(p, ".m") ...
             && ~contains(p, ".."), 'geo:probe:Refused', ...

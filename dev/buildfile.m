@@ -36,7 +36,7 @@ function checkTask(~)
 % it, so both paths come from its own location.
 devDir = fileparts(mfilename("fullpath"));
 root = fileparts(devDir);
-addpath(root); geoMapSetup;
+addpath(root); geoMapSetup(Save = false, Fetch = "none");
 targets = [fullfile(devDir, "tests"), fullfile(devDir, "tools")];
 if isfolder(fullfile(root, "+geo"))
     targets(end+1) = fullfile(root, "+geo");
@@ -54,7 +54,7 @@ end
 
 function testTask(~)
 %TESTTASK  Correctness tiers.
-addpath(fileparts(fileparts(mfilename("fullpath")))); geoMapSetup;
+addpath(fileparts(fileparts(mfilename("fullpath")))); geoMapSetup(Save = false, Fetch = "none");
 makeManifest;
 ok = rungeoMapTests();
 assert(ok, 'geo:build:GateFailed', 'Green gate failed; read the log.');
@@ -62,7 +62,7 @@ end
 
 function testallTask(~)
 %TESTALLTASK  All tiers including speed budgets.
-addpath(fileparts(fileparts(mfilename("fullpath")))); geoMapSetup;
+addpath(fileparts(fileparts(mfilename("fullpath")))); geoMapSetup(Save = false, Fetch = "none");
 makeManifest;
 ok = rungeoMapTests("all");
 assert(ok, 'geo:build:GateFailed', 'Green gate failed; read the log.');

@@ -100,7 +100,7 @@ function ok = preflight(options)
 %     For a full local run, drive it from a shell instead, where nothing
 %     is waiting on a reply:
 %
-%       matlab -batch "addpath(pwd); geoMapSetup; exit(~preflight())"
+%       matlab -batch "addpath(pwd); geoMapSetup(Save = false, Fetch = 'none'); exit(~preflight())"
 %
 %     which is what tools/gates.sh already does for its MATLAB half.
 %

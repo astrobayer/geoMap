@@ -33,6 +33,7 @@
     <tocitem target="geo_readGrid.html">geo.readGrid</tocitem>
     <tocitem target="geo_readCoastline.html">geo.readCoastline</tocitem>
     <tocitem target="geo_cache.html">geo.cache</tocitem>
+    <tocitem target="geo_fetchData.html">geo.fetchData</tocitem>
   </tocitem>
   <tocitem target="index.html">L3 — elements, one thing drawn into an axes
     <tocitem target="geo_basemap.html">geo.basemap</tocitem>

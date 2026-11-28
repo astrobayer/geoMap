@@ -11,6 +11,42 @@ test-point count, and say so in their own words.
 
 ---
 
+## 2.5.0 - 2026-11-28
+
+**MINOR: geoMap installs itself completely and owns its data in the shared
+pool (PV-252, D-073).** The owner retired toolboxInstaller on 2026-11-28.
+Each toolbox's own setup now does the whole installation, and every
+toolbox's data follow one convention, `docs/DATA_POOL.md`.
+
+- **`geo.dataFolder` resolves the data pool** in the convention's order:
+  the `DataPool` argument, then the environment variable `DATAPOOL`, then
+  the shared preference `astrobayer/dataPool` (which `Set` now writes). With
+  none of them it raises `geo:dataFolder:NotConfigured`, as before. New
+  options: `Product` returns a product's folder, and `File` returns where a
+  file is. A second output says where the pool came from.
+- **Products live in product folders**: `ETOPO/2022`, `NaturalEarth` and
+  `GSHHG/2.3.7`. The old preference `geoMap/DataFolder`, the installer's
+  flat `<pool>/geoMap` and a flat pool are still read for this release, and
+  each warns once (`geo:dataFolder:Legacy`).
+- **New: `geo.fetchData`** fetches the four sources: ETOPO 2022 surface
+  and bed, the Natural Earth 1:10m coastline and GSHHG 2.3.7, about
+  1.1 GB in all. Every file is checked against a recorded SHA-256, an
+  archive is unpacked into its product folder and deleted, and nothing is
+  placed until it has been checked. The downloader can be injected, so the
+  suite never touches the network.
+- **`geoMapSetup` now defaults to the whole installation**: it saves the
+  path, and it fetches the products after printing their sizes. With no
+  pool set it warns (`geo:setup:NoDataPool`) and skips the fetch. New
+  options: `Fetch = "none"`, `DataPool`, and `MovePool = true`, which moves
+  files from the old places and never overwrites. `Save` is now empty by
+  default (R5), so a `Check` that leaves it out is accepted. Developer
+  harnesses call `geoMapSetup(Save = false, Fetch = "none")`.
+
+`dev/tests/data/SOURCES.json` gains `folder`, `archive`, `bytes` and
+`sha256`, and is held equal to the catalogue that `geo.fetchData` reads.
+
+---
+
 ## 2.4.2 - 2026-11-06
 
 **PATCH: a datetime `Time` is refused in geoMap's own words (PV-241).**

@@ -1,76 +1,89 @@
 function out = geoMapSetup(options)
-%GEOMAPSETUP  Install, check or uninstall geoMap, from one list.
+%GEOMAPSETUP  Install, check or uninstall geoMap, and put its data in place.
 %
 %   SYNTAX
 %     GEOMAPSETUP()
 %     folders = GEOMAPSETUP()
-%     folders = GEOMAPSETUP(Save = true)
+%     folders = GEOMAPSETUP(DataPool = PATH)
+%     folders = GEOMAPSETUP(Save = false, Fetch = "none")
+%     folders = GEOMAPSETUP(MovePool = true)
 %     GEOMAPSETUP(Check = true)
 %     report  = GEOMAPSETUP(Check = true)
 %     removed = GEOMAPSETUP(Uninstall = true)
-%     removed = GEOMAPSETUP(Uninstall = true, Save = true)
 %
 %   DESCRIPTION
-%     Adds the toolbox root and the four developer folders under dev/
-%     - the suite, the tools, the records and the documentation
-%     builder - to the MATLAB path, and returns the list.
+%     With no arguments it does the whole installation, as every
+%     astrobayer setup does (docs/DATA_POOL.md section 5, D-073): adds the
+%     toolbox root and the four developer folders under dev/ to the
+%     MATLAB path, SAVES the path, and fetches the products geoMap owns -
+%     ETOPO 2022, the Natural Earth coastline, GSHHG 2.3.7, about 1.1 GB,
+%     which are also the suite's test data - into their folders in the
+%     data pool, after printing what it will fetch and how big it is. A
+%     product already there with its recorded SHA-256 is not fetched
+%     again. With no pool set it warns and skips the fetch; the path is
+%     still installed and saved.
 %
-%     WHY THIS EXISTS. The same path list was written out in SIX places:
-%     once in .github/workflows/ci.yml, twice in dev/tools/gates.sh and
-%     three times in buildfile.m. Adding docbuild/ at Stage F meant the
-%     new tests passed locally and would have failed on CI, because the
-%     copies had no way of learning about each other - F6, in the one
-%     part of the project the audit's duplicate-local check cannot see,
-%     since two of the copies are not MATLAB.
+%     WHY EVERYTHING IS ON BY DEFAULT NOW (D-073 supersedes D-057's
+%     default). D-057 made saving opt-in because a function that
+%     reconfigures a machine unasked is a surprise. The owner's
+%     convention of 28-Nov-2026 decided the other way for every toolbox
+%     at once: the separate installer is gone, and a setup that does half
+%     an installation by default leaves every user to discover the other
+%     half. Each step has its switch, and a downloading step states its
+%     size before it starts.
 %
-%     A LIST IN SIX PLACES IS A LIST THAT WILL DIFFER. This is the one
-%     place. Callers do `addpath(pwd); geoMapSetup;` - pwd is the
-%     repository root in every context that needs this - and the folders
-%     are then resolved from THIS FILE's location, so the result does
-%     not depend on the working directory afterwards.
+%     WHY THIS EXISTS. The same path list was written out in SIX places
+%     (ci.yml, gates.sh twice, buildfile.m three times) until PV-126; this
+%     is the one place. Callers do `addpath(pwd); geoMapSetup;` and the
+%     folders are resolved from THIS FILE's location.
 %
-%     CHECK AND UNINSTALL LIVE HERE FOR THE SAME REASON (PV-222). Both
-%     have to know exactly what an install put where, and a second
-%     function that knew it would be a second authority on the same
-%     fact - which is the defect this file was created to remove. An
-%     uninstaller written from memory of what the installer does is the
-%     one that leaves something behind.
+%     CHECK AND UNINSTALL LIVE HERE FOR THE SAME REASON (PV-222): both
+%     must know exactly what an install put where, and a second function
+%     knowing it would be a second authority on the same fact.
 %
 %     WHAT CHECK IS FOR. A path is easy to get subtly wrong and hard to
 %     see: a second clone shadowing the first, a saved path naming
-%     folders that a reorganisation moved, a docs/html that was never
-%     built so `doc geoMap` opens nothing. CHECK MEASURES rather than
-%     assumes - it reports where geo.version actually resolved from, not
-%     where it should have - and it changes nothing, so it is safe to
-%     run when something is already wrong.
+%     folders a reorganisation moved, a docs/html never built. CHECK
+%     MEASURES - it reports where geo.version actually resolved from -
+%     and changes nothing, so it is safe when something is already wrong.
 %
 %   OPTIONS
-%     Save       false   Write the path with SAVEPATH so the result
-%                        survives a MATLAB restart - for an install and
-%                        for an uninstall alike. OFF by default: saving
-%                        is a change to the MACHINE, not to the session,
-%                        and a function that reconfigures a machine
-%                        without being asked is the surprise this option
-%                        exists to remove, not to create.
-%     Check      false   Report the installation and change NOTHING: no
-%                        folder is added, none removed, the saved path
-%                        is not written. Prints the report when nothing
-%                        is asked for; returns it when something is.
-%     Uninstall  false   Remove this tree from the MATLAB path. Only
-%                        entries at or under THIS FILE'S root are
-%                        touched, so a second geoMap elsewhere on the
-%                        path is left alone - and CHECK will tell you it
-%                        is there.
+%     Save       (1,1) logical  Write the path with SAVEPATH so it survives
+%                               a restart, for an install and for an
+%                               uninstall alike. Default true. Given with
+%                               Check it is refused.
+%     Fetch      (1,1) string   "all" (default) fetches every product
+%                               geoMap owns into the pool; "none" fetches
+%                               nothing. geoMap's test data ARE those
+%                               products, so this one switch covers both.
+%     DataPool   (1,1) string   The pool root. Stored in the shared
+%                               preference astrobayer/dataPool (through
+%                               geo.dataFolder(Set = ...)), so every
+%                               astrobayer toolbox finds it. It must be an
+%                               existing folder.
+%     MovePool   (1,1) logical  Move geoMap's files from the places read
+%                               for one release - <pool>/geoMap and the
+%                               folder of the old preference geoMap/
+%                               DataFolder - into their product folders.
+%                               Default false: files never move unasked.
+%     Downloader function_handle  @(url, file), passed to geo.fetchData.
+%                               Default WEBSAVE. For tests.
+%     Check      (1,1) logical  Report the installation and change
+%                               NOTHING. Prints the report when nothing is
+%                               asked for; returns it when something is.
+%     Uninstall  (1,1) logical  Remove this tree from the MATLAB path
+%                               (and, by default, from the saved path).
+%                               Only entries at or under THIS FILE'S root
+%                               are touched.
 %
 %   INPUTS
 %     (none)
 %
 %   OUTPUTS
-%     out  For the default call: (1,:) string, the folders added, in the
-%          order added.
+%     out  For an install: (1,:) string, the folders added, in order.
 %          For Uninstall: (1,:) string, the folders removed. Empty means
-%          there was nothing of this tree on the path, which is a result
-%          and not an error.
+%          there was nothing of this tree on the path - a result, not an
+%          error.
 %          For Check: (1,1) struct with fields
 %            Root        (1,1) string   the tree this file is in
 %            Version     (1,1) string   what geo.version reports, or ""
@@ -88,9 +101,6 @@ function out = geoMapSetup(options)
 %            Missing     (1,:) string   folders this tree does not have.
 %            SavedStale  (1,:) string   entries in the SAVED path under
 %                                       this root that no longer exist.
-%                                       A reorganisation leaves these
-%                                       behind and every later MATLAB
-%                                       start warns about them.
 %            DataPresent (1,1) logical  data/ is there; the coastline,
 %                                       colour tables and sample
 %                                       topography are read from it.
@@ -98,70 +108,85 @@ function out = geoMapSetup(options)
 %                                       `doc geoMap` resolves.
 %
 %          ONE OUTPUT WITH TWO TYPES IS NOT IDEAL, and it is the price of
-%          keeping one entry point. The alternative was a second public
-%          function, which would be a second thing to remember and a
-%          second place that knows where the toolbox lives.
+%          keeping one entry point.
+%
+%     It PRINTS the data step - the plan with sizes, then what was fetched,
+%     found or skipped - unless Fetch is "none" and MovePool is false. The
+%     no-printing rule is about +geo, which this file is not in.
 %
 %   ACCURACY
-%     Exact: a folder is on the path or it is not. Every field of the
-%     CHECK report is read from the session or from the file system at
-%     the moment it is asked; none is inferred from another.
+%     Exact: a folder is on the path or it is not, a file has the
+%     recorded SHA-256 or it has not. Every field of the CHECK report is
+%     read at the moment it is asked; none is inferred from another.
 %
 %   ERRORS
 %     Argument validation:
-%       geo:setup:ConflictingActions  - Check and Uninstall in one call.
-%                                       They are opposite intentions and
+%       geo:setup:ConflictingActions  - Check and Uninstall in one call,
+%                                       or Uninstall with Fetch, DataPool
+%                                       or MovePool. Opposite intentions;
 %                                       neither wins by precedence.
-%       geo:setup:CheckChangesNothing - Check with Save. Check writes
-%                                       nothing, so a request to save
-%                                       what it wrote is a
+%       geo:setup:CheckChangesNothing - Check with Save, Fetch, DataPool
+%                                       or MovePool. Check writes nothing,
+%                                       so a request to write is a
 %                                       misunderstanding worth naming.
 %     Install:
 %       geo:setup:MissingFolder       - a folder the project needs is
-%                                       absent, which means this is not
-%                                       a geoMap tree
+%                                       absent: this is not a geoMap tree
 %     Save:
-%       geo:setup:PathNotSaved        - Save was asked for and SAVEPATH
-%                                       refused, usually because
-%                                       pathdef.m is not writable by
-%                                       this user
+%       geo:setup:PathNotSaved        - SAVEPATH refused, usually because
+%                                       pathdef.m is not writable by this
+%                                       user
+%     Data (propagated from geo.dataFolder and geo.fetchData):
+%       geo:dataFolder:NotAFolder     - DataPool is not a folder
+%       geo:fetchData:DownloadFailed  - a download failed
+%       geo:fetchData:FileMissing     - a download lacked a listed file
+%       geo:fetchData:DigestMismatch  - a file is not the recorded one
+%
+%   WARNINGS
+%     geo:setup:NoDataPool  - no pool is set (or only the old geoMap
+%                             preference, which is read and never written
+%                             into): the fetch, or the move, is skipped.
 %
 %   EXAMPLE
 %     addpath(pwd);
-%     geoMapSetup;
+%     geoMapSetup(DataPool = "E:\DATAPOOL");
 %     geoMapSetup(Check = true);
 %
 %   LIMITATIONS
-%     UNINSTALL REMOVES THIS TREE FROM THE PATH AND DELETES NOTHING. It
-%     does not remove the clone, the preference geo.dataFolder may have
-%     set, or anything MATLAB's Add-On manager installed - those are
-%     three different owners, and a function that reached into all of
-%     them would be the surprise this file exists to avoid. Delete the
-%     clone yourself; clear the preference with geo.dataFolder(Reset =
-%     true) if you set one.
+%     UNINSTALL REMOVES THIS TREE FROM THE PATH AND DELETES NOTHING: not
+%     the clone, not the pool, not the preference astrobayer/dataPool,
+%     which every astrobayer toolbox shares. Delete the clone yourself.
 %
-%     THE SAVING BRANCH IS NOT EXERCISED BY THE SUITE, deliberately. A
-%     test that ran it would rewrite the path of the machine measuring
-%     it, which `VALIDATION_GUIDE` Part 10 forbids, and a test that
-%     saved and restored would still leave the machine reconfigured if
-%     it died in between. What IS covered is that the default does not
-%     save, that Check does not either, and that the refusal is
-%     translated rather than returned as a status.
+%     THE SAVING AND DOWNLOADING BRANCHES ARE NOT EXERCISED FOR REAL BY
+%     THE SUITE, deliberately. A test that saved would rewrite the path of
+%     the machine measuring it (`VALIDATION_GUIDE` Part 10), and a test
+%     that downloaded would measure a server. Every suite call passes
+%     Save = false, which TestStage0_instruments checks in the suite's own
+%     source, and the fetch runs against an injected Downloader into a
+%     scratch pool.
 %
-%   See also RUNGEOMAPTESTS, GEOMAPAUDIT, BUILD_HELP, GEOMAPDEVROOT.
+%     Developer harnesses (CI, buildfile, gates.sh) call
+%     geoMapSetup(Save = false, Fetch = "none"): they need the path and
+%     nothing else, and a CI job that saved a runner's path or pulled
+%     1.1 GB on every run would be a defect.
+%
+%   See also GEO.DATAFOLDER, GEO.FETCHDATA, RUNGEOMAPTESTS, GEOMAPAUDIT,
+%   BUILD_HELP, GEOMAPDEVROOT.
 %
 %   ---------------------------------------------------------------------
-%   geoMap v2.0 | 08-Sep-2026 | Claude Opus 5 (Anthropic)
+%   geoMap v2.0 | 28-Nov-2026 | Claude Opus 5.5 (Anthropic)
 
 arguments
-    % LOGICAL, and false. R5's idiom does not apply here: there is no
-    % value this function could have assumed, because saving and not
-    % saving are both complete answers and only the caller knows which
-    % they meant. What R5 does demand is that the quiet one is the one
-    % that changes nothing outside the session. The same argument makes
-    % Check and Uninstall default false: doing nothing to the machine is
-    % the answer that cannot surprise anybody.
-    options.Save (1,1) logical = false
+    % SAVE IS EMPTY BY DEFAULT (R5), so an omission is distinguishable
+    % from a choice: an install or uninstall that omits it saves, and a
+    % Check that omits it is fine - while a Check that ASKS to save is
+    % refused rather than silently ignored.
+    options.Save logical {mustBeScalarOrEmpty} = logical.empty
+    options.Fetch (1,1) string {mustBeMember(options.Fetch, ...
+        ["" "all" "none"])} = ""
+    options.DataPool (1,1) string = ""
+    options.MovePool (1,1) logical = false
+    options.Downloader function_handle = function_handle.empty
     options.Check (1,1) logical = false
     options.Uninstall (1,1) logical = false
 end
@@ -169,17 +194,26 @@ end
 % TWO STATEMENTS OF ONE FACT ARE REFUSED, NOT RESOLVED. Picking a winner
 % by precedence would mean one of the two things the caller asked for
 % silently did not happen, and they would have no way to tell which.
+dataAsked = options.Fetch ~= "" || strlength(options.DataPool) > 0 ...
+    || options.MovePool;
 if options.Check && options.Uninstall
     error('geo:setup:ConflictingActions', ...
         ['Check and Uninstall are opposite intentions: one reports and ' ...
          'changes nothing, the other changes the path. Ask for one.']);
 end
-if options.Check && options.Save
+if options.Check && (~isempty(options.Save) || dataAsked)
     error('geo:setup:CheckChangesNothing', ...
-        ['Check writes nothing to the path, so there is nothing for ' ...
-         'Save to write out. Run geoMapSetup(Check = true) to see the ' ...
-         'state, then geoMapSetup(Save = true) if you want it kept.']);
+        ['Check writes nothing - not the path, not the pool - so there ' ...
+         'is nothing for Save, Fetch, DataPool or MovePool to do. Run ' ...
+         'geoMapSetup(Check = true) to see the state, then geoMapSetup ' ...
+         'to install.']);
 end
+if options.Uninstall && dataAsked
+    error('geo:setup:ConflictingActions', ...
+        ['Uninstall takes the toolbox off the path; Fetch, DataPool and ' ...
+         'MovePool put data in place. Ask for one.']);
+end
+save = isempty(options.Save) || options.Save;
 
 root = string(fileparts(mfilename('fullpath')));
 names = geoMapSetup_developerFolders();
@@ -195,7 +229,7 @@ end
 
 if options.Uninstall
     out = geoMapSetup_uninstall(root);
-    if options.Save
+    if save
         geoMapSetup_save();
     end
     return
@@ -217,10 +251,129 @@ for n = names
 end
 addpath(folders{:});
 
-if options.Save
+if save
     geoMapSetup_save();
 end
+
+% THE DATA STEP COMES AFTER THE PATH, so a failed download leaves an
+% installed toolbox and an error that names the source - not a toolbox
+% that is not even on the path because a server was slow.
+if strlength(options.DataPool) > 0
+    geo.dataFolder(Set = options.DataPool);
+end
+fetch = options.Fetch;
+if fetch == ""
+    fetch = "all";
+end
+if options.MovePool || fetch == "all"
+    pool = geoMapSetup_pool(options.DataPool);
+    if pool ~= ""
+        if options.MovePool
+            geoMapSetup_move(pool);
+        end
+        if fetch == "all"
+            geoMapSetup_fetch(pool, options.Downloader);
+        end
+    end
+end
 out = folders;
+end
+
+% ======================================================================
+function pool = geoMapSetup_pool(given)
+%GEOMAPSETUP_POOL  The pool to write into, or "" with a warning.
+%   THE OLD PREFERENCE IS READ, NEVER WRITTEN INTO. geoMap/DataFolder
+%   named a flat folder of files, not a pool, and creating ETOPO/2022
+%   inside it would make a second pool nobody asked for.
+try
+    [pool, source] = geo.dataFolder(DataPool = given);
+catch err
+    if err.identifier ~= "geo:dataFolder:NotConfigured"
+        rethrow(err);
+    end
+    pool = "";
+    source = "";
+end
+if pool == "" || source == "geoMap/DataFolder"
+    warning('geo:setup:NoDataPool', ...
+        ['No data pool is set, so geoMap''s data (about 1.1 GB) was not ' ...
+         'fetched and nothing was moved. Set the pool once - the ' ...
+         'environment variable DATAPOOL, or geoMapSetup(DataPool = ' ...
+         '"<folder>") - and run geoMapSetup again.']);
+    pool = "";
+end
+end
+
+% ======================================================================
+function geoMapSetup_fetch(pool, downloader)
+%GEOMAPSETUP_FETCH  Sizes first, then the download, then what happened.
+args = {"DataPool", pool};
+if ~isempty(downloader)
+    args = [args {"Downloader", downloader}];
+end
+plan = geo.fetchData(args{:}, DryRun = true);
+wanted = plan.Status == "wanted";
+fprintf('\ngeoMap data, pool %s\n', pool);
+for k = 1:height(plan)
+    fprintf('  %-24s %5d MB  %s\n', plan.Id(k), plan.MB(k), ...
+        geoMapSetup_tick(wanted(k), 'to fetch', 'present (SHA-256 checked)'));
+end
+if ~any(wanted)
+    fprintf('  nothing to fetch\n\n');
+    return
+end
+fprintf('  fetching %d MB into %s ...\n', sum(plan.MB(wanted)), pool);
+done = geo.fetchData(args{:}, Ids = plan.Id(wanted)');
+for k = 1:height(done)
+    fprintf('  %-24s %s -> %s\n', done.Id(k), done.Status(k), done.Folder(k));
+end
+fprintf('\n');
+end
+
+% ======================================================================
+function geoMapSetup_move(pool)
+%GEOMAPSETUP_MOVE  MovePool: legacy places into product folders.
+%   A FILE IS MOVED ONLY TO WHERE GEO.DATAFOLDER WOULD LOOK FOR IT. The
+%   destination of each name comes from geo.dataFolder(File = ...,
+%   Legacy = false), so this and the reader cannot disagree on it. A name
+%   no product claims (Blue Marble, a .mat) is left where it is, and a
+%   file the product folder already has is never overwritten.
+places = fullfile(pool, "geoMap");
+if ispref("geoMap", "DataFolder")
+    places(end + 1) = string(getpref("geoMap", "DataFolder"));
+end
+moved = 0;
+kept = 0;
+for place = places
+    if ~isfolder(place)
+        continue
+    end
+    d = dir(place);
+    d = d(~[d.isdir]);
+    for j = 1:numel(d)
+        name = string(d(j).name);
+        try
+            dest = geo.dataFolder(File = name, DataPool = pool, Legacy = false);
+        catch err
+            if err.identifier == "geo:dataFolder:UnknownFile"
+                continue
+            end
+            rethrow(err);
+        end
+        if isfile(dest)
+            kept = kept + 1;
+            continue
+        end
+        if ~isfolder(fileparts(dest))
+            mkdir(fileparts(dest));
+        end
+        movefile(fullfile(place, name), dest);
+        moved = moved + 1;
+    end
+end
+fprintf(['\ngeoMap MovePool: %d file(s) moved into the product folders ' ...
+    'of %s; %d left in place because their product folder has them\n'], ...
+    moved, pool, kept);
 end
 
 % ======================================================================

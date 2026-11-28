@@ -44,12 +44,17 @@ Three kinds of data feed the suite, and only one of them is fetched:
 | Where | What | How it gets there |
 |---|---|---|
 | `data/oracle/`, `data/gmt/` | the shipped oracle subsets and fixtures, with their `PROVENANCE.md` | committed |
-| the data pool, `geo.dataFolder()` | the FULL published products the reference points prefer | listed in **`data/SOURCES.json`**; toolboxInstaller provisions the pool from that list |
+| the data pool, `geo.dataFolder()` | the FULL published products the reference points prefer, each in its product folder (`ETOPO/2022`, `NaturalEarth`, `GSHHG/2.3.7`; `docs/DATA_POOL.md`) | listed in **`data/SOURCES.json`**; `geoMapSetup` fetches them by default through `geo.fetchData` (PV-252) |
 | `tempdir` | files a test writes for itself | written by the test |
 
 `data/SOURCES.json` is the authority for the second row (PV-251):
 `{"schema": 1, "sources": [...]}`, one entry per download with `id`,
-`url`, `files`, `MB`, `licence`, `licenceText` and `description`.
+`url`, `folder`, `archive`, `files`, `bytes`, `sha256`, `MB`, `licence`,
+`licenceText` and `description`. Since PV-252 it states the same four
+sources as `geo.internal.dataProducts`, the catalogue `geo.fetchData`
+fetches from, and `TestC2_dataPool/sourcesJsonIsTheCatalogue` holds the
+two equal field by field: the list is under `dev/`, which a user's path
+does not reach, so the shipped code cannot read it (PV-127).
 Three contract points in `TestC1_io` hold it to the code, in both
 directions: it is well-formed (unique ids, unique file names, every
 field present); every literal `tc.dataFile("...")` name is listed or

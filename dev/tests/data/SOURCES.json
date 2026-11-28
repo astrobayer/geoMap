@@ -4,8 +4,16 @@
     {
       "id": "etopo2022-surface",
       "url": "https://www.ngdc.noaa.gov/thredds/fileServer/global/ETOPO2022/60s/60s_surface_elev_netcdf/ETOPO_2022_v1_60s_N90W180_surface.nc",
+      "folder": "ETOPO/2022",
+      "archive": "",
       "files": [
         "ETOPO_2022_v1_60s_N90W180_surface.nc"
+      ],
+      "bytes": [
+        478290125
+      ],
+      "sha256": [
+        "74bbc5c23e85188d93f0beba8116babf69e1a8f160e8dc9f053bf8df01b197b6"
       ],
       "MB": 478,
       "licence": "open",
@@ -15,8 +23,16 @@
     {
       "id": "etopo2022-bed",
       "url": "https://www.ngdc.noaa.gov/thredds/fileServer/global/ETOPO2022/60s/60s_bed_elev_netcdf/ETOPO_2022_v1_60s_N90W180_bed.nc",
+      "folder": "ETOPO/2022",
+      "archive": "",
       "files": [
         "ETOPO_2022_v1_60s_N90W180_bed.nc"
+      ],
+      "bytes": [
+        491284376
+      ],
+      "sha256": [
+        "d92483407c6a8f87be6fc8a47e4809332357e2d40c90a49de2e91c39cce08c54"
       ],
       "MB": 491,
       "licence": "open",
@@ -26,11 +42,25 @@
     {
       "id": "naturalearth-coastline",
       "url": "https://naciscdn.org/naturalearth/10m/physical/ne_10m_coastline.zip",
+      "folder": "NaturalEarth",
+      "archive": "zip",
       "files": [
         "ne_10m_coastline.shp",
         "ne_10m_coastline.shx",
         "ne_10m_coastline.dbf",
         "ne_10m_coastline.prj"
+      ],
+      "bytes": [
+        6806860,
+        33164,
+        392765,
+        145
+      ],
+      "sha256": [
+        "459a4a97c09db19aadf5244026612de9d43748be27f83a360242b99f7fabb3c1",
+        "f873afee7f56779ce52253f740ec251c2f12244aea911dc40f0a85d75de8d5f2",
+        "9ccc214342fe400bf8c7d91d7a5b276b0457b0ada03e8d4be16ac5ba13037f3b",
+        "a02a27b1d1982c8516d83398e85a3c8b1aef1713c13ef4d84d7bde17430c07c4"
       ],
       "MB": 7,
       "licence": "open",
@@ -40,8 +70,16 @@
     {
       "id": "gshhg-bin-2.3.7",
       "url": "https://www.soest.hawaii.edu/pwessel/gshhg/gshhg-bin-2.3.7.zip",
+      "folder": "GSHHG/2.3.7",
+      "archive": "zip",
       "files": [
         "gshhs_i.b"
+      ],
+      "bytes": [
+        5516184
+      ],
+      "sha256": [
+        "7d44bf4e16efe6056ff9d147ac0af189bbf0c16a31608426ef63ff8a91c418db"
       ],
       "MB": 119,
       "licence": "open",

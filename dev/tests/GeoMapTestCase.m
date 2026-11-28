@@ -209,6 +209,28 @@ classdef GeoMapTestCase < matlab.unittest.TestCase
             tc.addTeardown(@() rmdir(d, 's'));
         end
 
+        function isolatePool(tc)
+            %ISOLATEPOOL  No data pool from anywhere; everything put back.
+            %   Saves the environment variable DATAPOOL and both
+            %   preferences geo.dataFolder reads (astrobayer/dataPool and
+            %   the one-release geoMap/DataFolder), clears them for this
+            %   test and restores them on teardown. Absence is a state
+            %   too: a machine that had no setting must not gain one
+            %   because a test ran (VALIDATION_GUIDE Part 10).
+            %   A FIXTURE OF THE BASE CLASS because two suites need it
+            %   (TestC2_dataPool, TestStage0_instruments), PV-252.
+            had = [ispref("astrobayer", "dataPool") ...
+                   ispref("geoMap", "DataFolder")];
+            prior = {'', ''};
+            if had(1), prior{1} = getpref("astrobayer", "dataPool"); end
+            if had(2), prior{2} = getpref("geoMap", "DataFolder"); end
+            env = getenv("DATAPOOL");
+            tc.addTeardown(@() restorePool(had, prior, env));
+            setenv("DATAPOOL", "");
+            if had(1), rmpref("astrobayer", "dataPool"); end
+            if had(2), rmpref("geoMap", "DataFolder"); end
+        end
+
         function f = figureFor(tc, sizePx)
             %FIGUREFOR  Invisible figure, closed on teardown; sized AFTER
             %   creation when a size is given.
@@ -837,6 +859,20 @@ end
 % ----------------------------------------------------------------------
 function closeIfValid(f)
 if isvalid(f), close(f); end
+end
+
+function restorePool(had, prior, env)
+%RESTOREPOOL  Both preferences and the variable, exactly as they were.
+setenv("DATAPOOL", env);
+groups = ["astrobayer" "geoMap"];
+names = ["dataPool" "DataFolder"];
+for k = 1:2
+    if had(k)
+        setpref(groups(k), names(k), prior{k});
+    elseif ispref(groups(k), names(k))
+        rmpref(groups(k), names(k));
+    end
+end
 end
 
 function restoreWarningState(st, priorMsg, priorId)

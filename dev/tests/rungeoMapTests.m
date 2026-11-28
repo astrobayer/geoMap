@@ -128,7 +128,7 @@ fprintf(' screen: %s\n', screenDescription());
 % Reporting it here does not prevent the downgrade; it makes it visible,
 % which is the difference between a silent degradation (R4's forbidden
 % fourth outcome) and a run whose header says what it measured against.
-fprintf(' data folder: %s\n', dataFolderDescription());
+fprintf(' data pool:   %s\n', dataFolderDescription());
 fprintf('=============================================================\n');
 
 % --- 1. Manifest, before anything runs ------------------------------
@@ -520,15 +520,29 @@ function d = dataFolderDescription()
 %DATAFOLDERDESCRIPTION  Where user data was looked for, measured.
 %   Never raises: a runner that fails while describing the machine is
 %   worse than one that says it could not tell.
+%
+%   IT ALSO RESOLVES EVERY LISTED FILE, BEFORE ANY TEST RUNS (PV-252).
+%   geo.dataFolder warns ONCE per legacy folder per session when a file
+%   is found only in a place read for one release. Asking here puts that
+%   one warning in the banner, where it describes the machine, instead of
+%   in whichever reader point happens to ask first - where the warning
+%   inventory would report it as that test's leak. Nothing is suppressed:
+%   the warning is printed, once, above this line.
 try
-    d = geo.dataFolder();
-    if ~isfolder(d)
+    [root, source] = geo.dataFolder();
+    d = root + "   (from " + source + ")";
+    if ~isfolder(root)
         d = d + "   <-- SET BUT MISSING; oracle points will filter";
+        return
+    end
+    S = geo.internal.dataProducts();
+    for f = [S.Files]
+        geo.dataFolder(File = f);
     end
 catch err
     if err.identifier == "geo:dataFolder:NotConfigured"
         d = "(not configured - oracle points use the shipped subset " + ...
-            "or filter; set it with geo.dataFolder(Set = ...))";
+            "or filter; set DATAPOOL or geo.dataFolder(Set = ...))";
     else
         d = "(could not be determined: " + string(err.identifier) + ")";
     end

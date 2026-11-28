@@ -1,150 +1,329 @@
-function folder = dataFolder(options)
-%GEO.DATAFOLDER  The one place this toolbox looks for data.
+function [folder, source] = dataFolder(options)
+%GEO.DATAFOLDER  The one place this toolbox looks for data: the data pool.
 %
 %   SYNTAX
 %     FOLDER = GEO.DATAFOLDER()
+%     [FOLDER, SOURCE] = GEO.DATAFOLDER()
+%     FOLDER = GEO.DATAFOLDER(Product = NAME)
+%     FILE   = GEO.DATAFOLDER(File = NAME)
+%     FILE   = GEO.DATAFOLDER(File = NAME, Legacy = false)
+%     FOLDER = GEO.DATAFOLDER(..., DataPool = PATH)
 %     FOLDER = GEO.DATAFOLDER(Set = PATH)
 %     FOLDER = GEO.DATAFOLDER(Reset = true)
 %
 %   DESCRIPTION
-%     Reports, sets or clears the folder holding the data files geoMap
-%     reads: topography, coastlines, borders, imagery. **The repository
-%     carries none of it and geoMap fetches none of it** (D-028); the
-%     user provides the files and tells the toolbox where they are, once.
+%     Reports where the third-party data geoMap reads live: the root of
+%     the astrobayer DATA POOL, the folder of one product below it, or
+%     the place one file of a product actually is. The repository carries
+%     none of it (D-028); GEO.FETCHDATA fetches the products geoMap owns.
 %
-%     WHY THIS IS ONE FUNCTION AND WHY THAT MATTERS MORE THAN IT LOOKS.
-%     `CODING_GUIDE` Part 9 is a worked example of this exact function
-%     going wrong in a sibling project. The location lived in two private
-%     helpers, each composing `<root>/data` from its own file path.
-%     Neither could be moved, setting one surprised the other, and a user
-%     who put their data on an external drive got seven tests reporting
-%     as unexpected filters. The first repair deleted the two helpers
-%     that WROTE the location and missed seven that READ it - including
-%     an installer branch that would have fetched 700 MB back into the
-%     toolbox tree for a user who had just moved their data away.
+%     THE POOL IS RESOLVED BY THE CONVENTION EVERY ASTROBAYER TOOLBOX
+%     FOLLOWS (docs/DATA_POOL.md section 1, D-073), in this order:
+%       1. the DataPool option, if given;
+%       2. the environment variable DATAPOOL;
+%       3. the MATLAB preference astrobayer/dataPool, which Set writes and
+%          every toolbox's setup writes when given DataPool;
+%       4. FOR ONE RELEASE, geoMap's own old preference geoMap/DataFolder,
+%          with a warning naming the replacement;
+%       5. otherwise geo:dataFolder:NotConfigured, saying how to set it.
 %
-%     Two conclusions are taken from that here rather than rediscovered:
-%     a sweep enumerates consumers by DATA FLOW and not by literal text,
-%     and **nothing composes a data path from its own MFILENAME**.
+%     ONE FOLDER PER PRODUCT, NAMED AFTER THE PRODUCT (section 2). geoMap
+%     owns ETOPO/2022, NaturalEarth and GSHHG/2.3.7; the catalogue that
+%     says so is GEO.INTERNAL.DATAPRODUCTS and nothing else states it.
+%     File = NAME finds the product from the name's pattern (ETOPO_2022_*,
+%     ne_*, gshhs_* and wdb_*) and looks, in order, in
+%       a. <pool>/<product folder>/NAME     the convention;
+%       b. <pool>/geoMap/NAME               the old installer's layout;
+%       c. <pool>/NAME                      a flat folder given as pool;
+%       d. <geoMap/DataFolder>/NAME         the old preference;
+%     and returns the first that exists. b, c and d are read FOR ONE
+%     RELEASE and warn once per folder per session, naming
+%     geoMapSetup(MovePool = true), which moves the files. When none
+%     exists it returns a - where the file belongs - so the reader that
+%     opens it reports the missing file with that path in its message.
 %
-%     THERE IS NO DEFAULT, AND THAT IS DELIBERATE. A default pointing
-%     inside the toolbox tree is what turned that sibling's defect from a
-%     surprise into a 700 MB one. An unconfigured toolbox therefore
-%     REFUSES with a named identifier that says how to configure it,
-%     rather than guessing a location and reading the wrong files or
-%     writing into its own installation (R4: refuse, report, or proceed
-%     having assumed nothing).
+%     WHY THIS IS STILL ONE FUNCTION. `CODING_GUIDE` Part 9 is a worked
+%     example of a data location kept in two helpers in a sibling
+%     project: a move surprised whichever copy nobody edited, and seven
+%     tests filtered on a machine whose data had moved. Nothing composes
+%     a data path from its own MFILENAME, and the pool, the product
+%     folders and the legacy places are all decided here.
 %
-%     WHY THE QUERY RAISES INSTEAD OF RETURNING A FLAG. `CODING_GUIDE` R4
-%     forbids a returned status: it is useful only if the caller checks
-%     it, and in practice nobody does. A caller that genuinely wants to
-%     know without failing writes the try/catch, which is visible at the
-%     call site.
+%     THERE IS STILL NO DEFAULT. A default pointing inside the toolbox
+%     tree is how that sibling came to re-download 700 MB over a user's
+%     own data. An unconfigured machine REFUSES, with a message that
+%     names the cure (R4).
 %
 %   INPUTS
 %     (none)
 %
 %   OPTIONS
-%     Set    (1,1) string   Configure the folder. It must exist: a path
-%                           accepted now and missing later is the failure
-%                           this validation exists to prevent.
-%     Reset  (1,1) logical  Clear the setting. Returns "".
+%     DataPool  (1,1) string   The pool root for this call, ahead of
+%                              DATAPOOL and the preference. It must be
+%                              an existing folder. Nothing is stored.
+%     Product   (1,1) string   "ETOPO", "NaturalEarth" or "GSHHG": return
+%                              that product's folder below the pool.
+%     File      (1,1) string   A bare file name of a product: return
+%                              where it is (see a-d above).
+%     Legacy    (1,1) logical  With File: false returns where the file
+%                              BELONGS (a) without looking in b-d, for
+%                              geoMapSetup(MovePool = true). Default true.
+%     Set       (1,1) string   Store the pool root in the shared
+%                              preference astrobayer/dataPool. It must be
+%                              an existing folder: a path accepted now
+%                              and missing later reports as a puzzling
+%                              reader error instead of a configuration
+%                              mistake. Warns geo:dataFolder:SetShadowed
+%                              when DATAPOOL is set and so still wins.
+%     Reset     (1,1) logical  Clear astrobayer/dataPool AND the old
+%                              geoMap/DataFolder. Returns "". The shared
+%                              preference is every astrobayer toolbox's,
+%                              so this unsets the pool for all of them.
 %
 %   OUTPUTS
-%     folder  (1,1) string  The configured folder. After Reset, "".
+%     folder  (1,1) string  The pool root, the product folder, or the
+%                           file, as asked. After Reset, "".
+%     source  (1,1) string  Where the pool root came from: "DataPool",
+%                           "DATAPOOL", "astrobayer/dataPool" or
+%                           "geoMap/DataFolder". After Set, the
+%                           preference; after Reset, "".
 %
 %   ACCURACY
-%     Not applicable: no numerical claim. The behavioural claim - that
-%     what is set is what comes back, on a later call and a later session
-%     - is asserted in TestC1_io under `metamorphic`.
+%     Not applicable: no numerical claim. The behavioural claims - the
+%     order of the four sources, what is set is what comes back, each
+%     legacy place found and warned about - are asserted in TestC1_io.
 %
 %   ERRORS
 %     Configuration:
-%       geo:dataFolder:NotConfigured - queried before a folder was set.
-%                                      The message names the call that
-%                                      fixes it.
-%       geo:dataFolder:NotAFolder    - Set was given a path that is not
-%                                      an existing folder.
-%       geo:dataFolder:BothGiven     - Set and Reset in one call, which
-%                                      is two intentions and no way to
-%                                      order them.
+%       geo:dataFolder:NotConfigured  - no pool from any of the four
+%                                       sources. The message names the
+%                                       calls that fix it.
+%       geo:dataFolder:NotAFolder     - Set or DataPool was given a path
+%                                       that is not an existing folder.
+%     Arguments:
+%       geo:dataFolder:BothGiven      - two intentions in one call: Set
+%                                       with Reset, Product with File,
+%                                       or Set/Reset with a query option.
+%       geo:dataFolder:UnknownProduct - Product names no product geoMap
+%                                       owns.
+%       geo:dataFolder:UnknownFile    - File matches no product's
+%                                       pattern, or is not a bare name.
+%
+%   WARNINGS
+%     geo:dataFolder:Legacy           - the pool or a file was found only
+%                                       in a place read for one release.
+%     geo:dataFolder:SetShadowed      - Set while DATAPOOL is set.
 %
 %   EXAMPLE
 %     geo.dataFolder(Set = "E:\DATAPOOL");
-%     geo.dataFolder()
+%     geo.dataFolder(Product = "ETOPO")
+%     geo.dataFolder(File = "ETOPO_2022_v1_60s_N90W180_surface.nc")
 %
 %   LIMITATIONS
-%     The setting is per user and per MATLAB installation, stored with
-%     SETPREF. It does not travel with a script, so a figure that depends
-%     on it is reproducible only on a machine where it has been set - the
-%     price of not carrying data in the repository.
+%     Existence is checked, content is not: a file in the right place
+%     with the wrong bytes is GEO.FETCHDATA's to find (it checks the
+%     SHA-256) and a reader's to report.
 %
-%     It checks that the folder EXISTS, never what is in it. A folder
-%     that is right today and empty tomorrow is a reader's problem to
-%     report, with the name of the file it wanted.
+%     The preference is per user and per MATLAB installation (SETPREF),
+%     so a figure that depends on the pool is reproducible only where the
+%     pool is set - the price of not carrying data in the repository.
 %
-%     WHAT THIS IS NOT, AND THE SWEEP THAT HAD TO NOTICE IT. There are
-%     TWO data locations in this toolbox and they must not be merged.
-%     GEO.INTERNAL.DATAFILE finds the SHIPPED samples - the coastline
-%     subset, the colormap tables - relative to the code's own file, and
-%     that is the fix for PV-115: a reader that composed its path from
-%     GEOMAPROOT worked in every test and failed in an installed
-%     toolbox, because the harness has dev/tests/ on the path and a user's
-%     session does not. Routing those through a user setting would
-%     reintroduce exactly that defect and make a shipped file's location
-%     depend on a preference.
-%
-%     The rule that separates them: **shipped data is found from the
-%     code, user data is found from this setting.** A file the repository
+%     TWO DATA LOCATIONS, NOT TO BE MERGED. GEO.INTERNAL.DATAFILE finds
+%     the SHIPPED samples - the coastline subset, the colour tables -
+%     relative to the code's own file (PV-115). Shipped data is found
+%     from the code, user data from the pool; a file the repository
 %     carries is never looked for here.
 %
-%   See also GEO.READGRID, GEO.READCOASTLINE, GEO.CACHE,
-%   GEO.INTERNAL.DATAFILE.
+%   See also GEO.FETCHDATA, GEOMAPSETUP, GEO.READGRID, GEO.READCOASTLINE,
+%   GEO.INTERNAL.DATAPRODUCTS, GEO.INTERNAL.DATAFILE.
 %
 %   ---------------------------------------------------------------------
-%   geoMap v2.0 | 23-Aug-2026 | Claude Opus 5 (Anthropic)
+%   geoMap v2.0 | 28-Nov-2026 | Claude Opus 5.5 (Anthropic)
 
 arguments
+    options.DataPool (1,1) string = ""
+    options.Product (1,1) string = ""
+    options.File (1,1) string = ""
+    options.Legacy (1,1) logical = true
     options.Set (1,1) string = ""
     options.Reset (1,1) logical = false
 end
 
-group = "geoMap";
-key = "DataFolder";
-
+query = strlength(options.DataPool) > 0 || strlength(options.Product) > 0 ...
+    || strlength(options.File) > 0;
 if strlength(options.Set) > 0 && options.Reset
     error("geo:dataFolder:BothGiven", ...
         "Set and Reset were both given. That is two intentions in one " + ...
         "call and no way to order them; make two calls.");
 end
+if (strlength(options.Set) > 0 || options.Reset) && query
+    error("geo:dataFolder:BothGiven", ...
+        "Set or Reset was given with DataPool, Product or File. A " + ...
+        "call either changes the setting or asks a question; make two.");
+end
+if strlength(options.Product) > 0 && strlength(options.File) > 0
+    error("geo:dataFolder:BothGiven", ...
+        "Product and File were both given. A file already names its " + ...
+        "product; ask for one or the other.");
+end
 
 if options.Reset
-    if ispref(group, key)
-        rmpref(group, key);
-    end
+    removePref("astrobayer", "dataPool");
+    removePref("geoMap", "DataFolder");
     folder = "";
+    source = "";
     return
 end
 
 if strlength(options.Set) > 0
-    if ~isfolder(options.Set)
-        error("geo:dataFolder:NotAFolder", ...
-            "'%s' is not an existing folder. The folder is checked now " + ...
-            "rather than at the first read, because a path accepted " + ...
-            "here and missing later reports as a puzzling reader error " + ...
-            "instead of as a configuration mistake.", options.Set);
+    mustBeExistingFolder(options.Set, "Set");
+    setpref("astrobayer", "dataPool", char(options.Set));
+    folder = string(getpref("astrobayer", "dataPool"));
+    source = "astrobayer/dataPool";
+    env = string(getenv("DATAPOOL"));
+    if strlength(env) > 0 && env ~= folder
+        warning("geo:dataFolder:SetShadowed", ...
+            "The preference now holds %s, but the environment variable " + ...
+            "DATAPOOL is set to %s and comes first, so the pool is " + ...
+            "still the latter. Change or clear DATAPOOL.", folder, env);
     end
-    setpref(group, key, char(options.Set));
-    folder = string(getpref(group, key));
     return
 end
 
-if ~ispref(group, key)
-    error("geo:dataFolder:NotConfigured", ...
-        "geoMap has no data folder set, and it does not guess one: a " + ...
-        "default inside the toolbox tree is how a sibling project came " + ...
-        "to re-download 700 MB over a user's own data. Set it once " + ...
-        "with\n\n    geo.dataFolder(Set = ""<path to your data>"");\n");
+[root, source] = poolRoot(options.DataPool);
+
+if strlength(options.Product) > 0
+    S = geo.internal.dataProducts();
+    k = find([S.Product] == options.Product, 1);
+    if isempty(k)
+        error("geo:dataFolder:UnknownProduct", ...
+            "'%s' is not a product geoMap owns. It owns: %s.", ...
+            options.Product, strjoin(unique([S.Product], "stable"), ", "));
+    end
+    folder = productFolder(root, S(k));
+    return
 end
-folder = string(getpref(group, key));
+
+if strlength(options.File) > 0
+    folder = locate(root, source, options.File, options.Legacy);
+    return
+end
+folder = root;
+end
+
+% ======================================================================
+function [root, source] = poolRoot(given)
+%POOLROOT  The four sources of section 1, in order, and the legacy one.
+if strlength(given) > 0
+    mustBeExistingFolder(given, "DataPool");
+    root = given;
+    source = "DataPool";
+    return
+end
+env = string(getenv("DATAPOOL"));
+if strlength(env) > 0
+    root = env;
+    source = "DATAPOOL";
+    return
+end
+if ispref("astrobayer", "dataPool")
+    root = string(getpref("astrobayer", "dataPool"));
+    source = "astrobayer/dataPool";
+    return
+end
+if ispref("geoMap", "DataFolder")
+    root = string(getpref("geoMap", "DataFolder"));
+    source = "geoMap/DataFolder";
+    geo.internal.warnOnce("geo:dataFolder:Legacy", root, ...
+        "geoMap's data folder came from its old preference " + ...
+        "geoMap/DataFolder (" + root + "), which is read for one " + ...
+        "release only. Set the shared pool instead: the environment " + ...
+        "variable DATAPOOL, or geo.dataFolder(Set = ""<pool>""), then " + ...
+        "geoMapSetup(MovePool = true) to move the files into their " + ...
+        "product folders.");
+    return
+end
+% The message is an ARGUMENT, not the format, so the backslash of a
+% Windows path in it is printed as written.
+error("geo:dataFolder:NotConfigured", "%s", ...
+    "No data pool is set, and geoMap does not guess one: a default " + ...
+    "inside the toolbox tree is how a sibling project came to " + ...
+    "re-download 700 MB over a user's own data. Set it once, for every " + ...
+    "astrobayer toolbox, with the environment variable DATAPOOL " + ...
+    "(Windows: setx DATAPOOL E:\DATAPOOL) or with" + newline + newline + ...
+    "    geo.dataFolder(Set = ""<path to the pool>"");" + newline);
+end
+
+% ======================================================================
+function f = locate(root, source, name, legacyToo)
+%LOCATE  Where one product file is: the convention first, then legacy.
+if contains(name, ["/" "\"])
+    error("geo:dataFolder:UnknownFile", ...
+        "'%s' is a path; File takes the bare name of a product file.", name);
+end
+S = geo.internal.dataProducts();
+hit = arrayfun(@(s) matchesGlob(name, s.Patterns), S);
+k = find(hit, 1);
+if isempty(k)
+    error("geo:dataFolder:UnknownFile", ...
+        "'%s' belongs to no product geoMap owns, so there is no folder " + ...
+        "to look in. Product file names: %s.", name, ...
+        strjoin(unique([S.Patterns], "stable"), ", "));
+end
+f = fullfile(productFolder(root, S(k)), name);
+if isfile(f) || ~legacyToo
+    return
+end
+% The legacy places, each read for one release. A flat root is the old
+% preference's own layout (source d), so it is not looked at twice.
+legacy = [fullfile(root, "geoMap"), root];
+if source ~= "geoMap/DataFolder" && ispref("geoMap", "DataFolder")
+    legacy(end + 1) = string(getpref("geoMap", "DataFolder"));
+end
+for place = legacy
+    candidate = fullfile(place, name);
+    if isfile(candidate)
+        geo.internal.warnOnce("geo:dataFolder:Legacy", place, ...
+            "geoMap read " + name + " from " + place + ", a place that " + ...
+            "is read for one release only; its folder under the data " + ...
+            "pool is " + fileparts(f) + ". Move the files there with " + ...
+            "geoMapSetup(MovePool = true).");
+        f = candidate;
+        return
+    end
+end
+end
+
+% ======================================================================
+function p = productFolder(root, s)
+%PRODUCTFOLDER  <pool>/<folder>, with the folder's "/" made native.
+p = fullfile(root, replace(s.Folder, "/", filesep));
+end
+
+% ======================================================================
+function tf = matchesGlob(name, globs)
+%MATCHESGLOB  NAME against "ne_*"-style patterns: the whole name, any one.
+tf = false;
+for g = globs
+    expr = "^" + regexptranslate("wildcard", g) + "$";
+    tf = tf || ~isempty(regexp(name, expr, "once"));
+end
+end
+
+% ======================================================================
+function mustBeExistingFolder(p, name)
+if ~isfolder(p)
+    error("geo:dataFolder:NotAFolder", ...
+        "%s = '%s' is not an existing folder. The folder is checked " + ...
+        "now rather than at the first read, because a path accepted " + ...
+        "here and missing later reports as a puzzling reader error " + ...
+        "instead of as a configuration mistake.", name, p);
+end
+end
+
+% ======================================================================
+function removePref(group, key)
+if ispref(group, key)
+    rmpref(group, key);
+end
 end

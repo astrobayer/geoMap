@@ -64,7 +64,7 @@ classdef TestStage0_instruments < GeoMapTestCase
             % OFF the path for every test after it - which is how one
             % wrong word here failed eleven unrelated points.
             tc.addTeardown(@() path(saved));
-            added = geoMapSetup();
+            added = geoMapSetup(Save = false, Fetch = "none");
             R = geoMapSetup(Check = true);
             tc.verifyEqual(sort(R.Folders), sort(added), ...
                 "Check and install disagree about which folders exist");
@@ -106,14 +106,14 @@ classdef TestStage0_instruments < GeoMapTestCase
                 "a sized figure did not build to the same geometry twice");
         end
 
-        function theSaveOptionIsOffByDefault(tc)
-            % D-057. GEOMAPSETUP may now write the path so it survives a
-            % restart - and that is a change to the MACHINE, not to the
-            % session. `VALIDATION_GUIDE` Part 10 is about tests that
-            % reconfigure what they measure, and the same reasoning
-            % applies to the library: the quiet call must change nothing
-            % outside this session, or the option has created the
-            % surprise it was meant to remove.
+        function saveFalseLeavesTheSavedPathAlone(tc)
+            % D-057, and since D-073 the other way round: GEOMAPSETUP
+            % SAVES by default, as every astrobayer setup does, so the
+            % claim the suite can assert is that Save = false - the
+            % spelling every suite call uses, checked below in the
+            % suite's own source - changes nothing outside the session.
+            % `VALIDATION_GUIDE` Part 10: a test may not reconfigure the
+            % machine measuring it, so the default itself is not run.
             %
             % OBSERVE THE SAVED PATH ITSELF, not the file it lives in.
             % The first version of this asked USERPATH where SAVEPATH
@@ -141,9 +141,9 @@ classdef TestStage0_instruments < GeoMapTestCase
             % inventory stays a statement about this toolbox.
             tc.suppressWarning("MATLAB:mpath:UnableToLocatePersonalFolder");
             before = pathdef();
-            geoMapSetup();
+            geoMapSetup(Save = false, Fetch = "none");
             tc.verifyEqual(pathdef(), before, ...
-                "the default call rewrote the saved path");
+                "a call with Save = false rewrote the saved path");
         end
 
         function saveIsALogicalAndNothingElse(tc)
@@ -151,10 +151,10 @@ classdef TestStage0_instruments < GeoMapTestCase
             % fail in the ARGUMENTS block before anything is added to
             % the path - so a caller who mistypes gets a rejection
             % rather than a session that half happened.
-            tc.verifyError(@() geoMapSetup(Save = "yes"), ...
+            tc.verifyError(@() geoMapSetup(Save = "yes", Fetch = "none"), ...
                 'MATLAB:validation:UnableToConvert');
-            tc.verifyError(@() geoMapSetup(Save = [true false]), ...
-                'MATLAB:validation:IncompatibleSize');
+            tc.verifyError(@() geoMapSetup(Save = [true false], Fetch = "none"), ...
+                'MATLAB:validators:mustBeScalarOrEmpty');
         end
 
         function repeatRateRefusesAnEmptySelector(tc)
@@ -195,13 +195,13 @@ classdef TestStage0_instruments < GeoMapTestCase
             % uninstall leaves the toolbox on - which is the opposite of
             % the claim, and it failed exactly as it should have.
             setup = @geoMapSetup;      % bound before the path moves
-            setup(Uninstall = true);
+            setup(Uninstall = true, Save = false);
             clean = sort(string(strsplit(path, pathsep)));
-            a = setup();
-            setup(Uninstall = true);
+            a = setup(Save = false, Fetch = "none");
+            setup(Uninstall = true, Save = false);
             tc.verifyEqual(sort(string(strsplit(path, pathsep))), clean, ...
                 "install then uninstall did not return the path");
-            b = setup();
+            b = setup(Save = false, Fetch = "none");
             tc.verifyEqual(b, a, "the second install added a different list");
         end
 
@@ -211,9 +211,9 @@ classdef TestStage0_instruments < GeoMapTestCase
             % report the same list. It is the cheapest guard against a
             % setup that grows the path a little on every call - which
             % is invisible in one session and absurd by the tenth.
-            a = geoMapSetup();
+            a = geoMapSetup(Save = false, Fetch = "none");
             n0 = numel(strsplit(path, pathsep));
-            b = geoMapSetup();
+            b = geoMapSetup(Save = false, Fetch = "none");
             n1 = numel(strsplit(path, pathsep));
             tc.verifyEqual(b, a);
             tc.verifyEqual(n1, n0, "the second call lengthened the path");
@@ -298,6 +298,146 @@ classdef TestStage0_instruments < GeoMapTestCase
             % is exactly why it is the wrong statistic.
             tc.verifyEqual(median(tA) / median(tB), ...
                            median(tA) / median(fliplr(tB)), 'AbsTol', 1e-12);
+        end
+    end
+
+    % ==================================================================
+    % geoMapSetup's data step (D-073, PV-252). No point downloads: every
+    % fetch is given a Downloader, and every pool is a scratch folder.
+    % ==================================================================
+    methods (Test, TestTags = {'contract'})
+
+        function noSuiteCallOfSetupSavesThePath(tc)
+            % THE SUITE MUST NEVER WRITE THE USER'S pathdef.m, and since
+            % D-073 a bare geoMapSetup() does. So every call in dev/tests
+            % is read and each must say Save = false (or be a Check, or
+            % sit inside a verifyError, which the arguments block refuses
+            % before anything happens). Fault-injected on planted lines,
+            % so the scanner is known to fire.
+            d = dir(fullfile(geoMapDevRoot(), "tests", "*.m"));
+            bad = strings(0, 1);
+            for k = 1:numel(d)
+                L = string(splitlines(fileread(fullfile(d(k).folder, d(k).name))));
+                hit = unsafeSetupCalls(L);
+                bad = [bad; d(k).name + ":" + string(find(hit)) + ": " + ...
+                    strtrim(L(hit))];                       %#ok<AGROW>
+            end
+            tc.verifyEmpty(bad, "a suite call of geoMapSetup may save the path");
+            planted = ["            geoMap" + "Setup();"
+                       "            a = set" + "up(Fetch = ""none"");"
+                       "            geoMap" + "Setup(Save = false, Fetch = ""none"");"];
+            tc.verifyEqual(unsafeSetupCalls(planted)', [true true false], ...
+                "the scanner did not fire on a planted unsafe call");
+        end
+
+        function fetchNoneTouchesNoPool(tc)
+            tc.isolatePool();
+            pool = tc.scratchDir();
+            setenv("DATAPOOL", pool);
+            saved = path;
+            tc.addTeardown(@() path(saved));
+            out = geoMapSetup(Save = false, Fetch = "none", ...
+                Downloader = @(~, ~) error("test:called", "downloaded"));
+            tc.verifyNotEmpty(out);
+            tc.verifyEmpty(setdiff(string({dir(pool).name}), [".", ".."]), ...
+                "Fetch = none created something in the pool");
+        end
+
+        function theSizesArePrintedBeforeTheDownload(tc)
+            % Section 5: "it states the size before it starts". The
+            % downloader records the URL it was asked for and refuses, so
+            % the plan is printed, the first download is attempted and
+            % the refusal surfaces as geoMap's identifier with the cause.
+            tc.isolatePool();
+            pool = tc.scratchDir();
+            setenv("DATAPOOL", pool);
+            saved = path;
+            tc.addTeardown(@() path(saved));
+            log = fullfile(tc.scratchDir(), "urls.txt");
+            dl = @(url, ~) recordAndRefuse(log, url);
+            caller = @() catching(@() geoMapSetup(Save = false, Downloader = dl));
+            err = [];
+            txt = evalc("err = caller();");
+            tc.assertNotEmpty(err, "the refusing downloader was not reached");
+            tc.verifyEqual(string(err.identifier), "geo:fetchData:DownloadFailed");
+            tc.verifyEqual(string(err.cause{1}.identifier), "test:offline");
+            S = geo.internal.dataProducts();
+            for s = S'
+                tc.verifySubstring(txt, s.Id);
+            end
+            tc.verifySubstring(txt, sprintf("fetching %d MB", sum([S.MB])));
+            tc.verifyEqual(strtrim(string(fileread(log))), S(1).Url, ...
+                "the first download is not the catalogue's first source");
+        end
+
+        function dataOptionsAreRefusedWithCheckAndUninstall(tc)
+            tc.verifyError(@() geoMapSetup(Check = true, Fetch = "none"), ...
+                'geo:setup:CheckChangesNothing');
+            tc.verifyError(@() geoMapSetup(Check = true, Save = false), ...
+                'geo:setup:CheckChangesNothing');
+            tc.verifyError(@() geoMapSetup(Check = true, MovePool = true), ...
+                'geo:setup:CheckChangesNothing');
+            tc.verifyError(@() geoMapSetup(Uninstall = true, Fetch = "all"), ...
+                'geo:setup:ConflictingActions');
+            tc.verifyError(@() geoMapSetup(Fetch = "some", Save = false), ...
+                'MATLAB:validators:mustBeMember');
+        end
+    end
+
+    methods (Test, TestTags = {'robustness'})
+
+        function withNoPoolTheFetchIsSkippedWithAWarning(tc)
+            % Section 5: a downloading step "refuses when the pool is not
+            % set" - and the path is still installed: a warning and a
+            % skip, not an error that leaves half an installation.
+            tc.isolatePool();
+            saved = path;
+            tc.addTeardown(@() path(saved));
+            out = tc.verifyWarning(@() geoMapSetup(Save = false, ...
+                Downloader = @(~, ~) error("test:called", "downloaded")), ...
+                "geo:setup:NoDataPool");
+            tc.verifyNotEmpty(out);
+        end
+
+        function theOldPreferenceIsNeverWrittenInto(tc)
+            % geoMap/DataFolder named a flat folder of files. Fetching
+            % into it would make a second pool nobody asked for.
+            tc.isolatePool();
+            old = tc.scratchDir();
+            setpref("geoMap", "DataFolder", char(old));
+            saved = path;
+            tc.addTeardown(@() path(saved));
+            tc.verifyWarning(@() geoMapSetup(Save = false, ...
+                Downloader = @(~, ~) error("test:called", "downloaded")), ...
+                "geo:setup:NoDataPool");
+            tc.verifyEmpty(setdiff(string({dir(old).name}), [".", ".."]));
+        end
+
+        function movePoolMovesProductFilesAndNothingElse(tc)
+            % Product files go to their product folders; a file no
+            % product claims stays; a file the product folder already
+            % has is never overwritten, and its legacy copy stays too.
+            tc.isolatePool();
+            pool = tc.scratchDir();
+            setenv("DATAPOOL", pool);
+            saved = path;
+            tc.addTeardown(@() path(saved));
+            old = fullfile(pool, "geoMap");
+            mkdir(old);
+            mkdir(fullfile(pool, "NaturalEarth"));
+            for f = ["ne_x.shp" "gshhs_x.b" "ETOPO_2022_x.nc" "worldhi.mat" "ne_dup.shp"]
+                writeText(fullfile(old, f), 'old');
+            end
+            writeText(fullfile(pool, "NaturalEarth", "ne_dup.shp"), 'new');
+            evalc("geoMapSetup(Save = false, Fetch = ""none"", MovePool = true);");
+            tc.verifyTrue(isfile(fullfile(pool, "NaturalEarth", "ne_x.shp")));
+            tc.verifyTrue(isfile(fullfile(pool, "GSHHG", "2.3.7", "gshhs_x.b")));
+            tc.verifyTrue(isfile(fullfile(pool, "ETOPO", "2022", "ETOPO_2022_x.nc")));
+            left = dir(old);
+            tc.verifyEqual(sort(string({left(~[left.isdir]).name})), ...
+                ["ne_dup.shp" "worldhi.mat"], "what MovePool left behind");
+            tc.verifyEqual(string(fileread(fullfile(pool, "NaturalEarth", ...
+                "ne_dup.shp"))), "new", "MovePool overwrote a file in place");
         end
     end
 
@@ -419,7 +559,7 @@ classdef TestStage0_instruments < GeoMapTestCase
             tc.suppressWarning("MATLAB:RMDIR:RemovedFromPath");
             saved = path;
             tc.addTeardown(@() path(saved));
-            geoMapSetup();
+            geoMapSetup(Save = false, Fetch = "none");
             outsider = string(tempname());
             mkdir(outsider);
             tc.addTeardown(@() rmdir(outsider, 's'));
@@ -434,7 +574,7 @@ classdef TestStage0_instruments < GeoMapTestCase
             root = string(fileparts(which('geoMapSetup')));
             tc.verifyNotEmpty(root, "the tree is not on the path to begin with");
 
-            removed = setup(Uninstall = true);
+            removed = setup(Uninstall = true, Save = false);
             tc.verifyNotEmpty(removed, "uninstall removed nothing");
             entries = string(strsplit(path, pathsep));
             tc.verifyTrue(any(entries == outsider), ...
@@ -456,8 +596,8 @@ classdef TestStage0_instruments < GeoMapTestCase
             % the second call raises MATLAB:UndefinedFunction - which is
             % a fact about the harness, not about the uninstall.
             setup = @geoMapSetup;
-            setup(Uninstall = true);
-            again = setup(Uninstall = true);
+            setup(Uninstall = true, Save = false);
+            again = setup(Uninstall = true, Save = false);
             tc.verifyEmpty(again);
         end
 
@@ -762,3 +902,33 @@ end
 r = max(d, eps);
 end
 
+% ----------------------------------------------------------------------
+function hit = unsafeSetupCalls(L)
+%UNSAFESETUPCALLS  Code lines calling geoMapSetup that may save the path.
+%   A call is geoMapSetup, or a handle named setup, followed by "(" or
+%   ";" - not "@geoMapSetup", not 'geoMapSetup' in quotes. It is safe
+%   when it says Save = false, is a Check, or sits in a verifyError.
+L = string(L(:));
+code = ~startsWith(strtrim(L), "%");
+call = ~cellfun(@isempty, regexp(cellstr(L), ...
+    "(?<![@'\w])(geoMapSetup|setup)\s*[(;]", "once"));
+safe = contains(L, "Save = false") | contains(L, "Check = true") ...
+    | contains(L, "verifyError(");
+hit = code & call & ~safe;
+end
+
+function e = catching(fcn)
+%CATCHING  Run FCN; return the MException it raised, or [].
+e = [];
+try
+    fcn();
+catch e
+end
+end
+
+function recordAndRefuse(log, url)
+fid = fopen(log, 'a');
+fprintf(fid, '%s\n', url);
+fclose(fid);
+error("test:offline", "no network in the suite");
+end

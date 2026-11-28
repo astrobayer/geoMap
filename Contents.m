@@ -1,5 +1,5 @@
 % geoMap — cartographic visualisation in base MATLAB
-% Version 2.4.2 06-Nov-2026
+% Version 2.5.0 28-Nov-2026
 %
 %   THIS FILE IS THE VERSION AUTHORITY.
 %
@@ -35,7 +35,7 @@
 %     geo.track            - Validated along-track series, NaN gaps preserved.
 %     geo.points           - Validated scattered point set, with optional size and labels.
 %     geo.imageGrid        - A true-colour raster on a geographic axes pair.
-%     geo.dataFolder       - The one place this toolbox looks for data.
+%     geo.dataFolder       - The one place this toolbox looks for data: the data pool.
 %     geo.version          - The toolbox version, from its one authority, as FIELDS.
 %     geo.region           - Resolve an area of interest into a padded box and outline.
 %
@@ -59,6 +59,7 @@
 %     geo.readGrid         - Read a raster, or a window of one, into a validated GEO.GRID.
 %     geo.readCoastline    - One coastline reader, replacing v1's four.
 %     geo.cache            - Session cache for parsed and projected coastlines.
+%     geo.fetchData        - Fetch the products geoMap owns into their pool folders.
 %
 %   L3 — elements, one thing drawn into an axes
 %     geo.basemap          - Draw a projected raster: one surface, no lights.

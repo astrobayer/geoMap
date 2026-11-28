@@ -183,10 +183,21 @@ pre-approved before the function exists and the claim can be checked.
 | geo.internal.clipToBoundary | vectorisation | One polyline, one boundary. Clipping several against the same ring is the caller's loop, and a batched form would only move it. |
 | geo.overlayPolygons | reference | A ring that STRADDLES the frame is drawn whole rather than cut (PV-142). Cutting a filled ring leaves it open, and closing it again means walking the boundary between exit and re-entry - which needs the projected ring PV-137 showed does not always exist. Rings wholly outside ARE dropped. Carried openly: a wrong shape is worse than an honest overhang. Closes when a boundary walk exists that works on a domain-limited projection. |
 
-| geo.dataFolder | reference | It reports the state of THIS machine's preference store. There is no outside authority on what one user set, which is the case `VALIDATION_GUIDE` Part 2 names as legitimately exempt. |
 | geo.dataFolder | precision | It carries no numerical claim; a path is not a quantity whose precision can be round-tripped. |
-| geo.dataFolder | vectorisation | There is one data folder. A batched form would be a list of settings, which is the second-authority defect this function exists to prevent. |
-| geo.dataFolder | speed | A `getpref` read is far below the millisecond floor, where `VALIDATION_GUIDE` Part 4 says you are timing the timer rather than the function. Budgeting it would report the harness. |
+| geo.dataFolder | vectorisation | There is one pool. A batched form would be a list of settings, which is the second-authority defect this function exists to prevent; a list of File names is the caller's loop over one lookup (PV-252). |
+| geo.dataFolder | speed | A `getenv`/`getpref` read and at most four `isfile` probes are far below the millisecond floor, where `VALIDATION_GUIDE` Part 4 says you are timing the timer rather than the function. Budgeting it would report the harness. |
+| geo.fetchData | precision | Its only claim is exact: a file's SHA-256 equals the recorded one or not. There is no quantity whose precision could be bounded; the digest itself is checked against the NIST vectors under `reference` (PV-252). |
+| geo.fetchData | speed | Its cost is the server's and the disk's: a download, or a hash of up to 491 MB that `geo.internal.sha256OfFile` already owns. A ratio would measure the network or the file cache, not this code. |
+| geo.fetchData | vectorisation | `Ids` already takes a list, and the batched call IS the loop over sources; there is no scalar form whose N calls a batched one could be compared against bitwise except the same loop. |
+| geo.internal.dataProducts | precision | A table of measured facts with no arithmetic; its digests were read from the files they describe. |
+| geo.internal.dataProducts | speed | It builds four structs; far below the millisecond floor. |
+| geo.internal.dataProducts | vectorisation | It takes no input. |
+| geo.internal.sha256OfFile | precision | Exact by construction, and asserted against the NIST vectors under `reference` rather than against itself. |
+| geo.internal.sha256OfFile | speed | Disk-bound: 1.8 s for 491 MB on the bridge, measured 28-Nov-2026. A ratio against another hash of the same file would measure the file cache. |
+| geo.internal.sha256OfFile | vectorisation | One file, one digest. A list of files is the caller's loop. |
+| geo.internal.warnOnce | precision | No numerical claim. |
+| geo.internal.warnOnce | speed | A string comparison against a handful of keys; below the millisecond floor. |
+| geo.internal.warnOnce | vectorisation | One warning per call by design; a batched form would raise several warnings in one call, of which the runner's inventory keeps only the last (PV-013). |
 | geo.version | reference | The authority it reads is a file in THIS repository. There is no outside toolkit that can say what geoMap's own version is, which is the case `VALIDATION_GUIDE` Part 2 names as legitimately exempt. Its correctness against the EVIDENCE is a green-gate condition (D-058), not a reference test. |
 | geo.version | precision | It reports text it did not compute. The three components are exact digit-run conversions; there is no numerical claim to bound. |
 | geo.version | vectorisation | A toolbox has one version. A batched form would be a list of versions, which is the second authority this function exists to prevent. |

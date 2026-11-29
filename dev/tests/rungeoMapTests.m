@@ -19,16 +19,21 @@ function ok = rungeoMapTests(selector, opts)
 %     (PV-149).
 %
 %   SYNTAX
-%     ok = rungeoMapTests()             % correctness tiers
-%     ok = rungeoMapTests("all")        % adds the speed tier
+%     ok = rungeoMapTests()             % the fast tier (every pull request)
+%     ok = rungeoMapTests("extended")   % slow correctness points, EXTENDED.md
+%     ok = rungeoMapTests("realdata")   % points that read the full products
 %     ok = rungeoMapTests("speed")      % speed tier only
+%     ok = rungeoMapTests("all")        % every tier
 %     ok = rungeoMapTests("TestB1")     % name filter
 %     ok = rungeoMapTests(..., SkipManifest=true)
 %
 %   INPUTS
-%     selector  (1,1) string  ["default"] "default" | "all" | "speed" |
-%                             any other value is treated as a test-name
-%                             substring filter.
+%     selector  (1,1) string  ["default"] "default" | "extended" |
+%                             "realdata" | "speed" | "all" | any other
+%                             value is treated as a test-name substring
+%                             filter. "default" is the fast tier: the
+%                             correctness points less those tagged
+%                             realdata and those EXTENDED.md lists.
 %
 %   OPTIONS
 %     SkipManifest  (1,1) logical  [false]  Skip manifest verification.
@@ -50,6 +55,8 @@ function ok = rungeoMapTests(selector, opts)
 %       geo:runner:ManifestMismatch - a shipped file is missing, truncated
 %                                     or altered relative to MANIFEST.txt
 %       geo:runner:NoTests          - the selector matched nothing
+%       geo:runner:StaleExtendedList - EXTENDED.md names a test the suite
+%                                     does not declare
 %
 %   EXAMPLE
 %     ok = rungeoMapTests("all");
@@ -116,19 +123,13 @@ restoreHW = onCleanup(@() warning(prevHW));                     %#ok<NASGU>
 fprintf(' renderer: %s\n', rendererDescription());
 fprintf(' screen: %s\n', screenDescription());
 
-% THE DATA FOLDER IS REPORTED FOR THE SAME REASON THE RENDERER IS, AND
-% THE RISK IS SHARPER (G.1c(ii)). TestC1_io used to name a drive letter,
-% so the full products were used whenever they existed. It now asks
-% GEO.DATAFOLDER - and on a machine that HAS the products but has not
-% set the preference, `dataFile` falls back to the shipped subset and
-% the affected points still PASS. That is PV-134's failure mode exactly:
-% a whole-product count asserted against a 535 kB prefix measures the
-% fixture instead of the code, and nothing in a green log would say so.
-%
-% Reporting it here does not prevent the downgrade; it makes it visible,
-% which is the difference between a silent degradation (R4's forbidden
-% fourth outcome) and a run whose header says what it measured against.
-fprintf(' data folder: %s\n', dataFolderDescription());
+% THE DATA POOL IS REPORTED FOR THE SAME REASON THE RENDERER IS. The fast
+% tier reads only the committed excerpts and never the pool (plan
+% 2026-11-29); the realdata points read the pool, or the old flat folder
+% of geo.dataFolder for one release, and skip without it. A run's header
+% says which, so a realdata run that skipped everything cannot read as one
+% that measured the full products.
+fprintf(' data pool: %s\n', dataPoolDescription());
 fprintf('=============================================================\n');
 
 % --- 1. Manifest, before anything runs ------------------------------
@@ -145,7 +146,6 @@ end
 % --- 2. Build the suite ---------------------------------------------
 import matlab.unittest.TestSuite
 import matlab.unittest.TestRunner
-import matlab.unittest.selectors.HasTag
 
 suite = TestSuite.fromFolder(fullfile(geoMapDevRoot(), 'tests'));
 % Coverage is judged on what the suites DECLARE: a "default" run leaves the
@@ -156,19 +156,7 @@ if isempty(suite)
         'No tests found in %s.', fullfile(geoMapDevRoot(), 'tests'));
 end
 
-correctnessTags = ["contract" "reference" "precision" "robustness" ...
-                   "vectorisation" "metamorphic"];
-switch selector
-    case "default"
-        suite = selectAnyTag(suite, correctnessTags);
-    case "all"
-        % everything
-    case "speed"
-        suite = suite.selectIf(HasTag("speed"));
-    otherwise
-        keep = contains(string({suite.Name}), selector);
-        suite = suite(keep);
-end
+suite = selectTier(suite, selector);
 if isempty(suite)
     error('geo:runner:NoTests', ...
         'Selector "%s" matched no tests.', selector);
@@ -399,6 +387,51 @@ fprintf('=============================================================\n\n');
 end
 
 % ----------------------------------------------------------------------
+function suite = selectTier(suite, selector)
+%SELECTTIER  The points a selector names (plan 2026-11-29, D5).
+%   "default" is the FAST tier, the one every pull request runs: the
+%   correctness points, less the realdata points (they read the user's
+%   pool) and less the points EXTENDED.md lists (correctness points too
+%   slow for a 5-minute job; measured, listed by name, nothing deleted).
+%   "extended", "realdata", "speed" and "all" run only when started.
+correctnessTags = ["contract" "reference" "precision" "robustness" ...
+                   "vectorisation" "metamorphic"];
+extended = readExtendedList(fullfile(geoMapDevRoot(), 'tests', 'EXTENDED.md'), suite);
+isRealdata = arrayfun(@(x) any(string(x.Tags) == "realdata"), suite);
+isExtended = ismember(string({suite.Name}), extended);
+switch selector
+    case "default"
+        suite = selectAnyTag(suite(~isRealdata & ~isExtended), correctnessTags);
+    case "extended"
+        suite = suite(isExtended);
+    case "realdata"
+        suite = suite(isRealdata);
+    case "all"
+        % everything
+    case "speed"
+        suite = suite(arrayfun(@(x) any(string(x.Tags) == "speed"), suite));
+    otherwise
+        suite = suite(contains(string({suite.Name}), selector));
+end
+end
+
+function names = readExtendedList(file, declared)
+%READEXTENDEDLIST  The test names EXTENDED.md lists, each checked to exist.
+%   A row naming no declared test is refused: a renamed point would
+%   otherwise fall silently back into the fast tier, and a list that
+%   cannot drift is the reason it lives in one file.
+L = strtrim(string(splitlines(fileread(file))));
+t = regexp(L(startsWith(L, "| Test")), '^\| (\S+) \|', 'tokens', 'once');
+names = string(cellfun(@(c) c{1}, t, UniformOutput = false))';
+known = string({declared.Name});
+stale = setdiff(names, known);
+if ~isempty(stale)
+    error('geo:runner:StaleExtendedList', ...
+        'EXTENDED.md lists tests the suite does not declare: %s', ...
+        strjoin(stale, ', '));
+end
+end
+
 function s = selectAnyTag(suite, tags)
 keep = false(1, numel(suite));
 for i = 1:numel(suite)
@@ -516,22 +549,20 @@ s = ternary(isAllowed, '(deliberate probe)', '<-- NEW, fails the gate');
 end
 
 % ----------------------------------------------------------------------
-function d = dataFolderDescription()
-%DATAFOLDERDESCRIPTION  Where user data was looked for, measured.
+function d = dataPoolDescription()
+%DATAPOOLDESCRIPTION  Where the realdata points look, measured.
 %   Never raises: a runner that fails while describing the machine is
 %   worse than one that says it could not tell.
-try
-    d = geo.dataFolder();
-    if ~isfolder(d)
-        d = d + "   <-- SET BUT MISSING; oracle points will filter";
-    end
-catch err
-    if err.identifier == "geo:dataFolder:NotConfigured"
-        d = "(not configured - oracle points use the shipped subset " + ...
-            "or filter; set it with geo.dataFolder(Set = ...))";
-    else
-        d = "(could not be determined: " + string(err.identifier) + ")";
-    end
+[pool, from] = geo.internal.dataPool();
+if strlength(pool) == 0
+    d = "(none set; realdata points skip unless geo.dataFolder names the old folder)";
+elseif ~isfolder(pool)
+    d = pool + " (" + from + ")   <-- SET BUT MISSING; realdata points will skip";
+else
+    d = pool + " (" + from + ")";
+end
+if ispref("geoMap", "DataFolder")
+    d = d + "; old folder " + string(getpref("geoMap", "DataFolder"));
 end
 end
 

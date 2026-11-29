@@ -20,6 +20,9 @@ the `tier` input of the `gates` workflow (`extended`, `all`).
   the audit's self-test as a point, and the PR job no longer calls
   `geoMapAudit()` with its self-test before the runner (the runner audits the
   tree itself, `SelfTest = false`).
+- `TestG6_gallery/theSeriesFigureStillRenders` (1.3 s) STAYS fast: both of the
+  gallery's points are above 1.2 s, and it keeps the class its one fast point
+  (the cheaper of the two).
 - `TestStage03_audit/theRealTreeIsClean` (19.6 s) moves although it is a
   contract point: the CI job runs `geoMapAudit()` on the same tree in the same
   session, and that verdict gates the job.
@@ -31,7 +34,7 @@ so a renamed test cannot slip back into the fast tier unseen, or out of both.
 
 **History.** 2.5.0 set the threshold at 1.5 s (118 points); the job then
 took 5 min 43 s on A8 (PR #162: 224 s of suite, and the audit scanned the tree
-twice). 2.5.1 drops the second scan and lowers the threshold to 1.2 s.
+twice). 2.5.1 drops the second scan and lowers the threshold to 1.2 s (151 points).
 
 | test | local s | tags |
 |---|---|---|
@@ -179,7 +182,6 @@ twice). 2.5.1 drops the second scan and lowers the threshold to 1.2 s.
 | TestF2_docbuild/thereAreNoBrokenCrossReferences | 1.3 | reference |
 | TestG2_axesRect/oneBatchedCallEqualsThreeSingleCalls | 1.9 | vectorisation |
 | TestG2_axesRect/theAxesIsNotChangedByBeingMeasured | 1.8 | contract |
-| TestG6_gallery/theSeriesFigureStillRenders | 1.3 | contract |
 | TestG6_gallery/theSingleMapStillRenders | 1.9 | contract |
 | TestIntegration/aGraceStyleFigureExportsAPdf | 2.4 | robustness |
 | TestIntegration/composedEqualsFront | 1.9 | reference |
@@ -188,4 +190,4 @@ twice). 2.5.1 drops the second scan and lowers the threshold to 1.2 s.
 | TestStage03_audit/theRealTreeIsClean | 19.6 | contract |
 | TestStage0_instruments/theIntervalIsWilsonAndNotTheNormalApproximation | 3.7 | precision |
 
-152 points, 513.7 s of the local run.
+151 points, 512.4 s of the local run.

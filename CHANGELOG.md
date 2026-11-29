@@ -19,7 +19,7 @@ twice - once by `ci.yml` before the suite (47 s), once by the runner after it.
 `ci.yml` no longer calls `geoMapAudit()`; the runner's audit is the one
 verdict, and the self-test that call added runs as the fast-tier point
 `TestStage03_audit/everyCheckFiresOnItsOwnDefect` (moved back from
-`extended`). The `extended` threshold drops from 1.5 s to 1.2 s: 152 points
+`extended`). The `extended` threshold drops from 1.5 s to 1.2 s: 151 points
 in `dev/tests/EXTENDED.md` (was 118), from the same timed run. Nothing is
 deleted and no assertion changes. `+geo` is untouched.
 

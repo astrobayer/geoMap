@@ -7645,3 +7645,25 @@ block's `to` word changed; a committed excerpt moved away (FAILS, not skips); a 
 point SKIPS as `fullProductAbsent`).
 
 **Not done here.** The A8 job time is measured on the PR's CI run and reported in the PR.
+
+
+## R-089 - Stage R, PV-253 follow-up: the PR job under 5 minutes, 29-Nov-2026, **tier A (local `matlab -batch`, R2026a, in a worktree of `origin/main` 89bf1c8)**
+
+**What was open.** R-088 left the A8 job time to the PR's run. Measured on #162 (`1b56d5b`,
+705 + 0 + 5 = 710): **5 min 43 s**, against the 5-minute budget of plan D6. From the job log:
+checkout and MATLAB start 15 s; `geoMapAudit()` called by `ci.yml` 47 s (self-test 9 s, scan
+38 s); fast-tier suite 224 s wall (205.6 s of points); the runner's own audit of the same tree
+38 s; upload 8 s. A8 ran the points 1.52 times slower than the bridge's unloaded run (135 s).
+
+**Repair.** (1) `ci.yml` no longer calls `geoMapAudit()`: the runner's audit (`SelfTest =
+false`) already gates `suiteOk` as "static audit", so the second scan bought nothing. The
+self-test it added is `TestStage03_audit/everyCheckFiresOnItsOwnDefect`, moved back to the fast
+tier. (2) `EXTENDED.md`: threshold 1.5 s -> 1.2 s from the same timed run (R-088), 151 points.
+Two exceptions besides 2.5.0's: the audit self-test above, and
+`TestG6_gallery/theSeriesFigureStillRenders` (1.3 s), without which the gallery class had no
+fast point at all - found by comparing the classes of the fast run with the 29 test files,
+not by reading the list.
+
+**Counts.** Predicted 676 for the first cut (710 - 35 + 1); measured **671 + 0 + 5 = 676**,
+all seven gate conditions ok, 139 s wall. With the gallery point kept: predicted 677, measured
+672 + 0 + 5 = **677**, all 29 classes loaded, 129 s wall. Projected A8 job: about 3.5 min (start 15 s, suite about 140 s at the measured 1.52 ratio, runner audit 38 s, upload 8 s).

@@ -214,8 +214,12 @@ jobs:
   # started with tier = realdata (or all) hands the pool to MATLAB, as DATAPOOL,
   # from the organisation variable READING_DATA_POOL.
   #
-  # BOTH HALVES RUN, AND THE VERDICT IS TAKEN ONCE AT THE END: a red audit
-  # must not hide the test results (one round used to pay two cycles).
+  # ONE AUDIT, INSIDE THE RUNNER. rungeoMapTests scans the tree with
+  # geoMapAudit after the suite and gates on it ("static audit"), so a red
+  # audit cannot hide the test results. This job also called geoMapAudit()
+  # before the suite, and on PR #162 that second scan of the same tree cost
+  # 47 s of a 5 min 43 s job (budget: 5 min, plan D6). The self-test it added
+  # is a fast-tier point, TestStage03_audit/everyCheckFiresOnItsOwnDefect.
   #
   # THE MANUAL is regenerated AFTER the gate, never before it (the audit
   # reads the COMMITTED tree), and also when the gate is red: that run's
@@ -250,7 +254,6 @@ jobs:
             setenv("DATAPOOL", "");
         end
         fprintf('tier: %s, DATAPOOL: "%s"\n', tier, getenv("DATAPOOL"));
-        auditOk = geoMapAudit();
         makeManifest;
         try
             suiteOk = rungeoMapTests(tier);
@@ -259,8 +262,7 @@ jobs:
             fprintf(2, 'the suite THREW rather than failed: %s\n%s\n', ...
                 err.identifier, err.message);
         end
-        fprintf('\n=== verdicts ===\n  audit %s\n  suite %s\n', ...
-            string(auditOk), string(suiteOk));
+        fprintf('\n=== verdict (tests and static audit) ===\n  %s\n', string(suiteOk));
         if "${{ inputs.manual && 'yes' || 'no' }}" == "yes"
             try
                 cd(fullfile('dev', 'docbuild')); build_help; cd(fullfile('..', '..'));
@@ -269,7 +271,7 @@ jobs:
                 fprintf(2, 'build_help failed: %s\n', err.message);
             end
         end
-        assert(auditOk && suiteOk, 'geo:ci:GateFailed', ...
+        assert(suiteOk, 'geo:ci:GateFailed', ...
             ['The green gate is not the pass count. Read the log: ' ...
              'manifest, files loaded, warning inventory, speed ' ...
              'budgets and category coverage each gate independently.']);

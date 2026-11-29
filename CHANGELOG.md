@@ -11,6 +11,42 @@ test-point count, and say so in their own words.
 
 ---
 
+## 2.5.0 - 2026-11-29
+
+**MINOR: the user provides the data, the tests are lean, the PR job takes 5
+minutes or less (plan of 2026-11-29, D1-D6).** No public function or setup
+option is removed.
+
+**`geoMapSetup` says where the data go.** The install (and `Check = true`)
+ends with a data block: for ETOPO 2022 surface and bed (`ETOPO/2022/`), the
+Natural Earth 10 m coastline (`NaturalEarth/`) and GSHHG 2.3.7
+(`GSHHG/2.3.7/`), `[ok]` or `[missing]` per product and, for a missing one,
+the download URL, the files, how to unpack them and the folder below the pool.
+Without a pool it says how to set `DATAPOOL`; a product still lying in the old
+flat `geo.dataFolder` folder is reported `[old]` with the folder to move it to.
+geoMap downloads nothing, and missing data never fail the setup. The one
+catalogue is `geo.internal.dataProducts`; `docs/DATA_POOL.md` (new) is the same
+table, and a test holds the two equal.
+
+**The tests read committed excerpts, never the pool.** New, cut by
+`dev/tests/data/make_excerpts.m` from the published files and recorded with
+their SHA-256 in `dev/tests/data/oracle/README.md`: one 2 x 2 degree ETOPO tile
+(surface and bed) and the 69 Natural Earth records round the British Isles,
+456 kB together. The GSHHG excerpts move to `oracle/GSHHG/2.3.7/`.
+`tests/data/SOURCES.json` is removed: nothing is provisioned from it any more.
+The seven points that assert a property of the WHOLE product are tagged
+`realdata` and run only when started; four of them have a fast twin on the
+excerpt, and the seam join has one on the synthetic globe.
+
+**Tiers.** The PR job runs the fast tier. `rungeoMapTests("extended")` runs
+the 118 correctness points that took 1.5 s or more (listed by name in
+`dev/tests/EXTENDED.md`, nothing deleted, no assertion changed);
+`"realdata"` and `"speed"` run on demand too, through the `tier` input of the
+`gates` workflow. `build_help` after the gate runs only when asked
+(`manual = true`); the job's hard stop is 8 minutes.
+
+---
+
 ## 2.4.2 - 2026-11-06
 
 **PATCH: a datetime `Time` is refused in geoMap's own words (PV-241).**

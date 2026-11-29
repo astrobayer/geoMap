@@ -7602,3 +7602,46 @@ passed, 0 failed, 0 incomplete**; the first run, with `gshhs_l.b` also
 listed, was 66/67 (`everyListedFileIsReadBySomePoint` red, as above).
 The archive itself was not downloaded here; the installer fetches it on
 "Get test data". No version bump (as R-085).
+
+
+## R-088 - Stage R, PV-253: the user provides the data, the tests are lean, 29-Nov-2026, **tier A (local `matlab -batch`, R2026a, in a worktree of `origin/main`)**
+
+**The brief.** toolboxInstaller `PLAN_USER_DATA_LEAN_CI.md` sections 1, 3-5 and geoMap's row of
+section 6, approved by Matthias. #161 (PV-252, D-073, `geo.fetchData`) is closed unmerged (D9);
+this round starts from `main` 2.4.2.
+
+**Inventory, measured before any change.** No network call anywhere in shipped code, tests,
+tools, docbuild or workflows. Pool readers: `TestC1_io` alone (9 ETOPO, 4 Natural Earth and
+about 8 GSHHG points through `dataFile`, one speed point through `poolFile`). **The plan's
+premise did not hold here:** the `speed` tier has been out of the PR job since 2026-11-15, so
+the 16.3 min of run 46245187760 were all correctness points: start 21 s, `geoMapAudit` 49 s,
+suite 846 s (829 points), `build_help` 52 s. A timed local run of the same 829 points took
+628 s, spread flat (four points above 19 s, then hundreds of one to eight seconds). Matthias
+chose option A (move the slow points by a measured threshold) over parallel execution.
+
+**What changed.** Catalogue `geo.internal.dataProducts`, pool resolution
+`geo.internal.dataPool`, the setup block `geo.internal.dataReport`, `docs/DATA_POOL.md`;
+excerpts by `dev/tests/data/make_excerpts.m`: an ETOPO tile 120 x 120 cells round the West
+Antarctic box (surface 63 769 B, bed 71 175 B) and 69 whole Natural Earth records meeting
+[-11 2 49 61] (.shp 314 028 B, 19 379 points); 456 454 bytes new. Read through `geo.readGrid`,
+the tile's 62 x 62 test window is `isequal` to the same window of the full product. Seven
+`realdata` points, five fast twins, five catalogue/digest/setup points replacing PV-251's three.
+`EXTENDED.md`: 118 points at 1.5 s or more (`drawingNeedsNothingButBaseMatlab` kept fast).
+
+**Counts.** Declared 868 = 861 - 3 + 5 + 5. Predicted fast tier 711; measured **710**. The
+difference is `TestB2_fields/halvingTheStepShowsRk4UntilTheBilinearFloor`, which carries no
+category tag and no `speed` tag, so neither `default` nor any tier but `all` selects it - as
+before this round (a pre-existing gap, not repaired here). Fast tier, local: **704 passed, 0
+failed, 5 filtered (v1 tree x4, GMT x1), suite 135 s, call 167 s** after the one red point of
+the first run was repaired (a `containers.Map` Count is `uint64`; `verifyEqual(9, 9)` failed on
+class). `TestC1_io` by name, with the old flat folder as the pool fallback: 74 points, the
+seven realdata points passing against the full products.
+
+**Fault injection, each red in the point it targets (`inject.m`, tree restored after each):**
+a size changed in `DATA_POOL.md` (catalogue agreement); one hex digit of a recorded digest;
+`gshhs_i.b` dropped from the catalogue (the suite opens an uncatalogued name); the setup
+block's `to` word changed; a committed excerpt moved away (FAILS, not skips); a stale
+`EXTENDED.md` row (`geo:runner:StaleExtendedList`); no pool and no old folder (the realdata
+point SKIPS as `fullProductAbsent`).
+
+**Not done here.** The A8 job time is measured on the PR's CI run and reported in the PR.

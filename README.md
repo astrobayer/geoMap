@@ -109,6 +109,18 @@ the measurement is checked against something outside the project:
 Snyder's published worked examples, PROJ, analytic invariants, and real
 data files. See the oracle register in [`HANDOVER.md`](HANDOVER.md) Part 3.
 
+### Data
+
+geoMap downloads nothing. The relief and coastlines it can read beyond its
+own small samples - ETOPO 2022 (surface, bed), the Natural Earth 10 m
+coastline, GSHHG 2.3.7 - are files you download and place below your data
+pool (`setx DATAPOOL E:\DATAPOOL`). `geoMapSetup` lists each one as
+`[ok]` or `[missing]`, and for a missing one where to download it and the
+folder it goes to; [`docs/DATA_POOL.md`](docs/DATA_POOL.md) is the same
+list. The tests that run on every change use small excerpts committed under
+`dev/tests/data/oracle/`; the tests that read the full files (`realdata`)
+and the speed tests run only when started.
+
 ---
 
 ## Repository layout
@@ -123,6 +135,7 @@ and nothing else.
 data/                 coastline, colour tables, sample topography
 docs/html/            the generated help tree; `doc geoMap` opens it
 docs/geoMap-manual.pdf   the reference manual, generated
+docs/DATA_POOL.md     which third-party data geoMap reads, where to get them, where they go
 Contents.m            the catalogue AND the version authority
 geoMapSetup.m         install, check, uninstall - the one path authority
 GettingStarted.m      run it section by section

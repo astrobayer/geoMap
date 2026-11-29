@@ -52,7 +52,8 @@ function out = makeCoastlineSample(source, options)
 %                                             points
 %
 %   EXAMPLE
-%     makeCoastlineSample("E:\DATAPOOL\Borders\ne_110m_coastline.shp");
+%     makeCoastlineSample(fullfile(getenv("DATAPOOL"), "NaturalEarth", ...
+%                                  "ne_110m_coastline.shp"));
 %
 %   LIMITATIONS
 %     Polylines only, which is what a coastline shapefile holds.

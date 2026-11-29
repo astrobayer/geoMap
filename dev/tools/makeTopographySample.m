@@ -67,8 +67,8 @@ function out = makeTopographySample(source, options)
 %                                 partial block on one of the axes
 %
 %   EXAMPLE
-%     makeTopographySample("E:\DATAPOOL\Borders\" + ...
-%                          "ETOPO_2022_v1_60s_N90W180_surface.nc");
+%     makeTopographySample(fullfile(getenv("DATAPOOL"), "ETOPO", "2022", ...
+%                          "ETOPO_2022_v1_60s_N90W180_surface.nc"));
 %
 %   LIMITATIONS
 %     Global grids only. The block mean assumes the source covers the

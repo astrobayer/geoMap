@@ -858,7 +858,11 @@ classdef TestB2_fields < GeoMapTestCase
         end
     end
 
-    methods (Test, TestTags = {'convergence'})
+    % PRECISION AS WELL AS CONVERGENCE: the runner's tiers select by the seven
+    % categories, and 'convergence' alone is none of them, so until
+    % 29-Nov-2026 only rungeoMapTests("all") ran this point (R-090). It
+    % asserts the integrator's order of accuracy, which is a precision claim.
+    methods (Test, TestTags = {'precision', 'convergence'})
 
         function halvingTheStepShowsRk4UntilTheBilinearFloor(tc)
             % Run 32812893377 MEASURED where the two regimes live:

@@ -7667,3 +7667,16 @@ not by reading the list.
 **Counts.** Predicted 676 for the first cut (710 - 35 + 1); measured **671 + 0 + 5 = 676**,
 all seven gate conditions ok, 139 s wall. With the gallery point kept: predicted 677, measured
 672 + 0 + 5 = **677**, all 29 classes loaded, 129 s wall. Projected A8 job: about 3.5 min (start 15 s, suite about 140 s at the measured 1.52 ratio, runner audit 38 s, upload 8 s).
+
+
+## R-090 - Stage R, PV-253 follow-up: the one point no tier selected, 29-Nov-2026, **tier A (local `matlab -batch`, R2026a)**
+
+**Found in R-088's count reconciliation.** `TestB2_fields/halvingTheStepShowsRk4UntilTheBilinearFloor`
+(oracle O19, D-039's convergence point) carried the single tag `convergence`, which is not one
+of the seven categories the runner's tiers select by. Since the PR tier became "default" on
+2026-11-15 it ran only under `rungeoMapTests("all")`, and it is not a `speed` point either.
+It now carries `{'precision', 'convergence'}`: it asserts the integrator's order of accuracy,
+a precision claim, and the old label is kept. It took 0.05 s in R-088's timed run, so it is a
+fast-tier point. No version bump: `+geo` is untouched (as R-085).
+
+**Counts.** Fast tier predicted 678 (677 + 1); measured **673 + 0 + 5 = 678**, TestB2_fields 49 -> 50 points, all seven gate conditions ok.

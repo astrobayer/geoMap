@@ -2,7 +2,7 @@
 """makeOracleFixtures - build the shipped GSHHG fixture subset, reproducibly.
 
 A fixture nobody can rebuild is a magic file. This script is the rule that
-made the three binaries in tests/data/oracle, so a later reader can check
+made the three binaries in tests/data/oracle/GSHHG/2.3.7, so a later reader can check
 them rather than trust them, and can rebuild them against a newer GSHHG
 release without guessing what was done the first time.
 
@@ -30,7 +30,7 @@ from __future__ import annotations
 import hashlib, pathlib, struct, sys, zipfile
 
 HEADER = 44
-OUT = pathlib.Path(__file__).resolve().parent.parent / "tests" / "data" / "oracle"
+OUT = pathlib.Path(__file__).resolve().parent.parent / "tests" / "data" / "oracle" / "GSHHG" / "2.3.7"
 # name -> level-1 point target, or None for "copy the whole file"
 WANTED = {"gshhs_c.b": None, "gshhs_l.b": 20_000, "gshhs_i.b": 60_000}
 
@@ -71,7 +71,7 @@ def main() -> int:
         return 2
     z = zipfile.ZipFile(sys.argv[1])
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "COPYING.LESSERv3").write_bytes(z.read("COPYING.LESSERv3"))
+    (OUT.parent.parent / "COPYING.LESSERv3").write_bytes(z.read("COPYING.LESSERv3"))
 
     for name, target in WANTED.items():
         src = z.read(name)
@@ -95,7 +95,7 @@ def main() -> int:
             return 1
         print(f"  sha256 out {sha(out)}")
         print(f"  sha256 src {sha(src)}")
-    print("\nUpdate tests/data/oracle/PROVENANCE.md with the digests above.")
+    print("\nUpdate tests/data/oracle/README.md with the digests above.")
     return 0
 
 

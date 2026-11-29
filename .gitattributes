@@ -53,3 +53,5 @@ MANIFEST.txt text eol=lf
 *.shp       binary
 *.dbf       binary
 *.shx       binary
+*.nc        binary
+*.prj       binary

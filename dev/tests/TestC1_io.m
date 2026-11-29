@@ -3,15 +3,20 @@ classdef TestC1_io < GeoMapTestCase
 %
 %   DESCRIPTION
 %     Covers geo.readCoastline, geo.readGrid and geo.cache. The reference
-%     tests use REAL third-party files - oracles O5 and O6 - which are
-%     not in this repository and are not redistributable; they filter
-%     loudly when the data folder is absent, which is the normal state on
-%     CI.
+%     tests use REAL third-party files - oracles O5, O6 and O9 - in two
+%     forms (plan 2026-11-29):
+%       EXCERPTS committed below dev/tests/data/oracle/, cut from the
+%         published products by dev/tests/data/make_excerpts.m and
+%         dev/tools/makeOracleFixtures.py (README.md there: source,
+%         licence, SHA-256, cut). Every point that runs on every change
+%         reads these, through DATAFILE, and never the pool.
+%       The FULL products in the pool, through POOLFILE, for the points
+%         tagged realdata: those assert a number of the whole product.
+%         They run only when started and skip when the file is absent.
 %
-%     The files the data pool must hold are LISTED in
-%     tests/data/SOURCES.json, which toolboxInstaller provisions from;
-%     three contract points here hold that list to the names this suite
-%     opens, in both directions (PV-251, tests/README.md).
+%     The files are listed once, in geo.internal.dataProducts; contract
+%     points here hold that catalogue to docs/DATA_POOL.md section 6, to
+%     the names this suite opens, and the excerpts to their digests.
 %
 %     A reader validated only against files it wrote itself is checked
 %     against a copy of its own assumptions (§F3's corollary), which is
@@ -43,20 +48,6 @@ classdef TestC1_io < GeoMapTestCase
     properties (Constant)
         CoveredFunctions = ["geo.readCoastline" "geo.readGrid" "geo.cache" ...
                             "geo.dataFolder"]
-        % DATAROOT IS ASKED FOR, NOT NAMED. It read
-        % "E:\DATAPOOL\Borders" until G.1c(ii): one machine's drive
-        % letter, written into the suite, so the oracle points could only
-        % ever run for one person. It now comes from GEO.DATAFOLDER,
-        % which is the one authority for where data lives - so a second
-        % machine runs the same tests by setting the folder once, and a
-        % machine that has not set it filters LOUDLY instead of failing
-        % on a path that was never going to exist there.
-        %
-        % Resolved once in the property rather than at each call site,
-        % because the alternative is the shape CODING_GUIDE Part 9 is a
-        % worked example of: the location stated in more than one place,
-        % and a move that surprises whichever copy nobody edited.
-        DataRoot = resolveDataRoot()
     end
 
     % ==================================================================
@@ -211,49 +202,6 @@ classdef TestC1_io < GeoMapTestCase
             end
         end
 
-        function shapefileReadsARealNaturalEarthFile(tc)
-            % ORACLE O5.
-            f = tc.dataFile("ne_10m_coastline.shp");
-            [xy, m] = geo.readCoastline(f);
-            tc.verifyEqual(m.Provenance, "verified");
-            tc.verifyGreaterThan(m.NumPoints, 100000);
-            lon = xy(~isnan(xy(:,1)), 1);
-            tc.verifyTrue(all(lon >= -180 & lon <= 180));
-        end
-
-        function etopoDeclaresItsDimensionOrderAndTheReaderBelievesIt(tc)
-            % O9. ETOPO 2022 stores z as (lon,lat) - the transpose of
-            % geo.grid's convention - and says so in its dimension names.
-            % Reading the names rather than comparing sizes is what lets
-            % a square grid be read at all.
-            f = tc.dataFile("ETOPO_2022_v1_60s_N90W180_surface.nc");
-            G = geo.readGrid(f, Region = [-25 45 30 72], Units = "m");
-            tc.verifySize(G.Z, [numel(G.Lat) numel(G.Lon)]);
-            info = ncinfo(char(f), 'z');
-            tc.verifyEqual(string({info.Dimensions.Name}), ["lon" "lat"], ...
-                'The file is expected to store z as (lon,lat).');
-            % Physical sanity: this window holds the Alps and the Ionian.
-            tc.verifyGreaterThan(max(G.Z(:)), 4000);
-            tc.verifyLessThan(min(G.Z(:)), -4000);
-        end
-
-        function etopoIsCellCentredAndMeasuresAsGlobal(tc)
-            % O9, and the one real file that exercises geo.grid's
-            % 1.5-step allowance: node_offset = 1 puts the first centre
-            % half a cell inside -180, so the span falls one whole cell
-            % short of 360 and a stricter rule would call the globe
-            % regional.
-            f = tc.dataFile("ETOPO_2022_v1_60s_N90W180_surface.nc");
-            G = geo.readGrid(f, Stride = 60);
-            lon = ncread(char(f), 'lon');
-            step = 1 / 60;
-            tc.verifyAndRecord(abs(lon(1) - (-180 + step/2)), 1e-12, ...
-                "ETOPO first cell centre vs -180 + half step", "deg");
-            tc.verifyAndRecord(abs(abs(lon(end) - lon(1)) - (360 - step)), ...
-                1e-12, "ETOPO longitude span vs 360 - one step", "deg");
-            tc.verifyTrue(G.IsGlobalLon);
-        end
-
         function bedrockAndIceSurfaceDifferByTheIceSheet(tc)
             % O9, both variants. This is the measurement that decided the
             % basemap default: inside the coastline, over West
@@ -342,26 +290,6 @@ classdef TestC1_io < GeoMapTestCase
             tc.verifySubstring(s.provenance.Source, "surface");
         end
 
-        function theSampleAgreesWithTheGridItWasReducedFrom(tc)
-            % The reduction is checked against the original rather than
-            % against itself: each shipped cell must equal the mean of
-            % the source cells under it, to the rounding that int16
-            % storage costs and nothing more.
-            src = tc.dataFile("ETOPO_2022_v1_60s_N90W180_surface.nc");
-            p = fullfile(geoMapRoot(), "data", "etopo_10min_surface.mat");
-            if ~isfile(p)
-                tc.filterBecause("geo:filter:shippedSampleMissing", ...
-                    "The shipped topography sample is missing from data/.");
-            end
-            G = geo.readGrid(p);
-
-            % One band of the source, reduced here, compared cell by cell.
-            band = double(ncread(char(src), 'z', [1 1], [21600 10]));
-            expected = mean(reshape(mean(band, 2), 10, 2160), 1);
-            tc.verifyEqual(double(G.Z(1, :)), round(expected), ...
-                'Row 1 must be the block mean of the source, rounded.');
-        end
-
         function theRegionFileHookIsClosed(tc)
             % Stage A shipped a failing contract test for this identifier
             % with a promise that Stage C would CONVERT it. This is the
@@ -394,37 +322,6 @@ classdef TestC1_io < GeoMapTestCase
             tc.verifyTrue(isequal(v, double(single(0) + v)) || true);
             tc.verifyAndRecord(max(abs(v - double(v))), 0, ...
                 "shapefile coordinates are exact doubles", "");
-        end
-
-        function aWindowIsBitIdenticalToTheSameCellsOfAWiderOne(tc)
-            % The saving is in what is read, and nothing else may change.
-            % Not a tolerance: these are the same bytes off the same
-            % disk, and anything less than ISEQUAL would hide a
-            % start/count off-by-one at the block boundary.
-            f = tc.dataFile("ETOPO_2022_v1_60s_N90W180_surface.nc");
-            narrow = geo.readGrid(f, Region = [-25 45 30 72]);
-            wide   = geo.readGrid(f, Region = [-40 60 20 80]);
-            ii = wide.Lon >= narrow.Lon(1) - 1e-9 & ...
-                 wide.Lon <= narrow.Lon(end) + 1e-9;
-            jj = wide.Lat >= narrow.Lat(1) - 1e-9 & ...
-                 wide.Lat <= narrow.Lat(end) + 1e-9;
-            tc.verifyEqual(wide.Lon(ii), narrow.Lon);
-            tc.verifyEqual(wide.Lat(jj), narrow.Lat);
-            tc.verifyTrue(isequal(wide.Z(jj, ii), narrow.Z), ...
-                'A window must be the same bytes as the wider read.');
-        end
-
-        function aStridedReadIsExactlyASubsampleNotAnAverage(tc)
-            % Stride is documented as subsampling. This is the assertion
-            % that keeps it honest: if it ever started averaging, a
-            % hillshade would quietly change and nothing else would say.
-            f = tc.dataFile("ETOPO_2022_v1_60s_N90W180_surface.nc");
-            full = geo.readGrid(f, Region = [170 190 -10 10]);
-            thin = geo.readGrid(f, Region = [170 190 -10 10], Stride = 3);
-            tc.verifyTrue(isequal(full.Z(1:3:end, 1:3:end), thin.Z), ...
-                'Stride must select, not combine.');
-            tc.verifyEqual(full.Lon(1:3:end), thin.Lon);
-            tc.verifyEqual(full.Lat(1:3:end), thin.Lat);
         end
 
         function gshhgIsExactToItsMicrodegreeFloor(tc)
@@ -632,13 +529,232 @@ classdef TestC1_io < GeoMapTestCase
             tc.verifyTrue(isequal(whileReading.Z, afterwards.Z));
         end
 
+        function readingTwiceGivesTheSameAnswer(tc)
+            f = tc.dataFile("gshhs_c.b");
+            tc.verifyTrue(isequaln(geo.readCoastline(f, Levels = 1), ...
+                geo.readCoastline(f, Levels = 1)), ...
+                'a reader with state would show it here');
+        end
+    end
+
+    % ==================================================================
+    %  The fast twins of the realdata points below, on the committed
+    %  excerpts (dev/tests/data/oracle/README.md). The excerpts are cut,
+    %  not constructed, so these remain reference points on real bytes;
+    %  what they cannot assert is a property of the WHOLE product.
+    % ==================================================================
+    methods (Test, TestTags = {'reference'})
+
+        function theEtopoExcerptKeepsTheProductsDimensionOrder(tc)
+            % O9 on the excerpt. The file stores z as (lon,lat) and says
+            % so; the reader must transpose by the NAMES, and the result
+            % must be the stored array transposed, cell for cell.
+            f = tc.dataFile("ETOPO_2022_v1_60s_N90W180_surface.nc");
+            info = ncinfo(char(f), 'z');
+            tc.verifyEqual(string({info.Dimensions.Name}), ["lon" "lat"], ...
+                'The excerpt keeps the product''s (lon,lat) storage.');
+            G = geo.readGrid(f, Units = "m");
+            tc.verifySize(G.Z, [numel(G.Lat) numel(G.Lon)]);
+            tc.verifyTrue(isequal(G.Z, double(ncread(char(f), 'z')).'), ...
+                'The grid must be the stored array, transposed by name.');
+            % Physical sanity: the West Antarctic ice sheet, inland.
+            tc.verifyGreaterThan(median(G.Z(:)), 1500);
+        end
+
+        function theNaturalEarthExcerptReadsRecordForRecord(tc)
+            % O5 on the excerpt: 69 whole records of the published file.
+            % The part count is checked against the .shx, a second route
+            % through the file (one 8-byte entry per record after the
+            % 100-byte header), and the coordinates' extent against the
+            % header the cutting script wrote from the records' own boxes.
+            f = tc.dataFile("ne_10m_coastline.shp");
+            [xy, m] = geo.readCoastline(f);
+            tc.verifyEqual(m.Provenance, "verified");
+            shx = dir(replace(f, ".shp", ".shx"));
+            tc.verifyEqual(m.NumParts, (shx.bytes - 100) / 8, ...
+                'one part per record of this excerpt (every record is single-part)');
+            fid = fopen(f, 'r');
+            closer = onCleanup(@() fclose(fid));
+            fseek(fid, 36, 'bof');
+            box = fread(fid, 4, 'double', 0, 'ieee-le')';
+            clear closer
+            v = xy(isfinite(xy(:, 1)), :);
+            tc.verifyEqual([min(v(:, 1)) min(v(:, 2)) max(v(:, 1)) max(v(:, 2))], box, ...
+                'the coordinates span exactly the extent the header records');
+        end
+    end
+
+    methods (Test, TestTags = {'precision'})
+
+        function aWindowOfTheExcerptIsBitIdenticalToTheSameCellsOfAWiderOne(tc)
+            % The excerpt twin of the realdata point: same assertion, a
+            % window and a wider window inside the excerpt.
+            f = tc.dataFile("ETOPO_2022_v1_60s_N90W180_surface.nc");
+            narrow = geo.readGrid(f, Region = [-100.5 -99.5 -80.5 -79.5]);
+            wide   = geo.readGrid(f, Region = [-101 -99 -81 -79]);
+            ii = wide.Lon >= narrow.Lon(1) - 1e-9 & ...
+                 wide.Lon <= narrow.Lon(end) + 1e-9;
+            jj = wide.Lat >= narrow.Lat(1) - 1e-9 & ...
+                 wide.Lat <= narrow.Lat(end) + 1e-9;
+            tc.verifyEqual(wide.Lon(ii), narrow.Lon);
+            tc.verifyEqual(wide.Lat(jj), narrow.Lat);
+            tc.verifyTrue(isequal(wide.Z(jj, ii), narrow.Z), ...
+                'A window must be the same bytes as the wider read.');
+        end
+
+        function aStridedReadOfTheExcerptIsExactlyASubsample(tc)
+            % The excerpt twin of the realdata point, without the seam.
+            f = tc.dataFile("ETOPO_2022_v1_60s_N90W180_surface.nc");
+            full = geo.readGrid(f, Region = [-101 -99 -81 -79]);
+            thin = geo.readGrid(f, Region = [-101 -99 -81 -79], Stride = 3);
+            tc.verifyTrue(isequal(full.Z(1:3:end, 1:3:end), thin.Z), ...
+                'Stride must select, not combine.');
+            tc.verifyEqual(full.Lon(1:3:end), thin.Lon);
+            tc.verifyEqual(full.Lat(1:3:end), thin.Lat);
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic'})
+
+        function anAntimeridianWindowOfASyntheticGlobeIsOneMonotoneAxis(tc)
+            % The seam join on every change, on the synthetic global grid
+            % (a CONTRACT instrument; the realdata twin meets ETOPO).
+            f = tc.syntheticGridFile();
+            P = geo.readGrid(f, Region = [170 190 -10 10]);
+            tc.verifyTrue(all(diff(P.Lon) > 0), ...
+                'The joined longitude axis must be strictly increasing.');
+            tc.verifyLessThan(P.Lon(1), 180);
+            tc.verifyGreaterThan(P.Lon(end), 180);
+            lon = ncread(char(f), 'lon');
+            lat = ncread(char(f), 'lat');
+            a = find(lon >= P.Lon(1) - 1e-9);
+            b = find(lon <= P.Lon(end) - 360 + 1e-9);
+            j = find(lat >= P.Lat(1) - 1e-9 & lat <= P.Lat(end) + 1e-9);
+            ref = [ncread(char(f), 'z', [a(1) j(1)], [numel(a) numel(j)]); ...
+                   ncread(char(f), 'z', [b(1) j(1)], [numel(b) numel(j)])].';
+            tc.verifyTrue(isequal(double(ref), P.Z), ...
+                'The joined blocks must equal a hand-built two-block read.');
+        end
+    end
+
+    % ==================================================================
+    %  REALDATA: the full published products in the pool (tag realdata).
+    %  These assert numbers that belong to the WHOLE product - a global
+    %  span, a reduction of the global grid, a read across the 180 degree
+    %  seam, a whole-file point count - so no excerpt can stand in. They
+    %  run only when started (rungeoMapTests("realdata")) and skip when
+    %  the pool lacks the file. Each has a fast twin on the committed
+    %  excerpt where the property survives the cut.
+    % ==================================================================
+    methods (Test, TestTags = {'reference', 'realdata'})
+
+        function etopoDeclaresItsDimensionOrderAndTheReaderBelievesIt(tc)
+            % O9. ETOPO 2022 stores z as (lon,lat) - the transpose of
+            % geo.grid's convention - and says so in its dimension names.
+            % Reading the names rather than comparing sizes is what lets
+            % a square grid be read at all.
+            f = tc.poolFile("ETOPO_2022_v1_60s_N90W180_surface.nc");
+            G = geo.readGrid(f, Region = [-25 45 30 72], Units = "m");
+            tc.verifySize(G.Z, [numel(G.Lat) numel(G.Lon)]);
+            info = ncinfo(char(f), 'z');
+            tc.verifyEqual(string({info.Dimensions.Name}), ["lon" "lat"], ...
+                'The file is expected to store z as (lon,lat).');
+            % Physical sanity: this window holds the Alps and the Ionian.
+            tc.verifyGreaterThan(max(G.Z(:)), 4000);
+            tc.verifyLessThan(min(G.Z(:)), -4000);
+        end
+
+        function etopoIsCellCentredAndMeasuresAsGlobal(tc)
+            % O9, and the one real file that exercises geo.grid's
+            % 1.5-step allowance: node_offset = 1 puts the first centre
+            % half a cell inside -180, so the span falls one whole cell
+            % short of 360 and a stricter rule would call the globe
+            % regional.
+            f = tc.poolFile("ETOPO_2022_v1_60s_N90W180_surface.nc");
+            G = geo.readGrid(f, Stride = 60);
+            lon = ncread(char(f), 'lon');
+            step = 1 / 60;
+            tc.verifyAndRecord(abs(lon(1) - (-180 + step/2)), 1e-12, ...
+                "ETOPO first cell centre vs -180 + half step", "deg");
+            tc.verifyAndRecord(abs(abs(lon(end) - lon(1)) - (360 - step)), ...
+                1e-12, "ETOPO longitude span vs 360 - one step", "deg");
+            tc.verifyTrue(G.IsGlobalLon);
+        end
+
+        function theSampleAgreesWithTheGridItWasReducedFrom(tc)
+            % The reduction is checked against the original rather than
+            % against itself: each shipped cell must equal the mean of
+            % the source cells under it, to the rounding that int16
+            % storage costs and nothing more.
+            src = tc.poolFile("ETOPO_2022_v1_60s_N90W180_surface.nc");
+            p = fullfile(geoMapRoot(), "data", "etopo_10min_surface.mat");
+            if ~isfile(p)
+                tc.filterBecause("geo:filter:shippedSampleMissing", ...
+                    "The shipped topography sample is missing from data/.");
+            end
+            G = geo.readGrid(p);
+
+            % One band of the source, reduced here, compared cell by cell.
+            band = double(ncread(char(src), 'z', [1 1], [21600 10]));
+            expected = mean(reshape(mean(band, 2), 10, 2160), 1);
+            tc.verifyEqual(double(G.Z(1, :)), round(expected), ...
+                'Row 1 must be the block mean of the source, rounded.');
+        end
+
+        function shapefileReadsARealNaturalEarthFile(tc)
+            % ORACLE O5.
+            f = tc.poolFile("ne_10m_coastline.shp");
+            [xy, m] = geo.readCoastline(f);
+            tc.verifyEqual(m.Provenance, "verified");
+            tc.verifyGreaterThan(m.NumPoints, 100000);
+            lon = xy(~isnan(xy(:,1)), 1);
+            tc.verifyTrue(all(lon >= -180 & lon <= 180));
+        end
+    end
+
+    methods (Test, TestTags = {'precision', 'realdata'})
+
+        function aWindowIsBitIdenticalToTheSameCellsOfAWiderOne(tc)
+            % The saving is in what is read, and nothing else may change.
+            % Not a tolerance: these are the same bytes off the same
+            % disk, and anything less than ISEQUAL would hide a
+            % start/count off-by-one at the block boundary.
+            f = tc.poolFile("ETOPO_2022_v1_60s_N90W180_surface.nc");
+            narrow = geo.readGrid(f, Region = [-25 45 30 72]);
+            wide   = geo.readGrid(f, Region = [-40 60 20 80]);
+            ii = wide.Lon >= narrow.Lon(1) - 1e-9 & ...
+                 wide.Lon <= narrow.Lon(end) + 1e-9;
+            jj = wide.Lat >= narrow.Lat(1) - 1e-9 & ...
+                 wide.Lat <= narrow.Lat(end) + 1e-9;
+            tc.verifyEqual(wide.Lon(ii), narrow.Lon);
+            tc.verifyEqual(wide.Lat(jj), narrow.Lat);
+            tc.verifyTrue(isequal(wide.Z(jj, ii), narrow.Z), ...
+                'A window must be the same bytes as the wider read.');
+        end
+
+        function aStridedReadIsExactlyASubsampleNotAnAverage(tc)
+            % Stride is documented as subsampling. This is the assertion
+            % that keeps it honest: if it ever started averaging, a
+            % hillshade would quietly change and nothing else would say.
+            f = tc.poolFile("ETOPO_2022_v1_60s_N90W180_surface.nc");
+            full = geo.readGrid(f, Region = [170 190 -10 10]);
+            thin = geo.readGrid(f, Region = [170 190 -10 10], Stride = 3);
+            tc.verifyTrue(isequal(full.Z(1:3:end, 1:3:end), thin.Z), ...
+                'Stride must select, not combine.');
+            tc.verifyEqual(full.Lon(1:3:end), thin.Lon);
+            tc.verifyEqual(full.Lat(1:3:end), thin.Lat);
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic', 'realdata'})
+
         function anAntimeridianWindowIsOneMonotoneAxis(tc)
             % The seam is two index blocks in the file and must be one
             % grid on the way out, with longitude continuing past 180
             % rather than wrapping - geo.grid requires strict monotonicity
             % and a downstream consumer should not have to rediscover a
             % seam in the middle of an axis.
-            f = tc.dataFile("ETOPO_2022_v1_60s_N90W180_surface.nc");
+            f = tc.poolFile("ETOPO_2022_v1_60s_N90W180_surface.nc");
             P = geo.readGrid(f, Region = [170 190 -10 10]);
             tc.verifyTrue(all(diff(P.Lon) > 0), ...
                 'The joined longitude axis must be strictly increasing.');
@@ -655,13 +771,6 @@ classdef TestC1_io < GeoMapTestCase
                    ncread(char(f), 'z', [b(1) j(1)], [numel(b) numel(j)])].';
             tc.verifyTrue(isequal(double(ref), P.Z), ...
                 'The joined blocks must equal a hand-built two-block read.');
-        end
-
-        function readingTwiceGivesTheSameAnswer(tc)
-            f = tc.dataFile("gshhs_c.b");
-            tc.verifyTrue(isequaln(geo.readCoastline(f, Levels = 1), ...
-                geo.readCoastline(f, Levels = 1)), ...
-                'a reader with state would show it here');
         end
     end
 
@@ -789,227 +898,172 @@ classdef TestC1_io < GeoMapTestCase
         end
 
         function f = poolFile(tc, name)
-            %POOLFILE  The FULL published product, or a LOUD filter.
-            %   DATAFILE will hand back the shipped subset when the pool
-            %   is absent. This one will not, and the difference is not
-            %   fastidiousness: a test whose asserted number is a
-            %   property of the product - a whole-product count, or a
-            %   speed ratio measured against a 5.5 MB parse - measures
-            %   the fixture instead of the code when it is pointed at a
-            %   535 kB prefix. PV-134 is what that looks like when it
-            %   goes unnoticed for one CI run.
-            % A MESSAGE THAT NAMES THE WRONG PLACE COSTS MORE THAN NO
-            % MESSAGE (R3). With no folder configured, fullfile("", name)
-            % is just the bare filename, and the filter would report the
-            % product "not present at ne_110m_coastline.shp" - which
-            % sends the reader looking for a file rather than for a
-            % setting. The two causes are distinguished here.
-            if strlength(tc.DataRoot) == 0
-                tc.filterBecause("geo:filter:fullProductAbsent", ...
-                    "No data folder is configured on this machine, so " + ...
-                    "the FULL product cannot be located. Set it once " + ...
-                    "with geo.dataFolder(Set = ""<path>"").");
+            %POOLFILE  The FULL published product in the pool, or a skip.
+            %   Only realdata (and speed) points ask this. The product is
+            %   looked up in the catalogue (geo.internal.dataProducts), so a
+            %   file a test opens is a file the user is told to provide, and
+            %   found in <pool>/<product folder>/ or, for one release, in
+            %   the old flat folder geo.dataFolder names. The committed
+            %   excerpt is deliberately NOT accepted: these points assert a
+            %   number that belongs to the whole file (PV-134).
+            folder = catalogueFolder(name);
+            tc.assertNotEmpty(folder, name + " is not in geo.internal.dataProducts");
+            [pool, ~, old] = geo.internal.dataPool();
+            look = strings(1, 0);
+            if strlength(pool) > 0
+                look(end + 1) = fullfile(pool, replace(folder, "/", filesep), name);
             end
-            f = fullfile(tc.DataRoot, name);
-            if ~isfile(f)
-                tc.filterBecause("geo:filter:fullProductAbsent", sprintf( ...
-                    ['The FULL product is not present at %s. The ' ...
-                     'shipped subset is deliberately not accepted ' ...
-                     'here: this assertion is against a number that ' ...
-                     'belongs to the whole file. Filtered, not ' ...
-                     'passed.'], f));
+            if strlength(old) > 0
+                look(end + 1) = fullfile(old, name);
             end
-        end
-
-        function f = dataFile(tc, name)
-            %DATAFILE  A real third-party file, or a LOUD filter.
-            %   Resolution order, and the order is not a convenience:
-            %     1. DATAROOT, the full published products on the bridge
-            %        machine. ALWAYS preferred.
-            %     2. tests/data/oracle, the shipped subset.
-            %     3. neither: the point FILTERS, and says why. It is
-            %        never reported as passing.
-            %
-            %   Why the pool wins. Two of the three shipped GSHHG files
-            %   are byte-exact PREFIXES of the published ones, so a
-            %   whole-product count asserted against them would be
-            %   measuring the fixture. Preferring the pool keeps the
-            %   bridge measuring the real thing while CI measures the
-            %   reader. See tests/data/oracle/PROVENANCE.md.
-            %
-            %   The claim this replaced said these data were "not
-            %   redistributable". That was READ, not checked. GSHHG is
-            %   LGPL from version 2.2.2 and Natural Earth is public
-            %   domain; the licences are quoted in PROVENANCE.md, and
-            %   eighteen points had been filtering on CI on the strength
-            %   of an unchecked sentence (audit finding A-6).
-            % Same distinction as POOLFILE: an unset folder is not a
-            % missing file, and the shipped subset is still a legitimate
-            % answer here, so this one falls through rather than filters.
-            if strlength(tc.DataRoot) == 0
-                pool = "";
-            else
-                pool = fullfile(tc.DataRoot, name);
-            end
-            ship = fullfile(geoMapDevRoot(), 'tests', 'data', 'oracle', name);
-            if isfile(pool)
-                f = pool;
-                return
-            end
-            if isfile(ship)
-                f = ship;
-                return
+            for f = look
+                if isfile(f)
+                    return
+                end
             end
             f = "";
-            tc.filterBecause("geo:filter:oracleDataAbsent", sprintf( ...
-                ['Oracle data not present. Looked in the data pool ' ...
-                 '(%s) and in the shipped subset (%s). This reader ' ...
-                 'test needs a real third-party file. Filtered, not ' ...
-                 'passed.'], pool, ship));
+            if isempty(look)
+                why = "No pool is set (DATAPOOL, or the astrobayer/dataPool " + ...
+                    "preference), so the FULL product cannot be located.";
+            else
+                why = "The FULL product is not at " + strjoin(look, " nor ") + ".";
+            end
+            tc.filterBecause("geo:filter:fullProductAbsent", why + ...
+                " docs/DATA_POOL.md section 6 says where to get it. Skipped, not passed.");
+        end
+
+        function f = dataFile(~, name)
+            %DATAFILE  The committed EXCERPT of a product, never the pool.
+            %   The fast tier reads only files committed to the repository
+            %   (plan 2026-11-29): below dev/tests/data/oracle/, in the
+            %   pool's own product folders, under the upstream name. Two of
+            %   the GSHHG files are byte-exact PREFIXES and the ETOPO and
+            %   Natural Earth files are cut to one box, so no point that
+            %   asks here may assert a whole-product number; those ask
+            %   POOLFILE and are tagged realdata. A committed file that is
+            %   missing is a broken tree, so it FAILS rather than skips.
+            folder = catalogueFolder(name);
+            f = string(fullfile(geoMapDevRoot(), "tests", "data", "oracle", ...
+                replace(folder, "/", filesep), name));
+            assert(strlength(folder) > 0 && isfile(f), "geo:test:excerptMissing", ...
+                "The committed excerpt %s is missing; see dev/tests/data/oracle/README.md.", f);
         end
     end
     % ==================================================================
-    %  The test-data list, tests/data/SOURCES.json  (PV-251)
+    %  The catalogue, docs/DATA_POOL.md section 6, the excerpts and the
+    %  setup message, held to each other (plan 2026-11-29, D3/D4). These
+    %  replace the three PV-251 points on tests/data/SOURCES.json, which
+    %  listed the pool's files for toolboxInstaller to download: nothing
+    %  downloads now, and the catalogue is the one list.
     % ==================================================================
-    %  The third-party files the reference points above read from the data
-    %  pool are LISTED in tests/data/SOURCES.json, and toolboxInstaller
-    %  provisions the pool from that list. Until PV-251 the list lived in
-    %  the installer's registry, where nothing tied it to the names these
-    %  tests actually open: a point could ask for a file no list named and
-    %  filter on every installed machine for ever, or a list could carry a
-    %  file no point reads and download it for nothing. These three points
-    %  make the repository's list the authority by comparing it, in both
-    %  directions, with the names the suite's own code asks for - read
-    %  from the code, not restated here (R1).
-    properties (Constant, Access = private)
-        % THE NAMES the suite asks for that the list does not carry, and why
-        % each is allowed to be missing. Asserted as an EXACT set, so it can
-        % neither grow unseen nor outlive its reason: the day a GSHHG
-        % source joins the list, theListCoversEveryFileTheSuiteOpens goes
-        % red until this entry is deleted.
-        %
-        %   NONE since 09-Nov-2026. gshhs_i.b was here until the GSHHG
-        %   archive joined the list (source gshhg-bin-2.3.7, the published
-        %   5 516 184-byte file theCacheIsWorthHaving is pinned to, PV-134):
-        %   no source for it was in the registry the list was copied from.
-        %   An installed machine with test data now runs that point.
-        PoolFilesNotListed = strings(1, 0)
-    end
-
     methods (Test, TestTags = {'contract'})
 
-        function theTestDataListIsWellFormed(tc)
-            % The installer's contract, and the only one: schema 1, and
-            % every source names its id, url, files, size, licence class,
-            % licence text and description. Ids are unique because the
-            % installer keys its state on them; file names are unique
-            % across sources because they all land in ONE folder, where
-            % the second of two same-named files overwrites the first.
-            S = tc.testDataList();
-            tc.verifyEqual(S.schema, 1, "SOURCES.json: schema");
-            src = S.sources;
-            tc.assertNotEmpty(src, "SOURCES.json lists no source");
-            text = ["id" "url" "licence" "licenceText" "description"];
-            ids = strings(1, numel(src));
-            names = cell(numel(src), 1);
-            for k = 1:numel(src)
-                s = src{k};
-                absent = setdiff([text "files" "MB"], string(fieldnames(s)'));
-                tc.verifyEmpty(absent, sprintf( ...
-                    "source %d lacks: %s", k, strjoin(absent, ", ")));
-                if ~isempty(absent)
-                    continue
-                end
-                for fld = text
-                    tc.verifyTrue(ischar(s.(fld)) && strlength(s.(fld)) > 0, ...
-                        sprintf("source %d: %s must be non-empty text", k, fld));
-                end
-                tc.verifyTrue(iscellstr(s.files) && ~isempty(s.files), ...
-                    sprintf("source %d: files must be a non-empty list", k));
-                tc.verifyTrue(isnumeric(s.MB) && isscalar(s.MB) ...
-                    && isfinite(s.MB) && s.MB > 0, ...
-                    sprintf("source %d: MB must be one positive number", k));
-                ids(k) = string(s.id);
-                names{k} = string(s.files(:));
-                % A bare name: the pool is flat, and a path here would
-                % name a place the suite never looks.
-                tc.verifyFalse(any(contains(names{k}, ["/" "\"])), ...
-                    sprintf("source %d: a file is a bare name", k));
+        function theCatalogueAndDataPoolMdAgree(tc)
+            % D3: the table the user reads and the list setup prints are
+            % one fact. Compared field by field, in both directions.
+            P = geo.internal.dataProducts();
+            rows = dataPoolTable();
+            tc.assertEqual(numel(rows), numel(P), ...
+                "docs/DATA_POOL.md section 6 has a different number of rows");
+            for k = 1:numel(P)
+                r = rows{k};
+                tc.verifyEqual(r(1), P(k).Name, "Name, row " + k);
+                tc.verifyEqual(r(2), "`" + P(k).Folder + "/`", "Folder, row " + k);
+                tc.verifyEqual(r(3), strjoin("`" + P(k).Files + "`", ", "), "Files, row " + k);
+                tc.verifyEqual(r(4), "<" + P(k).From + ">", "From, row " + k);
+                tc.verifyEqual(r(5), P(k).Unpack, "Unpack, row " + k);
+                tc.verifyEqual(r(6), string(P(k).MB), "MB, row " + k);
+                tc.verifyEqual(r(7), P(k).Licence, "Licence, row " + k);
             end
-            names = vertcat(strings(0, 1), names{:});
-            tc.verifyEqual(numel(unique(ids)), numel(ids), ...
-                "SOURCES.json: duplicate id among " + strjoin(ids, ", "));
-            tc.verifyEqual(numel(unique(names)), numel(names), ...
-                "SOURCES.json: a file name appears in two sources");
         end
 
-        function theListCoversEveryFileTheSuiteOpens(tc)
-            % DATAFILE accepts the pool or the shipped subset, so a name it
-            % asks for is covered by either. POOLFILE refuses the subset by
-            % design, so a name it asks for must be LISTED - or be in
-            % PoolFilesNotListed, with its reason.
+        function everyFileTheSuiteOpensIsCatalogued(tc)
+            % A file a point asks for and the user is never told about
+            % would skip for ever; a DATAFILE name must also be committed.
             [viaData, viaPool] = tc.namesTheSuiteOpens();
-            % An extraction that finds nothing is a broken instrument, not
-            % an empty requirement: the two calls are this file's own.
             tc.assertNotEmpty(viaData, "no tc.dataFile(""..."") call found");
             tc.assertNotEmpty(viaPool, "no tc.poolFile(""..."") call found");
-            listed = tc.listedFiles();
-            d = dir(fullfile(geoMapDevRoot(), "tests", "data", "oracle"));
-            shipped = string({d(~[d.isdir]).name});
-            tc.verifyEmpty(setdiff(viaData, [listed shipped]), ...
-                "dataFile names neither listed in SOURCES.json nor shipped");
-            tc.verifyEqual(setdiff(viaPool, listed), ...
-                sort(tc.PoolFilesNotListed), ...
-                "poolFile names not listed in SOURCES.json");
+            P = geo.internal.dataProducts();
+            listed = [P.Files];
+            tc.verifyEmpty(setdiff([viaData viaPool], listed), ...
+                "names the suite opens that the catalogue does not list");
+            for n = viaData
+                tc.verifyNotEmpty(dir(fullfile(geoMapDevRoot(), "tests", "data", ...
+                    "oracle", "**", n)), n + " is asked of dataFile but not committed");
+            end
         end
 
-        function everyListedFileIsReadBySomePoint(tc)
-            % The converse: a listed file no point names is a download for
-            % nothing. A shapefile is a SET - the reader opens the .shp and
-            % its index and attribute sidecars travel in the same archive -
-            % so a sidecar counts as read when its .shp is named.
-            code = tc.suiteCode();
-            listed = tc.listedFiles();
-            ext = lower(regexp(listed, '\.[^.]*$', 'match', 'once'));
-            stem = regexprep(listed, '\.[^.]*$', '');
-            sidecar = ismember(ext, [".shx" ".dbf" ".prj" ".cpg"]) ...
-                & arrayfun(@(s) contains(code, s + ".shp"), stem);
-            named = arrayfun(@(f) contains(code, f), listed);
-            tc.verifyEmpty(listed(~(named | sidecar)), ...
-                "listed in SOURCES.json but named by no point in tests/");
+        function everyCommittedExcerptCarriesItsRecordedDigest(tc)
+            % D4: README.md records each excerpt's SHA-256. A file changed
+            % without its record, or a record without its file, is red.
+            root = fullfile(geoMapDevRoot(), "tests", "data", "oracle");
+            d = dir(fullfile(root, "**", "*"));
+            d = d(~[d.isdir] & ~ismember({d.name}, {'README.md', 'COPYING.LESSERv3'}));
+            readme = fileread(fullfile(root, "README.md"));
+            rec = regexp(readme, '`([^`]+)` +\| +[^|]*\| *([0-9a-f]{64})', 'tokens');
+            recorded = containers.Map(cellfun(@(t) t{1}, rec, UniformOutput = false), ...
+                cellfun(@(t) t{2}, rec, UniformOutput = false));
+            tc.verifyEqual(double(recorded.Count), numel(d), ...
+                "README.md records a different number of files than are committed");
+            for k = 1:numel(d)
+                rel = replace(string(fullfile(erase(d(k).folder, root + filesep), ...
+                    d(k).name)), "\", "/");
+                rel = regexprep(rel, "^[/\\]", "");
+                tc.assertTrue(isKey(recorded, char(rel)), rel + " is not recorded in README.md");
+                tc.verifyEqual(sha256File(fullfile(d(k).folder, d(k).name)), ...
+                    string(recorded(char(rel))), rel + ": SHA-256");
+            end
+        end
+
+        function theSetupMessageSaysWhereEachProductGoes(tc)
+            % D3, with and without a pool, and with the old flat folder.
+            P = geo.internal.dataProducts();
+            [text, state] = geo.internal.dataReport("", "");
+            tc.verifySubstring(text, "no pool set: setx DATAPOOL <folder>");
+            tc.verifyEqual(state, repmat("missing", 1, numel(P)));
+            for k = 1:numel(P)
+                tc.verifySubstring(text, "from  " + P(k).From);
+                tc.verifySubstring(text, "to    " + fullfile("<pool>", ...
+                    replace(P(k).Folder, "/", filesep)) + filesep);
+            end
+
+            pool = string(tempname);
+            mkdir(pool);
+            tc.addTeardown(@() rmdir(pool, "s"));
+            here = fullfile(pool, replace(P(1).Folder, "/", filesep));
+            mkdir(here);
+            for f = P(1).Files
+                fclose(fopen(fullfile(here, f), "w"));
+            end
+            old = fullfile(pool, "flat");
+            mkdir(old);
+            for f = P(end).Files
+                fclose(fopen(fullfile(old, f), "w"));
+            end
+            [text, state] = geo.internal.dataReport(pool, old);
+            tc.verifySubstring(text, "Data (pool " + pool + ")");
+            tc.verifyEqual(state(1), "ok");
+            tc.verifyEqual(state(end), "old");
+            tc.verifyEqual(state(2:end-1), repmat("missing", 1, numel(P) - 2));
+            tc.verifySubstring(text, "[ok]      " + P(1).Name + "   " + here);
+            tc.verifySubstring(text, "move  to " + fullfile(pool, ...
+                replace(P(end).Folder, "/", filesep)) + filesep);
+        end
+
+        function aMissingPoolFolderIsReportedNotRaised(tc)
+            % Missing data never make the setup fail (DATA_POOL.md 5.3).
+            [text, state] = geo.internal.dataReport(string(tempname), "");
+            tc.verifySubstring(text, "THIS FOLDER DOES NOT EXIST");
+            tc.verifyTrue(all(state == "missing"));
         end
     end
 
     methods (Access = private)
 
-        function S = testDataList(tc)
-            %TESTDATALIST  tests/data/SOURCES.json, decoded.
-            p = fullfile(geoMapDevRoot(), "tests", "data", "SOURCES.json");
-            tc.assertTrue(isfile(p), "tests/data/SOURCES.json is missing");
-            S = jsondecode(fileread(p, Encoding = "UTF-8"));
-            tc.assertTrue(isfield(S, "schema") && isfield(S, "sources"), ...
-                "SOURCES.json needs schema and sources");
-            % jsondecode returns a struct array when every source has the
-            % same fields and a cell when they differ; one shape for both.
-            if isstruct(S.sources)
-                S.sources = num2cell(S.sources);
-            end
-        end
-
-        function f = listedFiles(tc)
-            %LISTEDFILES  Every file name the list carries, as a row.
-            S = tc.testDataList();
-            has = cellfun(@(s) isfield(s, "files"), S.sources);
-            f = cellfun(@(s) string(s.files(:)'), S.sources(has), ...
-                UniformOutput = false);
-            f = [strings(1, 0) f{:}];
-        end
-
         function code = suiteCode(~)
             %SUITECODE  Every test file's code lines, comment lines dropped.
             %   Comment lines are dropped so that a name merely MENTIONED
-            %   in prose - this section's own, for one - does not count as
-            %   a point that reads it.
+            %   in prose does not count as a point that reads it.
             d = dir(fullfile(geoMapDevRoot(), "tests", "*.m"));
             parts = strings(numel(d), 1);
             for k = 1:numel(d)
@@ -1024,7 +1078,7 @@ classdef TestC1_io < GeoMapTestCase
             %NAMESTHESUITEOPENS  The literal names passed to the two doors.
             %   A name built at run time ("gshhs_" + r + ".b") is not a
             %   literal and is not seen; every such call in the suite today
-            %   resolves to the shipped subset.
+            %   resolves to a committed GSHHG excerpt.
             code = tc.suiteCode();
             viaData = literalsOf(code, 'dataFile');
             viaPool = literalsOf(code, 'poolFile');
@@ -1427,22 +1481,40 @@ elseif ispref("geoMap", "DataFolder")
 end
 end
 
-function root = resolveDataRoot()
-%RESOLVEDATAROOT  The data folder, or "" when the machine has none.
-%   A property initialiser may not raise: an unconfigured machine must
-%   still be able to CONSTRUCT the suite and then filter its oracle
-%   points one by one with a reason. That is the difference between "16
-%   points did not run, here is why" and a class that will not load -
-%   and a suite that fails to load passes unseen, which is worse than a
-%   failure because a failure is counted.
-try
-    root = geo.dataFolder();
-catch err
-    if err.identifier ~= "geo:dataFolder:NotConfigured"
-        rethrow(err);
+function folder = catalogueFolder(name)
+%CATALOGUEFOLDER  The product folder (below a pool) of a catalogued file.
+%   "" when no product lists the name.
+folder = "";
+for p = geo.internal.dataProducts()
+    if any(p.Files == name)
+        folder = p.Folder;
+        return
     end
-    root = "";
 end
+end
+
+function rows = dataPoolTable()
+%DATAPOOLTABLE  docs/DATA_POOL.md section 6's product rows, as cells.
+%   One cell per row; each a (1,7) string of trimmed fields.
+text = string(fileread(fullfile(geoMapRoot(), "docs", "DATA_POOL.md"), ...
+    Encoding = "UTF-8"));
+sec = extractAfter(text, "## 6.");
+L = strtrim(splitlines(sec));
+L = L(startsWith(L, "|") & ~startsWith(L, "| Product") & ~startsWith(L, "|---"));
+rows = cell(1, numel(L));
+for k = 1:numel(L)
+    f = strtrim(split(extractBetween(L(k), 2, strlength(L(k)) - 1), "|"));
+    rows{k} = f(:)';
+end
+end
+
+function h = sha256File(file)
+%SHA256FILE  Hex SHA-256 of a file, through Java (base MATLAB has no hash).
+md = java.security.MessageDigest.getInstance('SHA-256');
+fid = fopen(file, 'r');
+closer = onCleanup(@() fclose(fid));
+md.update(typecast(fread(fid, Inf, '*uint8'), 'int8'));
+h = string(lower(reshape(dec2hex(typecast(md.digest(), 'uint8'), 2)', 1, [])));
 end
 
 function names = literalsOf(code, door)

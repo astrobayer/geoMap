@@ -190,10 +190,11 @@ the bridge therefore report the same counts, and a Linux-only defect would go un
 | PV-239 | PARKED 29-Oct-2026 by the owner (R-077) |
 | PV-197 | parked: a rate, not a fix |
 
-Outside this repository, from stage R: A8's own pool still holds geoMap's files flat in
-`C:\DATAPOOL\Borders` (read for one release through the old-folder fallback), and
-toolboxInstaller's geoMap entry still names the removed `SOURCES.json` - the plan's
-closing step there, after the last wave.
+Outside this repository, from stage R: toolboxInstaller's geoMap entry follows the pool
+layout (its 3.2.2, astrobayer/toolboxInstaller#29) and that repository is ARCHIVED
+(29-Nov-2026). Still open: A8's own pool holds geoMap's files flat in
+`C:\DATAPOOL\Borders` (read for one release through the old-folder fallback); they
+move on that machine, into the folders of `docs/DATA_POOL.md` section 6.
 
 Two of batch G's rows (PV-157, PV-210) closed by REFUTATION, not by repair: read R-063
 before re-opening either.

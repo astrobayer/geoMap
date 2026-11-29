@@ -36,6 +36,13 @@ function out = geoMapSetup(options)
 %     uninstaller written from memory of what the installer does is the
 %     one that leaves something behind.
 %
+%     THE DATA POOL. The install and CHECK both end with the data block
+%     of docs/DATA_POOL.md section 5: for every third-party product geoMap
+%     reads (ETOPO 2022, Natural Earth, GSHHG), [ok] or [missing], and for
+%     a missing one where to download it, which files, how to unpack them
+%     and the folder below the pool they go to. geoMap downloads nothing,
+%     and missing data never make the setup fail.
+%
 %     WHAT CHECK IS FOR. A path is easy to get subtly wrong and hard to
 %     see: a second clone shadowing the first, a saved path naming
 %     folders that a reorganisation moved, a docs/html that was never
@@ -220,7 +227,15 @@ addpath(folders{:});
 if options.Save
     geoMapSetup_save();
 end
-out = folders;
+% THE DATA BLOCK (docs/DATA_POOL.md section 5, item 3): what the pool holds
+% of the products geoMap reads, and for each missing one where to get it
+% and where it goes. Printed only when nobody takes the output, so a caller
+% that wants the folder list gets it quietly. Missing data never fail here.
+if nargout == 0
+    fprintf('%s\n', geo.internal.dataReport());
+else
+    out = folders;
+end
 end
 
 % ======================================================================
@@ -388,7 +403,13 @@ if ~isempty(R.SavedStale)
              'Save = true)\n                       then:  ' ...
              'geoMapSetup(Save = true)\n']);
 end
-fprintf('\n');
+% Check adds nothing to the path, so the data block is asked for only when
+% the toolbox is reachable; otherwise the report says why it is absent.
+if strlength(R.Version) > 0
+    fprintf('\n%s\n\n', geo.internal.dataReport());
+else
+    fprintf('\n  data pool    not checked: +geo is not on the path\n\n');
+end
 end
 
 % ======================================================================

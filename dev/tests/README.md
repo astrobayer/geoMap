@@ -37,12 +37,36 @@ prints three reconciliations to compare against your prediction. **Do not
 write the number into any document** — it goes stale the way a maintained
 suite list does.
 
-## Third-party test data: `data/SOURCES.json`
+## Tiers, and the third-party test data
 
-Three kinds of data feed the suite, and only one of them is fetched:
+| Call | Tier | Runs on |
+|---|---|---|
+| `rungeoMapTests()` | **fast**: the correctness points, less `realdata` and less `EXTENDED.md` | every pull request (5 min or less on A8) |
+| `rungeoMapTests("extended")` | correctness points too slow for the fast tier, listed by name in [`EXTENDED.md`](EXTENDED.md) | when started (`gates`, tier `extended`) |
+| `rungeoMapTests("realdata")` | points tagged `realdata`: they read the FULL products in the pool and skip without them | when started (tier `realdata`) |
+| `rungeoMapTests("speed")` | speed budgets | when started (tier `speed`) |
+| `rungeoMapTests("all")` | everything | when started (tier `all`) |
+
+Three kinds of data feed the suite, and none is downloaded (plan 2026-11-29):
 
 | Where | What | How it gets there |
 |---|---|---|
+| `data/oracle/`, `data/gmt/` | excerpts cut from the published products, in the pool's folder layout, and the GMT fixture; provenance and SHA-256 in each folder's `README.md`/`PROVENANCE.md` | committed; cut by `data/make_excerpts.m` and `../tools/makeOracleFixtures.py` |
+| the data pool (`DATAPOOL`) | the FULL products the `realdata` points read | placed by the user, as `docs/DATA_POOL.md` section 6 says |
+| `tempdir` | files a test writes for itself | written by the test |
+
+The catalogue `geo.internal.dataProducts` is the one list of the pool's files.
+Contract points in `TestC1_io` hold it to `docs/DATA_POOL.md` section 6, to
+every literal `tc.dataFile("...")`/`tc.poolFile("...")` name in the suite, and
+the committed excerpts to the SHA-256 their `README.md` records.
+`tc.dataFile` answers the committed excerpt only; `tc.poolFile` the full
+product only (pool, or for one release the old `geo.dataFolder` folder), and
+skips as `geo:filter:fullProductAbsent` without it.
+
+**Adding a point that reads a new product** therefore means adding it to the
+catalogue and to `docs/DATA_POOL.md` in the same change, or the gate goes red.
+
+---|---|---|
 | `data/oracle/`, `data/gmt/` | the shipped oracle subsets and fixtures, with their `PROVENANCE.md` | committed |
 | the data pool, `geo.dataFolder()` | the FULL published products the reference points prefer | listed in **`data/SOURCES.json`**; toolboxInstaller provisions the pool from that list |
 | `tempdir` | files a test writes for itself | written by the test |

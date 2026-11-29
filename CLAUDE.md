@@ -114,6 +114,8 @@ check.
 | D-069 | a capped projection is framed on its own RIM, sampled in bearing and drawn from its projected ring — the projection's limit, not the data's |
 | D-070 | the development tree lives under `dev/`; the root is what a user receives (PV-221) |
 | D-071 | a generated document proves reproducibility, not correctness: prose the GENERATOR owns needs its own comparison to an authority (PV-220) |
+| D-072 | an OPTIONAL GMT backend: `geo.gmtScript` compiles what `geo.map` takes; base MATLAB stays the only requirement |
+| D-074 | the PR runs the FAST tier on committed excerpts; `extended` (by measured time, listed by name), `realdata` (whole-product points, by tag) and `speed` run when started |
 
 **The pattern in D-063/064/065:** measurement can say a new path is better; that
 argues for making it *available*. Making it *automatic* is a separate decision,
@@ -142,67 +144,64 @@ because a default reaches every stored figure.
 
 ---
 
-## Status (8 Sep 2026)
+## Status (29 Nov 2026)
 
-`main` at **2.0.757** (batch G, PV-215, PV-216, batch H, PV-184, then batch I).
-Forty-plus rows closed. Complete: the placement grammar (PV-168, five elements), the
-projections group (PV-183/184/185/186, nineteen projections), the graticule
-annotations (PV-170/174/175/179), obstacle collisions (PV-169b/172/199/202), the
-measurement rows (PV-181/206/207/208), shading (PV-187/188), the panel
-(PV-195/204/205), the font authority (PV-173, batch F, D-066), and the colour bar's
-page (PV-214, D-067: the bar makes room by shrinking the MAP, because an invisible
-figure grown mid-draw does not keep the growth). Batch E also found PV-211:
-`axesRectPoints` misread every tiled axes off the full page - read the row before
-trusting any shared-bar number older than R-060.
+`main` at **2.5.1**. Since 2.0.757 (8 Sep): batch K, the JPL polar-ice film
+(PV-231 to PV-238, done); PV-244 (oblique Mercator was a mirror image, 2.2.1 - any
+oblique measurement older than that was taken on the mirror); batch M, the optional
+GMT backend `geo.gmtScript`/`geo.gmtRender` (D-072, 2.3.0, PV-245 to PV-248); PV-240
+and PV-241 (2.4.1, 2.4.2); PV-251 (test-data list); and stage R, below.
 
-**Batch I was the documentation round.** The tree now separates what a USER receives
-(root: `+geo`, `data`, `docs`, `Contents.m`, `info.xml`, `geoMapSetup.m`,
-`GettingStarted.m`) from what only a DEVELOPER needs (`dev/`), which makes PV-127's
-closure rule visible instead of only enforced. `geoMapSetup` gained `Check` and
-`Uninstall`. `docs/geoMap-manual.pdf` is a 132-page generated reference manual whose
-every printed snippet is EXECUTED to make the figure beside it.
+**Stage R (PV-253, D-074, 2.5.0/2.5.1, R-088 to R-090): the user provides the data,
+and the PR job takes 5 minutes or less.** geoMap downloads nothing. `geoMapSetup`
+prints `[ok]`/`[missing]`/`[old]` for ETOPO 2022 surface and bed (`ETOPO/2022/`),
+the Natural Earth 10 m coastline (`NaturalEarth/`) and GSHHG 2.3.7 (`GSHHG/2.3.7/`)
+below the pool (`DATAPOOL`), from the one catalogue `geo.internal.dataProducts`;
+`docs/DATA_POOL.md` section 6 is the same table, held equal by a test. The old flat
+`geo.dataFolder` folder is read for one release. `SOURCES.json` is gone.
 
-**The lesson of batch I, and it is not intuitive:** `docs/html` regenerates
-BYTE-IDENTICALLY from the help blocks and was still wrong. Three of its pages are prose
-the generator OWNS - the index, the projection guide, the workflow - and no hash can
-see those, because there is no help block behind them. Regeneration proves
-reproducibility, not correctness. The guide had omitted eight of nineteen projections,
-including both equal-area ones and the default, on the page whose first row is
-"global mass field".
+**Tiers.** `rungeoMapTests()` is the FAST tier, the PR job: committed data only,
+678 points, 4 min 01 s on A8 (#164). Started by hand through the `tier` input of the
+`gates` workflow: `extended` (151 correctness points of 1.2 s or more, listed by name
+in `dev/tests/EXTENDED.md`, a stale row refused), `realdata` (7 points that need the
+WHOLE product; they skip without it), `speed`, `all`. `build_help` after the gate
+runs only with `manual = true`. Excerpts below `dev/tests/data/oracle/` mirror the
+pool's folders, keep upstream names, are cut by `dev/tests/data/make_excerpts.m`
+(GSHHG by `dev/tools/makeOracleFixtures.py`) and carry their SHA-256 in its
+`README.md`, checked by a test.
 
-Since the MATLAB suite moved to the **self-hosted Windows runner**, CI and the bridge
-report the *same* counts. The runner's screen is
-1024 x 768 (printed in the suite banner since batch E): a shown figure larger than it is
-clamped by the window manager, which is why `geo.panel` builds invisible. That removes the CI/bridge
-disagreements that used to be findings in their own right (label budgets, warning
-inventories), but it also removes a second platform: the two tiers no longer cover
-different ground, so a Linux-only defect would now go unseen.
+**Lessons still binding.** `docs/html` regenerates BYTE-IDENTICALLY from the help
+blocks and can still be wrong: the index, the projection guide and the workflow are
+prose the GENERATOR owns, and no hash sees them (batch I, D-071). The MATLAB suite
+runs on the **self-hosted Windows runner** (A8, shared by every repository, so jobs
+queue); its screen is 1024 x 768, which is why `geo.panel` builds invisible. CI and
+the bridge therefore report the same counts, and a Linux-only defect would go unseen.
 
 ---
 
 ## Open work
 
-**Batch K (27-Oct-2026), the JPL polar-ice film.** Read the HAND-OFF block at the top of
-the work order in `dev/HANDOVER.md` before anything else: PV-235 is on branch
-`ccr-e78ce917-cp835m` without a PR, waiting only for its regenerated
-`docs/html/geo_animate.html`.
-
-| batch | rows |
+| row | state |
 |---|---|
-| K | PV-235 (in flight), PV-231 (API, probed R-070/R-071), PV-232, PV-233, PV-234, PV-236, PV-237, PV-239 (waits on the Update-4 desktop) |
+| PV-242 | OPEN: the map area does not follow the page (R-075) |
+| PV-243 | OPEN: every film frame is built from nothing; a kept figure is 6.2x faster (R-076) |
+| PV-250 | OPEN: a check that did not run reports `ok` (R-081) |
+| PV-191 | PARKED by D-056, not waiting |
+| PV-239 | PARKED 29-Oct-2026 by the owner (R-077) |
+| PV-197 | parked: a rate, not a fix |
 
+Outside this repository, from stage R: A8's own pool still holds geoMap's files flat in
+`C:\DATAPOOL\Borders` (read for one release through the old-folder fallback), and
+toolboxInstaller's geoMap entry still names the removed `SOURCES.json` - the plan's
+closing step there, after the last wave.
 
-Batches F (PV-173) and G (PV-157, PV-180b, PV-210) are closed. Two of batch G's three
-rows closed by REFUTATION, not by repair: read R-063 before re-opening either.
+Two of batch G's rows (PV-157, PV-210) closed by REFUTATION, not by repair: read R-063
+before re-opening either.
 
-Not yet committed, and **not mine to commit**: the `BEST_PRACTICE_v4.md` deletion and
-`docs/references/` in the working tree are Matthias's move to Claude Code. Commit them
-separately — a change to the governing rules is never mixed with anything else.
-
-Also open: PV-184's cylindrical equal-area half (now unblocked by PV-185a),
-nothing. Every row on the board is closed; PV-191 alone stays open and it is
-PARKED by D-056, not waiting. Parked: PV-191 (D-056),
-PV-197 (a rate, not a fix).
+Not mine to commit: the `BEST_PRACTICE_v4.md` deletion and `docs/references/` are
+Matthias's move to Claude Code (neither is on `main` yet: `dev/BEST_PRACTICE_v4.md` is
+still there). Commit them separately - a change to the governing rules is never mixed
+with anything else.
 
 ---
 

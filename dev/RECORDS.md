@@ -7680,3 +7680,36 @@ a precision claim, and the old label is kept. It took 0.05 s in R-088's timed ru
 fast-tier point. No version bump: `+geo` is untouched (as R-085).
 
 **Counts.** Fast tier predicted 678 (677 + 1); measured **673 + 0 + 5 = 678**, TestB2_fields 49 -> 50 points, all seven gate conditions ok.
+
+## R-091 - Stage R, PV-254: the cleanup after the rollout, 30-Nov-2026, **tier A (local `matlab -batch`, R2026a) and tier B (CI)**
+
+**What changed.** `geo.dataFolder` is removed (MAJOR, 3.0.0), and with it the last reader of the
+preference `geoMap/DataFolder`: `geo.internal.dataPool` lost its third output, `geo.internal.dataReport`
+its `legacy` input and its `[old]` state, `TestC1_io.poolFile` its second place to look, and the
+runner's header its "old folder" note. `docs/DATA_POOL.md` sections 1 to 5 are the convention of
+2026-11-30 word for word (compared by `diff`, identical); geoMap's differences head section 6. The three
+workflows use ci-actions 1.6.0 (`matlab-release` is unchanged between 1.3.1 and 1.6.0); `ci.yml` no
+longer copies `READING_DATA_POOL` into `DATAPOOL`, because 1.6.0 exports `DATAPOOL` itself, and every
+tier but `realdata` and `all` still clears it. The stale `SOURCES.json` half of `dev/tests/README.md`
+went. `docs/html/geo_dataFolder.html` was deleted by hand: `build_help` regenerated the index and the
+TOC without it but does not delete a page.
+
+**Counts.** `TestC1_io` loses six points (two `contract`, two `metamorphic`, two `robustness`), none
+listed in `EXTENDED.md`, so the fast tier is predicted at 678 - 6 = **672**; `extended` 151 and
+`realdata` 7 unchanged.
+
+**Local subset run (tier A).** `preflight(Suites=["TestC1_io" "TestStage03_audit"])`, all tags: 82 passed,
+2 failed, 2 filtered (the v1 tree, O12, as always on this machine). The two failures: the audit's
+`versionAgreement` read "ci-actions v1.6.0" in the new CHANGELOG entry as a version declaration (the
+prose now says "release 1.6.0"; the check stands as written), and the `speed` point
+`readingAWindowBeatsReadingTheWholeFile` measured a ratio of 4.573 against its budget of 5 while nine other
+sessions were running MATLAB on this machine. That point is not in the fast tier, its code is untouched
+here and the budget is not moved.
+
+**Finding.** A word such as "v1.6.0" for ANOTHER repository's release in `CHANGELOG.md` reads as a
+second version of this one. Name a dependency's release without the `v` prefix.
+
+**Rerun (tier A), after the CHANGELOG wording.** Same subset: **84 passed, 0 failed, 2 filtered** (O12's
+v1 tree), audit PASS (all 19 checks and the self-test). The `speed` point passed this time. Static
+gates: `mcheck`, `provenance_audit`, `ledger_sync`, `oracle_sync`, `version_sync`, `check_reference_sync`
+all 0. The fast tier's count and job time are CI's to report (PR).

@@ -144,24 +144,28 @@ because a default reaches every stored figure.
 
 ---
 
-## Status (29 Nov 2026)
+## Status (30 Nov 2026)
 
-`main` at **2.5.1**. Since 2.0.757 (8 Sep): batch K, the JPL polar-ice film
+`main` at **3.0.0**. Since 2.0.757 (8 Sep): batch K, the JPL polar-ice film
 (PV-231 to PV-238, done); PV-244 (oblique Mercator was a mirror image, 2.2.1 - any
 oblique measurement older than that was taken on the mirror); batch M, the optional
 GMT backend `geo.gmtScript`/`geo.gmtRender` (D-072, 2.3.0, PV-245 to PV-248); PV-240
-and PV-241 (2.4.1, 2.4.2); PV-251 (test-data list); and stage R, below.
+and PV-241 (2.4.1, 2.4.2); PV-251 (test-data list); stage R, below; and PV-254
+(3.0.0, R-091), the cleanup after the rollout: `geo.dataFolder` and the old flat
+folder are removed, CI uses ci-actions v1.6.0.
 
 **Stage R (PV-253, D-074, 2.5.0/2.5.1, R-088 to R-090): the user provides the data,
 and the PR job takes 5 minutes or less.** geoMap downloads nothing. `geoMapSetup`
-prints `[ok]`/`[missing]`/`[old]` for ETOPO 2022 surface and bed (`ETOPO/2022/`),
+prints `[ok]`/`[missing]` for ETOPO 2022 surface and bed (`ETOPO/2022/`),
 the Natural Earth 10 m coastline (`NaturalEarth/`) and GSHHG 2.3.7 (`GSHHG/2.3.7/`)
 below the pool (`DATAPOOL`), from the one catalogue `geo.internal.dataProducts`;
-`docs/DATA_POOL.md` section 6 is the same table, held equal by a test. The old flat
-`geo.dataFolder` folder is read for one release. `SOURCES.json` is gone.
+`docs/DATA_POOL.md` section 6 is the same table, held equal by a test. Sections 1 to 5
+are the shared convention word for word; geoMap's differences head section 6. The
+pool comes only from `DATAPOOL` or `astrobayer/dataPool` (3.0.0 removed
+`geo.dataFolder`). `SOURCES.json` is gone.
 
 **Tiers.** `rungeoMapTests()` is the FAST tier, the PR job: committed data only,
-678 points, 4 min 01 s on A8 (#164). Started by hand through the `tier` input of the
+672 points since 3.0.0 (678 before; 4 min 01 s on A8, #164). Started by hand through the `tier` input of the
 `gates` workflow: `extended` (151 correctness points of 1.2 s or more, listed by name
 in `dev/tests/EXTENDED.md`, a stale row refused), `realdata` (7 points that need the
 WHOLE product; they skip without it), `speed`, `all`. `build_help` after the gate
@@ -195,7 +199,7 @@ layout (its 3.2.2, astrobayer/toolboxInstaller#29) and that repository is ARCHIV
 (29-Nov-2026). A8's own pool follows `docs/DATA_POOL.md` section 6 since 30-Nov-2026:
 its flat `C:\DATAPOOL\Borders` is gone and the runner's `geoMap/DataFolder` pref
 cleared; the `realdata` tier read the new folders there, 7 + 0 + 0. The old-folder
-fallback itself stays in the code for its one release.
+fallback left the code in 3.0.0 (PV-254).
 
 Two of batch G's rows (PV-157, PV-210) closed by REFUTATION, not by repair: read R-063
 before re-opening either.

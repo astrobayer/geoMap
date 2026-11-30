@@ -46,8 +46,7 @@ classdef TestC1_io < GeoMapTestCase
 %   geoMap v2.0 | 15-Aug-2026 | Claude Opus 5 (Anthropic)
 
     properties (Constant)
-        CoveredFunctions = ["geo.readCoastline" "geo.readGrid" "geo.cache" ...
-                            "geo.dataFolder"]
+        CoveredFunctions = ["geo.readCoastline" "geo.readGrid" "geo.cache"]
     end
 
     % ==================================================================
@@ -902,32 +901,24 @@ classdef TestC1_io < GeoMapTestCase
             %   Only realdata (and speed) points ask this. The product is
             %   looked up in the catalogue (geo.internal.dataProducts), so a
             %   file a test opens is a file the user is told to provide, and
-            %   found in <pool>/<product folder>/ or, for one release, in
-            %   the old flat folder geo.dataFolder names. The committed
+            %   found in <pool>/<product folder>/ only (the old flat folder
+            %   of geoMap 2.x is not read since 3.0.0). The committed
             %   excerpt is deliberately NOT accepted: these points assert a
             %   number that belongs to the whole file (PV-134).
             folder = catalogueFolder(name);
             tc.assertNotEmpty(folder, name + " is not in geo.internal.dataProducts");
-            [pool, ~, old] = geo.internal.dataPool();
-            look = strings(1, 0);
+            pool = geo.internal.dataPool();
             if strlength(pool) > 0
-                look(end + 1) = fullfile(pool, replace(folder, "/", filesep), name);
-            end
-            if strlength(old) > 0
-                look(end + 1) = fullfile(old, name);
-            end
-            for f = look
+                f = string(fullfile(pool, replace(folder, "/", filesep), name));
                 if isfile(f)
                     return
                 end
-            end
-            f = "";
-            if isempty(look)
+                why = "The FULL product is not at " + f + ".";
+            else
                 why = "No pool is set (DATAPOOL, or the astrobayer/dataPool " + ...
                     "preference), so the FULL product cannot be located.";
-            else
-                why = "The FULL product is not at " + strjoin(look, " nor ") + ".";
             end
+            f = "";
             tc.filterBecause("geo:filter:fullProductAbsent", why + ...
                 " docs/DATA_POOL.md section 6 says where to get it. Skipped, not passed.");
         end
@@ -1016,9 +1007,10 @@ classdef TestC1_io < GeoMapTestCase
         end
 
         function theSetupMessageSaysWhereEachProductGoes(tc)
-            % D3, with and without a pool, and with the old flat folder.
+            % D3, with and without a pool. A file lying flat in some other
+            % folder is not found: the old flat folder is not read (3.0.0).
             P = geo.internal.dataProducts();
-            [text, state] = geo.internal.dataReport("", "");
+            [text, state] = geo.internal.dataReport("");
             tc.verifySubstring(text, "no pool set: setx DATAPOOL <folder>");
             tc.verifyEqual(state, repmat("missing", 1, numel(P)));
             for k = 1:numel(P)
@@ -1035,24 +1027,23 @@ classdef TestC1_io < GeoMapTestCase
             for f = P(1).Files
                 fclose(fopen(fullfile(here, f), "w"));
             end
-            old = fullfile(pool, "flat");
-            mkdir(old);
+            flat = fullfile(pool, "flat");
+            mkdir(flat);
             for f = P(end).Files
-                fclose(fopen(fullfile(old, f), "w"));
+                fclose(fopen(fullfile(flat, f), "w"));
             end
-            [text, state] = geo.internal.dataReport(pool, old);
+            [text, state] = geo.internal.dataReport(pool);
             tc.verifySubstring(text, "Data (pool " + pool + ")");
             tc.verifyEqual(state(1), "ok");
-            tc.verifyEqual(state(end), "old");
-            tc.verifyEqual(state(2:end-1), repmat("missing", 1, numel(P) - 2));
+            tc.verifyEqual(state(2:end), repmat("missing", 1, numel(P) - 1));
             tc.verifySubstring(text, "[ok]      " + P(1).Name + "   " + here);
-            tc.verifySubstring(text, "move  to " + fullfile(pool, ...
+            tc.verifySubstring(text, "to    " + fullfile(pool, ...
                 replace(P(end).Folder, "/", filesep)) + filesep);
         end
 
         function aMissingPoolFolderIsReportedNotRaised(tc)
             % Missing data never make the setup fail (DATA_POOL.md 5.3).
-            [text, state] = geo.internal.dataReport(string(tempname), "");
+            [text, state] = geo.internal.dataReport(string(tempname));
             tc.verifySubstring(text, "THIS FOLDER DOES NOT EXIST");
             tc.verifyTrue(all(state == "missing"));
         end
@@ -1084,108 +1075,6 @@ classdef TestC1_io < GeoMapTestCase
             viaPool = literalsOf(code, 'poolFile');
         end
     end
-    % ==================================================================
-    %  geo.dataFolder  (G.1c)
-    % ==================================================================
-    methods (Access = private)
-        function guardDataFolderPref(tc)
-            %GUARDDATAFOLDERPREF  Put the user's setting back, always.
-            %   VALIDATION_GUIDE Part 10: a test that stores a preference
-            %   and then errors leaves the machine reconfigured, and a
-            %   preference survives a restart. One helper, so a later
-            %   test cannot forget it.
-            had = ispref("geoMap", "DataFolder");
-            if had
-                prior = getpref("geoMap", "DataFolder");
-            else
-                prior = '';
-            end
-            tc.addTeardown(@() restorePref(had, prior));
-        end
-    end
-
-    methods (Test, TestTags = {'contract'})
-
-        function dataFolderRejectsEveryDocumentedWay(tc)
-            tc.guardDataFolderPref();
-            tc.verifyError(@() geo.dataFolder(Set = "no such folder here"), ...
-                'geo:dataFolder:NotAFolder');
-            tc.verifyError(@() geo.dataFolder(Set = tempdir, Reset = true), ...
-                'geo:dataFolder:BothGiven');
-            geo.dataFolder(Reset = true);
-            tc.verifyError(@() geo.dataFolder(), ...
-                'geo:dataFolder:NotConfigured');
-        end
-
-        function theRefusalSaysHowToFixItself(tc)
-            % R3: a diagnostic is a claim about the world, and a refusal
-            % that does not name its own cure sends the reader to the
-            % source. The identifier is asserted above; this asserts the
-            % MESSAGE carries the call that resolves it.
-            tc.guardDataFolderPref();
-            geo.dataFolder(Reset = true);
-            try
-                geo.dataFolder();
-                tc.verifyFail("should have refused");
-            catch err
-                tc.verifySubstring(err.message, "geo.dataFolder(Set");
-            end
-        end
-    end
-
-    methods (Test, TestTags = {'metamorphic'})
-
-        function whatIsSetIsWhatComesBack(tc)
-            % Two related calls compared to each other, which is what
-            % makes this metamorphic rather than precision. The claim is
-            % the whole point of the function: one authority, and it
-            % answers the same on every later call.
-            tc.guardDataFolderPref();
-            want = string(tempdir);
-            geo.dataFolder(Set = want);
-            tc.verifyEqual(geo.dataFolder(), want);
-            tc.verifyEqual(geo.dataFolder(), geo.dataFolder(), ...
-                "bitwise: a query must not depend on how often it is asked");
-        end
-
-        function theLastSettingWins(tc)
-            % A setting that accumulated rather than replaced would be two
-            % definitions of one fact, which is the defect this function
-            % exists to prevent.
-            tc.guardDataFolderPref();
-            geo.dataFolder(Set = tempdir);
-            second = string(fileparts(tempdir));
-            geo.dataFolder(Set = second);
-            tc.verifyEqual(geo.dataFolder(), second);
-        end
-    end
-
-    methods (Test, TestTags = {'robustness'})
-
-        function resettingAnUnsetFolderIsNotAnError(tc)
-            % Reset means "there is no setting", and that is already true
-            % when there is none. Raising here would make a cleanup path
-            % fail on exactly the machines that never configured anything.
-            tc.guardDataFolderPref();
-            geo.dataFolder(Reset = true);
-            tc.verifyEqual(geo.dataFolder(Reset = true), "");
-        end
-
-        function theSettingSurvivesBeingReadBySomethingElse(tc)
-            % The consumer half of CODING_GUIDE Part 9: the sibling
-            % project's repair deleted the two helpers that WROTE the
-            % location and missed seven that READ it. Nothing here may
-            % recover the folder by composing it from its own mfilename,
-            % so a reader asked twice must agree with the accessor.
-            tc.guardDataFolderPref();
-            geo.dataFolder(Set = tempdir);
-            tc.verifyEqual(geo.dataFolder(), string(tempdir));
-            tc.verifyTrue(isfolder(geo.dataFolder()));
-        end
-    end
-
-
-
     % ==================================================================
     %  geo.readGrid image branch  (G.1c, D-031/D-032)
     % ==================================================================
@@ -1468,17 +1357,6 @@ classdef TestC1_io < GeoMapTestCase
             tc.verifyEqual(sort(unique(G.Z(:))), double(unique(Z16(:))));
         end
     end
-end
-
-function restorePref(had, prior)
-%RESTOREPREF  Put the DataFolder preference back exactly as it was.
-%   Absence is a state too: a machine that had no setting must not gain
-%   one because a test ran.
-if had
-    setpref("geoMap", "DataFolder", prior);
-elseif ispref("geoMap", "DataFolder")
-    rmpref("geoMap", "DataFolder");
-end
 end
 
 function folder = catalogueFolder(name)

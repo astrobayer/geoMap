@@ -1,9 +1,9 @@
-function [report, state] = dataReport(pool, legacy)
+function [report, state] = dataReport(pool)
 %GEO.INTERNAL.DATAREPORT  What the pool holds of geoMap's data, and how to add the rest.
 %
 %   SYNTAX
 %     [REPORT, STATE] = GEO.INTERNAL.DATAREPORT()
-%     [REPORT, STATE] = GEO.INTERNAL.DATAREPORT(POOL, LEGACY)
+%     [REPORT, STATE] = GEO.INTERNAL.DATAREPORT(POOL)
 %
 %   DESCRIPTION
 %     Builds the "Data" block geoMapSetup prints: one line per product of
@@ -20,21 +20,19 @@ function [report, state] = dataReport(pool, legacy)
 %     drawing functions need none of these files; they are what a user
 %     points geo.readGrid and geo.readCoastline at.
 %
-%     THE OLD FOLDER, FOR ONE RELEASE. Until 2.5.0 the files lay flat in
-%     the folder named by the geoMap/DataFolder preference. A product
-%     found there and not in its product folder is reported [old], with
-%     the folder to move it to. Nothing is moved: the files are the user's.
+%     NO OLD FOLDER. Until 2.5.0 the files lay flat in the folder named
+%     by the geoMap/DataFolder preference; 2.5 reported them [old] for one
+%     release, and 3.0.0 no longer reads that preference. A product that
+%     is not in its product folder is [missing], with the folder it goes to.
 %
 %   INPUTS
 %     pool    (1,1) string  [geo.internal.dataPool()] the pool's root, ""
 %                           for none
-%     legacy  (1,1) string  [the third output of geo.internal.dataPool]
-%                           the old flat folder, "" for none
 %
 %   OUTPUTS
 %     report (1,1) string  the block, lines joined by newline
 %     state  (1,:) string  per product, aligned with dataProducts():
-%                          "ok", "missing" or "old"
+%                          "ok" or "missing"
 %
 %   ACCURACY
 %     Not applicable: no numerical claim. A file is present or it is not;
@@ -53,11 +51,10 @@ function [report, state] = dataReport(pool, legacy)
 %   See also GEO.INTERNAL.DATAPRODUCTS, GEO.INTERNAL.DATAPOOL, GEOMAPSETUP.
 %
 %   ---------------------------------------------------------------------
-%   geoMap v2.0 | 29-Nov-2026 | Claude Opus 5.5 (Anthropic)
+%   geoMap v2.0 | 30-Nov-2026 | Claude Opus 5.5 (Anthropic)
 
 arguments
     pool (1,1) string = geo.internal.dataPool()
-    legacy (1,1) string = legacyOf()
 end
 
 P = geo.internal.dataProducts();
@@ -82,11 +79,6 @@ for k = 1:numel(P)
     if hasPool && allThere(target, P(k).Files)
         state(k) = "ok";
         blocks{k} = sprintf("  [ok]      %s   %s", P(k).Name, target);
-    elseif strlength(legacy) > 0 && allThere(legacy, P(k).Files)
-        state(k) = "old";
-        blocks{k} = [sprintf("  [old]     %s", P(k).Name)
-                     pad + "in    " + legacy + " (read for one release)"
-                     pad + "move  to " + target + filesep];
     else
         state(k) = "missing";
         files = strjoin(P(k).Files, ", ");
@@ -106,10 +98,4 @@ end
 function tf = allThere(folder, files)
 %ALLTHERE  Every named file is in the folder.
 tf = all(arrayfun(@(f) isfile(fullfile(folder, f)), files));
-end
-
-% ======================================================================
-function f = legacyOf()
-%LEGACYOF  The old flat folder, as GEO.INTERNAL.DATAPOOL reports it.
-[~, ~, f] = geo.internal.dataPool();
 end

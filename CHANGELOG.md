@@ -11,6 +11,30 @@ test-point count, and say so in their own words.
 
 ---
 
+## 3.0.0 - 2026-11-30
+
+**MAJOR: the old data folder is gone (the cleanup after the rollout, PV-254).**
+`geo.dataFolder` is removed, and with it the preference `geoMap/DataFolder` it
+managed: 2.5 read that flat folder for one release, as `docs/DATA_POOL.md`
+section 1 announced. The pool is resolved only from `DATAPOOL` and the
+preference `astrobayer/dataPool`. `geoMapSetup` no longer reports `[old]`: a
+product that is not in its product folder is `[missing]`, with the folder it
+goes to, and the `realdata` points look only below the pool. A user who set
+the old preference moves the files into `ETOPO/2022/`, `NaturalEarth/` and
+`GSHHG/2.3.7/` below the pool and may remove it with
+`rmpref("geoMap", "DataFolder")`; geoMap never touches it.
+
+`docs/DATA_POOL.md` sections 1 to 5 are now the shared convention word for
+word (revised 2026-11-30); geoMap's differences (no `DataPool` argument to
+`geoMapSetup`, `Save` off by default, nothing compiled) are stated at the top
+of section 6. CI uses the ci-actions release 1.6.0, which hands the organisation variable
+`DATAPOOL` to MATLAB itself, so `ci.yml` no longer copies `READING_DATA_POOL`;
+every tier but `realdata` and `all` still clears it. The six `TestC1_io`
+points on `geo.dataFolder` go with the function. Nothing else in `+geo`
+changes.
+
+---
+
 ## 2.5.1 - 2026-11-29
 
 **PATCH: the PR job back under 5 minutes (plan D6).** 2.5.0's MATLAB job took

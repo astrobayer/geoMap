@@ -47,8 +47,8 @@ on:
     inputs:
       # THE TIERS (plan 2026-11-29, D5/D6). A pull request runs "default", the
       # fast tier: committed data only, 5 minutes or less on A8. The others run
-      # only when started here. "realdata" reads the pool named by READING_DATA_POOL
-      # (handed to MATLAB as DATAPOOL) and skips what is absent.
+      # only when started here. "realdata" reads the pool named by the
+      # organisation variable DATAPOOL and skips what is absent.
       tier:
         description: 'Test tier: default (fast), extended, realdata, speed, all'
         type: choice
@@ -210,9 +210,9 @@ jobs:
   # here are one MATLAB session. Check: "local / MATLAB local".
   #
   # DATA. The fast tier reads only the excerpts committed below
-  # dev/tests/data/oracle and never the pool (plan 2026-11-29). Only a run
-  # started with tier = realdata (or all) hands the pool to MATLAB, as DATAPOOL,
-  # from the organisation variable READING_DATA_POOL.
+  # dev/tests/data/oracle and never the pool (plan 2026-11-29). ci-actions
+  # (v1.6.0 and later) exports the organisation variable DATAPOOL to MATLAB;
+  # every tier but realdata (or all) clears it, so only those read the pool.
   #
   # ONE AUDIT, INSIDE THE RUNNER. rungeoMapTests scans the tree with
   # geoMapAudit after the suite and gates on it ("static audit"), so a red
@@ -228,7 +228,7 @@ jobs:
   # says on every pull request when docs/html is stale.
   local:
     needs: static
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
     with:
       # D6: a hard stop above the 5-minute budget, so a stall is a named
       # failure and not an hour of the shared runner.
@@ -248,9 +248,7 @@ jobs:
         assert(n >= 6, 'repo layout: only %d files in dev/tests', n);
         addpath(pwd); geoMapSetup;
         tier = "${{ inputs.tier || 'default' }}";
-        if any(tier == ["realdata" "all"])
-            setenv("DATAPOOL", getenv("READING_DATA_POOL"));
-        else
+        if ~any(tier == ["realdata" "all"])
             setenv("DATAPOOL", "");
         end
         fprintf('tier: %s, DATAPOOL: "%s"\n', tier, getenv("DATAPOOL"));

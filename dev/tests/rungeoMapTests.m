@@ -125,10 +125,9 @@ fprintf(' screen: %s\n', screenDescription());
 
 % THE DATA POOL IS REPORTED FOR THE SAME REASON THE RENDERER IS. The fast
 % tier reads only the committed excerpts and never the pool (plan
-% 2026-11-29); the realdata points read the pool, or the old flat folder
-% of geo.dataFolder for one release, and skip without it. A run's header
-% says which, so a realdata run that skipped everything cannot read as one
-% that measured the full products.
+% 2026-11-29); the realdata points read the pool, and skip without it. A
+% run's header says which, so a realdata run that skipped everything cannot
+% read as one that measured the full products.
 fprintf(' data pool: %s\n', dataPoolDescription());
 fprintf('=============================================================\n');
 
@@ -555,14 +554,11 @@ function d = dataPoolDescription()
 %   worse than one that says it could not tell.
 [pool, from] = geo.internal.dataPool();
 if strlength(pool) == 0
-    d = "(none set; realdata points skip unless geo.dataFolder names the old folder)";
+    d = "(none set; realdata points skip)";
 elseif ~isfolder(pool)
     d = pool + " (" + from + ")   <-- SET BUT MISSING; realdata points will skip";
 else
     d = pool + " (" + from + ")";
-end
-if ispref("geoMap", "DataFolder")
-    d = d + "; old folder " + string(getpref("geoMap", "DataFolder"));
 end
 end
 

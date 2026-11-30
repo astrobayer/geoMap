@@ -140,12 +140,13 @@ function out = geoMapSetup(options)
 %
 %   LIMITATIONS
 %     UNINSTALL REMOVES THIS TREE FROM THE PATH AND DELETES NOTHING. It
-%     does not remove the clone, the preference geo.dataFolder may have
-%     set, or anything MATLAB's Add-On manager installed - those are
-%     three different owners, and a function that reached into all of
-%     them would be the surprise this file exists to avoid. Delete the
-%     clone yourself; clear the preference with geo.dataFolder(Reset =
-%     true) if you set one.
+%     does not remove the clone, the pool preference astrobayer/dataPool
+%     (shared by every astrobayer toolbox), or anything MATLAB's Add-On
+%     manager installed - those are three different owners, and a
+%     function that reached into all of them would be the surprise this
+%     file exists to avoid. Delete the clone yourself. geoMap 2.x's
+%     preference geoMap/DataFolder is not read since 3.0.0; remove it
+%     with rmpref("geoMap", "DataFolder") if you set one.
 %
 %     THE SAVING BRANCH IS NOT EXERCISED BY THE SUITE, deliberately. A
 %     test that ran it would rewrite the path of the machine measuring

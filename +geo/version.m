@@ -87,7 +87,7 @@ function v = version()
 %     because no number exists for a fix counter to be checked against
 %     (PV-238).
 %
-%   See also GEO.DATAFOLDER, RUNGEOMAPTESTS.
+%   See also RUNGEOMAPTESTS.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 29-Aug-2026 | Claude Opus 5 (Anthropic)

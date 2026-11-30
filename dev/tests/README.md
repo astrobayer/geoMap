@@ -60,29 +60,9 @@ Contract points in `TestC1_io` hold it to `docs/DATA_POOL.md` section 6, to
 every literal `tc.dataFile("...")`/`tc.poolFile("...")` name in the suite, and
 the committed excerpts to the SHA-256 their `README.md` records.
 `tc.dataFile` answers the committed excerpt only; `tc.poolFile` the full
-product only (pool, or for one release the old `geo.dataFolder` folder), and
-skips as `geo:filter:fullProductAbsent` without it.
+product only, below the pool (the old `geo.dataFolder` folder is not read
+since 3.0.0), and skips as `geo:filter:fullProductAbsent` without it.
 
 **Adding a point that reads a new product** therefore means adding it to the
 catalogue and to `docs/DATA_POOL.md` in the same change, or the gate goes red.
-
----|---|---|
-| `data/oracle/`, `data/gmt/` | the shipped oracle subsets and fixtures, with their `PROVENANCE.md` | committed |
-| the data pool, `geo.dataFolder()` | the FULL published products the reference points prefer | listed in **`data/SOURCES.json`**; toolboxInstaller provisions the pool from that list |
-| `tempdir` | files a test writes for itself | written by the test |
-
-`data/SOURCES.json` is the authority for the second row (PV-251):
-`{"schema": 1, "sources": [...]}`, one entry per download with `id`,
-`url`, `files`, `MB`, `licence`, `licenceText` and `description`.
-Three contract points in `TestC1_io` hold it to the code, in both
-directions: it is well-formed (unique ids, unique file names, every
-field present); every literal `tc.dataFile("...")` name is listed or
-shipped and every `tc.poolFile("...")` name is listed; and every listed
-file is named by some point (a shapefile's sidecars by their `.shp`).
-A pool file the list does not carry would be asserted as an exact set
-in `TestC1_io.PoolFilesNotListed`, with its reason; the set is empty
-since the GSHHG archive joined the list (R-086).
-
-**Adding a point that reads a new pool file** therefore means adding its
-source to `data/SOURCES.json` in the same change, or the gate goes red.
 No test downloads anything: a file absent from the pool filters, loudly.

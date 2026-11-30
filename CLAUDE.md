@@ -192,9 +192,10 @@ the bridge therefore report the same counts, and a Linux-only defect would go un
 
 Outside this repository, from stage R: toolboxInstaller's geoMap entry follows the pool
 layout (its 3.2.2, astrobayer/toolboxInstaller#29) and that repository is ARCHIVED
-(29-Nov-2026). Still open: A8's own pool holds geoMap's files flat in
-`C:\DATAPOOL\Borders` (read for one release through the old-folder fallback); they
-move on that machine, into the folders of `docs/DATA_POOL.md` section 6.
+(29-Nov-2026). A8's own pool follows `docs/DATA_POOL.md` section 6 since 30-Nov-2026:
+its flat `C:\DATAPOOL\Borders` is gone and the runner's `geoMap/DataFolder` pref
+cleared; the `realdata` tier read the new folders there, 7 + 0 + 0. The old-folder
+fallback itself stays in the code for its one release.
 
 Two of batch G's rows (PV-157, PV-210) closed by REFUTATION, not by repair: read R-063
 before re-opening either.

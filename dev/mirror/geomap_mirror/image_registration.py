@@ -11,8 +11,8 @@ what makes these points `reference` rather than round trips.
 WHAT THIS CERTIFIES, AND NO MORE.  The synthetic fixtures certify the
 PARSERS - GeoTIFF tags, GeoKeys, world files - against GDAL's writer.
 They do not certify the read of a real published product; that is O14/O15
-proper, whose points resolve real files through geo.dataFolder and filter
-loudly until the machine that holds `E:\\DATAPOOL\\Borders` fills them.
+proper, whose realdata points resolve the full products below the data pool
+(docs/DATA_POOL.md section 6) and filter loudly where the pool lacks them.
 
 DETERMINISM.  measure() derives every recorded number from the constants
 below, never from re-running GDAL, so the committed reference_values.json

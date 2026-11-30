@@ -1,54 +1,93 @@
-# The data pool
+# The data pool: how and where every toolbox stores its data
 
-geoMap draws; it reads data files you already have and downloads nothing. This page says
-which third-party files it can read, where to get them and where to put them. The
-drawing functions need none of them: they are what you point `geo.readGrid` and
-`geo.readCoastline` at.
+Approved 2026-11-28; sections 3 to 5 revised 2026-11-30 after the rollout of
+`PLAN_USER_DATA_LEAN_CI.md` (no toolbox setup downloads; the user provides the data).
+This text is `docs/DATA_POOL.md` in every toolbox repository, the same in each, followed
+by that toolbox's own product table (section 6).
 
 ## 1. One root
 
-All data of all astrobayer toolboxes live below one folder, the **pool**. Each product is
-stored once, in one folder, whichever toolbox reads it.
+All data of all toolboxes live below one folder, the **pool**. Each product is stored
+once, in one folder, whichever toolbox documents it or reads it.
 
-The pool is resolved in this order:
+Every toolbox resolves the pool the same way, in this order:
 
-1. the environment variable **`DATAPOOL`**;
-2. the MATLAB preference **`astrobayer/dataPool`**.
+1. the `DataPool` argument of the call or setup, if given;
+2. the environment variable **`DATAPOOL`**;
+3. the MATLAB preference **`astrobayer/dataPool`**, which every setup writes when it is
+   given `DataPool`;
+4. otherwise an error with an identifier, saying how to set it.
 
-Set it once, for example on Windows with `setx DATAPOOL E:\DATAPOOL`, and restart MATLAB.
-`geoMapSetup` then reports what the pool holds (section 5).
+`READING_DATA_POOL`, `ORBITINTEGRATION_DATAPOOL`, the hard-coded `E:\DATAPOOL` and the
+per-toolbox preferences (`referenceSystem/dataFolder`, `shAnalysis/dataFolder`,
+`geoMap/DataFolder`) are read for one release as fallbacks, with a warning naming the
+replacement, and then removed.
 
-geoMap's old preference `geoMap/DataFolder` (`geo.dataFolder`), a single flat folder
-holding all the files, is still read for one release: `geoMapSetup` reports a product
-found there as `[old]` and names the folder to move it to. Nothing is moved for you.
+Set the pool once, either with a system environment variable (Windows:
+`setx DATAPOOL E:\DATAPOOL`) or by passing `DataPool=...` to any one setup.
 
 ## 2. One folder per product
 
-A product folder is named after the **product**, never after a toolbox. Upstream file
-names are kept unchanged. Archives (`.zip`) are unpacked into the product's folder and
-the archive is not kept.
+A product folder is named after the **product**, never after a toolbox. Inside it, a
+time series is split by release, then year, then day or month where it has them:
 
-## 3. The product folders geoMap reads
+    <pool>/<Mission or source>/<Product>/<Release>/<yyyy>/[<yyyy-mm-dd> | <yyyy-mm>]/
 
-| Folder below the pool | Content | Documented by |
-|---|---|---|
-| `ETOPO/2022/` | ETOPO 2022 relief, ice surface and bedrock | geoMap (section 6) |
-| `NaturalEarth/` | Natural Earth 1:10m coastline | geoMap (section 6) |
-| `GSHHG/2.3.7/` | GSHHG shorelines | geoMap (section 6) |
+Upstream file names are kept unchanged. Compressed files stay compressed when the
+readers can read them (`.gz`); archives (`.tgz`, `.zip`) are unpacked into the folder
+of their day or product, and the archive is not kept.
 
-The other toolboxes' folders are listed in their own `docs/DATA_POOL.md`.
+## 3. The product folders
+
+| Folder below the pool | Content | Owner (documents it) | Also read by |
+|---|---|---|---|
+| `EOP/` | IERS EOP 20 C04, finals2000A | referenceSystem (`downloadData`) | NonGravForces, orbitintegration |
+| `SPICE/` | NAIF kernels: de440s, de440, pck, moon, sb441, **gm_de440.tpc, de421.bsp** | referenceSystem (`downloadData`) | NonGravForces, orbitintegration |
+| `SpaceWeather/` | SW-All.csv, `Dst/`, `F30/` | NonGravForces | orbitintegration |
+| `IGRF/` | IGRF-14 coefficients | NonGravForces | |
+| `CERES/EBAF/` | CERES EBAF fluxes | NonGravForces | |
+| `EarthRadiationPressure/` | GROOPS Earth-radiation grids | NonGravForces | |
+| `GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>/` | GRACE-FO Level-1B, one folder per day | gracefoReading | timeSeriesPreparation, lgdToolbox, NonGravForces, orbitintegration |
+| `GRACEFO/L1A/RL04/<yyyy>/<yyyy-mm-dd>/` | GRACE-FO Level-1A | gracefoReading | timeSeriesPreparation |
+| `GRACEFO/LRI1B/AEI_v52/<yyyy-mm>/` | AEI LRI1B | gracefoReading | orbitintegration |
+| `GRACE/L1B/JPL/RL02/<yyyy>/<yyyy-mm-dd>/` | GRACE Level-1B (gets a day folder) | gracefoReading | timeSeriesPreparation |
+| `AOD1B/<RL06\|RL07>/<yyyy>/` and `AOD1B/RL06/tides/` | 6-hourly AOD1B and its tide set | orbitintegration | |
+| `ITSG/operational/<sat>/<product>/<yyyy>/` | TU Graz kinematic and reduced-dynamic orbits, attitude, non-conservative forces | NonGravForces | timeSeriesPreparation, gracefoReading, orbitintegration |
+| `Swarm/DNSxPOD/<yyyy>/`, `TOLEOS/<dataset>/<yyyy>/` | thermospheric densities | NonGravForces | orbitintegration |
+| `GravityField/` | everything gravity-field: `TN/`, `DDK/`, `static/` (all ICGEM static models), `series/<name>/` (ICGEM and ITSG series), `series/GAX/`, `loveNumbers/`, `mascon/`, `GravIS/` | shAnalysis | lgdToolbox, orbitintegration |
+| `Tides/<model>/` | ocean and atmospheric tide models (`graz/<MODEL>`, `desai/`, FES2014b, EOT11a) | orbitintegration | lgdToolbox |
+| `ESAESM/` | ESA Earth System Model | by hand (no server) | lgdToolbox, orbitintegration |
+| `COSTG/softwareComparison/` | the COST-G benchmark | orbitintegration | |
+| `DEM/CopernicusGLO90/` | Copernicus GLO-90 tiles | lgdToolbox | |
+| `ETOPO/2022/`, `NaturalEarth/`, `GSHHG/2.3.7/` | relief and coastlines | geoMap | |
+| `Fixtures/<toolbox>/` | test files that are not a public product (excerpts, a private repository's fixture tag) | that toolbox | |
+| `cache/<toolbox>/` | derived files, safe to delete | that toolbox | |
+
+Changes this makes to today's folders:
+- `Ephemeris/spice/` becomes `SPICE/`.
+- `GravityStatic/icgem/` and `GravityTimeVariable/icgem/` become `GravityField/static/` and `GravityField/series/`.
+- `AOD/` becomes `AOD1B/`.
+- `<sat>/<product>/<yyyy>/` at the pool root becomes `ITSG/operational/<sat>/<product>/<yyyy>/`.
+- `RawData/tests/realdata/` is dissolved: each file moves into its product folder (Level-1B days, ITSG files).
+- geoMap's `<pool>/geoMap/` becomes `ETOPO/`, `NaturalEarth/` and `GSHHG/`.
+- shAnalysis' `tests/test_data/` in the repository becomes `Fixtures/shAnalysis/`.
+
+Each toolbox reads the old folder for one release as a fallback, and a setup offers to
+move the files (`MovePool=true`, never by default).
 
 ## 4. One documenting toolbox per product
 
 Each product is documented by exactly one toolbox, its owner: section 6 of that toolbox
 names the source, the files and the folder. A toolbox that reads another's product
-points to the owner's section 6. No toolbox downloads anything.
+points to the owner's section 6. No setup downloads anything. The one download function
+is `referenceSystem.downloadData`, which you call yourself: with no arguments it
+downloads all of referenceSystem's products (EOP, SPICE), or only the products you name.
 
 ## 5. What a setup does
 
 With no arguments, every setup:
 
-1. puts the toolbox on the path and saves it (`Save=true`);
+1. puts the toolbox on the path and saves it (`Save=true`; CI passes `Save=false`);
 2. builds everything it compiles (MEX gateways) and registers its documentation;
 3. checks the pool. For every product the toolbox reads, it prints whether it is there,
    and for each missing one where to download it, which files, and the folder below the
@@ -60,12 +99,20 @@ repository. The tests that read the full data in the pool (tag `realdata`) and t
 speed tests (tag `speed`) run only when you start them, and a realdata test skips
 when its data are absent.
 
-**geoMap's differences.** geoMap compiles nothing, so item 2 is the documentation alone.
-Item 1: `geoMapSetup` saves the path only when asked, `geoMapSetup(Save = true)`, because
-its own CI and tests call it with no arguments and must never write the machine's
-`pathdef.m`.
-
 ## 6. This toolbox's products
+
+**geoMap's differences from sections 1 and 5.** geoMap draws; it reads data files you
+already have and downloads nothing, and its drawing functions need none of the files
+below: they are what you point `geo.readGrid` and `geo.readCoastline` at.
+- Section 1: `geoMapSetup` takes no `DataPool` argument. geoMap reads the pool from
+  `DATAPOOL` or the preference `astrobayer/dataPool` (set by another toolbox's setup, or
+  with `setpref("astrobayer", "dataPool", "E:\DATAPOOL")`). Since 3.0.0 it no longer
+  reads its old preference `geoMap/DataFolder` (`geo.dataFolder` is removed); move files
+  from that flat folder into the folders below.
+- Section 5, item 1: `geoMapSetup` saves the path only when asked,
+  `geoMapSetup(Save = true)`, because its own CI and tests call it with no arguments and
+  must never write the machine's `pathdef.m`.
+- Section 5, item 2: geoMap compiles nothing, so it registers its documentation only.
 
 The same table is held in code by `geo.internal.dataProducts`, which `geoMapSetup`
 prints; a test keeps the two equal.

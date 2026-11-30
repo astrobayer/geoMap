@@ -622,8 +622,8 @@ def chapter_install(b: Builder, manifest):
         "toolbox left on the path is worse than all of it, because what "
         "remains resolves and the rest does not. A second geoMap "
         "somewhere else is left alone.")
-    b.p("It removes nothing from disk: not the clone, not the preference "
-        "geo.dataFolder may have set, not anything MATLAB's Add-On "
+    b.p("It removes nothing from disk: not the clone, not the pool "
+        "preference astrobayer/dataPool, not anything MATLAB's Add-On "
         "manager installed. Those are different owners.")
 
     b.h2("2.5  Documentation")
@@ -798,8 +798,8 @@ def chapter_theory(b: Builder, manifest):
         cite("naturalearth") + " and a coarse sample topography derived "
         "from ETOPO 2022 " + cite("etopo2022") + " are included so that "
         "every example runs on a fresh clone. They are samples for "
-        "drawing, not sources for analysis; point geo.dataFolder at the "
-        "full products when you need them.")
+        "drawing, not sources for analysis; docs/DATA_POOL.md section 6 "
+        "says where the full products go when you need them.")
 
 
 def chapter_projections(b: Builder, manifest):

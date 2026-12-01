@@ -1,0 +1,100 @@
+# POOL SYNC - brings geoMap's products in the runner's data pool to the layout of
+# docs/DATA_POOL.md (the data pool as downloaded, 2026-12-01; PV-255): the two coastline
+# archives exactly as their servers serve them,
+#   NaturalEarth/ne_10m_coastline.zip
+#   GSHHG/2.3.7/gshhg-bin-2.3.7.zip
+# downloaded only when absent, checked to open as a zip holding the members geoMap reads
+# (geo.internal.dataProducts), and moved into place only after the check. It deletes
+# nothing: an unpacked copy beside the archive is never read and can be removed by hand.
+#
+# It also PRINTS AN INVENTORY of the whole pool (folders to depth 4 with their file count
+# and size), so the owner sees what every toolbox's realdata tier will find there.
+#
+# geoMap draws and does not fetch (D-028): this is a workflow the owner starts, not a
+# geoMap function. On the self-hosted runner, the one machine that writes the pool
+# (ci-admin CI_GUIDE D-05), through the organisation's shared workflow. A dispatch needs
+# this file on main; on a pull request the label "sync-pool" runs it from the head branch.
+#
+# geoMap | 01-Dec-2026 | Claude (Anthropic)
+name: pool-sync
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'sync-pool'
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
+    with:
+      timeout-minutes: 60
+      command: |
+        pool = string(getenv('DATAPOOL'));
+        fprintf('DATAPOOL = %s\n', pool);
+        assert(strlength(pool) > 0 && isfolder(pool), 'geo:poolSync:noPool', ...
+            'DATAPOOL is not set to a folder on this runner.');
+        % --- the inventory: folders to depth 4, files and MB below each -------------------
+        d = dir(fullfile(pool, '**', '*'));
+        d = d(~[d.isdir]);
+        key = strings(numel(d), 1);
+        for k = 1:numel(d)
+            r = extractAfter(string(d(k).folder), strlength(pool));
+            seg = split(strip(r, 'left', filesep), filesep);
+            seg = seg(strlength(seg) > 0);
+            key(k) = strjoin([seg(1:min(4, numel(seg))); ""]', "/");
+        end
+        [u, ~, j] = unique(key);
+        n = accumarray(j, 1); mb = accumarray(j, [d.bytes]') / 1e6;
+        fprintf('\n=== INVENTORY of %s (folders to depth 4) ===\n', pool);
+        for k = 1:numel(u)
+            fprintf('INV %-72s %7d files %10.1f MB\n', u(k), n(k), mb(k));
+        end
+        % --- geoMap's two coastline archives, as downloaded --------------------------------
+        get = [ ...
+            "https://naciscdn.org/naturalearth/10m/physical/ne_10m_coastline.zip", ...
+            "NaturalEarth/ne_10m_coastline.zip", "ne_10m_coastline.shp"; ...
+            "https://www.soest.hawaii.edu/pwessel/gshhg/gshhg-bin-2.3.7.zip", ...
+            "GSHHG/2.3.7/gshhg-bin-2.3.7.zip", "gshhs_l.b"];
+        opt = weboptions('Timeout', 300, 'UserAgent', 'Mozilla/5.0 (pool-sync)');
+        bad = 0;
+        for k = 1:size(get, 1)
+            dst = fullfile(pool, get(k, 2));
+            if isfile(dst)
+                fprintf('\npresent  %s (%.1f MB)\n', dst, dir(dst).bytes / 1e6);
+            else
+                if ~isfolder(fileparts(dst)), mkdir(fileparts(dst)); end
+                tmp = dst + ".part";
+                try
+                    websave(tmp, get(k, 1), opt);
+                    z = java.util.zip.ZipFile(char(tmp));
+                    names = strings(1, 0);
+                    e = z.entries();
+                    while e.hasMoreElements()
+                        names(end + 1) = string(e.nextElement().getName()); %#ok<AGROW>
+                    end
+                    z.close();
+                catch err
+                    if isfile(tmp), delete(tmp); end
+                    fprintf(2, '\nFAILED   %s <- %s: %s\n', dst, get(k, 1), err.message);
+                    bad = bad + 1;
+                    continue
+                end
+                if ~any(endsWith(names, get(k, 3)))
+                    delete(tmp);
+                    fprintf(2, '\nFAILED   %s: the download holds no %s\n', dst, get(k, 3));
+                    bad = bad + 1;
+                    continue
+                end
+                movefile(tmp, dst);
+                fprintf('\nfetched  %s (%.1f MB, %d members)\n', dst, dir(dst).bytes / 1e6, ...
+                    numel(names));
+            end
+        end
+        assert(bad == 0, 'geo:poolSync:incomplete', ...
+            '%d archive(s) not in place, named above.', bad);
+    secrets:
+      READ_TOKEN: ${{ secrets.REFERENCE_READ_TOKEN }}

@@ -1104,8 +1104,10 @@ classdef TestC1_io < GeoMapTestCase
             [pool, z] = tc.poolWithDownload("naturalearth-coastline-10m", ...
                 "ne_10m_coastline." + ["shp" "shx" "dbf" "prj"]);
             [xy, m] = geo.readCoastline(z);
-            tc.verifyTrue(isequal(xy, geo.readCoastline(tc.dataFile("ne_10m_coastline.shp"))), ...
-                'The archive must read exactly as the file it holds (ISEQUAL).');
+            % ISEQUALN, not ISEQUAL: the parts are NaN-separated, and NaN
+            % never equals NaN, so ISEQUAL is false for ANY coastline.
+            tc.verifyTrue(isequaln(xy, geo.readCoastline(tc.dataFile("ne_10m_coastline.shp"))), ...
+                'The archive must read exactly as the file it holds (ISEQUALN).');
             tc.verifyEqual(m.Archive, z);
             tc.verifyEqual(m.Format, "shapefile");
             tc.verifyEqual(m.Provenance, "verified");
@@ -1123,8 +1125,16 @@ classdef TestC1_io < GeoMapTestCase
             [~, z] = tc.poolWithDownload("gshhg-2.3.7", ["gshhs_c.b" "gshhs_l.b"]);
             tc.verifyError(@() geo.readCoastline(z), 'geo:readCoastline:AmbiguousMember');
             xy = geo.readCoastline(z, Member = "gshhs_c.b", Levels = 1);
-            tc.verifyTrue(isequal(xy, geo.readCoastline(tc.dataFile("gshhs_c.b"), Levels = 1)), ...
-                'The member must read exactly as the file itself (ISEQUAL).');
+            % ISEQUALN: NaN separators (ISEQUAL is false on any coastline,
+            % which is how this point first failed on A8, run 46705564443).
+            direct = geo.readCoastline(tc.dataFile("gshhs_c.b"), Levels = 1);
+            tc.verifyTrue(isequaln(xy, direct), ...
+                'The member must read exactly as the file itself (ISEQUALN).');
+            % Fault injection: the comparison can fail. The OTHER member of
+            % the same archive must not pass for gshhs_c.b.
+            other = geo.readCoastline(z, Member = "gshhs_l.b", Levels = 1);
+            tc.verifyFalse(isequaln(other, direct), ...
+                'A different member must not compare equal: the check would be blind.');
             tc.verifyError(@() geo.readCoastline(z, Member = "gshhs_f.b"), ...
                 'geo:readCoastline:MemberNotFound');
         end
@@ -1191,7 +1201,7 @@ classdef TestC1_io < GeoMapTestCase
             tc.verifyEqual(geo.internal.archiveMembers(z, "*.shp", pool), f1);
             tc.verifyFalse(isfile(planted), 'A changed archive must be extracted again.');
             tc.verifyNumElements(geo.internal.archiveMembers(z, "*", pool), 2);
-            tc.verifyTrue(isequal(geo.readCoastline(z), geo.readCoastline(tc.dataFile(shp))));
+            tc.verifyTrue(isequaln(geo.readCoastline(z), geo.readCoastline(tc.dataFile(shp))));
         end
     end
 
@@ -1269,10 +1279,16 @@ classdef TestC1_io < GeoMapTestCase
 
         function zipExcerpts(tc, z, members)
             %ZIPEXCERPTS  Zip committed excerpts, stored without folders.
+            %   MEMBERS(1) is a catalogued member and fixes the excerpt
+            %   folder; the rest are its companions there (.shx, .dbf,
+            %   .prj), which the catalogue does not list because geoMap
+            %   does not read them - so they are looked up in that folder,
+            %   not through DATAFILE (which refused them on A8, run
+            %   46705564443). A companion that is not committed FAILS.
             folder = fileparts(tc.dataFile(members(1)));
             for m = members(2:end)
-                tc.assertEqual(fileparts(tc.dataFile(m)), folder, ...
-                    "zipExcerpts takes the members of one product folder");
+                tc.assertTrue(isfile(fullfile(folder, m)), ...
+                    "The committed excerpt " + fullfile(folder, m) + " is missing.");
             end
             zip(char(z), cellstr(members), char(folder));
         end

@@ -5,7 +5,8 @@
 #   GSHHG/2.3.7/gshhg-bin-2.3.7.zip
 # downloaded only when absent, checked to open as a zip holding the members geoMap reads
 # (geo.internal.dataProducts), and moved into place only after the check. It deletes
-# nothing: an unpacked copy beside the archive is never read and can be removed by hand.
+# nothing unless asked: with the label "prune-pool" (or the dispatch input prune) the unpacked
+# copies beside an archive (its members by name) are deleted; otherwise they are listed.
 #
 # It also PRINTS AN INVENTORY of the whole pool (folders to depth 4 with their file count
 # and size), so the owner sees what every toolbox's realdata tier will find there.
@@ -19,6 +20,11 @@
 name: pool-sync
 on:
   workflow_dispatch:
+    inputs:
+      prune:
+        description: "Also delete the unpacked copies the archives replace (otherwise only listed)"
+        type: boolean
+        default: false
   pull_request:
     types: [labeled]
 
@@ -28,7 +34,9 @@ permissions:
 
 jobs:
   sync:
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'sync-pool'
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event.label.name == 'sync-pool' ||
+      github.event.label.name == 'prune-pool'
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
     with:
       timeout-minutes: 60
@@ -96,5 +104,31 @@ jobs:
         end
         assert(bad == 0, 'geo:poolSync:incomplete', ...
             '%d archive(s) not in place, named above.', bad);
+        % PRUNE (the owner, 2026-12-01: "You can delete old files"): a loose file beside an
+        % archive whose name is one of the archive's members is the unpacked copy it
+        % replaces. Without the label prune-pool (or the dispatch input prune) it is listed.
+        prune = "${{ (inputs.prune || github.event.label.name == 'prune-pool') && 'true' || 'false' }}" == "true";
+        if prune, verb = "deleted"; else, verb = "WOULD DELETE"; end
+        fprintf('\n=== PRUNE (%s) ===\n', verb);
+        for k = 1:size(get, 1)
+            zipFile = fullfile(pool, get(k, 2));
+            if ~isfile(zipFile), continue, end
+            z = java.util.zip.ZipFile(char(zipFile));
+            members = strings(1, 0);
+            e = z.entries();
+            while e.hasMoreElements()
+                [~, n, x] = fileparts(string(e.nextElement().getName()));
+                members(end + 1) = n + x; %#ok<AGROW>
+            end
+            z.close();
+            f = dir(fileparts(zipFile)); f = f(~[f.isdir]);
+            for j = 1:numel(f)
+                if ismember(string(f(j).name), members)
+                    q = fullfile(f(j).folder, f(j).name);
+                    fprintf('%s %s\n', verb, q);
+                    if prune, delete(q); end
+                end
+            end
+        end
     secrets:
       READ_TOKEN: ${{ secrets.REFERENCE_READ_TOKEN }}

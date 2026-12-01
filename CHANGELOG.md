@@ -11,6 +11,40 @@ test-point count, and say so in their own words.
 
 ---
 
+## 3.1.0 - 2026-12-01
+
+**MINOR: the coastlines are read as downloaded (`docs/DATA_POOL.md` revised
+2026-12-01, PV-255).** The pool keeps every file exactly as the server delivers
+it: Natural Earth is `NaturalEarth/ne_10m_coastline.zip` and GSHHG is
+`GSHHG/2.3.7/gshhg-bin-2.3.7.zip`; nothing is unzipped, renamed or deleted by
+hand. `geo.readCoastline` now accepts a `.zip`, `.tgz`, `.tar.gz` or `.tar`
+(it refused a `.zip` until now) and the new option `Member` names the file to
+read inside it (`Member = "gshhs_i.b"`; an archive with more than one
+candidate is refused with `geo:readCoastline:AmbiguousMember`, a missing one is
+`geo:readCoastline:MemberNotFound`, `Member` without an archive is
+`geo:readCoastline:MemberWithoutArchive`). `meta` gains the field `Archive`.
+The new `geo.internal.archiveMembers` extracts with `unzip`/`untar` (base
+MATLAB) to `<pool>/cache/geoMap/<path of the archive below the pool>/`, or the
+same path below `fullfile(tempdir, "astrobayer-cache", "geoMap")` when the pool
+cache cannot be written, reuses it while the archive's size and date are
+unchanged, opens nested archives, never writes into a product folder, and
+refuses an archive it cannot open (`geo:archiveMembers:Unreadable`, naming it).
+
+**New layout only, no fallback.** `geo.internal.dataProducts` lists the
+downloads (`Files`) and the files read from them (`Members`); its `Unpack`
+field and the instruction it carried are gone. `geoMapSetup` reports Natural
+Earth and GSHHG `[ok]` when the `.zip` is in its folder; loose
+`ne_10m_coastline.shp` or `gshhs_*.b` files there now read `[missing]`. A pool
+unpacked by the 3.0 instructions needs the two `.zip` files put back.
+`docs/DATA_POOL.md` sections 1 to 5 are the revised convention word for word;
+section 6's table has the column "Read from the archive" in place of "Unpack".
+The `realdata` points read the archives; `make_excerpts.m` reads Natural Earth
+from its archive and no longer accepts a flat folder. Nine new fast `TestC1_io`
+points build archives from the committed excerpts in a scratch pool. ETOPO is
+unchanged.
+
+---
+
 ## 3.0.0 - 2026-11-30
 
 **MAJOR: the old data folder is gone (the cleanup after the rollout, PV-254).**

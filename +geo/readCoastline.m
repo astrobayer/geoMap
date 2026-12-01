@@ -29,13 +29,27 @@ function [xy, meta] = readCoastline(source, options)
 %         without ever closing; drawn as given it leaves the pole open and
 %         the fill leaks (defect F17).
 %
+%     ARCHIVES ARE READ AS DOWNLOADED (docs/DATA_POOL.md section 2). A
+%     .zip, .tgz, .tar.gz or .tar is opened by GEO.INTERNAL.ARCHIVEMEMBERS,
+%     which extracts it once to <pool>/cache/geoMap/... (or below TEMPDIR)
+%     and reuses that while the archive is unchanged; the member is then
+%     read exactly as if it had been named directly. Natural Earth's
+%     ne_10m_coastline.zip holds one shapefile and needs nothing more;
+%     GSHHG's gshhg-bin-2.3.7.zip holds five gshhs_*.b files and the WDB
+%     borders and rivers, all .b, so MEMBER names the one wanted, and an
+%     archive with more than one candidate is REFUSED rather than read in
+%     whatever order the file system lists it. Unpacking by hand was
+%     rejected (the owner's ruling of 01-Dec-2026): a pool sorted by hand
+%     is a pool no download refreshes.
+%
 %     PRESERVED FROM v1 DELIBERATELY: there is no ISFILE pre-check before
 %     FOPEN, because FOPEN searches the MATLAB path and ISFILE does not,
 %     so a pre-check would reject files that are perfectly reachable. v1
 %     carried that comment and it was right.
 %
 %   INPUTS
-%     source  "builtin", a filename (.b, .shp, .txt, .dat, .mat), or a
+%     source  "builtin", a filename (.b, .shp, .txt, .dat, .mat), an
+%             archive holding one (.zip, .tgz, .tar.gz, .tar), or a
 %             validated Nx2 array which is returned unchanged.
 %
 %   OPTIONS
@@ -46,10 +60,18 @@ function [xy, meta] = readCoastline(source, options)
 %                                     line.
 %     Split   (1,1) string  ["interpolate"]  Passed to
 %                                     GEO.SPLITANTIMERIDIAN.
+%     Member  (1,1) string  [""]      The file to read inside an
+%                                     archive, a name or DIR pattern
+%                                     such as "gshhs_i.b". "" accepts
+%                                     the archive's ONE coastline file
+%                                     (.b, .shp, .txt, .dat). Refused
+%                                     when SOURCE is not an archive.
 %
 %   OUTPUTS
 %     xy    (N,2) double  [lon lat], NaN-separated between parts.
-%     meta  (1,1) struct  Fields: Source, Format, NumParts, NumPoints,
+%     meta  (1,1) struct  Fields: Source (for an archive, the member
+%                         read in the cache), Archive (the archive, or
+%                         ""), Format, NumParts, NumPoints,
 %                         Levels, and PROVENANCE - "verified" once the
 %                         reader has been checked against a real file of
 %                         that format, "unverified" otherwise. The field
@@ -81,6 +103,17 @@ function [xy, meta] = readCoastline(source, options)
 %                                            not a polyline or polygon
 %       geo:readCoastline:BuiltinMissing   - the shipped coastline is
 %                                            absent from data/
+%     Archive:
+%       geo:readCoastline:MemberWithoutArchive - Member given and SOURCE
+%                                            is not an archive
+%       geo:readCoastline:MemberNotFound   - no member matches
+%       geo:readCoastline:AmbiguousMember  - more than one does; the
+%                                            message lists them
+%       geo:archiveMembers:Unreadable      - the archive cannot be
+%                                            opened (it names it)
+%       geo:archiveMembers:NoCache         - nowhere to extract it to
+%     A missing archive is geo:readCoastline:FileNotFound, like any
+%     other missing source.
 %
 %   WARNINGS
 %       geo:readCoastline:TruncatedFile    - the file ends mid-record
@@ -88,8 +121,13 @@ function [xy, meta] = readCoastline(source, options)
 %   EXAMPLE
 %     [xy, m] = geo.readCoastline("gshhs_i.b", Levels = 1);
 %     m.Provenance      % "verified"
+%     z = fullfile(getenv("DATAPOOL"), "GSHHG", "2.3.7", "gshhg-bin-2.3.7.zip");
+%     xy = geo.readCoastline(z, Member = "gshhs_i.b", Levels = 1);
 %
 %   LIMITATIONS
+%     The first read of an archive extracts ALL of it, not only the
+%     member (base MATLAB's UNZIP has no member selection): GSHHG's
+%     cache also holds its WDB borders and rivers.
 %     Reads geometry only. Shapefile attributes in the .dbf are not
 %     parsed, so a caller who needs to select by name must do that
 %     selection themselves and pass the resulting Nx2 array.
@@ -105,6 +143,7 @@ arguments
     options.Levels (1,:) double {mustBeInteger} = 1:6
     options.Split (1,1) string ...
         {mustBeMember(options.Split, ["interpolate" "break"])} = "interpolate"
+    options.Member (1,1) string = ""
 end
 
 if isnumeric(source)
@@ -114,6 +153,16 @@ if isnumeric(source)
 end
 
 source = string(source);
+archive = "";
+if geo.internal.archiveKind(source) ~= ""
+    archive = source;
+    source = memberOf(archive, options.Member, options.Format);
+elseif strlength(options.Member) > 0
+    error('geo:readCoastline:MemberWithoutArchive', ...
+        ['Member = "%s" names a file inside an archive, and "%s" is not ' ...
+         'one (.zip, .tgz, .tar.gz, .tar). Drop Member, or pass the ' ...
+         'archive.'], options.Member, source);
+end
 fmt = options.Format;
 if fmt == "auto"
     fmt = sniffFormat(source);
@@ -131,11 +180,58 @@ switch fmt
     otherwise
         error('geo:readCoastline:UnknownFormat', ...
             ['Cannot tell what format "%s" is. Recognised extensions ' ...
-             'are .b (GSHHG), .shp, .txt and .dat; pass Format = to ' ...
-             'override the sniff.'], source);
+             'are .b (GSHHG), .shp, .txt and .dat, and the archives ' ...
+             '.zip, .tgz, .tar.gz and .tar; pass Format = to override ' ...
+             'the sniff.'], source);
 end
 
 meta = makeMeta(source, fmt, xy, options.Levels, provenanceOf(fmt));
+meta.Archive = archive;
+end
+
+% ======================================================================
+function member = memberOf(archive, pattern, fmt)
+%MEMBEROF  The one file to read inside ARCHIVE, extracted to the cache.
+%   With no MEMBER, only files the sniff recognises are candidates, so the
+%   licence text and the .shx/.dbf beside a .shp do not make Natural
+%   Earth's archive ambiguous; with Format given, every file is one.
+try
+    if strlength(pattern) > 0
+        files = geo.internal.archiveMembers(archive, pattern);
+    else
+        files = geo.internal.archiveMembers(archive);
+        if fmt == "auto"
+            kinds = strings(size(files));
+            for k = 1:numel(files)
+                kinds(k) = sniffFormat(files(k));
+            end
+            files = files(ismember(kinds, ["gshhg" "shapefile" "text"]));
+        end
+    end
+catch err
+    if err.identifier == "geo:archiveMembers:Missing"
+        error('geo:readCoastline:FileNotFound', ...
+            ['Could not open "%s". It was searched in the current folder ' ...
+             'and on the MATLAB path.'], archive);
+    end
+    rethrow(err);
+end
+if isempty(files)
+    wanted = pattern;
+    if strlength(wanted) == 0
+        wanted = "a .b, .shp, .txt or .dat file";
+    end
+    error('geo:readCoastline:MemberNotFound', ...
+        'No file in "%s" matches %s.', archive, wanted);
+end
+if numel(files) > 1
+    names = regexprep(files, '^.*[\\/]', '');   % the name, not the cache path
+    error('geo:readCoastline:AmbiguousMember', ...
+        ['"%s" holds %d candidate files (%s). Name the one to read with ' ...
+         'Member, e.g. Member = "%s".'], archive, numel(files), ...
+        strjoin(names, ", "), names(1));
+end
+member = files;
 end
 
 % ======================================================================
@@ -174,6 +270,7 @@ if ~isempty(xy)
 end
 meta = struct( ...
     'Source', string(source), ...
+    'Archive', "", ...
     'Format', string(fmt), ...
     'NumParts', nParts, ...
     'NumPoints', sum(~isnan(xy(:, 1))), ...
@@ -249,8 +346,9 @@ end
 if nRead == 0
     error('geo:readCoastline:NoPolygons', ...
         ['No record could be read from "%s". It may not be a GSHHG ' ...
-         'binary - check it is one of the .b files rather than a .zip ' ...
-         'or a shapefile.'], name);
+         'binary - check it is one of the gshhs_*.b files (pass the ' ...
+         '.zip itself with Member = "gshhs_i.b" to read one from the ' ...
+         'download) rather than a shapefile.'], name);
 end
 if np == 0
     error('geo:readCoastline:NoMatchingLevels', ...

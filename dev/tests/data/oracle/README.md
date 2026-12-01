@@ -11,7 +11,11 @@ user's pool and skip without it (`docs/DATA_POOL.md` section 6 says where
 each product comes from).
 
 The folders mirror the pool's product folders, and the files keep their
-upstream names, so the readers are tested as they are.
+upstream names, so the readers are tested as they are. Since 3.1.0 the pool
+holds Natural Earth and GSHHG as the downloaded `.zip` (`docs/DATA_POOL.md`
+section 2); the excerpts here are the MEMBERS of those archives, and the fast
+points that read an archive zip them into a scratch pool at run time
+(`TestC1_io`, "Archives as downloaded"), so no archive is committed.
 
 `TestC1_io/everyCommittedExcerptCarriesItsRecordedDigest` recomputes the
 SHA-256 of every file below and compares it with the table: a file changed

@@ -61,7 +61,12 @@ every literal `tc.dataFile("...")`/`tc.poolFile("...")` name in the suite, and
 the committed excerpts to the SHA-256 their `README.md` records.
 `tc.dataFile` answers the committed excerpt only; `tc.poolFile` the full
 product only, below the pool (the old `geo.dataFolder` folder is not read
-since 3.0.0), and skips as `geo:filter:fullProductAbsent` without it.
+since 3.0.0), and skips as `geo:filter:fullProductAbsent` without it. The pool
+keeps every file as downloaded (`docs/DATA_POOL.md` section 2): a name the
+catalogue lists as an archive member (`gshhs_i.b`, `ne_10m_coastline.shp`) is
+answered from the `.zip`, through `geo.internal.archiveMembers` and its cache in
+`<pool>/cache/geoMap/`, never from an unpacked copy. The fast points on archives
+zip the committed excerpts into a scratch pool themselves.
 
 **Adding a point that reads a new product** therefore means adding it to the
 catalogue and to `docs/DATA_POOL.md` in the same change, or the gate goes red.

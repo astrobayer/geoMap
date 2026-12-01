@@ -8,10 +8,12 @@ function [report, state] = dataReport(pool)
 %   DESCRIPTION
 %     Builds the "Data" block geoMapSetup prints: one line per product of
 %     GEO.INTERNAL.DATAPRODUCTS, [ok] when every file is in its product
-%     folder below the pool and [missing] otherwise, and for a missing one
-%     where to download it, which files, how to unpack them and the folder
-%     they go to. With no pool it prints how to set DATAPOOL and writes
-%     <pool> where the folder would be.
+%     folder below the pool, as downloaded, and [missing] otherwise, and
+%     for a missing one where to download it, which files, the folder they
+%     go to as they are, and for an archive which files geoMap reads from
+%     it (docs/DATA_POOL.md section 2: nothing is unpacked by hand).
+%     With no pool it prints how to set DATAPOOL and writes <pool> where
+%     the folder would be.
 %
 %     RETURNED, NOT PRINTED. Library code does not print; the setup does,
 %     and the test reads the text without capturing a console.
@@ -24,6 +26,10 @@ function [report, state] = dataReport(pool)
 %     by the geoMap/DataFolder preference; 2.5 reported them [old] for one
 %     release, and 3.0.0 no longer reads that preference. A product that
 %     is not in its product folder is [missing], with the folder it goes to.
+%     Nor an UNPACKED copy: since 3.1.0 Natural Earth and GSHHG are their
+%     .zip downloads, and loose .shp or gshhs_*.b files in the product
+%     folder read [missing] (new layout only, the owner's ruling of
+%     01-Dec-2026).
 %
 %   INPUTS
 %     pool    (1,1) string  [geo.internal.dataPool()] the pool's root, ""
@@ -46,7 +52,8 @@ function [report, state] = dataReport(pool)
 %
 %   LIMITATIONS
 %     Presence is by file name. A truncated download reads as [ok] here
-%     and fails in the reader, which names the file.
+%     and fails in the reader, which names the file (for an archive,
+%     geo:archiveMembers:Unreadable). The archive is not opened here.
 %
 %   See also GEO.INTERNAL.DATAPRODUCTS, GEO.INTERNAL.DATAPOOL, GEOMAPSETUP.
 %
@@ -81,10 +88,12 @@ for k = 1:numel(P)
         blocks{k} = sprintf("  [ok]      %s   %s", P(k).Name, target);
     else
         state(k) = "missing";
-        files = strjoin(P(k).Files, ", ");
-        if strlength(P(k).Unpack) > 0
-            files = files + " (" + P(k).Unpack + ")";
+        files = strjoin(P(k).Files, ", ") + " (as downloaded";
+        if ~isempty(P(k).Members)
+            files = files + "; geoMap reads " + strjoin(P(k).Members, ", ") + ...
+                " from it";
         end
+        files = files + ")";
         blocks{k} = [sprintf("  [missing] %s, %d MB", P(k).Name, P(k).MB)
                      pad + "from  " + P(k).From
                      pad + "file  " + files

@@ -702,8 +702,11 @@ classdef TestC1_io < GeoMapTestCase
 
         function shapefileReadsARealNaturalEarthFile(tc)
             % ORACLE O5.
-            f = tc.poolFile("ne_10m_coastline.shp");
+            % Read from the archive as downloaded (docs/DATA_POOL.md
+            % section 2), the path a user takes.
+            f = tc.poolFile("ne_10m_coastline.zip");
             [xy, m] = geo.readCoastline(f);
+            tc.verifyEqual(m.Archive, f);
             tc.verifyEqual(m.Provenance, "verified");
             tc.verifyGreaterThan(m.NumPoints, 100000);
             lon = xy(~isnan(xy(:,1)), 1);
@@ -905,11 +908,24 @@ classdef TestC1_io < GeoMapTestCase
             %   of geoMap 2.x is not read since 3.0.0). The committed
             %   excerpt is deliberately NOT accepted: these points assert a
             %   number that belongs to the whole file (PV-134).
-            folder = catalogueFolder(name);
+            %   A name the catalogue lists as an archive MEMBER is read
+            %   from the archive as downloaded (docs/DATA_POOL.md section
+            %   2), through geo.internal.archiveMembers and its cache: an
+            %   unpacked copy in the product folder is not looked for.
+            [folder, archive] = catalogueFolder(name);
             tc.assertNotEmpty(folder, name + " is not in geo.internal.dataProducts");
             pool = geo.internal.dataPool();
             if strlength(pool) > 0
-                f = string(fullfile(pool, replace(folder, "/", filesep), name));
+                here = string(fullfile(pool, replace(folder, "/", filesep)));
+                f = fullfile(here, name);
+                if strlength(archive) > 0
+                    f = fullfile(here, archive);
+                end
+                if isfile(f) && strlength(archive) > 0
+                    f = geo.internal.archiveMembers(f, name, pool);
+                    tc.assertNumElements(f, 1, name + " is not in " + archive);
+                    return
+                end
                 if isfile(f)
                     return
                 end
@@ -961,8 +977,12 @@ classdef TestC1_io < GeoMapTestCase
                 tc.verifyEqual(r(1), P(k).Name, "Name, row " + k);
                 tc.verifyEqual(r(2), "`" + P(k).Folder + "/`", "Folder, row " + k);
                 tc.verifyEqual(r(3), strjoin("`" + P(k).Files + "`", ", "), "Files, row " + k);
-                tc.verifyEqual(r(4), "<" + P(k).From + ">", "From, row " + k);
-                tc.verifyEqual(r(5), P(k).Unpack, "Unpack, row " + k);
+                members = "";
+                if ~isempty(P(k).Members)
+                    members = strjoin("`" + P(k).Members + "`", ", ");
+                end
+                tc.verifyEqual(r(4), members, "Members, row " + k);
+                tc.verifyEqual(r(5), "<" + P(k).From + ">", "From, row " + k);
                 tc.verifyEqual(r(6), string(P(k).MB), "MB, row " + k);
                 tc.verifyEqual(r(7), P(k).Licence, "Licence, row " + k);
             end
@@ -975,7 +995,7 @@ classdef TestC1_io < GeoMapTestCase
             tc.assertNotEmpty(viaData, "no tc.dataFile(""..."") call found");
             tc.assertNotEmpty(viaPool, "no tc.poolFile(""..."") call found");
             P = geo.internal.dataProducts();
-            listed = [P.Files];
+            listed = [P.Files P.Members];
             tc.verifyEmpty(setdiff([viaData viaPool], listed), ...
                 "names the suite opens that the catalogue does not list");
             for n = viaData
@@ -1039,6 +1059,25 @@ classdef TestC1_io < GeoMapTestCase
             tc.verifySubstring(text, "[ok]      " + P(1).Name + "   " + here);
             tc.verifySubstring(text, "to    " + fullfile(pool, ...
                 replace(P(end).Folder, "/", filesep)) + filesep);
+
+            % New layout only (docs/DATA_POOL.md section 2, 01-Dec-2026):
+            % an UNPACKED copy in the product folder is not the product.
+            % Fault-injected: the members lie where the archive belongs.
+            zipped = find(arrayfun(@(p) ~isempty(p.Members), P));
+            tc.assertNotEmpty(zipped, "no catalogued product is an archive");
+            for k = zipped
+                there = fullfile(pool, replace(P(k).Folder, "/", filesep));
+                mkdir(there);
+                for f = P(k).Members
+                    fclose(fopen(fullfile(there, f), "w"));
+                end
+            end
+            [text, state] = geo.internal.dataReport(pool);
+            tc.verifyEqual(state(zipped), repmat("missing", 1, numel(zipped)));
+            for k = zipped
+                tc.verifySubstring(text, "file  " + strjoin(P(k).Files, ", ") + ...
+                    " (as downloaded; geoMap reads " + strjoin(P(k).Members, ", "));
+            end
         end
 
         function aMissingPoolFolderIsReportedNotRaised(tc)
@@ -1046,6 +1085,196 @@ classdef TestC1_io < GeoMapTestCase
             [text, state] = geo.internal.dataReport(string(tempname));
             tc.verifySubstring(text, "THIS FOLDER DOES NOT EXIST");
             tc.verifyTrue(all(state == "missing"));
+        end
+    end
+
+    % ==================================================================
+    %  Archives as downloaded (docs/DATA_POOL.md section 2, 01-Dec-2026):
+    %  the pool keeps the .zip the server delivers and geo.readCoastline
+    %  opens it, through geo.internal.archiveMembers and its cache. The
+    %  archives are built HERE, in a scratch pool, from the committed
+    %  excerpts, so the fast tier needs no download; the realdata points
+    %  read the real ones.
+    % ==================================================================
+    methods (Test, TestTags = {'contract'})
+
+        function aNaturalEarthDownloadIsReadAsItIs(tc)
+            % The .zip reads exactly as the shapefile it holds, and the
+            % extraction lands in the pool's cache, not beside the archive.
+            [pool, z] = tc.poolWithDownload("naturalearth-coastline-10m", ...
+                "ne_10m_coastline." + ["shp" "shx" "dbf" "prj"]);
+            [xy, m] = geo.readCoastline(z);
+            tc.verifyTrue(isequal(xy, geo.readCoastline(tc.dataFile("ne_10m_coastline.shp"))), ...
+                'The archive must read exactly as the file it holds (ISEQUAL).');
+            tc.verifyEqual(m.Archive, z);
+            tc.verifyEqual(m.Format, "shapefile");
+            tc.verifyEqual(m.Provenance, "verified");
+            tc.verifyTrue(isfile(fullfile(pool, "cache", "geoMap", "NaturalEarth", ...
+                "ne_10m_coastline.zip", "ne_10m_coastline.shp")), ...
+                'The members belong in <pool>/cache/geoMap/<path of the archive>/.');
+            d = dir(fileparts(z));
+            tc.verifyEqual(string({d(~[d.isdir]).name}), "ne_10m_coastline.zip", ...
+                'Nothing may be written into the product folder.');
+        end
+
+        function aGshhgDownloadNeedsItsMember(tc)
+            % GSHHG's archive holds several .b files: no Member is refused,
+            % never resolved by listing order.
+            [~, z] = tc.poolWithDownload("gshhg-2.3.7", ["gshhs_c.b" "gshhs_l.b"]);
+            tc.verifyError(@() geo.readCoastline(z), 'geo:readCoastline:AmbiguousMember');
+            xy = geo.readCoastline(z, Member = "gshhs_c.b", Levels = 1);
+            tc.verifyTrue(isequal(xy, geo.readCoastline(tc.dataFile("gshhs_c.b"), Levels = 1)), ...
+                'The member must read exactly as the file itself (ISEQUAL).');
+            tc.verifyError(@() geo.readCoastline(z, Member = "gshhs_f.b"), ...
+                'geo:readCoastline:MemberNotFound');
+        end
+
+        function aMemberWithoutAnArchiveIsRefused(tc)
+            tc.verifyError(@() geo.readCoastline(tc.dataFile("gshhs_c.b"), ...
+                Member = "gshhs_c.b"), 'geo:readCoastline:MemberWithoutArchive');
+        end
+
+        function anArchiveInsideTheArchiveIsOpened(tc)
+            % A .tgz inside a .zip, the nesting some servers ship; the
+            % member found must be the same bytes.
+            pool = tc.scratchDir();
+            src = tc.dataFile("gshhs_c.b");
+            [folder, n, e] = fileparts(src);
+            stage = fullfile(pool, "stage");
+            mkdir(stage);
+            tar(char(fullfile(stage, "inner.tgz")), char(n + e), char(folder));
+            here = fullfile(pool, "Some", "Product");
+            mkdir(here);
+            z = string(fullfile(here, "outer.zip"));
+            zip(char(z), 'inner.tgz', char(stage));
+            f = geo.internal.archiveMembers(z, "gshhs_c.b", pool);
+            tc.verifyNumElements(f, 1);
+            tc.verifyEqual(bytesOf(f(1)), bytesOf(src), ...
+                'The nested member must be the published bytes.');
+        end
+
+        function anArchiveOutsideThePoolIsExtractedBelowTempdir(tc)
+            % Not in the pool: below tempdir, and still never beside it.
+            d = tc.scratchDir();
+            src = tc.dataFile("gshhs_c.b");
+            [folder, n, e] = fileparts(src);
+            z = string(fullfile(d, "outside.zip"));
+            zip(char(z), char(n + e), char(folder));
+            f = geo.internal.archiveMembers(z, "*.b", "");
+            tc.assertNumElements(f, 1);
+            tc.addTeardown(@() rmdirIfPresent(fileparts(fileparts(f(1)))));
+            tc.verifySubstring(f(1), fullfile("astrobayer-cache", "geoMap", "outside-pool"));
+            here = dir(d);
+            tc.verifyEqual(string({here(~[here.isdir]).name}), "outside.zip", ...
+                'Nothing may be written beside the archive.');
+        end
+    end
+
+    methods (Test, TestTags = {'metamorphic'})
+
+        function theCacheIsReusedUntilTheArchiveChanges(tc)
+            % Same archive bytes: the cache is read, not rebuilt (a file
+            % planted in it survives). Changed archive: rebuilt (the planted
+            % file is gone), and the read is unchanged.
+            shp = "ne_10m_coastline.shp";
+            [pool, z] = tc.poolWithDownload("naturalearth-coastline-10m", shp);
+            f1 = geo.internal.archiveMembers(z, "*.shp", pool);
+            tc.assertNumElements(f1, 1);
+            planted = fullfile(fileparts(f1), "planted.txt");
+            fclose(fopen(planted, "w"));
+            tc.verifyEqual(geo.internal.archiveMembers(z, "*.shp", pool), f1);
+            tc.verifyTrue(isfile(planted), ...
+                'An unchanged archive must not be extracted again.');
+
+            delete(z);
+            tc.zipExcerpts(z, "ne_10m_coastline." + ["shp" "prj"]);  % more bytes
+            tc.verifyEqual(geo.internal.archiveMembers(z, "*.shp", pool), f1);
+            tc.verifyFalse(isfile(planted), 'A changed archive must be extracted again.');
+            tc.verifyNumElements(geo.internal.archiveMembers(z, "*", pool), 2);
+            tc.verifyTrue(isequal(geo.readCoastline(z), geo.readCoastline(tc.dataFile(shp))));
+        end
+    end
+
+    methods (Test, TestTags = {'robustness'})
+
+        function aCorruptArchiveIsRefusedByName(tc)
+            % Refused with the archive's name, and nothing left to reuse.
+            pool = tc.scratchDir();
+            here = fullfile(pool, "NaturalEarth");
+            mkdir(here);
+            z = string(fullfile(here, "ne_10m_coastline.zip"));
+            fid = fopen(z, "w");
+            fwrite(fid, 'this is not a zip archive');
+            fclose(fid);
+            tc.verifyError(@() geo.internal.archiveMembers(z, "*", pool), ...
+                'geo:archiveMembers:Unreadable');
+            try
+                geo.internal.archiveMembers(z, "*", pool);
+            catch err
+                tc.verifySubstring(string(err.message), "ne_10m_coastline.zip");
+            end
+            tc.verifyFalse(isfolder(fullfile(pool, "cache", "geoMap", "NaturalEarth", ...
+                "ne_10m_coastline.zip")), 'A failed extraction must leave nothing to reuse.');
+            old = getenv("DATAPOOL");
+            setenv("DATAPOOL", pool);
+            tc.addTeardown(@() setenv("DATAPOOL", old));
+            tc.verifyError(@() geo.readCoastline(z), 'geo:archiveMembers:Unreadable');
+        end
+
+        function aMissingArchiveSaysSo(tc)
+            z = string(fullfile(tempname, "ne_10m_coastline.zip"));
+            tc.verifyError(@() geo.internal.archiveMembers(z, "*", ""), ...
+                'geo:archiveMembers:Missing');
+            tc.verifyError(@() geo.readCoastline(z), 'geo:readCoastline:FileNotFound');
+            tc.verifyError(@() geo.internal.archiveMembers(tc.dataFile("gshhs_c.b")), ...
+                'geo:archiveMembers:NotAnArchive');
+        end
+
+        function aPoolWhoseCacheCannotBeWrittenFallsBackToTempdir(tc)
+            % A FILE named cache where the folder belongs: the portable way
+            % to make <pool>/cache/geoMap unwritable on Windows and Linux.
+            shp = "ne_10m_coastline.shp";
+            [pool, z] = tc.poolWithDownload("naturalearth-coastline-10m", shp);
+            fclose(fopen(fullfile(pool, "cache"), "w"));
+            fallback = fullfile(tempdir, "astrobayer-cache", "geoMap", "NaturalEarth", ...
+                "ne_10m_coastline.zip");
+            tc.addTeardown(@() rmdirIfPresent(fallback));
+            f = geo.internal.archiveMembers(z, "*.shp", pool);
+            tc.verifyNumElements(f, 1);
+            tc.verifyTrue(isfile(fullfile(fallback, shp)), ...
+                'The tempdir cache keeps the path of the archive below the pool.');
+            tc.verifyTrue(isfile(fullfile(pool, "cache")), 'The pool is not changed.');
+        end
+    end
+
+    methods (Access = private)
+
+        function [pool, z] = poolWithDownload(tc, id, members)
+            %POOLWITHDOWNLOAD  A scratch pool holding product ID's download.
+            %   The archive is zipped here from the committed excerpts of
+            %   MEMBERS, under the catalogue's folder and file name, and
+            %   DATAPOOL names the scratch pool until teardown, so
+            %   geo.readCoastline extracts into ITS cache.
+            P = geo.internal.dataProducts();
+            p = P([P.Id] == id);
+            pool = tc.scratchDir();
+            here = fullfile(pool, replace(p.Folder, "/", filesep));
+            mkdir(here);
+            z = string(fullfile(here, p.Files(1)));
+            tc.zipExcerpts(z, members);
+            old = getenv("DATAPOOL");
+            setenv("DATAPOOL", pool);
+            tc.addTeardown(@() setenv("DATAPOOL", old));
+        end
+
+        function zipExcerpts(tc, z, members)
+            %ZIPEXCERPTS  Zip committed excerpts, stored without folders.
+            folder = fileparts(tc.dataFile(members(1)));
+            for m = members(2:end)
+                tc.assertEqual(fileparts(tc.dataFile(m)), folder, ...
+                    "zipExcerpts takes the members of one product folder");
+            end
+            zip(char(z), cellstr(members), char(folder));
         end
     end
 
@@ -1359,13 +1588,20 @@ classdef TestC1_io < GeoMapTestCase
     end
 end
 
-function folder = catalogueFolder(name)
+function [folder, archive] = catalogueFolder(name)
 %CATALOGUEFOLDER  The product folder (below a pool) of a catalogued file.
-%   "" when no product lists the name.
+%   "" when no product lists the name. ARCHIVE is the download holding
+%   NAME when the catalogue lists it as an archive member, "" otherwise.
 folder = "";
+archive = "";
 for p = geo.internal.dataProducts()
     if any(p.Files == name)
         folder = p.Folder;
+        return
+    end
+    if any(p.Members == name)
+        folder = p.Folder;
+        archive = p.Files(1);
         return
     end
 end
@@ -1401,6 +1637,20 @@ function names = literalsOf(code, door)
 % toolbox's own shipped-data lookup, a different function of the same name.
 t = regexp(code, "tc\." + door + "\(""([^""]+)""\)", 'tokens');
 names = unique([strings(1, 0) string([t{:}])]);
+end
+
+function b = bytesOf(file)
+%BYTESOF  A file's bytes, for an exact comparison.
+fid = fopen(file, 'r');
+closer = onCleanup(@() fclose(fid));
+b = fread(fid, Inf, '*uint8');
+end
+
+function rmdirIfPresent(d)
+%RMDIRIFPRESENT  Remove a folder this test made, if it is still there.
+if isfolder(d)
+    rmdir(d, 's');
+end
 end
 
 function deleteIfPresent(p)

@@ -30,7 +30,9 @@ function out = makeCoastlineSample(source, options)
 %     file is 0.1 MB as it stands.
 %
 %   INPUTS
-%     source  (1,1) string  Path to ne_110m_coastline.shp or similar.
+%     source  (1,1) string  Natural Earth's ne_110m_coastline.zip as
+%                           downloaded (GEO.READCOASTLINE opens the
+%                           archive), or a .shp.
 %
 %   OPTIONS
 %     Output  (1,1) string  [data/coast_110m.mat]
@@ -53,7 +55,7 @@ function out = makeCoastlineSample(source, options)
 %
 %   EXAMPLE
 %     makeCoastlineSample(fullfile(getenv("DATAPOOL"), "NaturalEarth", ...
-%                                  "ne_110m_coastline.shp"));
+%                                  "ne_110m_coastline.zip"));
 %
 %   LIMITATIONS
 %     Polylines only, which is what a coastline shapefile holds.
@@ -77,7 +79,7 @@ end
 coastlon = xy(:, 1);                     %#ok<NASGU> named for the reader
 coastlat = xy(:, 2);                     %#ok<NASGU>
 provenance = struct( ...
-    'Source', "Natural Earth 110m coastline, " + string(dir(source).name), ...
+    'Source', "Natural Earth 110m coastline, " + sourceName(source, meta), ...
     'Producer', "Natural Earth (naturalearthdata.com)", ...
     'Licence', "Public domain; no restrictions on use or redistribution", ...
     'Reduction', "none - written exactly as read", ...
@@ -96,4 +98,14 @@ save(target, "coastlon", "coastlat", "provenance", "-v7");
 d = dir(target);
 out = struct('File', string(target), 'NumPoints', size(xy, 1), ...
     'NumParts', meta.NumParts, 'Bytes', d.bytes);
+end
+
+% ======================================================================
+function n = sourceName(source, meta)
+%SOURCENAME  The file read, and the archive it came from when there was one.
+n = string(dir(source).name);
+if strlength(meta.Archive) > 0
+    [~, b, e] = fileparts(meta.Source);
+    n = b + e + " in " + n;
+end
 end

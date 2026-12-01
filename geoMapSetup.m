@@ -39,8 +39,9 @@ function out = geoMapSetup(options)
 %     THE DATA POOL. The install and CHECK both end with the data block
 %     of docs/DATA_POOL.md section 5: for every third-party product geoMap
 %     reads (ETOPO 2022, Natural Earth, GSHHG), [ok] or [missing], and for
-%     a missing one where to download it, which files, how to unpack them
-%     and the folder below the pool they go to. geoMap downloads nothing,
+%     a missing one where to download it, which files, and the folder
+%     below the pool they go to, as they are downloaded (the .zip files
+%     stay .zip: geo.readCoastline opens them). geoMap downloads nothing,
 %     and missing data never make the setup fail.
 %
 %     WHAT CHECK IS FOR. A path is easy to get subtly wrong and hard to

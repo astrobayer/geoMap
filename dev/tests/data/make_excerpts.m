@@ -36,8 +36,13 @@ function report = make_excerpts(source, options)
 %     different length.
 %
 %   INPUTS
-%     source  (1,1) string  folder holding the full products, flat or in
-%                           the pool's product folders
+%     source  (1,1) string  the pool: the full products in their product
+%                           folders, as downloaded (docs/DATA_POOL.md
+%                           section 2). Natural Earth is read from
+%                           NaturalEarth/ne_10m_coastline.zip, extracted
+%                           to <source>/cache/geoMap/ by
+%                           GEO.INTERNAL.ARCHIVEMEMBERS; an unpacked copy
+%                           and the flat layout of geoMap 2.x are not read.
 %
 %   OPTIONS
 %     Out  (1,1) string  [dev/tests/data/oracle]  where the excerpts go
@@ -51,7 +56,7 @@ function report = make_excerpts(source, options)
 %     same 32 bits; shapefile records are copied as bytes.
 %
 %   ERRORS
-%     geo:excerpts:SourceMissing - a product is not in SOURCE
+%     geo:excerpts:SourceMissing - a product is not in its folder in SOURCE
 %     geo:excerpts:TooLarge      - an excerpt exceeds 1 MB (plan D4)
 %
 %   EXAMPLE
@@ -86,7 +91,12 @@ for variant = ["surface" "bed"]
 end
 
 stem = "ne_10m_coastline";
-src = locate(source, "NaturalEarth", stem + ".shp");
+archive = locate(source, "NaturalEarth", stem + ".zip");
+src = geo.internal.archiveMembers(archive, stem + ".shp", source);
+if numel(src) ~= 1
+    error("geo:excerpts:SourceMissing", "%s holds %d files named %s.", ...
+        archive, numel(src), stem + ".shp");
+end
 dstDir = fullfile(options.Out, "NaturalEarth");
 cut = cutShapefile(src, dstDir, coastBox);
 for ext = [".shp" ".shx" ".dbf" ".prj"]
@@ -104,15 +114,12 @@ end
 
 % ======================================================================
 function p = locate(source, folder, name)
-%LOCATE  The product in its pool folder, or flat in SOURCE.
-for p = [string(fullfile(source, replace(folder, "/", filesep), name)) ...
-         string(fullfile(source, name))]
-    if isfile(p)
-        return
-    end
+%LOCATE  The product in its pool folder, as downloaded (no flat fallback).
+p = string(fullfile(source, replace(folder, "/", filesep), name));
+if ~isfile(p)
+    error("geo:excerpts:SourceMissing", "%s is not in its folder %s of %s.", ...
+        name, folder, source);
 end
-error("geo:excerpts:SourceMissing", "%s is neither in %s nor in its folder %s.", ...
-    name, source, folder);
 end
 
 % ======================================================================

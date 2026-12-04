@@ -11,6 +11,18 @@ test-point count, and say so in their own words.
 
 ---
 
+## 3.1.1 - 2026-12-04
+
+**PATCH: the shared data-pool convention amended (`docs/DATA_POOL.md` sections
+3 and 4, the owner's ruling of 2026-12-04).** Section 3 names the GRACE-FO
+Level-1B sets `<noLRI|LRI|ACX|ACX2>` and the Level-1A sets `<noLRI|LRI|ACX2>`;
+section 4 names four toolboxes with a download function, adding
+`gracefoReading.downloadL1b` / `gracefoReading.downloadL1a`. Sections 1 to 5
+remain the convention word for word; section 6 and geoMap's code are
+unchanged.
+
+---
+
 ## 3.1.0 - 2026-12-01
 
 **MINOR: the coastlines are read as downloaded (`docs/DATA_POOL.md` revised

@@ -11,6 +11,17 @@ test-point count, and say so in their own words.
 
 ---
 
+## 3.1.2 - 2026-12-06
+
+**PATCH: the shared data-pool convention amended (`docs/DATA_POOL.md` section 4,
+the owner's ruling of 2026-12-05, gracefoReading HANDOVER O-76).** Section 4 names
+`gracefoReading.downloadItsg` beside `downloadL1b` / `downloadL1a`: TU Graz's daily
+orbit products into `ITSG/operational/<sat>/<product>/<yyyy>/`. Sections 1 to 5 are
+the approved text byte for byte (SHA-256 `d7b421ad...79c8`); section 6 and geoMap's
+code are unchanged.
+
+---
+
 ## 3.1.1 - 2026-12-04
 
 **PATCH: the shared data-pool convention amended (`docs/DATA_POOL.md` sections

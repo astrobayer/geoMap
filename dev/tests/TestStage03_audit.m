@@ -125,6 +125,23 @@ classdef TestStage03_audit < GeoMapTestCase
                 'geo:auditFixtures:RefusedToClean');
         end
 
+        function refusesToCleanAnUnmarkedTempFolder(tc)
+            % PV-257. Under the temporary folder is not enough: a clone
+            % kept there was deleted by the point above on 07-Dec-2026.
+            % A folder BUILD did not make, even under tempdir, is refused
+            % and left standing.
+            d = string(tempname());
+            mkdir(d);
+            tc.addTeardown(@() rmdir(d, 's'));
+            fid = fopen(fullfile(d, "Contents.m"), 'w');
+            fwrite(fid, '% Version 0.0.0');
+            fclose(fid);
+            tc.verifyError(@() geoMapAuditFixtures("clean", d), ...
+                'geo:auditFixtures:RefusedToClean');
+            tc.verifyTrue(isfile(fullfile(d, "Contents.m")), ...
+                'A refused cleanup must leave the folder as it was.');
+        end
+
         function probesRejectAMissingV1Tree(tc)
             tc.verifyError(@() v1_defect_probes("no such v1 tree"), ...
                 'geo:v1probes:RootNotFound');

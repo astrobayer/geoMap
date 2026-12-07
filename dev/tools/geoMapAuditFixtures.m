@@ -48,8 +48,11 @@ function fx = geoMapAuditFixtures(action, arg)
 %     Argument validation:
 %       geo:auditFixtures:UnknownFixture  - name not in the register
 %       geo:auditFixtures:UnknownAction   - action not one of the three
-%       geo:auditFixtures:RefusedToClean  - the directory is not under the
-%                                           system temporary folder
+%       geo:auditFixtures:RefusedToClean  - the directory is not a fixture
+%                                           this function built: not under
+%                                           the system temporary folder, or
+%                                           without the marker file BUILD
+%                                           writes (PV-257)
 %
 %   EXAMPLE
 %     fx = geoMapAuditFixtures("list");
@@ -77,13 +80,18 @@ switch action
     case "list"
         fx = fixtureRegister();
     case "clean"
+        % Under the temporary folder is not enough: a clone kept there
+        % (as lgdToolbox's sessions keep theirs) is under it too, and
+        % refusesToCleanOutsideTemp hands this the repository's root.
+        % That deleted a working tree on 07-Dec-2026 (PV-257). Only a
+        % folder BUILD made carries the marker.
         tmp = string(tempdir());
-        if ~startsWith(arg, tmp) || ~isfolder(arg)
+        if ~startsWith(arg, tmp) || ~isfolder(arg) || ~isfile(fullfile(arg, markerName()))
             error('geo:auditFixtures:RefusedToClean', ...
-                ['Refusing to delete "%s": it is not under the system ' ...
-                 'temporary folder "%s". A cleanup that can reach the ' ...
-                 'working tree is a mutator without a scratch copy.'], ...
-                arg, tmp);
+                ['Refusing to delete "%s": it is not a fixture this ' ...
+                 'function built (under "%s", with %s). A cleanup that ' ...
+                 'can reach the working tree is a mutator without a ' ...
+                 'scratch copy.'], arg, tmp, markerName());
         end
         rmdir(arg, 's');
         fx = [];
@@ -157,6 +165,7 @@ end
 
 d = string(tempname());
 mkdir(d);
+writeText(fullfile(d, markerName()), "built by geoMapAuditFixtures; CLEAN deletes this folder");
 mkdir(fullfile(d, '+geo'));
 mkdir(fullfile(d, '+geo', '+internal'));
 % THE FIXTURE TREE MIRRORS THE REAL ONE, dev/ included. The audit
@@ -765,6 +774,12 @@ if withBadRow
     rows(end+1) = "| healthy | contract | Too expensive to call. |";
 end
 s = join(["# fixture exemptions"; ""; rows], newline);
+end
+
+% ======================================================================
+function n = markerName()
+%MARKERNAME  The file BUILD writes and CLEAN requires (PV-257).
+n = ".geoMapAuditFixture";
 end
 
 % ======================================================================

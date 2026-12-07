@@ -11,6 +11,27 @@ test-point count, and say so in their own words.
 
 ---
 
+## 3.1.3 - 2026-12-07
+
+**PATCH: Natural Earth's coastline archive reads as served (PV-256), and the audit's fixture
+cleanup can no longer delete a working tree (PV-257).**
+
+- PV-256. The archive downloaded from naciscdn.org also holds `ne_10m_coastline.VERSION.txt`,
+  which the `.txt` sniff took for a text coastline: `geo.readCoastline` refused the real download
+  with `geo:readCoastline:AmbiguousMember`. 3.1.0 was checked on archives zipped from the
+  committed excerpts (tier B), which lack that file; the realdata point
+  `shapefileReadsARealNaturalEarthFile` first met the real one on 07-Dec-2026. Without `Member`,
+  a download the catalogue lists (`geo.internal.dataProducts`) now offers only the members its
+  row names; an archive the catalogue does not list, and GSHHG's five `.b` files, stay ambiguous.
+  Two fast `TestC1_io` points.
+- PV-257. `geoMapAuditFixtures("clean", d)` deleted any folder under `tempdir`, and
+  `TestStage03_audit/refusesToCleanOutsideTemp` hands it the repository's root: a clone kept
+  under `%TEMP%` was deleted by its own suite (twice on 07-Dec-2026, a scratch clone; CI's runner
+  works outside `%TEMP%`, which is why it never fired there). `clean` now also requires the
+  marker file `build` writes; `refusesToCleanAnUnmarkedTempFolder` plants the case.
+
+---
+
 ## 3.1.2 - 2026-12-06
 
 **PATCH: the shared data-pool convention amended (`docs/DATA_POOL.md` section 4,

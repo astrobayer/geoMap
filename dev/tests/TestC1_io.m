@@ -1119,6 +1119,32 @@ classdef TestC1_io < GeoMapTestCase
                 'Nothing may be written into the product folder.');
         end
 
+        function naturalEarthsVersionFileIsNotACoastline(tc)
+            % PV-256. The archive as served also holds
+            % ne_10m_coastline.VERSION.txt ("5.0.0-pre9", CRLF, as in the
+            % real download of 07-Dec-2026), which the .txt sniff takes for
+            % a text coastline. The catalogue names the member to read.
+            [~, z] = tc.poolWithDownload("naturalearth-coastline-10m", ...
+                "ne_10m_coastline." + ["shp" "shx" "dbf" "prj"]);
+            tc.zipWithVersionFile(z);
+            [xy, m] = geo.readCoastline(z);
+            tc.verifyTrue(isequaln(xy, geo.readCoastline(tc.dataFile("ne_10m_coastline.shp"))), ...
+                'The archive must read exactly as the shapefile it holds (ISEQUALN).');
+            tc.verifyEqual(m.Format, "shapefile");
+        end
+
+        function anUncataloguedArchiveStaysAmbiguous(tc)
+            % PV-256's fault injection: the same members under a name the
+            % catalogue does not list keep both candidates, so the fix is
+            % the catalogue's word, not a rule that drops text files.
+            [~, z] = tc.poolWithDownload("naturalearth-coastline-10m", ...
+                "ne_10m_coastline." + ["shp" "shx" "dbf" "prj"]);
+            tc.zipWithVersionFile(z);
+            other = string(fullfile(fileparts(z), "coast.zip"));
+            copyfile(z, other);
+            tc.verifyError(@() geo.readCoastline(other), 'geo:readCoastline:AmbiguousMember');
+        end
+
         function aGshhgDownloadNeedsItsMember(tc)
             % GSHHG's archive holds several .b files: no Member is refused,
             % never resolved by listing order.
@@ -1291,6 +1317,21 @@ classdef TestC1_io < GeoMapTestCase
                     "The committed excerpt " + fullfile(folder, m) + " is missing.");
             end
             zip(char(z), cellstr(members), char(folder));
+        end
+
+        function zipWithVersionFile(tc, z)
+            %ZIPWITHVERSIONFILE  Re-zip Z with Natural Earth's VERSION.txt added.
+            %   The committed excerpts lack it; the real download has it
+            %   (PV-256). Its bytes are the real file's.
+            work = tc.scratchDir();
+            names = string(unzip(char(z), char(work)));
+            v = fullfile(work, "ne_10m_coastline.VERSION.txt");
+            fid = fopen(v, 'w');
+            fwrite(fid, ['5.0.0-pre9' char([13 10])]);
+            fclose(fid);
+            [~, n, e] = fileparts(names);
+            delete(char(z));
+            zip(char(z), cellstr([n + e, "ne_10m_coastline.VERSION.txt"]), char(work));
         end
     end
 

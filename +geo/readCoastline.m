@@ -64,8 +64,12 @@ function [xy, meta] = readCoastline(source, options)
 %                                     archive, a name or DIR pattern
 %                                     such as "gshhs_i.b". "" accepts
 %                                     the archive's ONE coastline file
-%                                     (.b, .shp, .txt, .dat). Refused
-%                                     when SOURCE is not an archive.
+%                                     (.b, .shp, .txt, .dat); for a
+%                                     download the catalogue lists
+%                                     (docs/DATA_POOL.md section 6), one
+%                                     of the members it names (3.1.3).
+%                                     Refused when SOURCE is not an
+%                                     archive.
 %
 %   OUTPUTS
 %     xy    (N,2) double  [lon lat], NaN-separated between parts.
@@ -193,8 +197,9 @@ end
 function member = memberOf(archive, pattern, fmt)
 %MEMBEROF  The one file to read inside ARCHIVE, extracted to the cache.
 %   With no MEMBER, only files the sniff recognises are candidates, so the
-%   licence text and the .shx/.dbf beside a .shp do not make Natural
-%   Earth's archive ambiguous; with Format given, every file is one.
+%   .shx/.dbf beside a .shp do not make Natural Earth's archive ambiguous;
+%   with Format given, every file is one. A catalogued download's
+%   candidates are further the members its catalogue row names (PV-256).
 try
     if strlength(pattern) > 0
         files = geo.internal.archiveMembers(archive, pattern);
@@ -206,6 +211,7 @@ try
                 kinds(k) = sniffFormat(files(k));
             end
             files = files(ismember(kinds, ["gshhg" "shapefile" "text"]));
+            files = cataloguedMembers(archive, files);
         end
     end
 catch err
@@ -232,6 +238,25 @@ if numel(files) > 1
         strjoin(names, ", "), names(1));
 end
 member = files;
+end
+
+% ======================================================================
+function files = cataloguedMembers(archive, files)
+%CATALOGUEDMEMBERS  A catalogued download's candidates are its row's Members.
+%   Natural Earth's archive as served also holds
+%   ne_10m_coastline.VERSION.txt, which the .txt sniff takes for a text
+%   coastline, so the archive read as two candidates (PV-256). The
+%   catalogue (geo.internal.dataProducts) names the member that IS the
+%   coastline. Matched by the archive's file name, the name the catalogue
+%   gives the download; an archive it does not list keeps every sniffed
+%   candidate, and GSHHG's row names five, so it stays ambiguous.
+[~, name, ext] = fileparts(char(archive));
+P = geo.internal.dataProducts();
+row = P([P.Files] == string(name) + string(ext));
+if isscalar(row) && ~isempty(row.Members)
+    names = regexprep(files, '^.*[\\/]', '');
+    files = files(ismember(names, row.Members));
+end
 end
 
 % ======================================================================

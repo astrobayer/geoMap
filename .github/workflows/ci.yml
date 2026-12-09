@@ -50,9 +50,9 @@ on:
       # only when started here. "realdata" reads the pool named by the
       # organisation variable DATAPOOL and skips what is absent.
       tier:
-        description: 'Test tier: default (fast), extended, realdata, speed, all'
+        description: 'Test tier: default (fast), extended, realdata, speed, all; mirror = the hosted mirror job only'
         type: choice
-        options: [default, extended, realdata, speed, all]
+        options: [default, extended, realdata, speed, all, mirror]
         default: default
       manual:
         description: 'Regenerate docs/html after the gate and upload it'
@@ -66,56 +66,15 @@ permissions:
 jobs:
 
   # ------------------------------------------------------------------
-  # STATIC GATES FIRST. No language runtime, so a structural or
-  # documentation defect fails in seconds instead of after minutes of
-  # environment provisioning.
-  # ------------------------------------------------------------------
-  static:
-    name: static gates (no runtime)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: '3.12'
-
-      - name: Structural check of all MATLAB sources
-        # mcheck refuses to report a clean tree unless its own
-        # fault-injection self-test passes in the same invocation.
-        run: python3 dev/tools/mcheck.py .
-
-      - name: Provenance and honesty audit
-        run: python3 dev/tools/provenance_audit.py .
-
-      - name: Oracle register vs the tree that cites it
-        # V12: every other gate reads code, provenance or the stage
-        # ledger. None read Part 3, and FOUR of its twelve rows were wrong
-        # across a released version - two marked open while the modules
-        # filling them ran on every push, one naming an oracle that cannot
-        # certify its own claim, and one cited by two frozen acceptance
-        # criteria. An empty row is read as a known gap; a wrong row reads
-        # identically and is not one.
-        run: python3 dev/tools/oracle_sync.py .
-
-      - name: Ledger sync (handover status vs records evidence)
-        # PV-130: every other gate in this project looks at code, so a
-        # handover whose ledger had stopped matching four days of merged
-        # work was invisible to all of them. Runtime-free and in the first
-        # job on purpose - documents drift hardest in the sessions where
-        # MATLAB is not reachable, which are exactly the sessions that
-        # never reach the MATLAB job.
-        run: python3 dev/tools/ledger_sync.py .
-      - name: Version chain (Contents, CITATION, CHANGELOG agree)
-        run: python3 dev/tools/version_sync.py .
-
-  # ------------------------------------------------------------------
-  # The mirror, and the frozen numerical criteria.
+  # The mirror, and the frozen numerical criteria. ON A DISPATCH WITH
+  # tier = mirror ONLY (D-076, owner 2026-12-09: hosted minutes where asked
+  # for). It needs Linux GDAL and a pinned image, so it stays hosted. A pull
+  # request that touches dev/mirror, the projections or the oracle data gets
+  # one mirror dispatch on its branch before it is marked ready.
   # ------------------------------------------------------------------
   mirror:
     name: mirror + frozen acceptance
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.tier == 'mirror' }}
     # Pinned, not ubuntu-latest: ubuntu-latest moved to 26.04 after 2026-11-09,
     # and on it five mirror values move without a DRIFT.md row (one gdalwarp
     # average with GDAL 3.12.2, four projection scale values, all below 1e-8
@@ -189,7 +148,7 @@ jobs:
           path: dev/mirror/geomap_mirror/out/reference_values.json
 
   # ------------------------------------------------------------------
-  # MATLAB. Runs only after the static gates pass.
+  # MATLAB, with the static gates in front of it (D-076).
   # ------------------------------------------------------------------
   # THIS JOB RUNS ON THE SELF-HOSTED RUNNER, THE OTHER TWO DO NOT.
   # setup-matlab licenses base MATLAB by itself only on a PUBLIC
@@ -201,9 +160,8 @@ jobs:
   # licensed MATLAB is the remaining route - which is what MathWorks
   # recommends as well.
   #
-  # The static and mirror jobs STAY on ubuntu-latest: they need Python
-  # and GDAL, no MATLAB and no licence, and they give Linux coverage a
-  # Windows runner cannot.
+  # The static gates moved onto A8 in D-076; the mirror stays hosted (it
+  # needs Linux GDAL) and runs on request.
   # THE MATLAB GATES on the local runner, through the organisation's shared
   # workflow (CI_GUIDE stage 2, 2026-11-22): gate job, MATLAB probe,
   # checkout and upload live there, so the three steps that were separate
@@ -227,9 +185,21 @@ jobs:
   # it runs only when started (manual = true): the audit's sync check still
   # says on every pull request when docs/html is stale.
   local:
-    needs: static
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.tier != 'mirror' }}
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.0
     with:
+      # THE STATIC GATES, in Git Bash on A8 before MATLAB starts (D-076;
+      # a hosted job until 2026-12-09). Standard-library Python only, in
+      # the order the hosted job ran them; a failure stops the job before
+      # the licence is touched. mcheck refuses a clean verdict unless its
+      # own fault-injection self-test passes in the same invocation.
+      script: |
+        python3 --version
+        python3 dev/tools/mcheck.py .
+        python3 dev/tools/provenance_audit.py .
+        python3 dev/tools/oracle_sync.py .
+        python3 dev/tools/ledger_sync.py .
+        python3 dev/tools/version_sync.py .
       # D6: a hard stop above the 5-minute budget, so a stall is a named
       # failure and not an hour of the shared runner.
       timeout-minutes: 8

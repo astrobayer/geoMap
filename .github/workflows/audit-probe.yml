@@ -37,7 +37,7 @@ jobs:
   # only (dispatch-only). The probe path is the owner's input; the command
   # refuses anything but a .m file under dev/records/ before running it.
   probe:
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.2
     with:
       dispatch-only: true
       timeout-minutes: 20

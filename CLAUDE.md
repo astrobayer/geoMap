@@ -83,7 +83,7 @@ the three-literal chain is `version_sync`'s and the audit's.
 **Seven test categories**: contract, reference, precision, speed, robustness,
 vectorisation, metamorphic. Exemptions are claims of impossibility, one row each.
 
-**Two tiers, reported separately.** CI (`ubuntu-latest` for static gates + mirror,
+**Two tiers, reported separately.** CI (the static gates in front of MATLAB on A8, the mirror on `ubuntu-24.04` by dispatch, D-076;
 **self-hosted Windows** for the MATLAB suite) and the local bridge. Never say "green"
 without naming the tier. A CI/bridge disagreement is a finding.
 

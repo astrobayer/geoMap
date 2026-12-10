@@ -116,6 +116,7 @@ check.
 | D-071 | a generated document proves reproducibility, not correctness: prose the GENERATOR owns needs its own comparison to an authority (PV-220) |
 | D-072 | an OPTIONAL GMT backend: `geo.gmtScript` compiles what `geo.map` takes; base MATLAB stays the only requirement |
 | D-074 | the PR runs the FAST tier on committed excerpts; `extended` (by measured time, listed by name), `realdata` (whole-product points, by tag) and `speed` run when started |
+| D-077 | every correctness point runs on every PR: the `extended` tier of D-074 is gone, the fast tier runs on a pool (`geoMapRunOnPool`), tree writers serially after it (`geoMapWritesTree`) |
 
 **The pattern in D-063/064/065:** measurement can say a new path is better; that
 argues for making it *available*. Making it *automatic* is a separate decision,
@@ -164,10 +165,11 @@ are the shared convention word for word; geoMap's differences head section 6. Th
 pool comes only from `DATAPOOL` or `astrobayer/dataPool` (3.0.0 removed
 `geo.dataFolder`). `SOURCES.json` is gone.
 
-**Tiers.** `rungeoMapTests()` is the FAST tier, the PR job: committed data only,
-672 points since 3.0.0 (678 before; 4 min 01 s on A8, #164). Started by hand through the `tier` input of the
-`gates` workflow: `extended` (151 correctness points of 1.2 s or more, listed by name
-in `dev/tests/EXTENDED.md`, a stale row refused), `realdata` (7 points that need the
+**Tiers.** `rungeoMapTests()` is the FAST tier, the PR job: every correctness point on
+committed data, on a pool of workers since 3.1.4 (D-077, CI_GUIDE D-27: a point's tier follows
+from what it protects, not from its time; the points `geoMapWritesTree` names run serially after
+the pool; `Parallel = "off"` for a serial run). D-074's `extended` tier is gone. Started by hand
+through the `tier` input of the `gates` workflow: `realdata` (7 points that need the
 WHOLE product; they skip without it), `speed`, `all`. `build_help` after the gate
 runs only with `manual = true`. Excerpts below `dev/tests/data/oracle/` mirror the
 pool's folders, keep upstream names, are cut by `dev/tests/data/make_excerpts.m`

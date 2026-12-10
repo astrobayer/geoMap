@@ -7713,3 +7713,19 @@ second version of this one. Name a dependency's release without the `v` prefix.
 v1 tree), audit PASS (all 19 checks and the self-test). The `speed` point passed this time. Static
 gates: `mcheck`, `provenance_audit`, `ledger_sync`, `oracle_sync`, `version_sync`, `check_reference_sync`
 all 0. The fast tier's count and job time are CI's to report (PR).
+
+## R-092 - Stage R, PV-258: every correctness point on every pull request, 10-Dec-2026, **tier A (local `matlab -batch`, R2026a) and tier B (CI)**
+
+**What changed.** D-077 (ci-admin CI_GUIDE D-27, approved by Matthias 10-Dec-2026). The `extended`
+tier and `dev/tests/EXTENDED.md` are removed; `geoMapTier` (moved out of the runner) selects every
+correctness point but `realdata`. `rungeoMapTests` runs `default` and `realdata` on a pool of worker
+processes (`geoMapRunOnPool`): chunks by the last run's per-point durations (tempdir,
+`geoMapTestDurations.mat`), the longest first, one class per chunk; each worker runs its chunk with
+its own warning inventory, figure census and record store, and the runner merges the three before
+it judges. Points that write the tree, the preferences or the saved path (`geoMapWritesTree`) run in
+the runner's session after the pool. Two contract points in `TestStage0_instruments`.
+
+**Counts.** Predicted: the fast tier grows by the 151 listed points plus the two new contract
+points. The run's own reconciliation is the authority; this entry records it below.
+
+**Measurements.** Recorded below as they are taken.

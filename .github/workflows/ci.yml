@@ -45,14 +45,15 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      # THE TIERS (plan 2026-11-29, D5/D6). A pull request runs "default", the
-      # fast tier: committed data only, 5 minutes or less on A8. The others run
-      # only when started here. "realdata" reads the pool named by the
+      # THE TIERS (plan 2026-11-29, D5/D6; D-077). A pull request runs
+      # "default", the fast tier: every correctness point on committed data,
+      # on a pool of workers, 5 minutes or less on A8. The others run only
+      # when started here. "realdata" reads the pool named by the
       # organisation variable DATAPOOL and skips what is absent.
       tier:
-        description: 'Test tier: default (fast), extended, realdata, speed, all; mirror = the hosted mirror job only'
+        description: 'Test tier: default (fast), realdata, speed, all; mirror = the hosted mirror job only'
         type: choice
-        options: [default, extended, realdata, speed, all, mirror]
+        options: [default, realdata, speed, all, mirror]
         default: default
       manual:
         description: 'Regenerate docs/html after the gate and upload it'

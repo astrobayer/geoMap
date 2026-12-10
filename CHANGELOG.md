@@ -11,6 +11,26 @@ test-point count, and say so in their own words.
 
 ---
 
+## 3.1.4 - 2026-12-10
+
+**PATCH: every correctness point runs on every pull request again (PV-258, D-077); the fast tier
+runs on a pool of workers.** Tests and the runner only; no `+geo` function changes.
+
+- ci-admin CI_GUIDE D-27: a point's tier follows from what it protects, not from its time.
+  D-074's `extended` tier held 151 correctness points (1.2 s or more locally) out of every
+  pull request with no fast point named for their code. `dev/tests/EXTENDED.md` and the
+  `extended` selector are gone; `geoMapTier` selects every correctness point but `realdata`.
+- `rungeoMapTests()` and `rungeoMapTests("realdata")` run on a pool of worker processes when
+  the Parallel Computing Toolbox is usable (`Parallel`, default `"auto"`; `"off"` is the serial
+  run). `geoMapRunOnPool` packs the points into chunks by the last run's durations, the longest
+  first, one class per chunk, and merges every worker's warning inventory, figure census and
+  recorded measurements, so the gate judges them as one run. Points that write the tree, the
+  preferences or the saved path (`geoMapWritesTree`) run after the pool in the runner's session.
+  `speed`, `all` and name filters stay serial.
+- Two contract points in `TestStage0_instruments`: every correctness point is in the fast tier,
+  and the serial rule finds a writer directly and through helpers (and not a plain point).
+- The `gates` workflow loses the `extended` choice of its `tier` input.
+
 ## 3.1.3 - 2026-12-07
 
 **PATCH: Natural Earth's coastline archive reads as served (PV-256), and the audit's fixture

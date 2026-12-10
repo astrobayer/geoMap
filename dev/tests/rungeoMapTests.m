@@ -20,7 +20,6 @@ function ok = rungeoMapTests(selector, opts)
 %
 %   SYNTAX
 %     ok = rungeoMapTests()             % the fast tier (every pull request)
-%     ok = rungeoMapTests("extended")   % slow correctness points, EXTENDED.md
 %     ok = rungeoMapTests("realdata")   % points that read the full products
 %     ok = rungeoMapTests("speed")      % speed tier only
 %     ok = rungeoMapTests("all")        % every tier
@@ -28,18 +27,29 @@ function ok = rungeoMapTests(selector, opts)
 %     ok = rungeoMapTests(..., SkipManifest=true)
 %
 %   INPUTS
-%     selector  (1,1) string  ["default"] "default" | "extended" |
-%                             "realdata" | "speed" | "all" | any other
-%                             value is treated as a test-name substring
-%                             filter. "default" is the fast tier: the
-%                             correctness points less those tagged
-%                             realdata and those EXTENDED.md lists.
+%     selector  (1,1) string  ["default"] "default" | "realdata" |
+%                             "speed" | "all" | any other value is
+%                             treated as a test-name substring filter.
+%                             "default" is the fast tier: every
+%                             correctness point less those tagged
+%                             realdata (geoMapTier, D-077).
 %
 %   OPTIONS
 %     SkipManifest  (1,1) logical  [false]  Skip manifest verification.
 %                                           Under Tier B this is a debt,
 %                                           not a convenience.
 %     Verbosity     (1,1) double   [2]      matlab.unittest verbosity.
+%     Parallel      (1,1) string   ["auto"] "auto" | "off". "auto" runs
+%                                           the tiers "default" and
+%                                           "realdata" on a pool of
+%                                           workers (geoMapRunOnPool,
+%                                           D-077) when the Parallel
+%                                           Computing Toolbox is installed
+%                                           and licensed and figure review
+%                                           is not armed; "speed", "all"
+%                                           and name filters run serially,
+%                                           so contention cannot distort a
+%                                           timing. "off": always serially.
 %
 %   OUTPUTS
 %     ok  (1,1) logical  True only if the full green-gate definition holds.
@@ -55,8 +65,6 @@ function ok = rungeoMapTests(selector, opts)
 %       geo:runner:ManifestMismatch - a shipped file is missing, truncated
 %                                     or altered relative to MANIFEST.txt
 %       geo:runner:NoTests          - the selector matched nothing
-%       geo:runner:StaleExtendedList - EXTENDED.md names a test the suite
-%                                     does not declare
 %
 %   EXAMPLE
 %     ok = rungeoMapTests("all");
@@ -74,11 +82,14 @@ function ok = rungeoMapTests(selector, opts)
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 13-Aug-2026 | Claude Opus 5 (Anthropic)
+%   geoMap v2.0 | 10-Dec-2026 | Claude Opus 5.5 (Anthropic): the pool and
+%   the end of the extended tier (3.1.4, D-077)
 
 arguments
     selector (1,1) string = "default"
     opts.SkipManifest (1,1) logical = false
     opts.Verbosity (1,1) double = 2
+    opts.Parallel (1,1) string {mustBeMember(opts.Parallel, ["auto" "off"])} = "auto"
     opts.KeepFigures (1,1) logical = ...
         strlength(string(getenv("GEOMAP_KEEP_FIGURES"))) > 0
 end
@@ -155,21 +166,29 @@ if isempty(suite)
         'No tests found in %s.', fullfile(geoMapDevRoot(), 'tests'));
 end
 
-suite = selectTier(suite, selector);
+suite = geoMapTier(suite, selector);
 if isempty(suite)
     error('geo:runner:NoTests', ...
         'Selector "%s" matched no tests.', selector);
 end
 
 % --- 3. Run ----------------------------------------------------------
-geoMapTestRecord('reset');
-runner = TestRunner.withTextOutput('OutputDetail', opts.Verbosity);
-plugin = WarningInventoryPlugin();
-runner.addPlugin(plugin);
-figCensus = FigureCensusPlugin();
-runner.addPlugin(figCensus);
-
-result = runner.run(suite);
+clock0 = tic;
+if usePool(selector, opts)
+    [result, inv, leaks, recs] = geoMapRunOnPool(suite, Verbosity = opts.Verbosity);
+else
+    geoMapTestRecord('reset');
+    runner = TestRunner.withTextOutput('OutputDetail', opts.Verbosity);
+    plugin = WarningInventoryPlugin();
+    runner.addPlugin(plugin);
+    figCensus = FigureCensusPlugin();
+    runner.addPlugin(figCensus);
+    result = runner.run(suite);
+    inv = plugin.Inventory;
+    leaks = figCensus.Leaks;
+    recs = geoMapTestRecord('get');
+end
+wall = toc(clock0);
 
 % --- 4. Report -------------------------------------------------------
 fprintf('\n-------------------------------------------------------------\n');
@@ -191,6 +210,7 @@ for i = 1:numel(classes)
     fprintf('  %-40s %8.2f s\n', classes(i), sum(dur(m)));
 end
 fprintf('  %-40s %8.2f s\n', 'TOTAL', sum(dur));
+fprintf('  %-40s %8.2f s\n', 'WALL (the run, pool included)', wall);
 fprintf(['  NOTE: do not compare these across rounds of different\n' ...
          '  colour. A failing verification makes the framework build a\n' ...
          '  diagnostic, resolve a stack and format links, which is not\n' ...
@@ -201,7 +221,6 @@ nInc = sum([result.Incomplete]);   % read here: the filter inventory needs it
 fprintf('\n-------------------------------------------------------------\n');
 fprintf(' WARNING INVENTORY\n');
 fprintf('-------------------------------------------------------------\n');
-inv = plugin.Inventory;
 % The filter registry is the allow-list for the geo:filter:* family.
 % Audit finding A-1: a filtered point did not run, and the gate had no
 % way to tell one that was expected from one that was not. Registering
@@ -244,7 +263,6 @@ reportFilters(inv, registered, nInc);
 fprintf('\n-------------------------------------------------------------\n');
 fprintf(' MEASUREMENTS LEFT BY PASSING ASSERTIONS\n');
 fprintf('-------------------------------------------------------------\n');
-recs = geoMapTestRecord('get');
 speedOk = true;
 % Audit finding A-1, second half. speedOk was initialised true and then
 % ANDed over whatever ratio records existed, so an empty set earned the
@@ -299,7 +317,6 @@ fprintf('-------------------------------------------------------------\n');
 % single instrument noticing. Reported, never cleaned up: closing them
 % here would make the gate green by destroying its evidence, and would
 % close figures the operator opened for their own reasons.
-leaks = figCensus.Leaks;
 figOk = isempty(leaks);
 if figOk
     fprintf('  (none - the graphics root ends as it began)\n');
@@ -386,57 +403,15 @@ fprintf('=============================================================\n\n');
 end
 
 % ----------------------------------------------------------------------
-function suite = selectTier(suite, selector)
-%SELECTTIER  The points a selector names (plan 2026-11-29, D5).
-%   "default" is the FAST tier, the one every pull request runs: the
-%   correctness points, less the realdata points (they read the user's
-%   pool) and less the points EXTENDED.md lists (correctness points too
-%   slow for a 5-minute job; measured, listed by name, nothing deleted).
-%   "extended", "realdata", "speed" and "all" run only when started.
-correctnessTags = ["contract" "reference" "precision" "robustness" ...
-                   "vectorisation" "metamorphic"];
-extended = readExtendedList(fullfile(geoMapDevRoot(), 'tests', 'EXTENDED.md'), suite);
-isRealdata = arrayfun(@(x) any(string(x.Tags) == "realdata"), suite);
-isExtended = ismember(string({suite.Name}), extended);
-switch selector
-    case "default"
-        suite = selectAnyTag(suite(~isRealdata & ~isExtended), correctnessTags);
-    case "extended"
-        suite = suite(isExtended);
-    case "realdata"
-        suite = suite(isRealdata);
-    case "all"
-        % everything
-    case "speed"
-        suite = suite(arrayfun(@(x) any(string(x.Tags) == "speed"), suite));
-    otherwise
-        suite = suite(contains(string({suite.Name}), selector));
-end
-end
-
-function names = readExtendedList(file, declared)
-%READEXTENDEDLIST  The test names EXTENDED.md lists, each checked to exist.
-%   A row naming no declared test is refused: a renamed point would
-%   otherwise fall silently back into the fast tier, and a list that
-%   cannot drift is the reason it lives in one file.
-L = strtrim(string(splitlines(fileread(file))));
-t = regexp(L(startsWith(L, "| Test")), '^\| (\S+) \|', 'tokens', 'once');
-names = string(cellfun(@(c) c{1}, t, UniformOutput = false))';
-known = string({declared.Name});
-stale = setdiff(names, known);
-if ~isempty(stale)
-    error('geo:runner:StaleExtendedList', ...
-        'EXTENDED.md lists tests the suite does not declare: %s', ...
-        strjoin(stale, ', '));
-end
-end
-
-function s = selectAnyTag(suite, tags)
-keep = false(1, numel(suite));
-for i = 1:numel(suite)
-    keep(i) = any(ismember(tags, string(suite(i).Tags)));
-end
-s = suite(keep);
+function tf = usePool(selector, opts)
+%USEPOOL  Whether this run's points go to a pool (D-077): the tiers
+%   "default" and "realdata", the Parallel Computing Toolbox installed and
+%   licensed (ver and license are base MATLAB; the pool calls live in
+%   geoMapRunOnPool), and figure review not armed.
+tf = opts.Parallel == "auto" && any(selector == ["default" "realdata"]) && ...
+    ~opts.KeepFigures && ~isempty(ver('parallel')) && ...
+    license('test', 'Distrib_Computing_Toolbox') && ...
+    license('checkout', 'Distrib_Computing_Toolbox');
 end
 
 function ok = reportCategoryCoverage(root, suite)

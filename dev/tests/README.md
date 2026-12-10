@@ -41,7 +41,7 @@ suite list does.
 
 | Call | Tier | Runs on |
 |---|---|---|
-| `rungeoMapTests()` | **fast**: every correctness point, less `realdata`; on a pool of workers when the Parallel Computing Toolbox is there (`geoMapRunOnPool`), the points that write the tree serially after it (`geoMapWritesTree`) | every pull request (5 min or less on A8) |
+| `rungeoMapTests()` | **fast**: every correctness point, less `realdata`; on a pool of workers when the Parallel Computing Toolbox is there (`geoMapRunOnPool`), the points that write the tree serially after it (`geoMapRunsInSession`) | every pull request (5 min or less on A8) |
 | `rungeoMapTests("realdata")` | points tagged `realdata`: they read the FULL products in the pool and skip without them | when started (tier `realdata`) |
 | `rungeoMapTests("speed")` | speed budgets | when started (tier `speed`) |
 | `rungeoMapTests("all")` | everything | when started (tier `all`) |

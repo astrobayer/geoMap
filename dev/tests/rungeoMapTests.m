@@ -39,17 +39,10 @@ function ok = rungeoMapTests(selector, opts)
 %                                           Under Tier B this is a debt,
 %                                           not a convenience.
 %     Verbosity     (1,1) double   [2]      matlab.unittest verbosity.
-%     Parallel      (1,1) string   ["auto"] "auto" | "off". "auto" runs
-%                                           the tiers "default" and
-%                                           "realdata" on a pool of
-%                                           workers (geoMapRunOnPool,
-%                                           D-077) when the Parallel
-%                                           Computing Toolbox is installed
-%                                           and licensed and figure review
-%                                           is not armed; "speed", "all"
-%                                           and name filters run serially,
-%                                           so contention cannot distort a
-%                                           timing. "off": always serially.
+%     Parallel      (1,1) string   ["auto"] "auto": "default" and
+%                     "realdata" on a pool (geoMapRunOnPool, D-077) when the
+%                     Parallel Computing Toolbox is usable and figure review
+%                     is off; everything else serially. "off": serially.
 %
 %   OUTPUTS
 %     ok  (1,1) logical  True only if the full green-gate definition holds.

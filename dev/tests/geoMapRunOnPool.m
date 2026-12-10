@@ -27,8 +27,8 @@ function [result, inventory, leaks, records] = geoMapRunOnPool(suite, opts)
 %     variables DATAPOOL, GEOMAP_* and MW_MINGW64_LOC, and
 %     MATLAB:graphics:HardwareUnavailable off, as the runner sets it. A
 %     pool already open is used as it is; otherwise one worker per two
-%     logical processors is started. Points that write shared state
-%     (geoMapWritesTree) run serially afterwards, in this session.
+%     logical processors is started. Points that must run in the
+%     runner's session (geoMapRunsInSession) run serially afterwards.
 %
 %   INPUTS
 %     suite  (1,N) matlab.unittest.Test  the selected points
@@ -77,7 +77,7 @@ for c = unique(classes)
     in = classes == c;
     file = string(which(char(c)));
     if strlength(file) > 0
-        serial(in) = geoMapWritesTree(file, string({suite(in).ProcedureName}));
+        serial(in) = geoMapRunsInSession(file, string({suite(in).ProcedureName}));
     end
 end
 
@@ -156,7 +156,7 @@ for j = 1:numel(futures)
     saveDurations(store, known);
 end
 if any(serial)
-    fprintf('\n=== %d points that write shared state, serially ===\n', nnz(serial));
+    fprintf('\n=== %d points that run in this session, serially ===\n', nnz(serial));
     [r, inv, lk, rec, text] = runChunk(suite(serial), opts.Verbosity);
     fprintf('%s', text);
     result = [result, reshape(r, 1, [])];

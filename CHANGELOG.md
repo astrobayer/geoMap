@@ -25,7 +25,10 @@ runs on a pool of workers.** Tests and the runner only; no `+geo` function chang
   run). `geoMapRunOnPool` packs the points into chunks by the last run's durations, the longest
   first, one class per chunk, and merges every worker's warning inventory, figure census and
   recorded measurements, so the gate judges them as one run. Points that write the tree, the
-  preferences or the saved path (`geoMapWritesTree`) run after the pool in the runner's session.
+  preferences or the saved path, points that start or probe a pool, and the classes that declare
+  `RunInSession` (`geoMapRunsInSession`) run after the pool in the runner's session.
+  `TestE4_panel` declares it: on a display-less worker its panel geometry reads differently (two
+  points out of bound; every other recorded value of the fast tier was equal, R-092).
   `speed`, `all` and name filters stay serial.
 - Two contract points in `TestStage0_instruments`: every correctness point is in the fast tier,
   and the serial rule finds a writer directly and through helpers (and not a plain point).

@@ -431,12 +431,13 @@ classdef TestStage0_instruments < GeoMapTestCase
                 'EXTENDED.md')), 'the extended list is back');
         end
 
-        function pointsThatWriteTheTreeRunSerially(tc)
-            % D-077: on the pool, a point that writes the tree, the
-            % preferences or the saved path runs after the pool, in the
-            % runner's session. Each writer below is one case, reached
-            % directly or through one or two helpers; the two plain
-            % points beside them must stay parallel.
+        function pointsThatNeedTheSessionRunThere(tc)
+            % D-077: on the pool, a point runs in the runner's own
+            % session when it writes the tree, the preferences or the
+            % saved path, when it starts or probes a pool, or when its
+            % class declares it. Each case below is one rule, reached
+            % directly or through two helpers; the two plain points
+            % beside them must stay on the pool.
             d = string(tempname); mkdir(d);
             tc.addTeardown(@() rmdir(d, 's'));
             f = fullfile(d, "TFake.m");
@@ -452,6 +453,9 @@ classdef TestStage0_instruments < GeoMapTestCase
                 "end"
                 "function viaHelpers(tc)"
                 "TFake.one();"
+                "end"
+                "function startsAPool(tc)"
+                "p = gcp(" + q + "nocreate" + q + ");"
                 "end"
                 "function tempWrite(tc)"
                 "fid = fopen(fullfile(tempdir, " + q + "x" + q + "), " + q + "w" + q + ");"
@@ -469,11 +473,25 @@ classdef TestStage0_instruments < GeoMapTestCase
                 "end"
                 "end"
                 "end"], f);
-            tc.verifyEqual(geoMapWritesTree(f, ["direct" "treeWrite" ...
-                "viaHelpers" "tempWrite" "treeRead"]), ...
-                [true true true false false]);
+            tc.verifyEqual(geoMapRunsInSession(f, ["direct" "treeWrite" ...
+                "viaHelpers" "startsAPool" "tempWrite" "treeRead"]), ...
+                [true true true true false false]);
+            % A class that declares it: every point, whatever its body.
+            g = fullfile(d, "TDeclared.m");
+            writelines([
+                "classdef TDeclared < matlab.unittest.TestCase"
+                "properties (Constant)"
+                "RunIn" + "Session = " + q + "a worker has no display" + q
+                "end"
+                "methods (Test)"
+                "function plain(tc)"
+                "x = 1;"
+                "end"
+                "end"
+                "end"], g);
+            tc.verifyEqual(geoMapRunsInSession(g, "plain"), true);
             real = string(which("TestF2_docbuild"));
-            tc.verifyEqual(geoMapWritesTree(real, ["theSyncGateCatchesAStalePage" ...
+            tc.verifyEqual(geoMapRunsInSession(real, ["theSyncGateCatchesAStalePage" ...
                 "theGettingStartedGuideParses"]), [true false], ...
                 'the point that corrupts a page of docs/html must be serial');
         end

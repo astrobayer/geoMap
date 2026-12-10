@@ -1,8 +1,9 @@
-function tf = geoMapRunsInSession(file, procedures)
+function [tf, byBody] = geoMapRunsInSession(file, procedures)
 %GEOMAPRUNSINSESSION  Which points must run in the runner's session, not on a worker.
 %
 %   SYNTAX
 %     tf = geoMapRunsInSession(file, procedures)
+%     [tf, byBody] = geoMapRunsInSession(file, procedures)
 %
 %   DESCRIPTION
 %     rungeoMapTests runs the fast tier on a pool of worker processes
@@ -37,6 +38,12 @@ function tf = geoMapRunsInSession(file, procedures)
 %
 %   OUTPUTS
 %     tf          (1,N) logical  true where the point must run in session
+%     byBody      (1,N) logical  true where its BODY needs the session (it
+%                                writes, or starts or probes a pool); false
+%                                where only its class's declaration does.
+%                                geoMapRunOnPool runs the latter in the
+%                                session WHILE the pool works: they write
+%                                nothing the workers read
 %
 %   ACCURACY
 %     Not applicable: no numerical result. The rule reads names, not
@@ -67,10 +74,7 @@ arguments
     procedures (1,:) string
 end
 code = regexprep(fileread(file), '%[^\n]*', '');
-if ~isempty(regexp(code, '\<RunInSession\s*=', 'once'))
-    tf = true(1, numel(procedures));
-    return
-end
+declared = ~isempty(regexp(code, '\<RunInSession\s*=', 'once'));
 always = ['\<(setpref|rmpref|addpref|savepath|geoMapSetup|parpool|gcp|' ...
           'hasParallelPool|canUseParallelPool)\s*\('];
 tree = '\<(geoMapRoot|geoMapDevRoot)\s*\(\s*\)';
@@ -104,5 +108,6 @@ while changed
         end
     end
 end
-tf = ismember(procedures, names(bad));
+byBody = ismember(procedures, names(bad));
+tf = byBody | declared;
 end

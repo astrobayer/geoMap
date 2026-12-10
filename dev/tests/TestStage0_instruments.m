@@ -489,7 +489,10 @@ classdef TestStage0_instruments < GeoMapTestCase
                 "end"
                 "end"
                 "end"], g);
-            tc.verifyEqual(geoMapRunsInSession(g, "plain"), true);
+            % It runs in the session WHILE the pool works, not after it:
+            % nothing in its body writes what the workers read.
+            [inSession, byBody] = geoMapRunsInSession(g, "plain");
+            tc.verifyEqual([inSession byBody], [true false]);
             real = string(which("TestF2_docbuild"));
             tc.verifyEqual(geoMapRunsInSession(real, ["theSyncGateCatchesAStalePage" ...
                 "theGettingStartedGuideParses"]), [true false], ...

@@ -28,7 +28,10 @@ function [result, inventory, leaks, records] = geoMapRunOnPool(suite, opts)
 %     MATLAB:graphics:HardwareUnavailable off, as the runner sets it. A
 %     pool already open is used as it is; otherwise one worker per two
 %     logical processors is started. Points that must run in the
-%     runner's session (geoMapRunsInSession) run serially afterwards.
+%     runner's session (geoMapRunsInSession) run there: those only their
+%     class declares (display-dependent geometry; they write nothing the
+%     workers read) WHILE the workers run, the others - writers of the
+%     tree, preferences or path, and points that need a pool - AFTER.
 %
 %   INPUTS
 %     suite  (1,N) matlab.unittest.Test  the selected points
@@ -72,14 +75,18 @@ arguments
 end
 names = string({suite.Name});
 classes = extractBefore(names + "/", "/");
-serial = false(1, numel(suite));
+serial = false(1, numel(suite));      % in this session
+after = false(1, numel(suite));       % ... and after the pool
 for c = unique(classes)
     in = classes == c;
     file = string(which(char(c)));
     if strlength(file) > 0
-        serial(in) = geoMapRunsInSession(file, string({suite(in).ProcedureName}));
+        [tf, byBody] = geoMapRunsInSession(file, string({suite(in).ProcedureName}));
+        serial(in) = tf;
+        after(in) = byBody;
     end
 end
+during = serial & ~after;   % declared by their class only: they write nothing
 
 pool = gcp('nocreate');
 if isempty(pool)
@@ -119,56 +126,73 @@ target = max(20, sum(est) / (3 * pool.NumWorkers));
 est(~have) = target / 4;
 chunkOf = zeros(1, numel(par));
 next = 0;
-acc = inf;
+filled = inf;
 for j = 1:numel(par)
-    if acc >= target || (j > 1 && classes(par(j)) ~= classes(par(j - 1)))
+    if filled >= target || (j > 1 && classes(par(j)) ~= classes(par(j - 1)))
         next = next + 1;
-        acc = 0;
+        filled = 0;
     end
     chunkOf(j) = next;
-    acc = acc + est(j);
+    filled = filled + est(j);
 end
 total = accumarray(chunkOf(:), est(:), [max(next, 1) 1]);
 [~, order] = sort(total, 'descend');
 order = reshape(order(1:next), 1, []);
 fprintf(['\n=== %d points in %d chunks on %d workers, the longest first; ' ...
-    '%d serially afterwards ===\n'], numel(par), next, pool.NumWorkers, nnz(serial));
+    '%d in this session while they run, %d after ===\n'], numel(par), next, ...
+    pool.NumWorkers, nnz(during), nnz(after));
 
 futures = parallel.FevalFuture.empty;
 for c = order
     futures(end + 1) = parfeval(pool, @runChunk, 5, suite(par(chunkOf == c)), ...
         opts.Verbosity); %#ok<AGROW>
 end
-result = matlab.unittest.TestResult.empty;
-inventory = struct();
-leaks = struct('name', {}, 'delta', {});
-records = {};
-slot = zeros(1, 0);
+acc.result = matlab.unittest.TestResult.empty;
+acc.inventory = struct();
+acc.leaks = struct('name', {}, 'delta', {});
+acc.records = {};
+acc.slot = zeros(1, 0);
+% While the workers run, this session runs the points only their class
+% declares for it: they write nothing the workers read.
+if any(during)
+    fprintf('\n=== %d points in this session, while the pool runs ===\n', nnz(during));
+    acc = runHere(acc, suite, during, opts.Verbosity, store);
+end
 for j = 1:numel(futures)
     [i, r, inv, lk, rec, text] = fetchNext(futures);
     fprintf('%s', text);
-    result = [result, reshape(r, 1, [])]; %#ok<AGROW>
-    slot = [slot, par(chunkOf == order(i))]; %#ok<AGROW>
-    inventory = mergeInventory(inventory, inv);
-    leaks = [leaks, reshape(lk, 1, [])]; %#ok<AGROW>
-    records = [records, reshape(rec, 1, [])]; %#ok<AGROW>
-    known(string({r.Name})) = [r.Duration];
-    saveDurations(store, known);
+    acc = addChunk(acc, r, inv, lk, rec, par(chunkOf == order(i)));
+    saveDurations(store, acc.result);
 end
-if any(serial)
-    fprintf('\n=== %d points that run in this session, serially ===\n', nnz(serial));
-    [r, inv, lk, rec, text] = runChunk(suite(serial), opts.Verbosity);
-    fprintf('%s', text);
-    result = [result, reshape(r, 1, [])];
-    slot = [slot, find(serial)];
-    inventory = mergeInventory(inventory, inv);
-    leaks = [leaks, reshape(lk, 1, [])];
-    records = [records, reshape(rec, 1, [])];
-    known(string({r.Name})) = [r.Duration];
-    saveDurations(store, known);
+% After the pool: these write what the workers read, or need a pool.
+if any(after)
+    fprintf('\n=== %d points in this session, after the pool ===\n', nnz(after));
+    acc = runHere(acc, suite, after, opts.Verbosity, store);
 end
-[~, back] = sort(slot);
-result = result(back);
+[~, back] = sort(acc.slot);
+result = acc.result(back);
+inventory = acc.inventory;
+leaks = acc.leaks;
+records = acc.records;
+end
+
+% ----------------------------------------------------------------------
+function acc = runHere(acc, suite, mask, verbosity, store)
+%RUNHERE  Run the masked points in this session and add them to ACC.
+[r, inv, lk, rec, text] = runChunk(suite(mask), verbosity);
+fprintf('%s', text);
+acc = addChunk(acc, r, inv, lk, rec, find(mask));
+saveDurations(store, acc.result);
+end
+
+% ----------------------------------------------------------------------
+function acc = addChunk(acc, r, inv, lk, rec, slot)
+%ADDCHUNK  One chunk's results, inventory, census and records, merged.
+acc.result = [acc.result, reshape(r, 1, [])];
+acc.inventory = mergeInventory(acc.inventory, inv);
+acc.leaks = [acc.leaks, reshape(lk, 1, [])];
+acc.records = [acc.records, reshape(rec, 1, [])];
+acc.slot = [acc.slot, slot];
 end
 
 % ----------------------------------------------------------------------
@@ -199,8 +223,20 @@ end
 end
 
 % ----------------------------------------------------------------------
-function saveDurations(store, known) %#ok<INUSD> saved by name
-%SAVEDURATIONS  After every chunk, so an interrupted run still informs the next.
+function saveDurations(store, results)
+%SAVEDURATIONS  After every chunk, so an interrupted run still informs the
+%   next: the durations measured so far, over those of earlier runs.
+known = dictionary(string.empty, double.empty);
+if isfile(store)
+    try
+        S = load(store, 'known');
+        known = S.known;
+    catch
+    end
+end
+if ~isempty(results)
+    known(string({results.Name})) = [results.Duration];
+end
 try
     save(store, 'known');
 catch

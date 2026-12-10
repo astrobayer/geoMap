@@ -404,6 +404,102 @@ classdef TestStage0_instruments < GeoMapTestCase
     % ==================================================================
     % Manifest, with fault injection
     % ==================================================================
+    % ==================================================================
+    % The tiers and the pool (D-077, ci-admin CI_GUIDE D-27)
+    % ==================================================================
+    methods (Test, TestTags = {'contract'})
+
+        function everyCorrectnessPointIsInTheFastTier(tc)
+            % D-077: a point's tier follows from what it protects, not
+            % from its time. The fast tier is every correctness point
+            % but the realdata ones; no list can take one out of it
+            % again, and the speed points stay out.
+            s = matlab.unittest.TestSuite.fromFolder( ...
+                fullfile(geoMapDevRoot(), 'tests'));
+            names = string({s.Name});
+            tags = @(x) string(x.Tags);
+            isCorrect = arrayfun(@(x) any(ismember(tags(x), ["contract" ...
+                "reference" "precision" "robustness" "vectorisation" ...
+                "metamorphic"])), s);
+            isReal = arrayfun(@(x) any(tags(x) == "realdata"), s);
+            fast = string({geoMapTier(s, "default").Name});
+            tc.verifyEmpty(setdiff(names(isCorrect & ~isReal), fast), ...
+                'a correctness point is outside the fast tier');
+            tc.verifyEmpty(intersect(names(~isCorrect | isReal), fast), ...
+                'a speed or realdata point is inside the fast tier');
+            tc.verifyFalse(isfile(fullfile(geoMapDevRoot(), 'tests', ...
+                'EXTENDED.md')), 'the extended list is back');
+        end
+
+        function pointsThatNeedTheSessionRunThere(tc)
+            % D-077: on the pool, a point runs in the runner's own
+            % session when it writes the tree, the preferences or the
+            % saved path, when it starts or probes a pool, or when its
+            % class declares it. Each case below is one rule, reached
+            % directly or through two helpers; the two plain points
+            % beside them must stay on the pool.
+            d = string(tempname); mkdir(d);
+            tc.addTeardown(@() rmdir(d, 's'));
+            f = fullfile(d, "TFake.m");
+            q = char(39);
+            writelines([
+                "classdef TFake < matlab.unittest.TestCase"
+                "methods (Test)"
+                "function direct(tc)"
+                "setpref(" + q + "g" + q + ", " + q + "n" + q + ", 1);"
+                "end"
+                "function treeWrite(tc)"
+                "fid = fopen(fullfile(geoMapRoot(), " + q + "x" + q + "), " + q + "w" + q + ");"
+                "end"
+                "function viaHelpers(tc)"
+                "TFake.one();"
+                "end"
+                "function startsAPool(tc)"
+                "p = gcp(" + q + "nocreate" + q + ");"
+                "end"
+                "function tempWrite(tc)"
+                "fid = fopen(fullfile(tempdir, " + q + "x" + q + "), " + q + "w" + q + ");"
+                "end"
+                "function treeRead(tc)"
+                "t = fileread(fullfile(geoMapRoot(), " + q + "Contents.m" + q + "));"
+                "end"
+                "end"
+                "methods (Static)"
+                "function one()"
+                "TFake.two();"
+                "end"
+                "function two()"
+                "delete(fullfile(geoMapDevRoot(), " + q + "y" + q + "));"
+                "end"
+                "end"
+                "end"], f);
+            tc.verifyEqual(geoMapRunsInSession(f, ["direct" "treeWrite" ...
+                "viaHelpers" "startsAPool" "tempWrite" "treeRead"]), ...
+                [true true true true false false]);
+            % A class that declares it: every point, whatever its body.
+            g = fullfile(d, "TDeclared.m");
+            writelines([
+                "classdef TDeclared < matlab.unittest.TestCase"
+                "properties (Constant)"
+                "RunIn" + "Session = " + q + "a worker has no display" + q
+                "end"
+                "methods (Test)"
+                "function plain(tc)"
+                "x = 1;"
+                "end"
+                "end"
+                "end"], g);
+            % It runs in the session WHILE the pool works, not after it:
+            % nothing in its body writes what the workers read.
+            [inSession, byBody] = geoMapRunsInSession(g, "plain");
+            tc.verifyEqual([inSession byBody], [true false]);
+            real = string(which("TestF2_docbuild"));
+            tc.verifyEqual(geoMapRunsInSession(real, ["theSyncGateCatchesAStalePage" ...
+                "theGettingStartedGuideParses"]), [true false], ...
+                'the point that corrupts a page of docs/html must be serial');
+        end
+    end
+
     methods (Test, TestTags = {'robustness'})
         function uninstallRemovesOnlyThisTree(tc)
             % PV-222. THE DANGEROUS UNINSTALL IS THE OVER-BROAD ONE. A

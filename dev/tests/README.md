@@ -41,11 +41,14 @@ suite list does.
 
 | Call | Tier | Runs on |
 |---|---|---|
-| `rungeoMapTests()` | **fast**: the correctness points, less `realdata` and less `EXTENDED.md` | every pull request (5 min or less on A8) |
-| `rungeoMapTests("extended")` | correctness points too slow for the fast tier, listed by name in [`EXTENDED.md`](EXTENDED.md) | when started (`gates`, tier `extended`) |
+| `rungeoMapTests()` | **fast**: every correctness point, less `realdata`; on a pool of workers when the Parallel Computing Toolbox is there (`geoMapRunOnPool`), the points that write the tree serially after it (`geoMapRunsInSession`) | every pull request (5 min or less on A8) |
 | `rungeoMapTests("realdata")` | points tagged `realdata`: they read the FULL products in the pool and skip without them | when started (tier `realdata`) |
 | `rungeoMapTests("speed")` | speed budgets | when started (tier `speed`) |
 | `rungeoMapTests("all")` | everything | when started (tier `all`) |
+
+A point's tier follows from what it protects, not from its time (D-077, ci-admin CI_GUIDE
+D-27): a correctness point is never moved out of the fast tier because it is slow. The
+`extended` tier of D-074 (151 correctness points listed by time in `EXTENDED.md`) ended in 3.1.4.
 
 Three kinds of data feed the suite, and none is downloaded (plan 2026-11-29):
 

@@ -39,6 +39,12 @@ classdef TestE4_panel < GeoMapTestCase
 
     properties (Constant)
         CoveredFunctions = "geo.panel"
+        % D-077, R-092: on a pool worker, which has no display, this class's
+        % geometry reads differently - the shared bar's gap under the label
+        % row by 1.1 pt (bound 0.75), the series plot box's height by 6.4e-8
+        % (bound 1e-12); every other value the fast tier records was equal.
+        % So it runs in the runner's session (geoMapRunsInSession).
+        RunInSession = "a worker has no display; its panel geometry differs"
     end
 
     methods (Access = private)

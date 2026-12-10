@@ -7747,3 +7747,21 @@ findings above; `TestStage03_audit/theRealTreeIsClean` (`rungeoMapTests` 403 lin
 and the new `pointsThatWriteTheTreeRunSerially`, which caught its own rule: `fopen(..., 'w')` into
 the tree was not read (the mode pattern required a parenthesis after it). Job 6 min 47 s, 216
 chunks with no durations known yet, 1491 s of test time on 8 workers against about 925 s serially.
+
+**After the fixes (6ce3589).** A8: 832 passed, 0 failed, 5 filtered (four `v1TreeAbsent`, one
+`gmtPresent`, the same five as on `main`) of 837; every gate condition ok. Job 7 min 38 s: 157 s on
+the pool (40 chunks, durations now known), then 49 in-session points one after another, 199 s, and the
+runner's audit, 36 s.
+
+**The declared points during the pool (6a55132).** The 35 points of `TestE4_panel` write nothing the
+workers read, so they run in the session while the workers run; the 14 writers and pool probes run
+after. A8: 832 passed, 0 failed, 5 filtered of 837, every condition ok; job **6 min 40 s** (pool and
+`TestE4_panel` together 211 s, the 14 after 88 s, audit 36 s; wall of the run 312 s, test time 1589 s).
+Owner's host (tier A, 16 workers, manifest regenerated): the same 832 / 0 / 5, every condition ok,
+wall 179 s. Before this round the PR job ran 684 points in 4 min 26 s and left 151 correctness
+points to a tier that ran on request.
+
+**Over the aim, reported, not cut (D-27).** 6 min 40 s is over the 5-minute aim and under the 8-minute
+stop. Where the rest is: the runner's own audit (36 s) scans the tree that
+`TestStage03_audit/theRealTreeIsClean`, now in the fast tier again, scans too; the pool uses 8 of
+A8's 16 logical processors. Neither is changed here.

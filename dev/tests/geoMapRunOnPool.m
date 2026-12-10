@@ -196,7 +196,7 @@ acc.slot = [acc.slot, slot];
 end
 
 % ----------------------------------------------------------------------
-function [r, inv, leaks, rec, text] = runChunk(tests, verbosity) %#ok<STOUT>
+function [r, inv, leaks, rec, text] = runChunk(tests, verbosity) %#ok<STOUT,INUSA> both used inside EVALC
 %RUNCHUNK  One chunk with the runner's two plugins and a fresh record store.
 geoMapTestRecord('reset');
 runner = matlab.unittest.TestRunner.withTextOutput('OutputDetail', verbosity);

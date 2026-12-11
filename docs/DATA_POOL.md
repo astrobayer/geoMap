@@ -16,9 +16,11 @@ stored once, in one folder, whichever toolbox documents it or reads it (sections
 and 3). The pool is a layout, not a place the code knows:
 
 - **Every function takes absolute paths.** A function that reads, lists, verifies or
-  downloads data is given the absolute path of the file or folder it works on. A
-  relative path is refused with an error (`<toolbox>:path:notAbsolute`), not resolved
-  against the current folder.
+  downloads data is given the absolute path of the folder it works on, and for a file
+  either its absolute path or a bare file name that MATLAB finds on its path (`which`,
+  the current folder included). Anything else - a name with a folder part, a folder
+  named relative - is refused with an error (`<toolbox>:path:notAbsolute`), not
+  resolved against the current folder.
 - **No function looks a data folder up.** No environment variable and no preference is
   read by a function that works on data, and no setup stores a data location. A
   function that needs the pool root (one that composes file names from the layout of
@@ -169,8 +171,9 @@ files you already have and downloads nothing, and its drawing functions need non
 the files below: they are what you point `geo.readGrid` and `geo.readCoastline` at.
 
 - **Section 1, absolute paths.** `geo.readGrid` and `geo.readCoastline` take the
-  absolute path of their file. A relative path is refused, also when the file lies in
-  the current folder or on the MATLAB path. geoMap's identifiers are
+  absolute path of their file, or a bare file name that `which` finds on the MATLAB
+  path, the current folder included (4.1.0); `DataPool` is a folder and stays absolute.
+  A name with a folder part is refused, not resolved against the current folder. geoMap's identifiers are
   `geo:<function>:<Reason>`, so the refusals are `geo:readGrid:PathNotAbsolute` and
   `geo:readCoastline:PathNotAbsolute`, not `<toolbox>:path:notAbsolute`.
   `"builtin"` is a name, not a path: it asks for the sample shipped in `data/`.
@@ -235,7 +238,7 @@ The committed test excerpts cut from these products are listed with their proven
 | the setup read the pool from `DATAPOOL` or the preference `astrobayer/dataPool` | it reads neither: `setup_geoMap(DataPool = "E:\DATAPOOL")` |
 | `addpath(pwd); geoMapSetup; makeManifest; rungeoMapTests(tier)` | `runTest_geoMap(tier)` |
 | tiers `default`, `realdata`, `speed`, `all` (CI input and the engine) | `fast` and `deep` at the entry point and in CI; the engine keeps its selectors |
-| `geo.readGrid("grid.nc")`, `geo.readCoastline("gshhs_i.b")` found in the current folder or on the MATLAB path | refused: `geo.readGrid(fullfile(pwd, "grid.nc"))` |
+| `geo.readGrid("grid.nc")`, `geo.readCoastline("gshhs_i.b")` found in the current folder or on the MATLAB path | refused in 4.0.0; read again since 4.1.0, from the full path `which` names; `geo.readGrid("data/grid.nc")` stays refused |
 | an archive below the pool named by `DATAPOOL` was extracted into that pool's cache | `geo.readCoastline(z, DataPool = pool)`; without it, below `tempdir` |
 | `preflight(Extended = true)` | `preflight(Tier = "deep")` |
 

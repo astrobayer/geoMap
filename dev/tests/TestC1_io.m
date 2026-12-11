@@ -1293,15 +1293,19 @@ classdef TestC1_io < GeoMapTestCase
 
     % ==================================================================
     %  The data a function reads is named by the caller, by its absolute
-    %  path (docs/DATA_POOL.md section 1, D-078, 4.0.0): nothing is
-    %  searched for, and no data folder is looked up.
+    %  path or a bare file name on the MATLAB path (docs/DATA_POOL.md
+    %  section 1, D-078, 4.0.0, amended in 4.1.0): a name with a folder
+    %  part is never resolved, and no data folder is looked up.
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
-        function aRelativePathIsRefusedAlthoughTheFileIsThere(tc)
-            % THE CASE THAT USED TO WORK. The file lies in the current
-            % folder under exactly the name given, so a reader that
-            % resolved the name would succeed; refusing is the claim.
+        function aBareNameIsReadAndAFolderPartIsRefused(tc)
+            % docs/DATA_POOL.md section 1 as amended in 4.1.0: a bare file
+            % name WHICH finds (here in the current folder) is read from
+            % the full path WHICH names, and gives what the absolute path
+            % gives; a name with a folder part is refused although the
+            % file is there. The internal archive reader keeps taking an
+            % absolute path only: readCoastline resolves before it calls.
             d = tc.scratchDir();
             copyfile(tc.dataFile("gshhs_c.b"), fullfile(d, "gshhs_c.b"));
             copyfile(which("topo.mat"), fullfile(d, "topo.mat"));
@@ -1309,27 +1313,34 @@ classdef TestC1_io < GeoMapTestCase
             before = cd(d);
             tc.addTeardown(@() cd(before));
             tc.assertTrue(isfile("gshhs_c.b") && isfile("topo.mat") && isfile("coast.zip"));
-            tc.verifyError(@() geo.readCoastline("gshhs_c.b"), ...
-                'geo:readCoastline:PathNotAbsolute');
             tc.verifyError(@() geo.readCoastline(fullfile(".", "gshhs_c.b")), ...
                 'geo:readCoastline:PathNotAbsolute');
-            tc.verifyError(@() geo.readCoastline("coast.zip"), ...
+            tc.verifyError(@() geo.readCoastline("./coast.zip"), ...
                 'geo:readCoastline:PathNotAbsolute');
-            tc.verifyError(@() geo.readGrid("topo.mat"), 'geo:readGrid:PathNotAbsolute');
+            tc.verifyError(@() geo.readGrid(fullfile(".", "topo.mat")), ...
+                'geo:readGrid:PathNotAbsolute');
+            tc.verifyError(@() geo.readGrid("zz_no_such_grid.nc"), ...
+                'geo:readGrid:PathNotAbsolute');
             tc.verifyError(@() geo.internal.archiveMembers("coast.zip"), ...
                 'geo:archiveMembers:PathNotAbsolute');
-            % ... and the same files by their absolute paths are read.
+            % The same files by their absolute paths and by bare names.
             xy = geo.readCoastline(fullfile(d, "gshhs_c.b"), Levels = 1);
             tc.verifyGreaterThan(size(xy, 1), 0);
+            tc.verifyEqual(geo.readCoastline("gshhs_c.b", Levels = 1), xy);
             G = geo.readGrid(fullfile(d, "topo.mat"));
             tc.verifySize(G.Z, [180 360]);
+            Gb = geo.readGrid("topo.mat");
+            tc.verifyEqual(Gb.Z, G.Z);
+            tc.verifyEqual(geo.readCoastline("coast.zip", Levels = 1), xy);
         end
 
-        function aFileOnTheMatlabPathIsNotSearchedFor(tc)
-            % topo.mat is on the MATLAB path of every installation, which
-            % is how a bare name used to find it.
-            tc.assertNotEmpty(which("topo.mat"));
-            tc.verifyError(@() geo.readGrid("topo.mat"), 'geo:readGrid:PathNotAbsolute');
+        function aFileOnTheMatlabPathIsReadByItsName(tc)
+            % topo.mat is on the MATLAB path of every installation, and
+            % 4.1.0 reads a bare name from the full path WHICH names.
+            where = string(which("topo.mat"));
+            tc.assertNotEmpty(where);
+            G = geo.readGrid("topo.mat");
+            tc.verifyEqual(G.Z, geo.readGrid(where).Z);
         end
 
         function builtinIsANameNotAPath(tc)

@@ -120,7 +120,7 @@ check.
 | D-072 | an OPTIONAL GMT backend: `geo.gmtScript` compiles what `geo.map` takes; base MATLAB stays the only requirement |
 | D-074 | the PR runs the FAST tier on committed excerpts; `extended` (by measured time, listed by name), `realdata` (whole-product points, by tag) and `speed` run when started |
 | D-077 | every correctness point runs on every PR: the `extended` tier of D-074 is gone, the fast tier runs on a pool (`geoMapRunOnPool`), tree writers serially after it (`geoMapRunsInSession`) |
-| D-078 | one setup `setup_geoMap` (saves unless `Save = false`), one test entry point `runTest_geoMap(tier)`; readers take ABSOLUTE paths; nothing looks a data folder up, no preference is read (4.0.0, breaking) |
+| D-078 | one setup `setup_geoMap` (saves unless `Save = false`), one test entry point `runTest_geoMap(tier)`; readers take ABSOLUTE paths (4.1.0: or a bare file name `which` finds on the MATLAB path); nothing looks a data folder up, no preference is read (4.0.0, breaking) |
 
 **The pattern in D-063/064/065:** measurement can say a new path is better; that
 argues for making it *available*. Making it *automatic* is a separate decision,

@@ -195,6 +195,8 @@ classdef TestA3_region < GeoMapTestCase
                 'geo:readCoastline:FileNotFound');
             tc.verifyError(@() geo.region(fullfile(tempname, "no_such_coast.b")), ...
                 'geo:readCoastline:FileNotFound');
+            % A bare name no folder on the MATLAB path holds is refused
+            % as relative (4.1.0 reads one that WHICH finds).
             tc.verifyError(@() geo.region("no_such_basin.shp"), ...
                 'geo:readCoastline:PathNotAbsolute');
         end

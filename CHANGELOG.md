@@ -11,6 +11,22 @@ test-point count, and say so in their own words.
 
 ---
 
+## 4.1.0 - 2026-12-11
+
+**MINOR: a reader also takes a bare file name on the MATLAB path (PV-260, D-078 as amended).**
+The owner amended `docs/DATA_POOL.md` section 1 for every astrobayer toolbox the same day:
+"A filename on the Matlab path shall be fine".
+
+- `geo.readGrid` and `geo.readCoastline` read a file named without any folder part when
+  `which` finds it on the MATLAB path, the current folder included, from the full path
+  `which` names (`geo.readGrid("topo.mat")` works again). A name with a folder part
+  (`"./x.nc"`, `"data/x.nc"`) and a bare name found nowhere are refused as before, with
+  `geo:<function>:PathNotAbsolute`.
+- `DataPool` is a folder and stays absolute; the internal `geo.internal.archiveMembers`
+  keeps taking an absolute path (the reader resolves before it calls).
+- One authority, `geo.internal.resolveFilePath`.
+- `docs/DATA_POOL.md` section 1 is the amended common text; section 6 says what 4.1.0 reads.
+
 ## 4.0.0 - 2026-12-11
 
 **MAJOR: one setup and one test entry point, named after the repository; data files are named by

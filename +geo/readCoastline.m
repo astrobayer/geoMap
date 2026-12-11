@@ -50,7 +50,9 @@ function [xy, meta] = readCoastline(source, options)
 %   INPUTS
 %     source  "builtin", a filename (.b, .shp, .txt, .dat, .mat), an
 %             archive holding one (.zip, .tgz, .tar.gz, .tar), or a
-%             validated Nx2 array which is returned unchanged.
+%             validated Nx2 array which is returned unchanged. A file or
+%             archive is named by its absolute path or by a bare name
+%             that WHICH finds on the MATLAB path (4.1.0).
 %
 %   OPTIONS
 %     Format  (1,1) string  ["auto"]  Override the extension sniff.
@@ -106,11 +108,14 @@ function [xy, meta] = readCoastline(source, options)
 %
 %   ERRORS
 %     Source:
-%       geo:readCoastline:PathNotAbsolute  - SOURCE (a file name) or
-%                                            DataPool is a relative path.
-%                                            Refused, not resolved
-%                                            against the current folder
-%                                            or the MATLAB path (4.0.0)
+%       geo:readCoastline:PathNotAbsolute  - SOURCE (a file name) is
+%                                            neither absolute nor a bare
+%                                            name found on the MATLAB
+%                                            path (4.1.0), or DataPool is
+%                                            not absolute. A name with a
+%                                            folder part is refused, not
+%                                            resolved against the
+%                                            current folder
 %       geo:readCoastline:FileNotFound     - fopen could not open it
 %       geo:readCoastline:UnknownFormat    - extension not recognised and
 %                                            no Format given
@@ -157,6 +162,8 @@ function [xy, meta] = readCoastline(source, options)
 %   geoMap v2.0 | 15-Aug-2026 | Claude Opus 5 (Anthropic)
 %   geoMap v2.0 | 11-Dec-2026 | Claude Fable 5.2 (Anthropic): absolute
 %   paths only, DataPool for the cache (4.0.0, D-078)
+%   geoMap v2.0 | 11-Dec-2026 | Claude Opus 5.5 (Anthropic): a bare file
+%   name on the MATLAB path is read (4.1.0)
 
 arguments
     source
@@ -175,16 +182,26 @@ if isnumeric(source)
 end
 
 source = string(source);
-% A FILE IS NAMED BY ITS ABSOLUTE PATH (docs/DATA_POOL.md section 1,
-% D-078). "builtin" is not a file name: it asks for the shipped coastline.
-named = [source options.DataPool];
-named = named(strlength(named) > 0 & lower(named) ~= "builtin");
-bad = named(~geo.internal.isAbsolutePath(named));
+% A FILE IS NAMED BY ITS ABSOLUTE PATH, OR BY A BARE NAME ON THE MATLAB
+% PATH (docs/DATA_POOL.md section 1, D-078 as amended in 4.1.0); DataPool
+% is a folder and stays absolute. "builtin" is not a file name: it asks
+% for the shipped coastline.
+bad = strings(1, 0);
+if strlength(source) > 0 && lower(source) ~= "builtin"
+    [source, isOk] = geo.internal.resolveFilePath(source);
+    if ~isOk
+        bad = source;
+    end
+end
+if strlength(options.DataPool) > 0 && ~geo.internal.isAbsolutePath(options.DataPool)
+    bad = [bad options.DataPool];
+end
 if ~isempty(bad)
     error('geo:readCoastline:PathNotAbsolute', ...
-        ['"%s" is a relative path. Give the absolute path: a file is ' ...
-         'not searched for in the current folder or on the MATLAB ' ...
-         'path, and DataPool names a folder the same way.'], bad(1));
+        ['"%s" is neither an absolute path nor a file name found on the ' ...
+         'MATLAB path. A name with a folder part is not resolved against ' ...
+         'the current folder, and DataPool names a folder by its ' ...
+         'absolute path.'], bad(1));
 end
 archive = "";
 if geo.internal.archiveKind(source) ~= ""

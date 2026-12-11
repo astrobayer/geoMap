@@ -7833,4 +7833,31 @@ chapter 7 still say the patch component is the number of verified test points (D
 cleared for the run by the entry point. Job 7 min 0 s: over the 5-minute aim, under the 8-minute stop
 (6 min 40 s before this round, R-092; reported, not cut). The deep tier was not dispatched on A8.
 
+## R-094 - Stage R, PV-260: a bare file name on the MATLAB path, 11-Dec-2026, **tier A (local `matlab -batch`, R2026a) and tier B (CI)**
+
+**What the owner decided.** `docs/DATA_POOL.md` section 1 amended for every astrobayer toolbox
+(11-Dec-2026): a function that reads a file takes its absolute path or a bare file name that `which`
+finds on the MATLAB path, the current folder included; folders stay absolute. The common text of
+sections 1-5 is byte for byte the one in the other repositories.
+
+**What changed.** `geo.internal.resolveFilePath` is the one authority: an absolute path as written, a
+bare name (no `/`, `\`, `:`, `~`, `*`, `?`) as the full path `which` names, anything else refused by
+the caller with its own `PathNotAbsolute`. `geo.readGrid` and `geo.readCoastline` call it;
+`DataPool` keeps `geo.internal.isAbsolutePath`, and so does the internal archive reader, which
+`geo.readCoastline` now hands a resolved path. Tests: `aRelativePathIsRefusedAlthoughTheFileIsThere`
+became `aBareNameIsReadAndAFolderPartIsRefused` (bare names read the same as the absolute paths;
+`./` names and a bare name found nowhere refused), and `aFileOnTheMatlabPathIsNotSearchedFor` became
+`aFileOnTheMatlabPathIsReadByItsName`. No point was added or removed.
+
+**Tier A (the owner's host, R2026a Update 4, a copy of the branch in a scratch folder, `matlab -batch`).**
+`runTest_geoMap("fast")`: **844 passed, 0 failed, 5 filtered of 849**, as predicted (no point added or
+removed), every condition ok, audit 0 findings; the path was the path before the run and `pathdef.m`
+was not written. The five filtered points are the five of `main`.
+
+**Documents.** `build_help` on the host: two pages differ, `geo_readGrid` and `geo_readCoastline`, and
+no other. `docs/geoMap-manual.pdf` rebuilt (`build_manual` on the host, `build_manual.py` in the
+container, reportlab 5.0.1), version 4.1.0. Python gates (`ledger_sync`, `oracle_sync`,
+`provenance_audit`, `version_sync`, `mcheck`) clean.
+
+**Tier B (CI on A8).** This pull request's run.
 

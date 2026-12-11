@@ -83,7 +83,8 @@ function G = readGrid(source, options)
 %
 %   INPUTS
 %     source  A filename (.nc, .nc4, .cdf, .mat, .tif, .tiff, .png,
-%             .jpg, .jpeg) or a GEO.GRID. A grid is
+%             .jpg, .jpeg) by its absolute path or as a bare name that
+%             WHICH finds on the MATLAB path (4.1.0), or a GEO.GRID. A grid is
 %             returned unchanged, unless Region or Stride is given, in
 %             which case the selection is applied to it in memory - the
 %             same two arguments mean the same thing whether the source
@@ -132,11 +133,12 @@ function G = readGrid(source, options)
 %
 %   ERRORS
 %     Source:
-%       geo:readGrid:PathNotAbsolute   - SOURCE (a file name) is a
-%                                        relative path. Refused, not
+%       geo:readGrid:PathNotAbsolute   - SOURCE (a file name) is neither
+%                                        absolute nor a bare name found
+%                                        on the MATLAB path. A name with
+%                                        a folder part is refused, not
 %                                        resolved against the current
-%                                        folder or the MATLAB path
-%                                        (4.0.0, docs/DATA_POOL.md 1)
+%                                        folder (docs/DATA_POOL.md 1)
 %       geo:readGrid:FileNotFound      - no such file
 %       geo:readGrid:NotReadable       - the file is there and NCINFO
 %                                        refused it. The underlying
@@ -211,6 +213,8 @@ function G = readGrid(source, options)
 %   geoMap v2.0 | 16-Aug-2026 | Claude Opus 5 (Anthropic)
 %   geoMap v2.0 | 11-Dec-2026 | Claude Fable 5.2 (Anthropic): absolute
 %   paths only (4.0.0, D-078)
+%   geoMap v2.0 | 11-Dec-2026 | Claude Opus 5.5 (Anthropic): a bare file
+%   name on the MATLAB path is read (4.1.0)
 
 arguments
     source
@@ -255,13 +259,18 @@ if source == "builtin"
     % from two of them being wrong. A front should ask for "the builtin
     % topography", not know where it lives.
     source = geo.internal.dataFile("etopo_10min_surface.mat");
-elseif ~geo.internal.isAbsolutePath(source)
-    % A FILE IS NAMED BY ITS ABSOLUTE PATH (docs/DATA_POOL.md section 1,
-    % D-078), so which file was read never depends on where MATLAB is.
-    error('geo:readGrid:PathNotAbsolute', ...
-        ['"%s" is a relative path. Give the absolute path, e.g. ' ...
-         'fullfile(pwd, "%s"): a file is not searched for in the ' ...
-         'current folder or on the MATLAB path.'], source, source);
+else
+    % A FILE IS NAMED BY ITS ABSOLUTE PATH, OR BY A BARE NAME ON THE MATLAB
+    % PATH (docs/DATA_POOL.md section 1, D-078 as amended in 4.1.0): a
+    % name with a folder part is never resolved against the current folder.
+    [source, isOk] = geo.internal.resolveFilePath(source);
+    if ~isOk
+        error('geo:readGrid:PathNotAbsolute', ...
+            ['"%s" is neither an absolute path nor a file name found on ' ...
+             'the MATLAB path. Give the absolute path, e.g. ' ...
+             'fullfile(pwd, "%s"); a name with a folder part is not ' ...
+             'resolved against the current folder.'], source, source);
+    end
 end
 [~, ~, ext] = fileparts(source);
 sel = struct('LonLim', lonLim, 'LatLim', latLim, 'Stride', options.Stride);

@@ -7828,6 +7828,9 @@ in the container, reportlab 5.0.1). Seen while rebuilding, not changed: the manu
 chapter 7 still say the patch component is the number of verified test points (D-058, superseded
 21-Sep-2026), and the committed PDF had last been built at 2.4.2.
 
-**Tier B (CI on A8).** Open at the time of this commit.
+**Tier B (CI on A8, run 48835898356 on cf60651).** The five Python gates clean in front of MATLAB;
+`runTest_geoMap("fast")`: **844 passed, 0 failed, 5 filtered of 849**, every condition ok, `DATAPOOL`
+cleared for the run by the entry point. Job 7 min 0 s: over the 5-minute aim, under the 8-minute stop
+(6 min 40 s before this round, R-092; reported, not cut). The deep tier was not dispatched on A8.
 
 

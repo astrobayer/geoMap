@@ -212,7 +212,9 @@ classdef TestStage0_instruments < GeoMapTestCase
             a = setup_geoMap(Save = false);
             b = setup_geoMap(Save = false, DataPool = pool);
             tc.verifyEqual(b, a, "DataPool changed what an install adds");
-            tc.verifyEmpty(dir(fullfile(pool, "*.*")), "the data folder was written to");
+            inPool = dir(pool);
+            tc.verifyEmpty(setdiff(string({inPool.name}), ["." ".."]), ...
+                "the data folder was written to");
             tc.verifyEqual(ispref("astrobayer", "dataPool"), hadPref, ...
                 "a data location was stored");
             R = setup_geoMap(Check = true, DataPool = pool);

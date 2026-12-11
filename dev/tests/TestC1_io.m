@@ -78,7 +78,7 @@ classdef TestC1_io < GeoMapTestCase
             % these names raised the deferral identifier BEFORE anyone
             % checked the disk; now that images read, a missing image
             % answers exactly what a missing NetCDF answers.
-            for f = ["dem.tif" "dem.png"]
+            for f = fullfile(string(tempname), ["dem.tif" "dem.png"])
                 tc.verifyError(@() geo.readGrid(f), ...
                     'geo:readGrid:FileNotFound', f);
             end

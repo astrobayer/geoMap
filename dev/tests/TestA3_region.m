@@ -189,10 +189,14 @@ classdef TestA3_region < GeoMapTestCase
             % geo:region:FileInputNotYetAvailable; now the same call
             % reaches geo.readCoastline, so a missing file surfaces the
             % READER's identifier and the capability is real.
+            % The reader takes absolute paths since 4.0.0 (D-078), and
+            % so does a file handed to it through here.
+            tc.verifyError(@() geo.region(fullfile(tempname, "no_such_basin.shp")), ...
+                'geo:readCoastline:FileNotFound');
+            tc.verifyError(@() geo.region(fullfile(tempname, "no_such_coast.b")), ...
+                'geo:readCoastline:FileNotFound');
             tc.verifyError(@() geo.region("no_such_basin.shp"), ...
-                'geo:readCoastline:FileNotFound');
-            tc.verifyError(@() geo.region("no_such_coast.b"), ...
-                'geo:readCoastline:FileNotFound');
+                'geo:readCoastline:PathNotAbsolute');
         end
 
         function theGreatCircleFormIsChosenUnambiguously(tc)

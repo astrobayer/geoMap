@@ -96,7 +96,7 @@ function H = coastline(axH, crs, options)
 %     that could not be opened.
 %
 %   EXAMPLE
-%     G = geo.readGrid("data/etopo_10min_surface.mat");
+%     G = geo.readGrid("builtin");
 %     [~, ax] = geo.basemap(G, geo.crs("robinson"));
 %     H = geo.coastline(ax);
 %     H.Provenance

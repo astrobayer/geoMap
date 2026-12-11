@@ -265,7 +265,7 @@ function [figH, axH, H] = basemap(G, crs, options)
 %                                         than refuses because the world
 %                                         view is legitimate to want
 %   EXAMPLE
-%     G = geo.readGrid("data/etopo_10min_surface.mat", Units = "m");
+%     G = geo.readGrid("builtin", Units = "m");
 %     [f, ax, H] = geo.basemap(G, geo.crs("robinson"), ...
 %                              ColormapName = "cividis");
 %     H.CLim

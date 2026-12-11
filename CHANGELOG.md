@@ -11,6 +11,38 @@ test-point count, and say so in their own words.
 
 ---
 
+## 4.0.0 - 2026-12-11
+
+**MAJOR: one setup and one test entry point, named after the repository; data files are named by
+their absolute path (PV-259, D-078).** The pattern of every astrobayer toolbox (ci-admin
+`docs/SETUP_TEST_DATA.md`). No drawing function changes.
+
+Breaking:
+
+- `geoMapSetup` is `setup_geoMap`. It **saves the path by default**; `setup_geoMap(Save = false)`
+  changes the session only. No alias.
+- `geo.readGrid` and `geo.readCoastline` refuse a relative file name
+  (`geo:readGrid:PathNotAbsolute`, `geo:readCoastline:PathNotAbsolute`): a file is no longer
+  searched for in the current folder or on the MATLAB path. Write
+  `geo.readGrid(fullfile(pwd, "grid.nc"))`. `"builtin"` is unchanged.
+- Nothing looks a data folder up. The setup reads neither `DATAPOOL` nor the preference
+  `astrobayer/dataPool`: `setup_geoMap(DataPool = "E:\DATAPOOL")`. `geo.readCoastline` extracts an
+  archive below `tempdir` unless `DataPool = <your data folder>` is given.
+- The tests are started with `runTest_geoMap(tier)`, tiers `"fast"` and `"deep"`, from the root. The
+  CI tier input is `fast`, `deep` or `mirror` (was `default`, `realdata`, `speed`, `all`, `mirror`).
+  `preflight(Extended = true)` is `preflight(Tier = "deep")`.
+
+Added:
+
+- `setup_geoMap` checks the MATLAB release `info.xml` names and the toolboxes geoMap needs (none)
+  before it changes anything; `DataPool = <absolute folder>` adds `[ok]`/`[missing]` per product to
+  its data block.
+- `runTest_geoMap(tier, DataPool = folder, Exit = true)`: calls `setup_geoMap(Save = false)`, hands
+  the data folder to the `realdata` points, restores the path and `DATAPOOL`, and with `Exit` ends a
+  batch MATLAB with status 0 or 1.
+- `docs/DATA_POOL.md` sections 1 to 5 are the common text of 2026-12-11; section 6 says how they
+  read in geoMap and lists what changed.
+
 ## 3.1.4 - 2026-12-10
 
 **PATCH: every correctness point runs on every pull request again (PV-258, D-077); the fast tier

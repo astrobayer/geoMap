@@ -45,16 +45,19 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      # THE TIERS (plan 2026-11-29, D5/D6; D-077). A pull request runs
-      # "default", the fast tier: every correctness point on committed data,
-      # on a pool of workers, 5 minutes or less on A8. The others run only
-      # when started here. "realdata" reads the pool named by the
-      # organisation variable DATAPOOL and skips what is absent.
+      # THE TIERS (plan 2026-11-29, D5/D6; D-077; D-078). A pull request runs
+      # "fast": every correctness point on committed data, on a pool of
+      # workers, 5 minutes or less on A8. "deep" runs only when started
+      # here: the fast tier plus the points that read the whole products in
+      # the pool named by the organisation variable DATAPOOL (filtered when
+      # a product is absent) and the speed budgets. They are the two tiers
+      # of runTest_geoMap, the same in every astrobayer toolbox; through
+      # 3.1.4 the choices were default, realdata, speed and all.
       tier:
-        description: 'Test tier: default (fast), realdata, speed, all; mirror = the hosted mirror job only'
+        description: 'Test tier: fast (every pull request), deep (adds whole-product and speed points); mirror = the hosted mirror job only'
         type: choice
-        options: [default, realdata, speed, all, mirror]
-        default: default
+        options: [fast, deep, mirror]
+        default: fast
       manual:
         description: 'Regenerate docs/html after the gate and upload it'
         type: boolean
@@ -171,7 +174,7 @@ jobs:
   # DATA. The fast tier reads only the excerpts committed below
   # dev/tests/data/oracle and never the pool (plan 2026-11-29). ci-actions
   # (v1.6.0 and later) exports the organisation variable DATAPOOL to MATLAB;
-  # every tier but realdata (or all) clears it, so only those read the pool.
+  # runTest_geoMap clears it for the fast tier, so only "deep" reads the pool.
   #
   # ONE AUDIT, INSIDE THE RUNNER. rungeoMapTests scans the tree with
   # geoMapAudit after the suite and gates on it ("static audit"), so a red
@@ -203,7 +206,7 @@ jobs:
         python3 dev/tools/version_sync.py .
       # D6: a hard stop above the 5-minute budget, so a stall is a named
       # failure and not an hour of the shared runner.
-      timeout-minutes: 8
+      timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' && inputs.tier == 'deep') && 30 || 8 }}
       artifact-name: docs-html-and-logs
       artifacts: |
         docs/html/
@@ -217,15 +220,9 @@ jobs:
         n = numel(dir(fullfile('dev','tests','*.m')));
         fprintf('files in dev/tests: %d\n', n);
         assert(n >= 6, 'repo layout: only %d files in dev/tests', n);
-        addpath(pwd); geoMapSetup;
-        tier = "${{ inputs.tier || 'default' }}";
-        if ~any(tier == ["realdata" "all"])
-            setenv("DATAPOOL", "");
-        end
-        fprintf('tier: %s, DATAPOOL: "%s"\n', tier, getenv("DATAPOOL"));
-        makeManifest;
+        tier = "${{ inputs.tier || 'fast' }}";
         try
-            suiteOk = rungeoMapTests(tier);
+            suiteOk = runTest_geoMap(tier);
         catch err
             suiteOk = false;
             fprintf(2, 'the suite THREW rather than failed: %s\n%s\n', ...
@@ -234,6 +231,8 @@ jobs:
         fprintf('\n=== verdict (tests and static audit) ===\n  %s\n', string(suiteOk));
         if "${{ inputs.manual && 'yes' || 'no' }}" == "yes"
             try
+                % runTest_geoMap restored the path it found.
+                folders = setup_geoMap(Save = false);
                 cd(fullfile('dev', 'docbuild')); build_help; cd(fullfile('..', '..'));
                 disp('manual regenerated into docs/html');
             catch err

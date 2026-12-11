@@ -1241,7 +1241,7 @@ function f = checkPackageClosure(files, root)
 %   harness.
 %
 %   THIS DEFECT IS INVISIBLE FROM INSIDE THE REPOSITORY. Developing here,
-%   geoMapSetup puts tests/, tools/, records/ and docbuild/ on the path,
+%   setup_geoMap puts tests/, tools/, records/ and docbuild/ on the path,
 %   so a call from +geo into any of them resolves, every test passes and
 %   CI is green. The .mltbx ships +geo, data and docs/html and nothing
 %   else, so the same call is an Undefined function error for every
@@ -1289,18 +1289,18 @@ end
 end
 
 function folders = developerFolders()
-%DEVELOPERFOLDERS  The folder list, read from GEOMAPSETUP rather than kept.
-%   GEOMAPSETUP is the one path authority (PV-126). Repeating its list
+%DEVELOPERFOLDERS  The folder list, read from SETUP_GEOMAP rather than kept.
+%   SETUP_GEOMAP is the one path authority (PV-126). Repeating its list
 %   here would be a seventh copy of the thing that rule exists to
 %   prevent, so the list is READ out of that file's source. A parse
 %   rather than a call, because the helper that holds it is local to
-%   GEOMAPSETUP and must stay so - a function that a user could invoke
+%   SETUP_GEOMAP and must stay so - a function that a user could invoke
 %   would be a second entry point to the same fact.
-src = string(fileread(which('geoMapSetup')));
+src = string(fileread(which('setup_geoMap')));
 tok = regexp(src, 'names\s*=\s*\[([^\]]*)\]', 'tokens', 'once');
 if isempty(tok)
     error('geo:audit:FolderListNotFound', ...
-        ['geoMapSetup no longer declares its folder list in the form ' ...
+        ['setup_geoMap no longer declares its folder list in the form ' ...
          'this reads. One authority per fact means this check must ' ...
          'follow it, not keep a copy.']);
 end
@@ -1316,7 +1316,7 @@ for k = 1:numel(hits)
 end
 if isempty(folders)
     error('geo:audit:FolderListNotFound', ...
-        ['geoMapSetup declares a folder list this could not read. An ' ...
+        ['setup_geoMap declares a folder list this could not read. An ' ...
          'empty list would make the closure check pass by measuring ' ...
          'nothing.']);
 end
@@ -1326,7 +1326,7 @@ function names = harnessNames(root)
 %HARNESSNAMES  Every .m a USER's path does not carry.
 %   Distribution is git, not a packaged toolbox (D-020), so the file that
 %   decides what a user receives is no longer an archive's exclude
-%   filter - it is GEOMAPSETUP, which is what a developer runs and a
+%   filter - it is SETUP_GEOMAP, which is what a developer runs and a
 %   user does not. A user clones the repository and puts the ROOT on the
 %   path: that resolves +geo and nothing else.
 %
@@ -1337,7 +1337,7 @@ function names = harnessNames(root)
 %   restoredefaultpath + addpath, which is precisely the user's
 %   situation and not the archive's.
 %
-%   The list is read from GEOMAPSETUP rather than repeated here. Keeping
+%   The list is read from SETUP_GEOMAP rather than repeated here. Keeping
 %   a second copy would let the two disagree, and the disagreement would
 %   only show up after somebody cloned the result.
 names = strings(1, 0);

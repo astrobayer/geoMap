@@ -23,7 +23,7 @@ function [tf, byBody] = geoMapRunsInSession(file, procedures)
 %         because a worker has no display (R-092).
 %
 %     A function of the file needs the session when its body
-%       - calls setpref, rmpref, addpref, savepath, geoMapSetup, parpool,
+%       - calls setpref, rmpref, addpref, savepath, setup_geoMap, parpool,
 %         gcp, geo.internal.hasParallelPool or canUseParallelPool, or
 %       - names the tree (geoMapRoot() or geoMapDevRoot()) and calls a
 %         writer: fopen with mode "w" or "a", fwrite, writelines,
@@ -75,7 +75,7 @@ arguments
 end
 code = regexprep(fileread(file), '%[^\n]*', '');
 declared = ~isempty(regexp(code, '\<RunInSession\s*=', 'once'));
-always = ['\<(setpref|rmpref|addpref|savepath|geoMapSetup|parpool|gcp|' ...
+always = ['\<(setpref|rmpref|addpref|savepath|setup_geoMap|parpool|gcp|' ...
           'hasParallelPool|canUseParallelPool)\s*\('];
 tree = '\<(geoMapRoot|geoMapDevRoot)\s*\(\s*\)';
 writer = ['\<(fopen\s*\([^\n]*[''"][wa]\+?[''"]|(fwrite|writelines|' ...

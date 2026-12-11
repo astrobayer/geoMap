@@ -45,12 +45,13 @@ function files = archiveMembers(archive, pattern, pool)
 %     GEO.INTERNAL.SHA256OFTEXT.
 %
 %   INPUTS
-%     archive  (1,1) string  the archive; a relative name is resolved in
-%                            the current folder, then on the MATLAB path
+%     archive  (1,1) string  the archive's ABSOLUTE path; a relative
+%                            name is refused (4.0.0, D-078)
 %     pattern  (1,1) string  ["*"]  a DIR pattern for the member names,
 %                            e.g. "gshhs_i.b" or "*.shp"
-%     pool     (1,1) string  [geo.internal.dataPool()]  the pool root, ""
-%                            for none
+%     pool     (1,1) string  [""]  the pool root, "" for none: the
+%                            cache is then below tempdir. Nothing looks
+%                            the pool up (4.0.0, D-078).
 %
 %   OUTPUTS
 %     files  (:,1) string  absolute paths of the matching member files,
@@ -66,8 +67,9 @@ function files = archiveMembers(archive, pattern, pool)
 %     The archive:
 %       geo:archiveMembers:NotAnArchive - the name is not .zip, .tgz,
 %                                         .tar.gz or .tar
-%       geo:archiveMembers:Missing      - no such file, here or on the
-%                                         MATLAB path
+%       geo:archiveMembers:PathNotAbsolute - the archive is named by a
+%                                         relative path
+%       geo:archiveMembers:Missing      - no such file
 %       geo:archiveMembers:Unreadable   - UNZIP/UNTAR could not open it
 %                                         (or a nested archive, or the
 %                                         nesting is deeper than eight);
@@ -79,9 +81,9 @@ function files = archiveMembers(archive, pattern, pool)
 %                                         the tempdir one can be written
 %
 %   EXAMPLE
-%     pool = geo.internal.dataPool();
+%     pool = "E:\DATAPOOL";
 %     z = fullfile(pool, "GSHHG", "2.3.7", "gshhg-bin-2.3.7.zip");
-%     f = geo.internal.archiveMembers(z, "gshhs_i.b")
+%     f = geo.internal.archiveMembers(z, "gshhs_i.b", pool)
 %
 %   LIMITATIONS
 %     The whole archive is extracted on first use, not only the members
@@ -95,11 +97,13 @@ function files = archiveMembers(archive, pattern, pool)
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 01-Dec-2026 | Claude (Anthropic)
+%   geoMap v2.0 | 11-Dec-2026 | Claude Fable 5.2 (Anthropic): absolute
+%   archive path, no pool lookup (4.0.0, D-078)
 
 arguments
     archive (1,1) string
     pattern (1,1) string = "*"
-    pool (1,1) string = geo.internal.dataPool()
+    pool (1,1) string = ""
 end
 
 kind = geo.internal.archiveKind(archive);
@@ -134,23 +138,24 @@ end
 
 % ======================================================================
 function a = resolveArchive(archive)
-%RESOLVEARCHIVE  Absolute path: the current folder first, then the path.
-%   The same search FOPEN makes for every other coastline format, so an
-%   archive on the MATLAB path is as reachable as a .b file there.
+%RESOLVEARCHIVE  The archive as DIR spells it; absolute, and there.
+%   NO SEARCH (D-078). Until 4.0.0 a relative name was looked for in the
+%   current folder and then on the MATLAB path; which archive was read
+%   then depended on where MATLAB was.
+if ~geo.internal.isAbsolutePath(archive)
+    error('geo:archiveMembers:PathNotAbsolute', ...
+        ['The archive "%s" is named by a relative path. Give its ' ...
+         'absolute path; it is not searched for in the current folder ' ...
+         'or on the MATLAB path.'], archive);
+end
 if isfile(archive)
     d = dir(archive);
     a = string(fullfile(d(1).folder, d(1).name));
     return
 end
-w = string(which(archive));
-if strlength(w) > 0 && isfile(w)
-    a = w;
-    return
-end
 error('geo:archiveMembers:Missing', ...
-    ['The archive "%s" does not exist (searched the current folder and ' ...
-     'the MATLAB path). docs/DATA_POOL.md section 6 says where to ' ...
-     'download it; keep it as downloaded.'], archive);
+    ['The archive "%s" does not exist. docs/DATA_POOL.md section 6 ' ...
+     'says where to download it; keep it as downloaded.'], archive);
 end
 
 % ======================================================================

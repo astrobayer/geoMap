@@ -183,7 +183,7 @@ function H = colorbar(axH, options)
 %                                 already fixes
 %
 %   EXAMPLE
-%     G = geo.readGrid("data/etopo_10min_surface.mat", Units = "m");
+%     G = geo.readGrid("builtin", Units = "m");
 %     [~, ax] = geo.basemap(G, geo.crs("robinson"));
 %     H = geo.colorbar(ax, Label = "elevation (m)");
 %

@@ -4,7 +4,7 @@ function p = geoMapDevRoot(root)
 %   DESCRIPTION
 %     One authority for where the development half of the repository
 %     lives. Everything a USER needs sits at the root - +geo, data,
-%     docs/html, Contents.m, info.xml, geoMapSetup - and everything only
+%     docs/html, Contents.m, info.xml, setup_geoMap - and everything only
 %     a DEVELOPER needs sits under dev/: the suite, the static tools, the
 %     Python mirror, the documentation builder, the gallery, the records
 %     and the handover.
@@ -21,7 +21,7 @@ function p = geoMapDevRoot(root)
 %     AND THE NAME IS NOT WRITTEN HERE EITHER. It is read from this
 %     file's own location - dev/tests/geoMapDevRoot.m, so two levels up
 %     is the development tree and its last segment is its name. Renaming
-%     the folder therefore needs one edit, in GEOMAPSETUP, which is the
+%     the folder therefore needs one edit, in SETUP_GEOMAP, which is the
 %     one place that must find it without help because it is what puts
 %     everything else on the path.
 %
@@ -45,7 +45,7 @@ function p = geoMapDevRoot(root)
 %
 %   ERRORS
 %     (none raised) - it reports where the tree WOULD be, so a caller can
-%     test for it. A missing dev/ is GEOMAPSETUP's error to raise, and it
+%     test for it. A missing dev/ is SETUP_GEOMAP's error to raise, and it
 %     names the folder that is absent.
 %
 %   EXAMPLE
@@ -53,9 +53,9 @@ function p = geoMapDevRoot(root)
 %
 %   LIMITATIONS
 %     It resolves a location and does not check one. ISFOLDER is the
-%     caller's to run, and GEOMAPSETUP does.
+%     caller's to run, and SETUP_GEOMAP does.
 %
-%   See also GEOMAPROOT, GEOMAPSETUP.
+%   See also GEOMAPROOT, SETUP_GEOMAP.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 08-Sep-2026 | Claude Opus 5 (Anthropic)

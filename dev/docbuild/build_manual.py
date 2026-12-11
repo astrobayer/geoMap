@@ -572,17 +572,19 @@ def chapter_install(b: Builder, manifest):
            'cd geoMap\n'
            '\n'
            '% then, in MATLAB, from that folder:\n'
-           'addpath(pwd);\n'
-           'geoMapSetup;')
-    b.p("geoMapSetup is the toolbox's one path authority. It adds the "
-        "root and the four developer folders and returns the list. "
-        "Nothing outside the session is changed unless you ask.")
+           'setup_geoMap;')
+    b.p("setup_geoMap is the toolbox's one setup and its one path "
+        "authority. It checks the MATLAB release, adds the root and the "
+        "four developer folders, saves the path so the toolbox is there "
+        "in every later session, and lists the data products geoMap can "
+        "read with where each comes from. It downloads nothing. "
+        "setup_geoMap(Save = false) changes this session only.")
 
     b.h2("2.2  Check the installation")
     b.p("Check reports and changes nothing - no folder added, none "
         "removed, the saved path untouched - so it is safe to run when "
         "something is already wrong.")
-    b.code('geoMapSetup(Check = true);')
+    b.code('setup_geoMap(Check = true);')
     b.p("It answers four questions that are otherwise awkward to ask: is "
         "the toolbox on the path, is the developer half on it too, is "
         "data/ present, and has docs/html been built so that "
@@ -601,30 +603,33 @@ def chapter_install(b: Builder, manifest):
     ], widths=[3.4 * cm, 11.6 * cm])
     b.p("Ask for an output and you get the report as a struct instead of "
         "as printed text:")
-    b.code('report = geoMapSetup(Check = true);\n'
+    b.code('report = setup_geoMap(Check = true);\n'
            'report.Installed\n'
            'report.SavedStale')
 
-    b.h2("2.3  Make it permanent")
-    b.p("Saving the path is a change to the MACHINE rather than to the "
-        "session, so it happens only when asked:")
-    b.code('geoMapSetup(Save = true);')
-    b.p("If pathdef.m is not writable by your account this raises "
-        "geo:setup:PathNotSaved and names the file - it does not return a "
-        "status code for you to ignore. The alternative, and the tidier "
-        "one, is to call geoMapSetup from your own startup.m.")
+    b.h2("2.3  This session only, and your data folder")
+    b.p("The setup saves the path. To leave the machine's saved path "
+        "alone, say so:")
+    b.code('setup_geoMap(Save = false);')
+    b.p("If pathdef.m is not writable by your account the default call "
+        "raises geo:setup:PathNotSaved and names the file - it does not "
+        "return a status code for you to ignore. The alternative is to "
+        "call setup_geoMap(Save = false) from your own startup.m.")
+    b.p("Name your data folder, by its absolute path, and the setup also "
+        "says which of the products are there. The folder is inspected "
+        "only: not created, not stored, and nothing looks it up later.")
+    b.code('setup_geoMap(DataPool = "E:\\DATAPOOL");')
 
     b.h2("2.4  Uninstall")
-    b.code('geoMapSetup(Uninstall = true);              % this session\n'
-           'geoMapSetup(Uninstall = true, Save = true); % and permanently')
+    b.code('setup_geoMap(Uninstall = true);               % and saved\n'
+           'setup_geoMap(Uninstall = true, Save = false); % this session')
     b.p("It removes every path entry at or under the toolbox root, so a "
         "folder some harness added is removed too - one folder of a "
         "toolbox left on the path is worse than all of it, because what "
         "remains resolves and the rest does not. A second geoMap "
         "somewhere else is left alone.")
-    b.p("It removes nothing from disk: not the clone, not the pool "
-        "preference astrobayer/dataPool, not anything MATLAB's Add-On "
-        "manager installed. Those are different owners.")
+    b.p("It removes nothing from disk: not the clone, and not anything "
+        "MATLAB's Add-On manager installed. Those are different owners.")
 
     b.h2("2.5  Documentation")
     b.p("info.xml registers the toolbox under Supplemental Software, so "
@@ -638,10 +643,12 @@ def chapter_install(b: Builder, manifest):
     b.h2("2.6  Verify it yourself")
     b.p("Everything the project's own CI runs is runnable locally, "
         "byte-identically:")
-    b.code('addpath(pwd); geoMapSetup;\n'
-           'geoMapAudit();          % static audit, with its self-test\n'
-           'rungeoMapTests("all");  % the full suite, all seven tiers\n'
-           'preflight();            % both, plus the eight gate conditions')
+    b.code('runTest_geoMap("fast");  % what every pull request runs\n'
+           'runTest_geoMap("deep");  % adds whole-product and speed points\n'
+           'preflight();             % the audit with its self-test, then "fast"')
+    b.p("runTest_geoMap is the one test entry point. It sets the path "
+        "itself, restores the path it found, and reads no data folder in "
+        "the fast tier.")
 
 
 def chapter_theory(b: Builder, manifest):

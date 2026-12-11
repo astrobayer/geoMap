@@ -90,7 +90,7 @@ function H = inset(axH, crs, options)
 %                            or Outside: two statements of one fact
 %
 %   EXAMPLE
-%     G = geo.readGrid("data/etopo_10min_surface.mat");
+%     G = geo.readGrid("builtin");
 %     [~, ax] = geo.basemap(G, geo.crs("equirectangular"));
 %     H = geo.inset(ax);
 %

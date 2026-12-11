@@ -3,11 +3,12 @@
 ## Run
 
     >> cd <toolbox root>
-    >> addpath(pwd, fullfile(pwd,'tests'), fullfile(pwd,'tools'))
-    >> makeManifest                     % once, after any file change
-    >> ok = rungeoMapTests("all")       % all tiers
+    >> ok = runTest_geoMap("fast")      % every pull request
+    >> ok = runTest_geoMap("deep")      % adds realdata and speed
 
-`rungeoMapTests` is **the** runner. Never call
+`runTest_geoMap` (repository root) is the one test entry point since 4.0.0 (D-078): it
+calls `setup_geoMap(Save = false)`, writes the manifest, hands the data folder to the
+tests, restores the path, and drives the engine. `rungeoMapTests` is **the** runner. Never call
 `runtests('tests')` directly: a runner that reports what it did is the
 instrument, and the directory-discovery entry point reports only a count.
 
@@ -41,10 +42,9 @@ suite list does.
 
 | Call | Tier | Runs on |
 |---|---|---|
-| `rungeoMapTests()` | **fast**: every correctness point, less `realdata`; on a pool of workers when the Parallel Computing Toolbox is there (`geoMapRunOnPool`), the points that write the tree serially after it (`geoMapRunsInSession`) | every pull request (5 min or less on A8) |
-| `rungeoMapTests("realdata")` | points tagged `realdata`: they read the FULL products in the pool and skip without them | when started (tier `realdata`) |
-| `rungeoMapTests("speed")` | speed budgets | when started (tier `speed`) |
-| `rungeoMapTests("all")` | everything | when started (tier `all`) |
+| `runTest_geoMap("fast")`, engine `rungeoMapTests()` | **fast**: every correctness point, less `realdata`; on a pool of workers when the Parallel Computing Toolbox is there (`geoMapRunOnPool`), the points that write the tree serially after it (`geoMapRunsInSession`) | every pull request (5 min or less on A8) |
+| `runTest_geoMap("deep")`, engine `rungeoMapTests("all")` | **deep**: the fast tier, the points tagged `realdata` (they read the FULL products in the data folder and are filtered without them) and the speed budgets | when started (CI tier `deep`) |
+| `rungeoMapTests("realdata")`, `rungeoMapTests("speed")` | the engine's own selectors, for a developer who wants one part alone | by hand |
 
 A point's tier follows from what it protects, not from its time (D-077, ci-admin CI_GUIDE
 D-27): a correctness point is never moved out of the fast tier because it is slow. The
@@ -55,7 +55,7 @@ Three kinds of data feed the suite, and none is downloaded (plan 2026-11-29):
 | Where | What | How it gets there |
 |---|---|---|
 | `data/oracle/`, `data/gmt/` | excerpts cut from the published products, in the pool's folder layout, and the GMT fixture; provenance and SHA-256 in each folder's `README.md`/`PROVENANCE.md` | committed; cut by `data/make_excerpts.m` and `../tools/makeOracleFixtures.py` |
-| the data pool (`DATAPOOL`) | the FULL products the `realdata` points read | placed by the user, as `docs/DATA_POOL.md` section 6 says |
+| the data folder (`runTest_geoMap("deep", DataPool = ...)`, else `DATAPOOL`) | the FULL products the `realdata` points read | placed by the user, as `docs/DATA_POOL.md` section 6 says |
 | `tempdir` | files a test writes for itself | written by the test |
 
 The catalogue `geo.internal.dataProducts` is the one list of the pool's files.

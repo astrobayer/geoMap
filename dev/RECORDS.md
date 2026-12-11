@@ -7765,3 +7765,42 @@ points to a tier that ran on request.
 stop. Where the rest is: the runner's own audit (36 s) scans the tree that
 `TestStage03_audit/theRealTreeIsClean`, now in the fast tier again, scans too; the pool uses 8 of
 A8's 16 logical processors. Neither is changed here.
+
+## R-093 - Stage R, PV-259: one setup, one test entry point, absolute paths, 11-Dec-2026, **tier A (local `matlab -batch`, R2026a) and tier B (CI)**
+
+**What changed.** D-078 (the owner's ruling for every astrobayer toolbox, 11-Dec-2026; ci-admin
+`docs/SETUP_TEST_DATA.md`). `geoMapSetup.m` is `setup_geoMap.m` (`git mv`): `Save` is on unless
+`Save = false` (an empty default, so Check still refuses an explicit `Save = true`); the install
+first checks the release `info.xml` names (`geo:setup:MatlabTooOld`) and an empty dependency table
+(`geo:setup:MissingDependency`); `DataPool` is the absolute path of an existing folder
+(`geo:setup:PathNotAbsolute`, `geo:setup:PoolNotAFolder`), inspected only. `runTest_geoMap.m` (new,
+root): `runTest_geoMap(tier, DataPool = , Exit = )`, tiers `fast` (the engine's `default`, `DATAPOOL`
+cleared for the run) and `deep` (the engine's `all`); it calls `setup_geoMap(Save = false)`, writes the
+manifest, and restores the path and `DATAPOOL`. CI, `gates.sh`, `buildfile.m` and `preflight`'s full run
+call it; the CI tier input is `fast`, `deep`, `mirror`. `geo.internal.isAbsolutePath` (new) is the one
+authority for "absolute"; `geo.readGrid` and `geo.readCoastline` refuse a relative file name
+(`...:PathNotAbsolute`), `geo.internal.archiveMembers` too and no longer searches the MATLAB path;
+`geo.readCoastline` takes `DataPool` for the archive cache; `geo.internal.dataPool` is the argument,
+else `DATAPOOL`, and reads no preference; `geo.internal.dataReport` looks nothing up and lists
+`[product]` without a folder. Help examples that read `"data/etopo_10min_surface.mat"` ask for
+`"builtin"`, the same file.
+
+**Not changed, and why.** The functions that write a figure, a film or a GMT script keep relative
+output names: they read no data (docs/DATA_POOL.md section 6 says so). `pool-sync.yml` reads `DATAPOOL`
+on the runner: a workflow the owner starts, not a function. `rungeoMapTests` keeps its four selectors
+as the engine.
+
+**New points.** `TestC1_io`: aRelativePathIsRefusedAlthoughTheFileIsThere,
+aFileOnTheMatlabPathIsNotSearchedFor, builtinIsANameNotAPath, aRelativeDataPoolIsRefused,
+noReaderLooksTheDataFolderUp, onlyOneFunctionOfThePackageReadsTheEnvironment,
+theHelperTakesTheArgumentThenTheVariable, absolutePathsAreToldByFormOnEveryPlatform (8).
+`TestStage0_instruments`: theDefaultSavesOnceAndSaveFalseNever (a stub SAVEPATH first on the path, a
+fatal assertion that it is the one resolved), theDataFolderIsNamedInspectedAndNeverStored,
+theTestEntryPointRefusesBeforeItRuns, theTwoEntryPointsAreInTheRootAndNowhereElse (4);
+theSaveOptionIsOffByDefault is saveFalseLeavesTheSavedPathAlone.
+
+**Counts.** Predicted: the fast tier grows by the twelve new points, 837 + 12 = 849; the deep tier is
+the engine's `all`. The run's own reconciliation is the authority; this entry records it below.
+
+RECORD_PLACEHOLDER
+

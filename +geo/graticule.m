@@ -192,7 +192,7 @@ function H = graticule(axH, crs, options)
 %     geo:graticule:BadStep    - a step that is not positive and finite
 %
 %   EXAMPLE
-%     G = geo.readGrid("data/etopo_10min_surface.mat");
+%     G = geo.readGrid("builtin");
 %     [~, ax] = geo.basemap(G, geo.crs("mollweide"));
 %     H = geo.graticule(ax, StepLon = 30, StepLat = 15);
 %     H.MaxSegment

@@ -89,7 +89,7 @@ classdef TestIntegration < GeoMapTestCase
 
         function thePackageClosureNeverLeavesThePackage(tc)
             % THE ONLY THING HERE THAT CI CANNOT SEE FOR ITSELF.
-            % geoMapSetup puts tests/, tools/, records/ and docbuild/ on
+            % setup_geoMap puts tests/, tools/, records/ and docbuild/ on
             % the path, so a call from +geo into any of them resolves and
             % every suite passes. A user's path carries +geo, data and
             % docs/html; the same call is undefined for everyone who

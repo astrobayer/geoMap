@@ -6,14 +6,16 @@ function [report, state] = dataReport(pool)
 %     [REPORT, STATE] = GEO.INTERNAL.DATAREPORT(POOL)
 %
 %   DESCRIPTION
-%     Builds the "Data" block geoMapSetup prints: one line per product of
+%     Builds the "Data" block setup_geoMap prints: one line per product of
 %     GEO.INTERNAL.DATAPRODUCTS, [ok] when every file is in its product
 %     folder below the pool, as downloaded, and [missing] otherwise, and
 %     for a missing one where to download it, which files, the folder they
 %     go to as they are, and for an archive which files geoMap reads from
 %     it (docs/DATA_POOL.md section 2: nothing is unpacked by hand).
-%     With no pool it prints how to set DATAPOOL and writes <pool> where
-%     the folder would be.
+%     With no pool every product is listed that way under [product],
+%     with <data folder> where the folder would be, and the head says how
+%     to name one. NOTHING IS LOOKED UP: the pool is the argument or there
+%     is none (docs/DATA_POOL.md section 1, D-078).
 %
 %     RETURNED, NOT PRINTED. Library code does not print; the setup does,
 %     and the test reads the text without capturing a console.
@@ -32,13 +34,13 @@ function [report, state] = dataReport(pool)
 %     01-Dec-2026).
 %
 %   INPUTS
-%     pool    (1,1) string  [geo.internal.dataPool()] the pool's root, ""
+%     pool    (1,1) string  [""]  the data folder's absolute path, ""
 %                           for none
 %
 %   OUTPUTS
 %     report (1,1) string  the block, lines joined by newline
 %     state  (1,:) string  per product, aligned with dataProducts():
-%                          "ok" or "missing"
+%                          "ok" or "missing"; "listed" with no pool
 %
 %   ACCURACY
 %     Not applicable: no numerical claim. A file is present or it is not;
@@ -55,13 +57,15 @@ function [report, state] = dataReport(pool)
 %     and fails in the reader, which names the file (for an archive,
 %     geo:archiveMembers:Unreadable). The archive is not opened here.
 %
-%   See also GEO.INTERNAL.DATAPRODUCTS, GEO.INTERNAL.DATAPOOL, GEOMAPSETUP.
+%   See also GEO.INTERNAL.DATAPRODUCTS, GEO.INTERNAL.DATAPOOL, SETUP_GEOMAP.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 30-Nov-2026 | Claude Opus 5.5 (Anthropic)
+%   geoMap v2.0 | 11-Dec-2026 | Claude Fable 5.2 (Anthropic): no lookup,
+%   [product] without a pool (4.0.0, D-078)
 
 arguments
-    pool (1,1) string = geo.internal.dataPool()
+    pool (1,1) string = ""
 end
 
 P = geo.internal.dataProducts();
@@ -73,8 +77,9 @@ if hasPool
         head = head + " - THIS FOLDER DOES NOT EXIST";
     end
 else
-    root = "<pool>";
-    head = "Data (no pool set: setx DATAPOOL <folder>, then restart MATLAB)";
+    root = "<data folder>";
+    head = "Data (no folder named: setup_geoMap(DataPool = <absolute folder>) " + ...
+        "says what is there)";
 end
 
 % One block of lines per product, joined once (no growth in the loop).
@@ -88,13 +93,18 @@ for k = 1:numel(P)
         blocks{k} = sprintf("  [ok]      %s   %s", P(k).Name, target);
     else
         state(k) = "missing";
+        mark = "[missing]";
+        if ~hasPool
+            state(k) = "listed";
+            mark = "[product]";
+        end
         files = strjoin(P(k).Files, ", ") + " (as downloaded";
         if ~isempty(P(k).Members)
             files = files + "; geoMap reads " + strjoin(P(k).Members, ", ") + ...
                 " from it";
         end
         files = files + ")";
-        blocks{k} = [sprintf("  [missing] %s, %d MB", P(k).Name, P(k).MB)
+        blocks{k} = [sprintf("  %s %s, %d MB", mark, P(k).Name, P(k).MB)
                      pad + "from  " + P(k).From
                      pad + "file  " + files
                      pad + "to    " + target + filesep];

@@ -23,7 +23,7 @@ classdef TestStage0_instruments < GeoMapTestCase
         CoveredFunctions = ["geoMapRepeatRate" ...
                             "GeoMapTestCase" "geoMapTestRecord" ...
                             "verifyManifest" "geo.internal.sha256OfText" ...
-                            "geoMapSetup"]
+                            "setup_geoMap"]
     end
 
     % ==================================================================
@@ -39,7 +39,7 @@ classdef TestStage0_instruments < GeoMapTestCase
             tc.suppressWarning("MATLAB:mpath:UnableToLocatePersonalFolder");
             before = path;
             beforeSaved = pathdef();
-            R = geoMapSetup(Check = true);
+            R = setup_geoMap(Check = true);
             tc.verifyEqual(path, before, "Check rewrote the session path");
             tc.verifyEqual(pathdef(), beforeSaved, ...
                 "Check rewrote the saved path");
@@ -64,8 +64,8 @@ classdef TestStage0_instruments < GeoMapTestCase
             % OFF the path for every test after it - which is how one
             % wrong word here failed eleven unrelated points.
             tc.addTeardown(@() path(saved));
-            added = geoMapSetup();
-            R = geoMapSetup(Check = true);
+            added = setup_geoMap(Save = false);
+            R = setup_geoMap(Check = true);
             tc.verifyEqual(sort(R.Folders), sort(added), ...
                 "Check and install disagree about which folders exist");
         end
@@ -74,9 +74,9 @@ classdef TestStage0_instruments < GeoMapTestCase
             % Two opposite intentions in one call. Resolving them by
             % precedence would mean one of the two silently did not
             % happen and the caller could not tell which.
-            tc.verifyError(@() geoMapSetup(Check = true, Uninstall = true), ...
+            tc.verifyError(@() setup_geoMap(Check = true, Uninstall = true), ...
                 'geo:setup:ConflictingActions');
-            tc.verifyError(@() geoMapSetup(Check = true, Save = true), ...
+            tc.verifyError(@() setup_geoMap(Check = true, Save = true), ...
                 'geo:setup:CheckChangesNothing');
         end
 
@@ -106,10 +106,13 @@ classdef TestStage0_instruments < GeoMapTestCase
                 "a sized figure did not build to the same geometry twice");
         end
 
-        function theSaveOptionIsOffByDefault(tc)
-            % D-057. GEOMAPSETUP may now write the path so it survives a
-            % restart - and that is a change to the MACHINE, not to the
-            % session. `VALIDATION_GUIDE` Part 10 is about tests that
+        function saveFalseLeavesTheSavedPathAlone(tc)
+            % D-057, D-078. SETUP_GEOMAP writes the path so it survives a
+            % restart - by default since 4.0.0 - and that is a change to
+            % the MACHINE, not to the session. Save = false is the call
+            % that must leave it alone; the default is pinned on a stub
+            % in theDefaultSavesOnceAndSaveFalseNever.
+            % `VALIDATION_GUIDE` Part 10 is about tests that
             % reconfigure what they measure, and the same reasoning
             % applies to the library: the quiet call must change nothing
             % outside this session, or the option has created the
@@ -141,9 +144,124 @@ classdef TestStage0_instruments < GeoMapTestCase
             % inventory stays a statement about this toolbox.
             tc.suppressWarning("MATLAB:mpath:UnableToLocatePersonalFolder");
             before = pathdef();
-            geoMapSetup();
+            setup_geoMap(Save = false);
             tc.verifyEqual(pathdef(), before, ...
-                "the default call rewrote the saved path");
+                "Save = false rewrote the saved path");
+        end
+
+        function theDefaultSavesOnceAndSaveFalseNever(tc)
+            % D-078. A STUB SAVEPATH, FIRST ON THE PATH, and a fatal
+            % assertion that it is the one a call resolves to - so no
+            % line below can write the machine's pathdef.m. The stub
+            % counts its calls and returns the status it is told to.
+            stub = tc.scratchDir();
+            key = 'geoMapTestSavepath';
+            writelines([
+                "function status = savepath(varargin)"
+                "s = getappdata(0, '" + key + "');"
+                "s.calls = s.calls + 1;"
+                "setappdata(0, '" + key + "', s);"
+                "status = s.status;"
+                "end"], fullfile(stub, "savepath.m"));
+            setappdata(0, key, struct('calls', 0, 'status', 0));
+            tc.addTeardown(@() rmappdata(0, key));
+            saved = path;
+            tc.addTeardown(@() path(saved));
+            tc.suppressWarning("MATLAB:dispatcher:nameConflict");
+            tc.suppressWarning("MATLAB:RMDIR:RemovedFromPath");
+            addpath(stub, '-begin');
+            tc.fatalAssertEqual(string(fileparts(which('savepath'))), string(stub), ...
+                "the stub does not shadow SAVEPATH; nothing below may run");
+            calls = @() getappdata(0, key).calls;
+
+            setup = @setup_geoMap;
+            a = setup();
+            tc.verifyEqual(calls(), 1, "the default install did not save once");
+            b = setup(Save = false);
+            tc.verifyEqual(calls(), 1, "Save = false saved");
+            tc.verifyEqual(b, a);
+            R = setup(Check = true);
+            tc.verifyEqual(calls(), 1, "Check saved");
+            tc.verifyTrue(R.Installed);
+            setup(Save = true);
+            tc.verifyEqual(calls(), 2, "an explicit Save = true did not save");
+
+            % A refusal is translated, not returned as a status (D-057).
+            setappdata(0, key, struct('calls', 0, 'status', 1));
+            tc.verifyError(@() setup(), 'geo:setup:PathNotSaved');
+
+            % An uninstall saves by default too, and not with Save = false.
+            setappdata(0, key, struct('calls', 0, 'status', 0));
+            setup(Uninstall = true, Save = false);
+            tc.verifyEqual(calls(), 0);
+            setup(Save = false);
+            setup(Uninstall = true);
+            tc.verifyEqual(calls(), 1, "the default uninstall did not save");
+        end
+
+        function theDataFolderIsNamedInspectedAndNeverStored(tc)
+            % docs/DATA_POOL.md section 5: DataPool is the absolute path of
+            % an EXISTING folder. A relative one is refused, a missing one
+            % is refused and not created, and nothing is written to it or
+            % to a preference. DATAPOOL is not read.
+            pool = tc.scratchDir();
+            old = getenv("DATAPOOL");
+            tc.addTeardown(@() setenv("DATAPOOL", old));
+            setenv("DATAPOOL", fullfile(pool, "elsewhere"));
+            hadPref = ispref("astrobayer", "dataPool");
+            a = setup_geoMap(Save = false);
+            b = setup_geoMap(Save = false, DataPool = pool);
+            tc.verifyEqual(b, a, "DataPool changed what an install adds");
+            inPool = dir(pool);
+            tc.verifyEmpty(setdiff(string({inPool.name}), ["." ".."]), ...
+                "the data folder was written to");
+            tc.verifyEqual(ispref("astrobayer", "dataPool"), hadPref, ...
+                "a data location was stored");
+            R = setup_geoMap(Check = true, DataPool = pool);
+            tc.verifyTrue(R.Installed);
+
+            none = fullfile(pool, "none");
+            tc.verifyError(@() setup_geoMap(Save = false, DataPool = none), ...
+                'geo:setup:PoolNotAFolder');
+            tc.verifyFalse(isfolder(none), "a missing data folder was created");
+            tc.verifyError(@() setup_geoMap(Check = true, DataPool = "pool"), ...
+                'geo:setup:PathNotAbsolute');
+            src = regexprep(fileread(which('setup_geoMap')), '^\s*%.*$', '', ...
+                'lineanchors', 'dotexceptnewline');
+            tc.verifyEmpty(regexp(src, '\<(getenv|getpref|ispref|setpref)\s*\(', 'once'), ...
+                "the setup reads the environment or a preference");
+        end
+
+        function theTestEntryPointRefusesBeforeItRuns(tc)
+            % Every refusal is raised ahead of the run, so asking here,
+            % inside the suite, starts nothing and leaves the path alone.
+            before = path;
+            pool = tc.scratchDir();
+            tc.verifyError(@() runTest_geoMap("all"), 'geo:runTest:UnknownTier');
+            tc.verifyError(@() runTest_geoMap("default"), 'geo:runTest:UnknownTier');
+            tc.verifyError(@() runTest_geoMap("fast", DataPool = pool), ...
+                'geo:runTest:PoolWithFast');
+            tc.verifyError(@() runTest_geoMap("deep", DataPool = "pool"), ...
+                'geo:runTest:PathNotAbsolute');
+            tc.verifyError(@() runTest_geoMap("deep", DataPool = fullfile(pool, "none")), ...
+                'geo:runTest:PoolNotAFolder');
+            tc.verifyEqual(path, before);
+        end
+
+        function theTwoEntryPointsAreInTheRootAndNowhereElse(tc)
+            % One setup and one test entry point, named after the
+            % repository (docs/DATA_POOL.md section 5). The setup this
+            % replaced is gone, so nothing can call a stale copy.
+            root = geoMapRoot();
+            tc.verifyTrue(isfile(fullfile(root, "setup_geoMap.m")));
+            tc.verifyTrue(isfile(fullfile(root, "runTest_geoMap.m")));
+            tc.verifyNumElements(dir(fullfile(root, "setup_*.m")), 1);
+            tc.verifyNumElements(dir(fullfile(root, "runTest_*.m")), 1);
+            old = "geoMap" + "Setup.m";
+            tc.verifyEmpty([dir(fullfile(root, old)); dir(fullfile(root, "dev", "**", old))]);
+            src = string(fileread(fullfile(root, "runTest_geoMap.m")));
+            tc.verifySubstring(src, "setup_geoMap(Save = false)");
+            tc.verifySubstring(src, "path(pathBefore)");
         end
 
         function saveIsALogicalAndNothingElse(tc)
@@ -151,10 +269,10 @@ classdef TestStage0_instruments < GeoMapTestCase
             % fail in the ARGUMENTS block before anything is added to
             % the path - so a caller who mistypes gets a rejection
             % rather than a session that half happened.
-            tc.verifyError(@() geoMapSetup(Save = "yes"), ...
+            tc.verifyError(@() setup_geoMap(Save = "yes"), ...
                 'MATLAB:validation:UnableToConvert');
-            tc.verifyError(@() geoMapSetup(Save = [true false]), ...
-                'MATLAB:validation:IncompatibleSize');
+            tc.verifyError(@() setup_geoMap(Save = [true false]), ...
+                'MATLAB:validators:mustBeScalarOrEmpty');
         end
 
         function repeatRateRefusesAnEmptySelector(tc)
@@ -194,14 +312,14 @@ classdef TestStage0_instruments < GeoMapTestCase
             % comparing against its own starting path asserted that an
             % uninstall leaves the toolbox on - which is the opposite of
             % the claim, and it failed exactly as it should have.
-            setup = @geoMapSetup;      % bound before the path moves
-            setup(Uninstall = true);
+            setup = @setup_geoMap;      % bound before the path moves
+            setup(Uninstall = true, Save = false);
             clean = sort(string(strsplit(path, pathsep)));
-            a = setup();
-            setup(Uninstall = true);
+            a = setup(Save = false);
+            setup(Uninstall = true, Save = false);
             tc.verifyEqual(sort(string(strsplit(path, pathsep))), clean, ...
                 "install then uninstall did not return the path");
-            b = setup();
+            b = setup(Save = false);
             tc.verifyEqual(b, a, "the second install added a different list");
         end
 
@@ -211,9 +329,9 @@ classdef TestStage0_instruments < GeoMapTestCase
             % report the same list. It is the cheapest guard against a
             % setup that grows the path a little on every call - which
             % is invisible in one session and absurd by the tenth.
-            a = geoMapSetup();
+            a = setup_geoMap(Save = false);
             n0 = numel(strsplit(path, pathsep));
-            b = geoMapSetup();
+            b = setup_geoMap(Save = false);
             n1 = numel(strsplit(path, pathsep));
             tc.verifyEqual(b, a);
             tc.verifyEqual(n1, n0, "the second call lengthened the path");
@@ -515,7 +633,7 @@ classdef TestStage0_instruments < GeoMapTestCase
             tc.suppressWarning("MATLAB:RMDIR:RemovedFromPath");
             saved = path;
             tc.addTeardown(@() path(saved));
-            geoMapSetup();
+            setup_geoMap(Save = false);
             outsider = string(tempname());
             mkdir(outsider);
             tc.addTeardown(@() rmdir(outsider, 's'));
@@ -526,11 +644,11 @@ classdef TestStage0_instruments < GeoMapTestCase
             % "" and the assertion below then compares against an empty
             % prefix and passes no matter what happened, which is a test
             % that has quietly stopped testing.
-            setup = @geoMapSetup;
-            root = string(fileparts(which('geoMapSetup')));
+            setup = @setup_geoMap;
+            root = string(fileparts(which('setup_geoMap')));
             tc.verifyNotEmpty(root, "the tree is not on the path to begin with");
 
-            removed = setup(Uninstall = true);
+            removed = setup(Uninstall = true, Save = false);
             tc.verifyNotEmpty(removed, "uninstall removed nothing");
             entries = string(strsplit(path, pathsep));
             tc.verifyTrue(any(entries == outsider), ...
@@ -548,12 +666,12 @@ classdef TestStage0_instruments < GeoMapTestCase
             tc.addTeardown(@() path(saved));
             % A HANDLE, BOUND BEFORE THE PATH CHANGES. The suite does
             % not run from the repository root, so the moment the root
-            % comes off the path geoMapSetup is unreachable by NAME and
+            % comes off the path setup_geoMap is unreachable by NAME and
             % the second call raises MATLAB:UndefinedFunction - which is
             % a fact about the harness, not about the uninstall.
-            setup = @geoMapSetup;
-            setup(Uninstall = true);
-            again = setup(Uninstall = true);
+            setup = @setup_geoMap;
+            setup(Uninstall = true, Save = false);
+            again = setup(Uninstall = true, Save = false);
             tc.verifyEmpty(again);
         end
 

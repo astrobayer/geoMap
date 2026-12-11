@@ -79,7 +79,7 @@ function report = build_manual(options)
 %     does not carry (D-028), and a field with a known shape makes the
 %     point of each step more visible rather than less.
 %
-%   See also BUILD_HELP, GEOMAPSETUP.
+%   See also BUILD_HELP, SETUP_GEOMAP.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 08-Sep-2026 | Claude Opus 5 (Anthropic)

@@ -83,7 +83,7 @@ function V = sample(G, lon, lat, options)
 %                                  do not
 %
 %   EXAMPLE
-%     G = geo.readGrid("etopo_sample.nc");
+%     G = geo.readGrid("builtin");
 %     T = geo.track([-30 -20 -10], [10 25 38]);
 %     V = geo.sample(G, T);          % the profile the map would show
 %

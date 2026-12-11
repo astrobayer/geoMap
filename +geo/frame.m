@@ -168,7 +168,7 @@ function H = frame(axH, crs, options)
 %                               refused by GEO.INTERNAL.PARSELENGTH.
 %
 %   EXAMPLE
-%     G = geo.readGrid("data/etopo_10min_surface.mat");
+%     G = geo.readGrid("builtin");
 %     [~, ax] = geo.basemap(G, geo.crs("robinson"));
 %     geo.graticule(ax);
 %     H = geo.frame(ax);

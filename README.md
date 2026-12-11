@@ -113,11 +113,12 @@ data files. See the oracle register in [`HANDOVER.md`](HANDOVER.md) Part 3.
 
 geoMap downloads nothing. The relief and coastlines it can read beyond its
 own small samples - ETOPO 2022 (surface, bed), the Natural Earth 10 m
-coastline, GSHHG 2.3.7 - are files you download and place below your data
-pool (`setx DATAPOOL E:\DATAPOOL`). `geoMapSetup` lists each one as
-`[ok]` or `[missing]`, and for a missing one where to download it and the
-folder it goes to; [`docs/DATA_POOL.md`](docs/DATA_POOL.md) is the same
-list. The tests that run on every change use small excerpts committed under
+coastline, GSHHG 2.3.7 - are files you download and place below a data
+folder of your choice. `setup_geoMap` lists each one with where to download
+it and the folder it goes to, and `setup_geoMap(DataPool = "E:\DATAPOOL")`
+adds `[ok]` or `[missing]`; [`docs/DATA_POOL.md`](docs/DATA_POOL.md) is the
+same list. `geo.readGrid` and `geo.readCoastline` take the ABSOLUTE path of
+their file: nothing is searched for and no data folder is looked up. The tests that run on every change use small excerpts committed under
 `dev/tests/data/oracle/`; the tests that read the full files (`realdata`)
 and the speed tests run only when started.
 
@@ -137,7 +138,8 @@ docs/html/            the generated help tree; `doc geoMap` opens it
 docs/geoMap-manual.pdf   the reference manual, generated
 docs/DATA_POOL.md     which third-party data geoMap reads, where to get them, where they go
 Contents.m            the catalogue AND the version authority
-geoMapSetup.m         install, check, uninstall - the one path authority
+setup_geoMap.m         THE setup: install (saves the path), check, uninstall
+runTest_geoMap.m       THE test entry point: runTest_geoMap("fast" | "deep")
 GettingStarted.m      run it section by section
 
 dev/tests/            matlab.unittest suites and the shared harness
@@ -200,12 +202,13 @@ In MATLAB:
 
 ```matlab
 cd <repository root>
-addpath(pwd, fullfile(pwd,'tests'), fullfile(pwd,'tools'))
-makeManifest
-ok = rungeoMapTests("all")
+ok = runTest_geoMap("fast")     % every pull request; reads no data folder
+ok = runTest_geoMap("deep", DataPool = "E:\DATAPOOL")   % adds whole-product and speed points
 ```
 
-`rungeoMapTests` is **the** runner; its count is authoritative. Do not
+`runTest_geoMap` is the one test entry point: it calls
+`setup_geoMap(Save = false)`, restores the path it found, and drives
+`rungeoMapTests`, **the** runner, whose count is authoritative. Do not
 call `runtests` directly — a runner that reports what it did is the
 instrument, and the directory-discovery entry point reports only a count.
 

@@ -132,6 +132,11 @@ function G = readGrid(source, options)
 %
 %   ERRORS
 %     Source:
+%       geo:readGrid:PathNotAbsolute   - SOURCE (a file name) is a
+%                                        relative path. Refused, not
+%                                        resolved against the current
+%                                        folder or the MATLAB path
+%                                        (4.0.0, docs/DATA_POOL.md 1)
 %       geo:readGrid:FileNotFound      - no such file
 %       geo:readGrid:NotReadable       - the file is there and NCINFO
 %                                        refused it. The underlying
@@ -179,14 +184,15 @@ function G = readGrid(source, options)
 %     the antimeridian box written the wrong way round.
 %
 %   EXAMPLE
-%     G = geo.readGrid("ewh_trend.nc", Units = "cm/yr");
+%     G = geo.readGrid("E:\work\ewh_trend.nc", Units = "cm/yr");
 %
 %     % Europe out of a global relief model, without reading the globe
-%     E = geo.readGrid("ETOPO_2022_v1_60s_N90W180_surface.nc", ...
-%                      Region = [-25 45 30 72], Units = "m");
+%     f = fullfile("E:\DATAPOOL", "ETOPO", "2022", ...
+%                  "ETOPO_2022_v1_60s_N90W180_surface.nc");
+%     E = geo.readGrid(f, Region = [-25 45 30 72], Units = "m");
 %
 %     % A global overview, subsampled 20:1
-%     O = geo.readGrid("ETOPO_2022_v1_60s_N90W180_surface.nc", Stride = 20);
+%     O = geo.readGrid(f, Stride = 20);
 %
 %   LIMITATIONS
 %     Rectilinear grids only, matching GEO.GRID. A NetCDF holding a
@@ -203,6 +209,8 @@ function G = readGrid(source, options)
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 16-Aug-2026 | Claude Opus 5 (Anthropic)
+%   geoMap v2.0 | 11-Dec-2026 | Claude Fable 5.2 (Anthropic): absolute
+%   paths only (4.0.0, D-078)
 
 arguments
     source
@@ -247,6 +255,13 @@ if source == "builtin"
     % from two of them being wrong. A front should ask for "the builtin
     % topography", not know where it lives.
     source = geo.internal.dataFile("etopo_10min_surface.mat");
+elseif ~geo.internal.isAbsolutePath(source)
+    % A FILE IS NAMED BY ITS ABSOLUTE PATH (docs/DATA_POOL.md section 1,
+    % D-078), so which file was read never depends on where MATLAB is.
+    error('geo:readGrid:PathNotAbsolute', ...
+        ['"%s" is a relative path. Give the absolute path, e.g. ' ...
+         'fullfile(pwd, "%s"): a file is not searched for in the ' ...
+         'current folder or on the MATLAB path.'], source, source);
 end
 [~, ~, ext] = fileparts(source);
 sel = struct('LonLim', lonLim, 'LatLim', latLim, 'Stride', options.Stride);

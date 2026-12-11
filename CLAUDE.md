@@ -71,14 +71,17 @@ values allowed to move and why; `check_reference_sync.py` requires the committed
 
 ## Verification
 
-**One gate: `preflight()`.** Seven conditions, all must hold:
+**One test entry point: `runTest_geoMap(tier)`** (repository root, D-078; tiers `"fast"` and
+`"deep"`), which drives `rungeoMapTests`. `preflight()` adds the audit's self-test in front of it.
+Seven conditions, all must hold:
 zero failures · manifest verified · warning inventory · speed budgets · category
 coverage · figure census · static audit. The version is printed, not judged (PV-238);
 the three-literal chain is `version_sync`'s and the audit's.
 
 - `preflight(Suite=false)` — audit only, ~14 s
 - `preflight(Audit=false, Suites=["TestX" "TestY"])` — a subset, seconds
-- full gate: detached `matlab -batch`, ~9 min (the MCP bridge times out at ~4)
+- full gate: detached `matlab -batch "runTest_geoMap('fast', Exit = true)"`, ~9 min serially
+  (the MCP bridge times out at ~4)
 
 **Seven test categories**: contract, reference, precision, speed, robustness,
 vectorisation, metamorphic. Exemptions are claims of impossibility, one row each.
@@ -117,6 +120,7 @@ check.
 | D-072 | an OPTIONAL GMT backend: `geo.gmtScript` compiles what `geo.map` takes; base MATLAB stays the only requirement |
 | D-074 | the PR runs the FAST tier on committed excerpts; `extended` (by measured time, listed by name), `realdata` (whole-product points, by tag) and `speed` run when started |
 | D-077 | every correctness point runs on every PR: the `extended` tier of D-074 is gone, the fast tier runs on a pool (`geoMapRunOnPool`), tree writers serially after it (`geoMapRunsInSession`) |
+| D-078 | one setup `setup_geoMap` (saves unless `Save = false`), one test entry point `runTest_geoMap(tier)`; readers take ABSOLUTE paths; nothing looks a data folder up, no preference is read (4.0.0, breaking) |
 
 **The pattern in D-063/064/065:** measurement can say a new path is better; that
 argues for making it *available*. Making it *automatic* is a separate decision,
@@ -156,21 +160,21 @@ and PV-241 (2.4.1, 2.4.2); PV-251 (test-data list); stage R, below; and PV-254
 folder are removed, CI uses ci-actions v1.6.0.
 
 **Stage R (PV-253, D-074, 2.5.0/2.5.1, R-088 to R-090): the user provides the data,
-and the PR job takes 5 minutes or less.** geoMap downloads nothing. `geoMapSetup`
+and the PR job takes 5 minutes or less.** geoMap downloads nothing. `setup_geoMap`
 prints `[ok]`/`[missing]` for ETOPO 2022 surface and bed (`ETOPO/2022/`),
 the Natural Earth 10 m coastline (`NaturalEarth/`) and GSHHG 2.3.7 (`GSHHG/2.3.7/`)
-below the pool (`DATAPOOL`), from the one catalogue `geo.internal.dataProducts`;
+below the folder given as `DataPool` (4.0.0: nothing is looked up), from the one catalogue `geo.internal.dataProducts`;
 `docs/DATA_POOL.md` section 6 is the same table, held equal by a test. Sections 1 to 5
-are the shared convention word for word; geoMap's differences head section 6. The
-pool comes only from `DATAPOOL` or `astrobayer/dataPool` (3.0.0 removed
-`geo.dataFolder`). `SOURCES.json` is gone.
+are the shared convention word for word; how they read in geoMap heads section 6. Since
+4.0.0 (PV-259, D-078) only `geo.internal.dataPool` reads `DATAPOOL`, for the test entry point
+and the `realdata` tests; no preference is read. `SOURCES.json` is gone.
 
-**Tiers.** `rungeoMapTests()` is the FAST tier, the PR job: every correctness point on
+**Tiers.** `runTest_geoMap("fast")` (engine: `rungeoMapTests()`) is the FAST tier, the PR job: every correctness point on
 committed data, on a pool of workers since 3.1.4 (D-077, CI_GUIDE D-27: a point's tier follows
 from what it protects, not from its time; the points `geoMapRunsInSession` names run serially after
 the pool; `Parallel = "off"` for a serial run). D-074's `extended` tier is gone. Started by hand
-through the `tier` input of the `gates` workflow: `realdata` (7 points that need the
-WHOLE product; they skip without it), `speed`, `all`. `build_help` after the gate
+through the `tier` input of the `gates` workflow: `deep`, `runTest_geoMap("deep")`, the fast tier
+plus `realdata` (7 points that need the WHOLE product; they are filtered without it) and `speed`. `build_help` after the gate
 runs only with `manual = true`. Excerpts below `dev/tests/data/oracle/` mirror the
 pool's folders, keep upstream names, are cut by `dev/tests/data/make_excerpts.m`
 (GSHHG by `dev/tools/makeOracleFixtures.py`) and carry their SHA-256 in its

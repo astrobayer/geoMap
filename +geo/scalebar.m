@@ -130,7 +130,7 @@ function H = scalebar(axH, crs, options)
 %                                     names the measured percentage
 %
 %   EXAMPLE
-%     G = geo.readGrid("data/etopo_10min_surface.mat");
+%     G = geo.readGrid("builtin");
 %     [~, ax] = geo.basemap(G, geo.crs("equirectangular"));
 %     H = geo.scalebar(ax);
 %     H.LengthGround, H.ScaleVariation

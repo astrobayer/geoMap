@@ -89,7 +89,7 @@ function H = northarrow(axH, crs, options)
 %                                 Reference or Outside
 %
 %   EXAMPLE
-%     G = geo.readGrid("data/etopo_10min_surface.mat");
+%     G = geo.readGrid("builtin");
 %     [~, ax] = geo.basemap(G, geo.crs("lambertconformal", ...
 %                           StandardParallel = 33, StandardParallel2 = 45));
 %     H = geo.northarrow(ax, Location = "northwest");

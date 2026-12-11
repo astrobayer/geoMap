@@ -70,6 +70,14 @@ function [xy, meta] = readCoastline(source, options)
 %                                     of the members it names (3.1.3).
 %                                     Refused when SOURCE is not an
 %                                     archive.
+%     DataPool  (1,1) string  [""]    The absolute path of your data
+%                                     folder (docs/DATA_POOL.md). Used
+%                                     only to place an archive's
+%                                     extraction: with it, and the
+%                                     archive below it, the cache is
+%                                     <DataPool>/cache/geoMap/...;
+%                                     without it, below tempdir.
+%                                     Nothing looks the folder up.
 %
 %   OUTPUTS
 %     xy    (N,2) double  [lon lat], NaN-separated between parts.
@@ -98,6 +106,11 @@ function [xy, meta] = readCoastline(source, options)
 %
 %   ERRORS
 %     Source:
+%       geo:readCoastline:PathNotAbsolute  - SOURCE (a file name) or
+%                                            DataPool is a relative path.
+%                                            Refused, not resolved
+%                                            against the current folder
+%                                            or the MATLAB path (4.0.0)
 %       geo:readCoastline:FileNotFound     - fopen could not open it
 %       geo:readCoastline:UnknownFormat    - extension not recognised and
 %                                            no Format given
@@ -123,10 +136,12 @@ function [xy, meta] = readCoastline(source, options)
 %       geo:readCoastline:TruncatedFile    - the file ends mid-record
 %
 %   EXAMPLE
-%     [xy, m] = geo.readCoastline("gshhs_i.b", Levels = 1);
+%     [xy, m] = geo.readCoastline("builtin");
 %     m.Provenance      % "verified"
-%     z = fullfile(getenv("DATAPOOL"), "GSHHG", "2.3.7", "gshhg-bin-2.3.7.zip");
-%     xy = geo.readCoastline(z, Member = "gshhs_i.b", Levels = 1);
+%     pool = "E:\DATAPOOL";             % your data folder, absolute
+%     z = fullfile(pool, "GSHHG", "2.3.7", "gshhg-bin-2.3.7.zip");
+%     xy = geo.readCoastline(z, Member = "gshhs_i.b", Levels = 1, ...
+%                            DataPool = pool);
 %
 %   LIMITATIONS
 %     The first read of an archive extracts ALL of it, not only the
@@ -140,6 +155,8 @@ function [xy, meta] = readCoastline(source, options)
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 15-Aug-2026 | Claude Opus 5 (Anthropic)
+%   geoMap v2.0 | 11-Dec-2026 | Claude Fable 5.2 (Anthropic): absolute
+%   paths only, DataPool for the cache (4.0.0, D-078)
 
 arguments
     source
@@ -148,6 +165,7 @@ arguments
     options.Split (1,1) string ...
         {mustBeMember(options.Split, ["interpolate" "break"])} = "interpolate"
     options.Member (1,1) string = ""
+    options.DataPool (1,1) string = ""
 end
 
 if isnumeric(source)
@@ -157,10 +175,21 @@ if isnumeric(source)
 end
 
 source = string(source);
+% A FILE IS NAMED BY ITS ABSOLUTE PATH (docs/DATA_POOL.md section 1,
+% D-078). "builtin" is not a file name: it asks for the shipped coastline.
+named = [source options.DataPool];
+named = named(strlength(named) > 0 & lower(named) ~= "builtin");
+bad = named(~geo.internal.isAbsolutePath(named));
+if ~isempty(bad)
+    error('geo:readCoastline:PathNotAbsolute', ...
+        ['"%s" is a relative path. Give the absolute path: a file is ' ...
+         'not searched for in the current folder or on the MATLAB ' ...
+         'path, and DataPool names a folder the same way.'], bad(1));
+end
 archive = "";
 if geo.internal.archiveKind(source) ~= ""
     archive = source;
-    source = memberOf(archive, options.Member, options.Format);
+    source = memberOf(archive, options.Member, options.Format, options.DataPool);
 elseif strlength(options.Member) > 0
     error('geo:readCoastline:MemberWithoutArchive', ...
         ['Member = "%s" names a file inside an archive, and "%s" is not ' ...
@@ -194,7 +223,7 @@ meta.Archive = archive;
 end
 
 % ======================================================================
-function member = memberOf(archive, pattern, fmt)
+function member = memberOf(archive, pattern, fmt, pool)
 %MEMBEROF  The one file to read inside ARCHIVE, extracted to the cache.
 %   With no MEMBER, only files the sniff recognises are candidates, so the
 %   .shx/.dbf beside a .shp do not make Natural Earth's archive ambiguous;
@@ -202,9 +231,9 @@ function member = memberOf(archive, pattern, fmt)
 %   candidates are further the members its catalogue row names (PV-256).
 try
     if strlength(pattern) > 0
-        files = geo.internal.archiveMembers(archive, pattern);
+        files = geo.internal.archiveMembers(archive, pattern, pool);
     else
-        files = geo.internal.archiveMembers(archive);
+        files = geo.internal.archiveMembers(archive, "*", pool);
         if fmt == "auto"
             kinds = strings(size(files));
             for k = 1:numel(files)
@@ -217,8 +246,7 @@ try
 catch err
     if err.identifier == "geo:archiveMembers:Missing"
         error('geo:readCoastline:FileNotFound', ...
-            ['Could not open "%s". It was searched in the current folder ' ...
-             'and on the MATLAB path.'], archive);
+            'Could not open "%s": there is no such file.', archive);
     end
     rethrow(err);
 end

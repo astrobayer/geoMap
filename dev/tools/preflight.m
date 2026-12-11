@@ -4,7 +4,7 @@ function ok = preflight(options)
 %   SYNTAX
 %     OK = PREFLIGHT()
 %     OK = PREFLIGHT(Suite = false)
-%     OK = PREFLIGHT(Extended = true)
+%     OK = PREFLIGHT(Tier = "deep")
 %     OK = PREFLIGHT(Suites = ["TestE4_panel" "TestD2_annotations"])
 %
 %   DESCRIPTION
@@ -62,12 +62,12 @@ function ok = preflight(options)
 %                                       the coverage judge, so it reports
 %                                       PARTIAL and never PASS.
 %     SelfTest  (1,1) logical  [true]   Audit's own fault injection.
-%     Extended  (1,1) logical  [false]  Add the speed tier (selector
-%                                       "all"). Without it the suite
-%                                       runs "default", as a pull
-%                                       request does since 14-Nov-2026:
-%                                       speed budgets are benchmarks,
-%                                       run on demand, not a gate.
+%     Tier      (1,1) string   ["fast"] The tier RUNTEST_GEOMAP runs
+%                                       for the full suite: "fast", as a
+%                                       pull request does, or "deep",
+%                                       which adds the whole-product and
+%                                       the speed points (D-078; it was
+%                                       Extended = true through 3.1.4).
 %
 %   ACCURACY
 %     No numerical claim of its own. It reports what GEOMAPAUDIT and
@@ -100,21 +100,27 @@ function ok = preflight(options)
 %     For a full local run, drive it from a shell instead, where nothing
 %     is waiting on a reply:
 %
-%       matlab -batch "addpath(pwd); geoMapSetup; exit(~preflight())"
+%       matlab -batch "runTest_geoMap('fast', Exit = true)"
 %
 %     which is what tools/gates.sh already does for its MATLAB half.
 %
-%   See also GEOMAPAUDIT, RUNGEOMAPTESTS.
+%     THE FULL SUITE IS RUNTEST_GEOMAP'S (D-078). This function calls it
+%     and adds the audit with its self-test; the named-subset shape is
+%     its own, and is never the gate.
+%
+%   See also GEOMAPAUDIT, RUNTEST_GEOMAP, RUNGEOMAPTESTS.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 14-Nov-2026 | Claude Opus 5.5 (Anthropic)
+%   geoMap v2.0 | 11-Dec-2026 | Claude Fable 5.2 (Anthropic): the full
+%   suite through runTest_geoMap, Tier for Extended (4.0.0, D-078)
 
 arguments
     options.Audit (1,1) logical = true
     options.Suite (1,1) logical = true
     options.Suites (1,:) string = string.empty
     options.SelfTest (1,1) logical = true
-    options.Extended (1,1) logical = false
+    options.Tier (1,1) string {mustBeMember(options.Tier, ["fast" "deep"])} = "fast"
 end
 
 t0 = tic;
@@ -128,8 +134,8 @@ end
 
 if options.Suite
     try
-        makeManifest;
         if partial
+            makeManifest;
             % AGAINST THE TREE, NOT AGAINST PWD. This read
             % fullfile("tests", ...) until PV-221, which worked only
             % because the repository root happened to be the working
@@ -141,11 +147,7 @@ if options.Suite
             fprintf('\n subset: %d passed, %d failed, %d incomplete\n', ...
                 nnz([res.Passed]), nnz([res.Failed]), nnz([res.Incomplete]));
         else
-            selector = "default";
-            if options.Extended
-                selector = "all";
-            end
-            suiteOk = rungeoMapTests(selector);
+            suiteOk = runTest_geoMap(options.Tier);
         end
     catch err
         suiteOk = false;

@@ -9,7 +9,7 @@ function P = dataProducts()
 %     the repository does not carry: where to download each, which files,
 %     the folder below the pool they go to as they are downloaded, which
 %     files geoMap reads from inside an archive, and the licence.
-%     geoMapSetup prints it with [ok]/[missing] per product
+%     setup_geoMap prints it with [ok]/[missing] per product
 %     (GEO.INTERNAL.DATAREPORT), docs/DATA_POOL.md section 6 is the same
 %     table, and TestC1_io holds the two equal.
 %
@@ -67,7 +67,7 @@ function P = dataProducts()
 %     are not listed because nothing here reads them. Natural Earth's
 %     .shx, .dbf and .prj travel in the same archive and are not read.
 %
-%   See also GEO.INTERNAL.DATAPOOL, GEO.INTERNAL.DATAREPORT, GEOMAPSETUP.
+%   See also GEO.INTERNAL.DATAPOOL, GEO.INTERNAL.DATAREPORT, SETUP_GEOMAP.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 29-Nov-2026 | Claude Opus 5.5 (Anthropic)

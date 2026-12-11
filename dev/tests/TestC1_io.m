@@ -61,14 +61,14 @@ classdef TestC1_io < GeoMapTestCase
         end
 
         function unknownFormatsAreRejected(tc)
-            tc.verifyError(@() geo.readCoastline("coast.xyz"), ...
+            tc.verifyError(@() geo.readCoastline(fullfile(tempdir, "coast.xyz")), ...
                 'geo:readCoastline:UnknownFormat');
-            tc.verifyError(@() geo.readGrid("grid.xyz"), ...
+            tc.verifyError(@() geo.readGrid(fullfile(tempdir, "grid.xyz")), ...
                 'geo:readGrid:UnknownFormat');
         end
 
         function aMissingFileSaysSoRatherThanReturningNothing(tc)
-            tc.verifyError(@() geo.readCoastline("no_such_file.b"), ...
+            tc.verifyError(@() geo.readCoastline(fullfile(tempname, "no_such_file.b")), ...
                 'geo:readCoastline:FileNotFound');
         end
 
@@ -78,7 +78,7 @@ classdef TestC1_io < GeoMapTestCase
             % these names raised the deferral identifier BEFORE anyone
             % checked the disk; now that images read, a missing image
             % answers exactly what a missing NetCDF answers.
-            for f = ["dem.tif" "dem.png"]
+            for f = fullfile(string(tempname), ["dem.tif" "dem.png"])
                 tc.verifyError(@() geo.readGrid(f), ...
                     'geo:readGrid:FileNotFound', f);
             end
@@ -226,7 +226,7 @@ classdef TestC1_io < GeoMapTestCase
             % only limits and a legend. The centres come from the limits
             % and the array size - two facts that cannot disagree - not
             % from the legend's corner convention.
-            G = geo.readGrid("topo.mat", Units = "m");
+            G = geo.readGrid(which("topo.mat"), Units = "m");
             s = load('topo.mat');
             tc.verifyEqual(G.Z, s.topo, ...
                 'Values must arrive exactly as stored.');
@@ -242,7 +242,7 @@ classdef TestC1_io < GeoMapTestCase
             % O10 with a physical oracle rather than a self-consistent
             % one: if the axes were derived upside down or half a world
             % out, these four would not land.
-            G = geo.readGrid("topo.mat");
+            G = geo.readGrid(which("topo.mat"));
             % Brackets set from the measured values (2850, -6578, 1036,
             % -4283 m), wide enough not to be a fingerprint of this
             % release's data and narrow enough that an axis derived
@@ -384,9 +384,10 @@ classdef TestC1_io < GeoMapTestCase
             % way leaves no entry and a retry re-reads - rather than
             % returning a truncated coastline forever.
             geo.cache("clear");
-            k = struct('path', "nonexistent.b", 'mtime', 0);
+            missing = string(fullfile(tempname, "nonexistent.b"));
+            k = struct('path', missing, 'mtime', 0);
             try
-                xy = geo.readCoastline("nonexistent.b");
+                xy = geo.readCoastline(missing);
                 geo.cache("put", k, xy);        % never reached
             catch
                 % as expected
@@ -521,8 +522,8 @@ classdef TestC1_io < GeoMapTestCase
             % WHICH. Checked on the .mat path, where a full read is cheap
             % enough to hold both.
             box = [10 80 -30 50];
-            whileReading = geo.readGrid("topo.mat", Region = box);
-            afterwards   = geo.readGrid(geo.readGrid("topo.mat"), Region = box);
+            whileReading = geo.readGrid(which("topo.mat"), Region = box);
+            afterwards   = geo.readGrid(geo.readGrid(which("topo.mat")), Region = box);
             tc.verifyEqual(whileReading.Lon, afterwards.Lon);
             tc.verifyEqual(whileReading.Lat, afterwards.Lat);
             tc.verifyTrue(isequal(whileReading.Z, afterwards.Z));
@@ -914,6 +915,8 @@ classdef TestC1_io < GeoMapTestCase
             %   unpacked copy in the product folder is not looked for.
             [folder, archive] = catalogueFolder(name);
             tc.assertNotEmpty(folder, name + " is not in geo.internal.dataProducts");
+            % The one reader of DATAPOOL besides the runner (D-078): the
+            % test entry point hands its DataPool to the tests this way.
             pool = geo.internal.dataPool();
             if strlength(pool) > 0
                 here = string(fullfile(pool, replace(folder, "/", filesep)));
@@ -931,12 +934,13 @@ classdef TestC1_io < GeoMapTestCase
                 end
                 why = "The FULL product is not at " + f + ".";
             else
-                why = "No pool is set (DATAPOOL, or the astrobayer/dataPool " + ...
-                    "preference), so the FULL product cannot be located.";
+                why = "No data folder is named, so the FULL product cannot be located.";
             end
             f = "";
             tc.filterBecause("geo:filter:fullProductAbsent", why + ...
-                " docs/DATA_POOL.md section 6 says where to get it. Skipped, not passed.");
+                " Its source and folder: setup_geoMap() or docs/DATA_POOL.md section 6. " + ...
+                "Then runTest_geoMap(""deep"", DataPool = <absolute folder>). " + ...
+                "Skipped, not passed.");
         end
 
         function f = dataFile(~, name)
@@ -1031,11 +1035,14 @@ classdef TestC1_io < GeoMapTestCase
             % folder is not found: the old flat folder is not read (3.0.0).
             P = geo.internal.dataProducts();
             [text, state] = geo.internal.dataReport("");
-            tc.verifySubstring(text, "no pool set: setx DATAPOOL <folder>");
-            tc.verifyEqual(state, repmat("missing", 1, numel(P)));
+            tc.verifySubstring(text, "setup_geoMap(DataPool = <absolute folder>)");
+            tc.verifyEqual(state, repmat("listed", 1, numel(P)));
+            tc.verifyFalse(contains(text, "[missing]") || contains(text, "[ok]"), ...
+                "without a folder nothing is known to be there or missing");
             for k = 1:numel(P)
+                tc.verifySubstring(text, "[product] " + P(k).Name);
                 tc.verifySubstring(text, "from  " + P(k).From);
-                tc.verifySubstring(text, "to    " + fullfile("<pool>", ...
+                tc.verifySubstring(text, "to    " + fullfile("<data folder>", ...
                     replace(P(k).Folder, "/", filesep)) + filesep);
             end
 
@@ -1103,7 +1110,7 @@ classdef TestC1_io < GeoMapTestCase
             % extraction lands in the pool's cache, not beside the archive.
             [pool, z] = tc.poolWithDownload("naturalearth-coastline-10m", ...
                 "ne_10m_coastline." + ["shp" "shx" "dbf" "prj"]);
-            [xy, m] = geo.readCoastline(z);
+            [xy, m] = geo.readCoastline(z, DataPool = pool);
             % ISEQUALN, not ISEQUAL: the parts are NaN-separated, and NaN
             % never equals NaN, so ISEQUAL is false for ANY coastline.
             tc.verifyTrue(isequaln(xy, geo.readCoastline(tc.dataFile("ne_10m_coastline.shp"))), ...
@@ -1124,10 +1131,10 @@ classdef TestC1_io < GeoMapTestCase
             % ne_10m_coastline.VERSION.txt ("5.0.0-pre9", CRLF, as in the
             % real download of 07-Dec-2026), which the .txt sniff takes for
             % a text coastline. The catalogue names the member to read.
-            [~, z] = tc.poolWithDownload("naturalearth-coastline-10m", ...
+            [pool, z] = tc.poolWithDownload("naturalearth-coastline-10m", ...
                 "ne_10m_coastline." + ["shp" "shx" "dbf" "prj"]);
             tc.zipWithVersionFile(z);
-            [xy, m] = geo.readCoastline(z);
+            [xy, m] = geo.readCoastline(z, DataPool = pool);
             tc.verifyTrue(isequaln(xy, geo.readCoastline(tc.dataFile("ne_10m_coastline.shp"))), ...
                 'The archive must read exactly as the shapefile it holds (ISEQUALN).');
             tc.verifyEqual(m.Format, "shapefile");
@@ -1137,20 +1144,22 @@ classdef TestC1_io < GeoMapTestCase
             % PV-256's fault injection: the same members under a name the
             % catalogue does not list keep both candidates, so the fix is
             % the catalogue's word, not a rule that drops text files.
-            [~, z] = tc.poolWithDownload("naturalearth-coastline-10m", ...
+            [pool, z] = tc.poolWithDownload("naturalearth-coastline-10m", ...
                 "ne_10m_coastline." + ["shp" "shx" "dbf" "prj"]);
             tc.zipWithVersionFile(z);
             other = string(fullfile(fileparts(z), "coast.zip"));
             copyfile(z, other);
-            tc.verifyError(@() geo.readCoastline(other), 'geo:readCoastline:AmbiguousMember');
+            tc.verifyError(@() geo.readCoastline(other, DataPool = pool), ...
+                'geo:readCoastline:AmbiguousMember');
         end
 
         function aGshhgDownloadNeedsItsMember(tc)
             % GSHHG's archive holds several .b files: no Member is refused,
             % never resolved by listing order.
-            [~, z] = tc.poolWithDownload("gshhg-2.3.7", ["gshhs_c.b" "gshhs_l.b"]);
-            tc.verifyError(@() geo.readCoastline(z), 'geo:readCoastline:AmbiguousMember');
-            xy = geo.readCoastline(z, Member = "gshhs_c.b", Levels = 1);
+            [pool, z] = tc.poolWithDownload("gshhg-2.3.7", ["gshhs_c.b" "gshhs_l.b"]);
+            tc.verifyError(@() geo.readCoastline(z, DataPool = pool), ...
+                'geo:readCoastline:AmbiguousMember');
+            xy = geo.readCoastline(z, DataPool = pool, Member = "gshhs_c.b", Levels = 1);
             % ISEQUALN: NaN separators (ISEQUAL is false on any coastline,
             % which is how this point first failed on A8, run 46705564443).
             direct = geo.readCoastline(tc.dataFile("gshhs_c.b"), Levels = 1);
@@ -1158,10 +1167,10 @@ classdef TestC1_io < GeoMapTestCase
                 'The member must read exactly as the file itself (ISEQUALN).');
             % Fault injection: the comparison can fail. The OTHER member of
             % the same archive must not pass for gshhs_c.b.
-            other = geo.readCoastline(z, Member = "gshhs_l.b", Levels = 1);
+            other = geo.readCoastline(z, DataPool = pool, Member = "gshhs_l.b", Levels = 1);
             tc.verifyFalse(isequaln(other, direct), ...
                 'A different member must not compare equal: the check would be blind.');
-            tc.verifyError(@() geo.readCoastline(z, Member = "gshhs_f.b"), ...
+            tc.verifyError(@() geo.readCoastline(z, DataPool = pool, Member = "gshhs_f.b"), ...
                 'geo:readCoastline:MemberNotFound');
         end
 
@@ -1227,7 +1236,8 @@ classdef TestC1_io < GeoMapTestCase
             tc.verifyEqual(geo.internal.archiveMembers(z, "*.shp", pool), f1);
             tc.verifyFalse(isfile(planted), 'A changed archive must be extracted again.');
             tc.verifyNumElements(geo.internal.archiveMembers(z, "*", pool), 2);
-            tc.verifyTrue(isequaln(geo.readCoastline(z), geo.readCoastline(tc.dataFile(shp))));
+            tc.verifyTrue(isequaln(geo.readCoastline(z, DataPool = pool), ...
+                geo.readCoastline(tc.dataFile(shp))));
         end
     end
 
@@ -1251,10 +1261,8 @@ classdef TestC1_io < GeoMapTestCase
             end
             tc.verifyFalse(isfolder(fullfile(pool, "cache", "geoMap", "NaturalEarth", ...
                 "ne_10m_coastline.zip")), 'A failed extraction must leave nothing to reuse.');
-            old = getenv("DATAPOOL");
-            setenv("DATAPOOL", pool);
-            tc.addTeardown(@() setenv("DATAPOOL", old));
-            tc.verifyError(@() geo.readCoastline(z), 'geo:archiveMembers:Unreadable');
+            tc.verifyError(@() geo.readCoastline(z, DataPool = pool), ...
+                'geo:archiveMembers:Unreadable');
         end
 
         function aMissingArchiveSaysSo(tc)
@@ -1283,14 +1291,141 @@ classdef TestC1_io < GeoMapTestCase
         end
     end
 
+    % ==================================================================
+    %  The data a function reads is named by the caller, by its absolute
+    %  path (docs/DATA_POOL.md section 1, D-078, 4.0.0): nothing is
+    %  searched for, and no data folder is looked up.
+    % ==================================================================
+    methods (Test, TestTags = {'contract'})
+
+        function aRelativePathIsRefusedAlthoughTheFileIsThere(tc)
+            % THE CASE THAT USED TO WORK. The file lies in the current
+            % folder under exactly the name given, so a reader that
+            % resolved the name would succeed; refusing is the claim.
+            d = tc.scratchDir();
+            copyfile(tc.dataFile("gshhs_c.b"), fullfile(d, "gshhs_c.b"));
+            copyfile(which("topo.mat"), fullfile(d, "topo.mat"));
+            zip(char(fullfile(d, "coast.zip")), 'gshhs_c.b', char(d));
+            before = cd(d);
+            tc.addTeardown(@() cd(before));
+            tc.assertTrue(isfile("gshhs_c.b") && isfile("topo.mat") && isfile("coast.zip"));
+            tc.verifyError(@() geo.readCoastline("gshhs_c.b"), ...
+                'geo:readCoastline:PathNotAbsolute');
+            tc.verifyError(@() geo.readCoastline(fullfile(".", "gshhs_c.b")), ...
+                'geo:readCoastline:PathNotAbsolute');
+            tc.verifyError(@() geo.readCoastline("coast.zip"), ...
+                'geo:readCoastline:PathNotAbsolute');
+            tc.verifyError(@() geo.readGrid("topo.mat"), 'geo:readGrid:PathNotAbsolute');
+            tc.verifyError(@() geo.internal.archiveMembers("coast.zip"), ...
+                'geo:archiveMembers:PathNotAbsolute');
+            % ... and the same files by their absolute paths are read.
+            xy = geo.readCoastline(fullfile(d, "gshhs_c.b"), Levels = 1);
+            tc.verifyGreaterThan(size(xy, 1), 0);
+            G = geo.readGrid(fullfile(d, "topo.mat"));
+            tc.verifySize(G.Z, [180 360]);
+        end
+
+        function aFileOnTheMatlabPathIsNotSearchedFor(tc)
+            % topo.mat is on the MATLAB path of every installation, which
+            % is how a bare name used to find it.
+            tc.assertNotEmpty(which("topo.mat"));
+            tc.verifyError(@() geo.readGrid("topo.mat"), 'geo:readGrid:PathNotAbsolute');
+        end
+
+        function builtinIsANameNotAPath(tc)
+            % The two shipped data sets are asked for by name and stay so.
+            xy = geo.readCoastline("builtin");
+            tc.verifyGreaterThan(size(xy, 1), 0);
+            G = geo.readGrid("builtin", Stride = [8 8]);
+            tc.verifyNotEmpty(G.Z);
+        end
+
+        function aRelativeDataPoolIsRefused(tc)
+            [pool, z] = tc.poolWithDownload("naturalearth-coastline-10m", ...
+                "ne_10m_coastline.shp");
+            before = cd(fileparts(pool));
+            tc.addTeardown(@() cd(before));
+            [~, name] = fileparts(pool);
+            tc.assertTrue(isfolder(name));
+            tc.verifyError(@() geo.readCoastline(z, DataPool = name), ...
+                'geo:readCoastline:PathNotAbsolute');
+        end
+
+        function noReaderLooksTheDataFolderUp(tc)
+            % DATAPOOL names a pool that holds the archive. Without
+            % DataPool the extraction goes below tempdir all the same;
+            % with it, into the pool's cache.
+            shp = "ne_10m_coastline.shp";
+            [pool, z] = tc.poolWithDownload("naturalearth-coastline-10m", shp);
+            old = getenv("DATAPOOL");
+            setenv("DATAPOOL", pool);
+            tc.addTeardown(@() setenv("DATAPOOL", old));
+            [~, m] = geo.readCoastline(z);
+            tc.addTeardown(@() rmdirIfPresent(fileparts(m.Source)));
+            tc.verifyTrue(startsWith(m.Source, fullfile(string(tempdir), ...
+                "astrobayer-cache", "geoMap")), "read through " + m.Source);
+            tc.verifyFalse(isfolder(fullfile(pool, "cache")), ...
+                'The pool named only by DATAPOOL was written to.');
+            [~, m] = geo.readCoastline(z, DataPool = pool);
+            tc.verifyTrue(startsWith(m.Source, fullfile(pool, "cache", "geoMap")), ...
+                "read through " + m.Source);
+        end
+
+        function onlyOneFunctionOfThePackageReadsTheEnvironment(tc)
+            % A source check, comments apart: getenv, getpref, ispref and
+            % setpref appear nowhere in +geo but in the helper, and the
+            % helper reads no preference.
+            d = dir(fullfile(geoMapRoot(), "+geo", "**", "*.m"));
+            hits = strings(1, 0);
+            for k = 1:numel(d)
+                code = regexprep(fileread(fullfile(d(k).folder, d(k).name)), ...
+                    '^\s*%.*$', '', 'lineanchors', 'dotexceptnewline');
+                if ~isempty(regexp(code, '\<(getenv|getpref|ispref|setpref)\s*\(', 'once'))
+                    hits(end + 1) = string(d(k).name);              %#ok<AGROW>
+                end
+            end
+            tc.verifyEqual(hits, "dataPool.m");
+            code = regexprep(fileread(which("geo.internal.dataPool")), ...
+                '^\s*%.*$', '', 'lineanchors', 'dotexceptnewline');
+            tc.verifyEmpty(regexp(code, '\<(getpref|ispref|setpref)\s*\(', 'once'));
+        end
+
+        function theHelperTakesTheArgumentThenTheVariable(tc)
+            old = getenv("DATAPOOL");
+            tc.addTeardown(@() setenv("DATAPOOL", old));
+            a = string(tempname);
+            b = string(tempname);
+            setenv("DATAPOOL", a);
+            [pool, from] = geo.internal.dataPool();
+            tc.verifyEqual([pool from], [a "DATAPOOL"]);
+            [pool, from] = geo.internal.dataPool(DataPool = b);
+            tc.verifyEqual([pool from], [b "DataPool"]);
+            setenv("DATAPOOL", "");
+            [pool, from] = geo.internal.dataPool();
+            tc.verifyEqual([pool from], ["" ""]);
+            tc.verifyError(@() geo.internal.dataPool(DataPool = "pool"), ...
+                'geo:dataPool:PathNotAbsolute');
+            setenv("DATAPOOL", "relative" + filesep + "pool");
+            tc.verifyError(@() geo.internal.dataPool(), 'geo:dataPool:PathNotAbsolute');
+        end
+
+        function absolutePathsAreToldByFormOnEveryPlatform(tc)
+            yes = ["E:\DATAPOOL" "e:/x.nc" "\\server\share\x" "/data/x.nc"];
+            no = ["x.nc" "data/x.nc" "..\x.nc" "E:x.nc" "" "~/x"];
+            tc.verifyTrue(all(geo.internal.isAbsolutePath(yes)));
+            tc.verifyFalse(any(geo.internal.isAbsolutePath(no)));
+            tc.verifySize(geo.internal.isAbsolutePath([yes; yes]), [2 4]);
+        end
+    end
+
     methods (Access = private)
 
         function [pool, z] = poolWithDownload(tc, id, members)
             %POOLWITHDOWNLOAD  A scratch pool holding product ID's download.
             %   The archive is zipped here from the committed excerpts of
-            %   MEMBERS, under the catalogue's folder and file name, and
-            %   DATAPOOL names the scratch pool until teardown, so
-            %   geo.readCoastline extracts into ITS cache.
+            %   MEMBERS, under the catalogue's folder and file name. The
+            %   caller passes POOL as DataPool, so geo.readCoastline
+            %   extracts into ITS cache; nothing looks the pool up (D-078).
             P = geo.internal.dataProducts();
             p = P([P.Id] == id);
             pool = tc.scratchDir();
@@ -1298,9 +1433,6 @@ classdef TestC1_io < GeoMapTestCase
             mkdir(here);
             z = string(fullfile(here, p.Files(1)));
             tc.zipExcerpts(z, members);
-            old = getenv("DATAPOOL");
-            setenv("DATAPOOL", pool);
-            tc.addTeardown(@() setenv("DATAPOOL", old));
         end
 
         function zipExcerpts(tc, z, members)
@@ -1670,6 +1802,9 @@ function rows = dataPoolTable()
 text = string(fileread(fullfile(geoMapRoot(), "docs", "DATA_POOL.md"), ...
     Encoding = "UTF-8"));
 sec = extractAfter(text, "## 6.");
+if contains(sec, "### 6.")
+    sec = extractBefore(sec, "### 6.");     % 6.1 is the before/after table (4.0.0)
+end
 L = strtrim(splitlines(sec));
 L = L(startsWith(L, "|") & ~startsWith(L, "| Product") & ~startsWith(L, "|---"));
 rows = cell(1, numel(L));

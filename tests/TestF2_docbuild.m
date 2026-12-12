@@ -404,8 +404,11 @@ classdef TestF2_docbuild < GeoMapTestCase
 
         function theGettingStartedGuideParses(tc)
             % It is published as the toolbox's front door. One that does
-            % not parse is a front door that does not open.
-            issues = checkcode(which('GettingStarted'), '-struct');
+            % not parse is a front door that does not open. Read from examples/
+            % by its path: the gate does not put examples/ on the path (D-079).
+            guide = fullfile(geoMapRoot(), 'examples', 'GettingStarted.m');
+            tc.assertTrue(isfile(guide), 'examples/GettingStarted.m is missing');
+            issues = checkcode(guide, '-struct');
             bad = issues(contains(lower(string({issues.message})), ...
                 ["parse error" "unbalanced" "invalid"]));
             tc.verifyEmpty(bad, ...

@@ -23,11 +23,11 @@ function v = version()
 %     STRING to recover a component.
 %
 %     THE AUTHORITY IS FOUND FROM THIS FILE, and the two obvious
-%     alternatives are both wrong here. GEOMAPROOT lives in `dev/tests/`, so
+%     alternatives are both wrong here. GEOMAPROOT lives in `tests/`, so
 %     library code calling it would call UP into the harness - and PV-115
 %     is the same mistake already paid for: a reader composing its path
 %     that way worked in every test and failed in an installed toolbox,
-%     because the harness has `dev/tests/` on the path and a user's session
+%     because the harness has `tests/` on the path and a user's session
 %     does not. VER("geoMap") was also rejected: it resolves by FOLDER
 %     NAME, and CI checks this repository out as `geomapper`, so it
 %     returns empty on precisely the machine that judges every change.
@@ -80,7 +80,7 @@ function v = version()
 %
 %   LIMITATIONS
 %     It reports what `Contents.m` SAYS. Whether CITATION.cff and the
-%     CHANGELOG agree with it is held by dev/tools/version_sync.py and the
+%     CHANGELOG agree with it is held by tools/version_sync.py and the
 %     audit's versionAgreement, not here. Up to 2.1.763 the patch was
 %     the declared test-point count and the green gate held it to the
 %     suite size (D-058); since the semantic ruling no instrument does,

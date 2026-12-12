@@ -13,6 +13,84 @@ at fifteen sites.
 
 ---
 
+## Install
+
+```matlab
+cd <repository root>
+setup_geoMap                     % the one setup: path (saved), checks, the data catalogue
+setup_geoMap(Save = false)       % this session only; pathdef.m untouched
+setup_geoMap(Uninstall = true)   % remove it again
+```
+
+## Tests
+
+```matlab
+ok = runTest_geoMap("fast")      % every pull request; reads no data folder
+ok = runTest_geoMap("deep", DataPool = "E:\DATAPOOL")   % adds whole-product and speed points
+```
+
+The static gates and what "green" means: [Running the gates](#running-the-gates).
+
+## Data
+
+geoMap downloads nothing. The relief and coastlines it can read beyond its
+own small samples - ETOPO 2022 (surface, bed), the Natural Earth 10 m
+coastline, GSHHG 2.3.7 - are files you download and place below a data
+folder of your choice. `setup_geoMap` lists each one with where to download
+it and the folder it goes to, and `setup_geoMap(DataPool = "E:\DATAPOOL")`
+adds `[ok]` or `[missing]`; [`docs/DATA_POOL.md`](docs/DATA_POOL.md) is the
+same list. `geo.readGrid` and `geo.readCoastline` take the ABSOLUTE path of
+their file: nothing is searched for and no data folder is looked up. The tests that run on every change use small excerpts committed under
+`tests/data/oracle/`; the tests that read the full files (`realdata`)
+and the speed tests run only when started.
+
+## Layout
+
+The common layout of every astrobayer toolbox (ci-admin `docs/REPO_LAYOUT.md`). What a USER
+needs is `+geo/`, `data/`, `html/`, `Contents.m`, `info.xml` and `setup_geoMap.m`; what only
+a DEVELOPER needs is in `tests/`, `tools/` and `docs/dev/`. That split is the closure rule:
+`+geo` may not call into a developer folder, because a user's path resolves the root and
+nothing else. `Contents.m` stays at the root because `ver` reads it there.
+
+```
++geo/                 the toolbox
+data/                 coastline, colour tables, sample topography
+html/                 the generated help tree; `doc geoMap` opens it
+docs/geoMap-manual.pdf   the reference manual, generated
+docs/DATA_POOL.md     which third-party data geoMap reads, where to get them, where they go
+Contents.m            the catalogue AND the version authority
+setup_geoMap.m         THE setup: install (saves the path), check, uninstall
+runTest_geoMap.m       THE test entry point: runTest_geoMap("fast" | "deep")
+examples/GettingStarted.m   run it section by section
+
+tests/            matlab.unittest suites and the shared harness
+tools/            static audit, manifest, local gate runner
+tools/mirror/           Python pre-validation instrument + frozen criteria
+tools/docbuild/         the HTML pages and the PDF manual, both generated
+examples/gallery/     the acceptance gallery
+docs/dev/records/          archived probes
+HANDOVER.md       rules, design, ledger. The single source of truth.
+docs/dev/RECORDS.md        archived evidence. Read when you need it, not first.
+```
+
+## Documentation
+
+`html` is the MATLAB Help browser tree, generated from the help
+blocks and checked against them by a hash on every page.
+`docs/geoMap-manual.pdf` is the same material as a reference manual:
+purpose, installation, theory, an example of every projection, a
+step-by-step walkthrough onto Equal Earth, and the complete API. Both are
+generated - `tools/docbuild/build_help.m` and `build_manual.m` plus
+`build_manual.py` - and neither is ever hand-edited. Every figure in the
+PDF was drawn by the code printed beside it, because the build RUNS each
+snippet to make its figure.
+
+## Licence
+
+MIT. See [`LICENSE`](LICENSE).
+
+---
+
 ## Status: Stage F. Every stage green; the release checklist is open.
 
 | Stage | Contents | State |
@@ -31,7 +109,7 @@ it reports. **Neither count is written here.** Until 21-Sep-2026 the
 version's patch component WAS the test-point count, so `Contents.m`
 carried it; the owner's ruling made the patch a semantic fix counter, so
 it no longer does. The count is now reported by the run that reconciles
-it three ways, and recorded in [`HANDOVER.md`](dev/HANDOVER.md) Part 1,
+it three ways, and recorded in [`HANDOVER.md`](HANDOVER.md) Part 1,
 which is where status belongs in any case. This paragraph used to give
 both figures, and said in the same breath that they could not drift
 apart - while reading 544 against a version of 748, and fourteen against
@@ -109,64 +187,11 @@ the measurement is checked against something outside the project:
 Snyder's published worked examples, PROJ, analytic invariants, and real
 data files. See the oracle register in [`HANDOVER.md`](HANDOVER.md) Part 3.
 
-### Data
-
-geoMap downloads nothing. The relief and coastlines it can read beyond its
-own small samples - ETOPO 2022 (surface, bed), the Natural Earth 10 m
-coastline, GSHHG 2.3.7 - are files you download and place below a data
-folder of your choice. `setup_geoMap` lists each one with where to download
-it and the folder it goes to, and `setup_geoMap(DataPool = "E:\DATAPOOL")`
-adds `[ok]` or `[missing]`; [`docs/DATA_POOL.md`](docs/DATA_POOL.md) is the
-same list. `geo.readGrid` and `geo.readCoastline` take the ABSOLUTE path of
-their file: nothing is searched for and no data folder is looked up. The tests that run on every change use small excerpts committed under
-`dev/tests/data/oracle/`; the tests that read the full files (`realdata`)
-and the speed tests run only when started.
-
 ---
 
-## Repository layout
+## The mirror
 
-Everything a USER needs is at the root; everything only a DEVELOPER needs
-is under `dev/`. That split is the closure rule made visible: `+geo` may
-not call into a developer folder, because a user's path resolves the root
-and nothing else.
-
-```
-+geo/                 the toolbox
-data/                 coastline, colour tables, sample topography
-docs/html/            the generated help tree; `doc geoMap` opens it
-docs/geoMap-manual.pdf   the reference manual, generated
-docs/DATA_POOL.md     which third-party data geoMap reads, where to get them, where they go
-Contents.m            the catalogue AND the version authority
-setup_geoMap.m         THE setup: install (saves the path), check, uninstall
-runTest_geoMap.m       THE test entry point: runTest_geoMap("fast" | "deep")
-GettingStarted.m      run it section by section
-
-dev/tests/            matlab.unittest suites and the shared harness
-dev/tools/            static audit, manifest, local gate runner
-dev/mirror/           Python pre-validation instrument + frozen criteria
-dev/docbuild/         the HTML pages and the PDF manual, both generated
-dev/gallery/          the acceptance gallery
-dev/records/          archived probes
-dev/HANDOVER.md       rules, design, ledger. The single source of truth.
-dev/RECORDS.md        archived evidence. Read when you need it, not first.
-```
-
-### Documentation
-
-`docs/html` is the MATLAB Help browser tree, generated from the help
-blocks and checked against them by a hash on every page.
-`docs/geoMap-manual.pdf` is the same material as a reference manual:
-purpose, installation, theory, an example of every projection, a
-step-by-step walkthrough onto Equal Earth, and the complete API. Both are
-generated - `dev/docbuild/build_help.m` and `build_manual.m` plus
-`build_manual.py` - and neither is ever hand-edited. Every figure in the
-PDF was drawn by the code printed beside it, because the build RUNS each
-snippet to make its figure.
-
-### The mirror
-
-`dev/mirror/` is a Python package that computes every number the MATLAB will
+`tools/mirror/` is a Python package that computes every number the MATLAB will
 assert, *before* the MATLAB is written. It is a shipped deliverable, not a
 scratch pad, and it keeps its job when a live MATLAB is available.
 
@@ -180,7 +205,7 @@ Two modules, deliberately kept apart:
 Where MATLAB and the mirror disagree, **MATLAB is right by definition**.
 The mirror's job is to find the disagreement, not to win it.
 
-`dev/mirror/LIMITS.md` records what the mirror cannot see. Read it before
+`tools/mirror/LIMITS.md` records what the mirror cannot see. Read it before
 trusting a mirror number.
 
 ---
@@ -191,7 +216,7 @@ Every gate runs locally, byte-identical to CI. Run them to zero before
 pushing; let CI confirm rather than discover.
 
 ```bash
-python3 -m pip install -r dev/mirror/requirements.txt
+python3 -m pip install -r tools/mirror/requirements.txt
 ./tools/gates.sh
 ```
 
@@ -231,7 +256,7 @@ Seven, and each suite declares which it ships:
 `vectorisation` · `metamorphic`
 
 An exemption is a claim that a test is **impossible**, not that it is
-inconvenient, and lives in [`dev/tests/EXEMPTIONS.md`](dev/tests/EXEMPTIONS.md)
+inconvenient, and lives in [`tests/EXEMPTIONS.md`](tests/EXEMPTIONS.md)
 with a reason. `contract` may never be exempted for a function that
 validates its arguments.
 
@@ -264,13 +289,9 @@ place.
 
 ## Contributing
 
-Route of a change: [`WORKFLOW.md`](WORKFLOW.md). Content of a change: [`CONTRIBUTING.md`](CONTRIBUTING.md). In short: the handover is the
+Route of a change: [`docs/WORKFLOW.md`](docs/WORKFLOW.md). Content of a change: [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md). In short: the handover is the
 single source of truth, gates run locally before they run in CI, and a
 tolerance is never widened to make a test pass — that is a finding.
-
-## Licence
-
-MIT. See [`LICENSE`](LICENSE).
 
 ## Citation
 

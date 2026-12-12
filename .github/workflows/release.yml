@@ -2,7 +2,7 @@
 #
 # WHAT IT DOES HERE
 #   mode: file. Contents.m says of itself "THIS FILE IS THE VERSION
-#   AUTHORITY", and dev/tools/version_sync.py checks CITATION.cff and the
+#   AUTHORITY", and tools/version_sync.py checks CITATION.cff and the
 #   CHANGELOG's top entry against it. So nothing in this workflow decides a
 #   number: the bump happens INSIDE the pull request that earns it, where
 #   that gate verifies the agreement, and the action only asks whether a tag

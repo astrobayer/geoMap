@@ -30,7 +30,7 @@ function out = setup_geoMap(options)
 %     the data block.
 %
 %     WHY THIS EXISTS. The same path list was written out in SIX places:
-%     once in .github/workflows/ci.yml, twice in dev/tools/gates.sh and
+%     once in .github/workflows/ci.yml, twice in tools/gates.sh and
 %     three times in buildfile.m. Adding docbuild/ at Stage F meant the
 %     new tests passed locally and would have failed on CI, because the
 %     copies had no way of learning about each other - F6, in the one
@@ -63,7 +63,7 @@ function out = setup_geoMap(options)
 %
 %     WHAT CHECK IS FOR. A path is easy to get subtly wrong and hard to
 %     see: a second clone shadowing the first, a saved path naming
-%     folders that a reorganisation moved, a docs/html that was never
+%     folders that a reorganisation moved, a html that was never
 %     built so `doc geoMap` opens nothing. CHECK MEASURES rather than
 %     assumes - it reports where geo.version actually resolved from, not
 %     where it should have - and it changes nothing, so it is safe to
@@ -124,7 +124,7 @@ function out = setup_geoMap(options)
 %            DataPresent (1,1) logical  data/ is there; the coastline,
 %                                       colour tables and sample
 %                                       topography are read from it.
-%            DocsBuilt   (1,1) logical  docs/html has pages, so
+%            DocsBuilt   (1,1) logical  html has pages, so
 %                                       `doc geoMap` resolves.
 %
 %          ONE OUTPUT WITH TWO TYPES IS NOT IDEAL, and it is the price of
@@ -316,7 +316,7 @@ function removed = setup_geoMap_uninstall(root)
 %SETUP_GEOMAP_UNINSTALL  Take this tree off the path, and only this tree.
 %   IT REMOVES BY LOCATION, NOT BY LIST. Removing exactly what
 %   SETUP_GEOMAP adds would leave behind anything a test harness added -
-%   dev/gallery, for one, which TestG6 puts on the path itself - and
+%   examples/gallery, for one, which TestG6 puts on the path itself - and
 %   leaving one folder of a toolbox on the path is worse than leaving
 %   all of it, because what remains resolves and the rest does not.
 %
@@ -392,7 +392,7 @@ underRoot = arrayfun(@(e) setup_geoMap_isUnder(e, root), saved);
 R.SavedStale = saved(underRoot & ~arrayfun(@isfolder, saved));
 
 R.DataPresent = isfolder(fullfile(root, "data"));
-R.DocsBuilt = ~isempty(dir(fullfile(root, "docs", "html", "geo_*.html")));
+R.DocsBuilt = ~isempty(dir(fullfile(root, "html", "geo_*.html")));
 end
 
 % ======================================================================
@@ -431,9 +431,9 @@ for k = 1:numel(R.Folders)
 end
 fprintf('  data/        %s\n', setup_geoMap_tick(R.DataPresent, ...
     'present', 'MISSING - coastlines and colour tables live there'));
-fprintf('  docs/html    %s\n', setup_geoMap_tick(R.DocsBuilt, ...
+fprintf('  html    %s\n', setup_geoMap_tick(R.DocsBuilt, ...
     'built - `doc geoMap` resolves', ...
-    'NOT built - run build_help in dev/docbuild'));
+    'NOT built - run build_help in tools/docbuild'));
 if ~isempty(R.Missing)
     fprintf('  MISSING FOLDERS\n');
     fprintf('     %s\n', R.Missing);
@@ -563,17 +563,14 @@ function names = setup_geoMap_developerFolders()
 %   because the user's path does (PV-127, re-derived for git
 %   distribution at F.6).
 %
-%   SINCE PV-221 THE DISTINCTION IS ALSO VISIBLE IN THE TREE. Everything
-%   on this list lives under dev/, and everything a user needs lives at
-%   the root, so "what does a user receive" is answerable by looking
-%   rather than by reading this function. The rule did not change; the
-%   layout stopped contradicting it.
+%   SINCE 4.1.1 THE TREE IS THE COMMON LAYOUT OF EVERY ASTROBAYER TOOLBOX
+%   (ci-admin docs/REPO_LAYOUT.md): +geo, data, html, Contents.m, info.xml
+%   and setup_geoMap are what a user needs; tests/, tools/ and docs/dev/
+%   are what a developer needs. PV-221's dev/ folder is dissolved into
+%   them. The rule did not change.
 %
-%   THE PATHS ARE RELATIVE TO THE ROOT, NOT BARE NAMES. PV-221 moved
-%   the development tree under dev/, and this is the ONE place in
-%   MATLAB code that writes that folder's name: GEOMAPDEVROOT reads it
-%   back off its own location instead of restating it, and every other
-%   caller asks GEOMAPDEVROOT. This function cannot do the same,
-%   because it is what puts GEOMAPDEVROOT on the path.
-names = ["dev/tests" "dev/tools" "dev/records" "dev/docbuild"];
+%   THE PATHS ARE RELATIVE TO THE ROOT, NOT BARE NAMES. This function
+%   cannot ask GEOMAPDEVROOT, because it is what puts GEOMAPDEVROOT on
+%   the path.
+names = ["tests" "tools" "tools/docbuild" "docs/dev/records"];
 end

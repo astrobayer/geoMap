@@ -10,11 +10,11 @@
 # audit probes on ubuntu-latest through setup-matlab. Since the repository
 # went private on 2026-09-05 setup-matlab cannot license MATLAB there (see
 # ci.yml's header), so the old form could no longer run anything. The
-# four stay in dev/records/audit as that audit's record; they are scripts,
+# four stay in docs/dev/records/audit as that audit's record; they are scripts,
 # and this runs a FUNCTION probe that takes its output folder.
 #
 # The probe path arrives through env, never interpolated into the command
-# text, and is refused unless it is a .m file under dev/records/ - the
+# text, and is refused unless it is a .m file under docs/dev/records/ - the
 # runner is a real machine, and this is not a general command runner.
 #
 # geoMap v2.0 | 27-Oct-2026 | Claude (Anthropic)
@@ -23,9 +23,9 @@ on:
   workflow_dispatch:
     inputs:
       probe:
-        description: "Probe script, a .m path under dev/records/"
+        description: "Probe script, a .m path under docs/dev/records/"
         required: true
-        default: "dev/records/probes/pv231_layering_probe.m"
+        default: "docs/dev/records/probes/pv231_layering_probe.m"
 
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
   # On the local runner through the organisation's shared workflow (CI_GUIDE
   # B.3, before the runner group admits only that workflow): a manual run
   # only (dispatch-only). The probe path is the owner's input; the command
-  # refuses anything but a .m file under dev/records/ before running it.
+  # refuses anything but a .m file under docs/dev/records/ before running it.
   probe:
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.2
     with:
@@ -46,9 +46,9 @@ jobs:
       command: |
         addpath(pwd); folders = setup_geoMap(Save = false);
         p = "${{ inputs.probe }}";
-        assert(startsWith(p, "dev/records/") && endsWith(p, ".m") ...
+        assert(startsWith(p, "docs/dev/records/") && endsWith(p, ".m") ...
             && ~contains(p, ".."), 'geo:probe:Refused', ...
-            'Probe %s is not a .m file under dev/records/.', p);
+            'Probe %s is not a .m file under docs/dev/records/.', p);
         assert(isfile(p), 'geo:probe:Missing', 'No probe at %s.', p);
         [d, n] = fileparts(p);
         addpath(fullfile(pwd, d));

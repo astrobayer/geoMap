@@ -119,7 +119,7 @@ function c = crs(name, options)
 %
 %   ACCURACY
 %     Cone constants, oracle O4 (pyproj/PROJ) and O3 (analytic), values
-%     from dev/mirror/geomap_mirror/out/reference_values.json:
+%     from tools/mirror/geomap_mirror/out/reference_values.json:
 %       LCC 33/45      n = 0.6304776973 (spherical). NOT 0.6304962, which
 %                      is the ELLIPSOIDAL Clarke-1866 value for a model
 %                      geoMap does not use - finding PV-011, and the purest

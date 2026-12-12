@@ -1,9 +1,0 @@
-# The PDF manual (dev/docbuild/build_manual.py).
-#
-# NOT part of mirror/requirements.txt, and deliberately: the mirror is a
-# numerical oracle that CI installs on every run, and adding a
-# typesetting library to it would make every mirror job slower for a
-# document no gate reads. The manual is built when it is built.
-#
-# reportlab is a pure-Python wheel, so this needs no toolchain.
-reportlab>=4.0

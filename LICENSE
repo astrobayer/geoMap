@@ -117,9 +117,9 @@ further would move a shoreline to save 80 kB.
 
 --------------------------------------------------------------------------------
 
-dev/tests/data/oracle/ holds test excerpts cut from three published
+tests/data/oracle/ holds test excerpts cut from three published
 products, for the test suite only; they are not part of what a user
-installs. dev/tests/data/oracle/README.md records each file's source,
+installs. tests/data/oracle/README.md records each file's source,
 SHA-256 and cut.
 
 GSHHG 2.3.7 (gshhs_c.b complete; gshhs_l.b and gshhs_i.b byte-exact
@@ -127,7 +127,7 @@ prefixes)
     Wessel, P., and W. H. F. Smith (1996). A global self-consistent,
     hierarchical, high-resolution shoreline database. J. Geophys. Res.
     101(B4), 8741-8743. Released under the GNU Lesser General Public
-    License v3, whose text is dev/tests/data/oracle/COPYING.LESSERv3.
+    License v3, whose text is tests/data/oracle/COPYING.LESSERv3.
 
 ETOPO 2022 v1, 60 arc-second surface and bed (one 2 x 2 degree box)
     NOAA National Centers for Environmental Information (2022), as above;

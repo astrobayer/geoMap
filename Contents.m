@@ -1,10 +1,10 @@
 % geoMap — cartographic visualisation in base MATLAB
-% Version 4.1.0 11-Dec-2026
+% Version 4.1.1 12-Dec-2026
 %
 %   THIS FILE IS THE VERSION AUTHORITY.
 %
 %   README.md, CHANGELOG.md, CITATION.cff and info.xml are
-%   CHECKED against the line above by dev/tools/geoMapAudit.m; none of them is
+%   CHECKED against the line above by tools/geoMapAudit.m; none of them is
 %   independently maintained. One authority per fact: a version kept in
 %   two places disagrees with itself, and the disagreement surfaces at
 %   release, which is the worst moment to discover it.

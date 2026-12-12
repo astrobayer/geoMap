@@ -62,7 +62,7 @@ function [x, y] = project(lon, lat, crs, options)
 %   ACCURACY
 %     Oracle O4 (pyproj / PROJ) over dense in-domain samples, via the
 %     mirror. THE ORACLE VERSION IS RESOLVED PER RUN, not pinned here:
-%     dev/mirror/requirements.txt carries lower bounds by design and the
+%     tools/mirror/requirements.txt carries lower bounds by design and the
 %     live pair is printed by CI's "Record the oracle version" step
 %     (HANDOVER Part 3). This block said 9.5.1 for three weeks after CI
 %     had moved to 9.8.1 - PV-220.

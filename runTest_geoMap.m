@@ -18,7 +18,7 @@ function ok = runTest_geoMap(tier, options)
 %
 %     THE ONLY TEST ENTRY POINT OF THIS REPOSITORY, in its root and named
 %     after it as in every astrobayer toolbox (docs/DATA_POOL.md section
-%     5, D-078). A developer, buildtool, dev/tools/gates.sh and the CI
+%     5, D-078). A developer, buildtool, tools/gates.sh and the CI
 %     job call this file. RUNGEOMAPTESTS stays the engine below it, and
 %     PREFLIGHT, which adds the audit's self-test and runs named suites
 %     while iterating, calls this file for its full run.
@@ -86,7 +86,7 @@ function ok = runTest_geoMap(tier, options)
 %       matlab -batch "runTest_geoMap('fast', Exit = true)"
 %
 %     It runs no Python: the five static gates and the mirror are CI's
-%     and dev/tools/gates.sh's.
+%     and tools/gates.sh's.
 %
 %   See also SETUP_GEOMAP, RUNGEOMAPTESTS, PREFLIGHT, GEOMAPTIER.
 %

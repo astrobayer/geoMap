@@ -53,7 +53,7 @@ function out = greatCircle(from, to, options)
 %     SPHERICAL, and the difference from a geodesic is quantified rather
 %     than waved at. Measured against oracle O4 (pyproj.Geod, WGS84) on
 %     Paris (2.3522, 48.8566) to New York (-74.0060, 40.7128), values in
-%     dev/mirror/geomap_mirror/out/reference_values.json under
+%     tools/mirror/geomap_mirror/out/reference_values.json under
 %     stage_a_great_circle:
 %
 %       spherical, authalic radius   5837.2475 km

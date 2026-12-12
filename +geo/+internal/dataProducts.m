@@ -49,7 +49,7 @@ function P = dataProducts()
 %     files geoMap reads, measured on 2026-11-29 from the then unpacked
 %     files of one machine's pool, rounded to whole MB (Natural Earth:
 %     the four shapefile files then, of which the .shp alone is
-%     6 806 860 bytes, dev/tests/data/oracle/README.md, so 7 stands for
+%     6 806 860 bytes, tests/data/oracle/README.md, so 7 stands for
 %     the one member read now; GSHHG: the five gshhs_*.b files
 %     together). The sizes of the .zip downloads were not measured here.
 %

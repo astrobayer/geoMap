@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>geo.version - geoMap</title>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}p.errgroup{font-weight:600;margin:1em 0 .2em;color:#222}dl.errors{margin-top:.2em}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<nav><a href="index.html">geoMap</a></nav>
+<h1>geo.version</h1>
+<p class="h1line">The toolbox version, from its one authority, as FIELDS.</p>
+<h2>Syntax</h2>
+<pre class="syntax">     V = GEO.VERSION()
+</pre>
+<h2>Description</h2>
+<p>Reads `Contents.m` - the version authority - and returns its parts separately AND composed, so no caller ever splits a string to recover a number.</p>
+<p>IT HOLDS NO LITERAL, AND THAT IS THE WHOLE POINT (R1). A version kept in two places has no definition. A GEO.VERSION carrying its own &quot;2.0.624&quot; would be exactly the second authority the audit exists to prevent, and it would be the WORST place to put one, because every other file is checked against Contents.m and this one would be checked against nothing. It derives, always.</p>
+<p>CONSUMERS READ FIELDS. Taking a substring of a composed version to recover its patch cost a sibling project an entire test report, and the rule drawn from it is that the components are exposed separately as numbers. Nothing in the toolbox or its gate parses STRING to recover a component.</p>
+<p>THE AUTHORITY IS FOUND FROM THIS FILE, and the two obvious alternatives are both wrong here. GEOMAPROOT lives in `tests/`, so library code calling it would call UP into the harness - and PV-115 is the same mistake already paid for: a reader composing its path that way worked in every test and failed in an installed toolbox, because the harness has `tests/` on the path and a user's session does not. VER(&quot;geoMap&quot;) was also rejected: it resolves by FOLDER NAME, and CI checks this repository out as `geomapper`, so it returns empty on precisely the machine that judges every change. `Contents.m` is the parent of `+geo` in the repository and in an installed toolbox alike, so it is located relative to this file.</p>
+<p>NOTHING IS CACHED, DELIBERATELY. A PERSISTENT memo is the obvious optimisation and is refused: the value CAN change inside a session - a version bump is an ordinary edit in the middle of a round - and a cached one would make the gate read a stale number and then blame the suite for the disagreement. The coding guide permits PERSISTENT for a value that cannot change during a run, which this is not. The cost is one small file read, and the only caller in a hot path is a gate that runs once.</p>
+
+
+
+<h2>Outputs</h2>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>v</code></td><td>(1,1) struct</td><td>The version, as parts and as text. Fields: Major   (1,1) double  major component. Minor   (1,1) double  minor component. Patch   (1,1) double  patch component: a semantic fix counter (ruling of 21-Sep-2026). Date    (1,1) string  dd-Mmm-yyyy, as written. String  (1,1) string  &quot;major.minor.patch&quot;. File    (1,1) string  the authority it was read from, so a surprising answer names its source (R2).</td></tr></table>
+<h2>Accuracy</h2>
+<div class="accuracy"><p>Not applicable as a numerical claim: this function reports text it did not compute. The three components are converted from digit runs and are exact for any value the file can hold. What it does NOT assert is that the number is TRUE - see LIMITATIONS.</p>
+</div>
+<h2>Errors</h2>
+<p class="errgroup">Authority:</p>
+<dl class="errors"><dt><code>geo:version:AuthorityMissing</code></dt><dd>Contents.m is not beside the +geo package.</dd>
+<dt><code>geo:version:AuthorityUnreadable</code></dt><dd>Contents.m carries no line of the form &quot;% Version M.N.P dd-Mmm-yyyy&quot;.</dd></dl>
+
+<h2>Example</h2>
+<pre class="example">v = geo.version();
+fprintf(&quot;geoMap <span class="cmt">%s, patch %d, dated %s\n&quot;, v.String, v.Patch, v.Date);</span></pre>
+<h2>Limitations</h2>
+<p>It reports what `Contents.m` SAYS. Whether CITATION.cff and the CHANGELOG agree with it is held by tools/version_sync.py and the audit's versionAgreement, not here. Up to 2.1.763 the patch was the declared test-point count and the green gate held it to the suite size (D-058); since the semantic ruling no instrument does, because no number exists for a fix counter to be checked against (PV-238).</p>
+
+<h2>See also</h2>
+<p><code>RUNGEOMAPTESTS</code></p>
+<footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
+</body></html>
+<!-- helpsha256: 51fb5c3038806d5fa15f1b0c269b9f503711b523943a85bddd529dca4e85bd02 -->

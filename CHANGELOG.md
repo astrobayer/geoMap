@@ -11,6 +11,18 @@ test-point count, and say so in their own words.
 
 ---
 
+## 4.1.1 - 2026-12-12
+
+**PATCH: the common repository layout (PV-261, D-079).** ci-admin `docs/REPO_LAYOUT.md`;
+no function, option or error identifier changes.
+
+- `dev/` is dissolved: `HANDOVER.md` at the root; `tests/`; `tools/` with `mirror/` and
+  `docbuild/`; `examples/gallery/`; `docs/dev/` (`RECORDS.md`, `records/`,
+  `BEST_PRACTICE_v4.md`); `docs/WORKFLOW.md`; `buildfile.m` at the root.
+- `docs/html` is `html` (`info.xml` help location); `GettingStarted.m` is in `examples/`;
+  `CONTRIBUTING.md` is in `docs/`.
+- The README opens with Install, Tests, Data, Layout, Documentation and Licence.
+
 ## 4.1.0 - 2026-12-11
 
 **MINOR: a reader also takes a bare file name on the MATLAB path (PV-260, D-078 as amended).**

@@ -228,7 +228,7 @@ Natural Earth at <https://www.naturalearthdata.com/downloads/10m-physical-vector
 <https://www.soest.hawaii.edu/pwessel/gshhg/>.
 
 The committed test excerpts cut from these products are listed with their provenance in
-`dev/tests/data/oracle/README.md`.
+`tests/data/oracle/README.md`.
 
 ### 6.1 What changed in 4.0.0
 

@@ -23,7 +23,7 @@
 #   - the owner's pull request (a branch of this repository): `local` on
 #     A8; `hosted` is skipped, no hosted minute;
 #   - a pull request from the fork of a member of the organisation: `hosted`
-#     on GitHub's machines (Ubuntu and Windows); `local` is skipped;
+#     on GitHub's machines (Windows only, see the job); `local` is skipped;
 #   - a fork pull request of anybody else: both skipped, also after an
 #     approval.
 # The required check stays `local / MATLAB local`. The owner reads the
@@ -76,7 +76,7 @@ on:
         type: boolean
         default: false
       hosted:
-        description: "Also run the fast tier on GitHub's machines (Ubuntu and Windows). Off by default: the owner's runs are on A8"
+        description: "Also run the fast tier on GitHub's machines (Windows). Off by default: the owner's runs are on A8"
         type: boolean
         default: false
 
@@ -269,14 +269,34 @@ jobs:
   # data folder and no network. NOT run here: the five Python audits of
   # `local`'s script (the shared hosted workflow has no script step) and
   # the manual build; they run on A8 when the owner takes the commits onto
-  # a branch. 25 minutes is a bound NOT YET MEASURED on a hosted machine
-  # (a first Windows run also stores the MATLAB cache, 3 min in lsqvce);
-  # the first run replaces it.
+  # a branch.
+  #
+  # WINDOWS ONLY (the owner, 14-Dec-2026), and why. The first hosted run
+  # (49268059033, main):
+  #   windows-latest  the suite PASSED (840 passed, 0 failed, 9 filtered,
+  #                   warning inventory ok) in 22:10; A8 runs the whole job
+  #                   in about 7 min. The job was cancelled by the 25 min
+  #                   this bound first had. Hence 40 minutes.
+  #   ubuntu-latest   834 passed, 6 FAILED, and the warning
+  #                   MATLAB:mpath:UnableToLocatePersonalFolder failed the
+  #                   inventory. The machine has no display (renderer
+  #                   "WebGL", screen 1024 x 768 at 72 px/in). The six are
+  #                   figure tests: TestD1_elements/anInsideFrameKeeps...,
+  #                   TestD4_textStyle/everyRoleScalesWithTheAnnotation,
+  #                   TestE3_series/theBandsDrawBehindTheSeries,
+  #                   TestE4_panel/theSharedBarSitsUnderTheLabels...,
+  #                   TestE5_animate/theRendererRepeatsItselfOnThisMachine,
+  #                   TestG2_axesRect/anAxesInAReFractionedTiledLayout....
+  # NOT ANALYSED: whether those are defects of geoMap's layout on Linux or
+  # claims of the tests about one renderer. Until that is done, geoMap is
+  # not proven on Linux, and adding "ubuntu-latest" below turns every
+  # developer's pull request red.
   hosted:
     if: ${{ github.event_name == 'pull_request' || inputs.hosted }}
     uses: astrobayer/ci-actions/.github/workflows/matlab-hosted.yml@v3.0.1
     with:
-      timeout-minutes: 25
+      os: '["windows-latest"]'
+      timeout-minutes: 40
       artifacts: |
         *.log
         test-results/

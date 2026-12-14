@@ -17,6 +17,19 @@
 #
 # geoMap v2.0 | 14-Aug-2026 | Claude Opus 5 (Anthropic)
 
+# WHO RUNS WHERE (CI_GUIDE D-26, D-29; 2026-12-14). The admission is in the
+# shared workflows of astrobayer/ci-actions, not in this file, and a caller
+# cannot widen it:
+#   - the owner's pull request (a branch of this repository): `local` on
+#     A8; `hosted` is skipped, no hosted minute;
+#   - a pull request from the fork of a member of the organisation: `hosted`
+#     on GitHub's machines (Ubuntu and Windows); `local` is skipped;
+#   - a fork pull request of anybody else: both skipped, also after an
+#     approval.
+# The required check stays `local / MATLAB local`. The owner reads the
+# hosted result of a developer's pull request before merging it.
+# Hosted job: developed by Matthias Weigelt with the help of Anthropic
+# Claude Fable 5.2, 2026-12-14.
 name: gates
 
 # PUSH ON main PLUS pull_request, and NOT push on every branch.
@@ -60,6 +73,10 @@ on:
         default: fast
       manual:
         description: 'Regenerate html after the gate and upload it'
+        type: boolean
+        default: false
+      hosted:
+        description: "Also run the fast tier on GitHub's machines (Ubuntu and Windows). Off by default: the owner's runs are on A8"
         type: boolean
         default: false
 
@@ -243,3 +260,25 @@ jobs:
             ['The green gate is not the pass count. Read the log: ' ...
              'manifest, files loaded, warning inventory, speed ' ...
              'budgets and category coverage each gate independently.']);
+
+  # THE FAST TIER ON GITHUB'S MACHINES, for the organisation's developers
+  # (CI_GUIDE D-29): their pull requests come from forks and never reach A8.
+  # The shared workflow admits a fork pull request of a MEMBER and a manual
+  # run by the owner, and skips everything else before a runner is assigned.
+  # It runs the same gate as `local`, runTest_geoMap("fast"), which reads no
+  # data folder and no network. NOT run here: the five Python audits of
+  # `local`'s script (the shared hosted workflow has no script step) and
+  # the manual build; they run on A8 when the owner takes the commits onto
+  # a branch. 25 minutes is a bound NOT YET MEASURED on a hosted machine
+  # (a first Windows run also stores the MATLAB cache, 3 min in lsqvce);
+  # the first run replaces it.
+  hosted:
+    if: ${{ github.event_name == 'pull_request' || inputs.hosted }}
+    uses: astrobayer/ci-actions/.github/workflows/matlab-hosted.yml@v3.0.1
+    with:
+      timeout-minutes: 25
+      artifacts: |
+        *.log
+        test-results/
+      shards: |
+        [{"name": "fast", "command": "suiteOk = runTest_geoMap('fast'); assert(suiteOk, 'geo:ci:GateFailed', 'The gate is not green. Read the log: manifest, files loaded, warning inventory and category coverage each gate independently.');"}]

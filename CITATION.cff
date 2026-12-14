@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: Weigelt
     given-names: Matthias
-    orcid: "https://orcid.org/0000-0000-0000-0000"
+    orcid: "https://orcid.org/0000-0001-9669-127X"
 repository-code: "https://github.com/astrobayer/geoMap"
 license: MIT
 version: "4.1.1"
@@ -27,6 +27,5 @@ abstract: >-
   Earth, each validated against published worked examples, an independent
   projection library, and analytic invariants.
 notes: >-
-  ORCID above is a placeholder and must be completed before any release
-  that is cited. The version is semantic: MAJOR is a breaking interface,
+  The version is semantic: MAJOR is a breaking interface,
   MINOR added functionality, PATCH a fix.

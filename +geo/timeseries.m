@@ -172,8 +172,8 @@ arguments (Repeating)
 end
 [options, dataPairs] = geo.internal.optionsEntry("timeseries", ["Uncertainty" "Parent"], varargin);
 data = dataArguments(dataPairs{:});
-for name = string(fieldnames(data))'
-    options.(name) = data.(name);
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 T = normalise(T);
 notNumeric = find(arrayfun(@(s) ~isempty(s.Time) && ~isnumeric(s.Time), T));

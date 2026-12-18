@@ -357,8 +357,8 @@ end
 [options, dataPairs] = geo.internal.optionsEntry( ...
     "animate", ["Panel" "PanelOptions" "Epochs" "CRS" "GeoArgs" "FrameFcn"], varargin);
 data = dataArguments(dataPairs{:});
-for name = string(fieldnames(data))'
-    options.(name) = data.(name);
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 plan = geo.internal.filmPlan(stack, options);
 H = geo.internal.filmFrames(plan, file, options);

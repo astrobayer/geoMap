@@ -306,8 +306,8 @@ end
     "basemap", ["Mask" "Underlay" "Opacity" "Parent"], varargin, 1);
 crs = leadingArguments(leading{:});
 data = dataArguments(dataPairs{:});
-for name = string(fieldnames(data))'
-    options.(name) = data.(name);
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 [G, image] = resolveKind(G, options);
 crs = resolveCrs(crs);

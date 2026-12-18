@@ -149,8 +149,8 @@ end
 [options, dataPairs, leading] = geo.internal.optionsEntry("colormaps", ["Mask"], varargin, 2);
 [a, b] = leadingArguments(leading{:});
 data = dataArguments(dataPairs{:});
-for name = string(fieldnames(data))'
-    options.(name) = data.(name);
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 switch cmd
     case "names"

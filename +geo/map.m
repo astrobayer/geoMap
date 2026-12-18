@@ -186,8 +186,8 @@ end
      "Inset", "Parent", "Projection"], varargin, 2);
 [crs, Z] = leadingArguments(leading{:});
 data = dataArguments(dataPairs{:});
-for name = string(fieldnames(data))'
-    options.(name) = data.(name);
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 if ~ismissing(options.Projection)
     error('geo:map:ProjectionOption', ...

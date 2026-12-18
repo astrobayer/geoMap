@@ -225,8 +225,8 @@ arguments (Repeating)
 end
 [options, dataPairs] = geo.internal.optionsEntry("colorbar", ["Anchor"], varargin);
 data = dataArguments(dataPairs{:});
-for name = string(fieldnames(data))'
-    options.(name) = data.(name);
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
     FontSize = options.FontSize, FontName = options.FontName);

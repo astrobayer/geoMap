@@ -34,7 +34,7 @@ standard of every astrobayer toolbox (ci-admin `docs/OPTIONS_STANDARD.md`, draft
   arguments block declared no class.
 - New: `geo.optionSet`, `+geo/private/optionsSchemas.m` (the one authority of the options),
   `tests/TestOptionSet.m`; carried word for word from ci-admin: `+geo/private/optionsEngine.m`
-  (engine 1.3.0), `+geo/+internal/optionsEntry.m`, `tests/tOptionsEngine.m`,
+  (engine 1.3.1), `+geo/+internal/optionsEntry.m`, `tests/tOptionsEngine.m`,
   `tests/tOptionsConformance.m`. The default tier runs the two carried classes whole; the
   scanners (`mcheck`, `provenance_audit`, `geoMapAudit`) skip the four carried files.
 

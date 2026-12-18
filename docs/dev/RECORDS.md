@@ -7900,7 +7900,7 @@ identifier and `identifierAgreement` would otherwise call each kind documented a
 raised.
 
 **Prediction.** `main` 849 points, 844 passed, 5 filtered (R-094); the branch adds the carried
-46 (40 + 6) and `TestOptionSet`'s 6: **901 points, 896 passed, 0 failed, the same 5
+47 (41 + 6) and `TestOptionSet`'s 6: **902 points, 897 passed, 0 failed, the same 5
 filtered**. Tests that asserted `MATLAB:validators:*` or `MATLAB:validation:*` for an option
 are expected to fail until they assert `geo:options:*` (TestC1_io, TestD1_elements,
 TestD2b_colorbarInset, TestD4_textStyle, TestG2_axesRect, TestStage0_instruments name such

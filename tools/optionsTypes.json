@@ -4,6 +4,9 @@
   "Opacity": "data",
   "Underlay": "data"
  },
+ "coastline": {
+  "Source": "data"
+ },
  "colorbar": {
   "Outside": [
    "logical"
@@ -24,6 +27,10 @@
   ],
   "FrameStepLon": [
    "double"
+  ],
+  "Thickness": [
+   "double",
+   "string"
   ]
  },
  "gmtScript": {
@@ -55,7 +62,8 @@
  "inset": {
   "Outside": [
    "logical"
-  ]
+  ],
+  "Source": "data"
  },
  "map": {
   "Basemap": "data",

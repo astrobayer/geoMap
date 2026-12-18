@@ -185,7 +185,10 @@ end
      "Inset"], varargin, 2);
 [crs, Z] = leadingArguments(leading{:});
 data = dataArguments(dataPairs{:});
-[G, crs] = geo.internal.resolveMapInput(G, crs, Z, CRS = data.CRS);
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
+end
+[G, crs] = geo.internal.resolveMapInput(G, crs, Z, CRS = options.CRS);
 mustBeWidth(options.Width);
 [outName, outFormat] = outputParts(options.Output);
 
@@ -209,18 +212,18 @@ if ~(isequal(options.Export, "") || isequal(options.Export, false))
         'Export is not an option here: geo.gmtRender writes the file named by Output.');
 end
 supported = supportedFields();
-bm = element(data.Basemap, "Basemap", supported);
+bm = element(options.Basemap, "Basemap", supported);
 if isempty(bm)
     bm = struct();          % Basemap cannot be off, as in geo.map
 end
-gr = element(data.Graticule, "Graticule", supported);
-co = element(data.Coastline, "Coastline", supported);
-ri = element(data.Rivers, "Rivers", supported);
-fr = element(data.Frame, "Frame", supported);
-cb = element(data.Colorbar, "Colorbar", supported);
-sb = element(data.ScaleBar, "ScaleBar", supported);
-na = element(data.NorthArrow, "NorthArrow", supported);
-ti = titleElement(data.Title, supported);
+gr = element(options.Graticule, "Graticule", supported);
+co = element(options.Coastline, "Coastline", supported);
+ri = element(options.Rivers, "Rivers", supported);
+fr = element(options.Frame, "Frame", supported);
+cb = element(options.Colorbar, "Colorbar", supported);
+sb = element(options.ScaleBar, "ScaleBar", supported);
+na = element(options.NorthArrow, "NorthArrow", supported);
+ti = titleElement(options.Title, supported);
 if ~isempty(sb) && (~isfield(sb, 'Length') || isnan(sb.Length))
     error('geo:gmtScript:ScaleBarLength', ...
         ['ScaleBar needs an explicit Length under GMT: geo.scalebar''s ' ...

@@ -115,8 +115,12 @@ end
 arguments (Repeating)
     varargin
 end
-[options, ~, leading] = geo.internal.optionsEntry("inset", string.empty, varargin, 1);
+[options, dataPairs, leading] = geo.internal.optionsEntry("inset", ["Source"], varargin, 1);
 crs = leadingArguments(leading{:});
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
+end
 sugar = geo.internal.placementSugar("inset");   % PV-246: one vocabulary
 options.Place = geo.internal.placementOf(options, ...
     Sugar = sugar.Sugar, SugarOutside = sugar.SugarOutside, ...
@@ -282,5 +286,12 @@ function crs = leadingArguments(crs)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     crs = []
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Source = "builtin"
 end
 end

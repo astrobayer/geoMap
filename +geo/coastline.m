@@ -117,8 +117,12 @@ end
 arguments (Repeating)
     varargin
 end
-[options, ~, leading] = geo.internal.optionsEntry("coastline", string.empty, varargin, 1);
+[options, dataPairs, leading] = geo.internal.optionsEntry("coastline", ["Source"], varargin, 1);
 crs = leadingArguments(leading{:});
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
+end
 [crs, lonLim, latLim, base, ~, ~, diag] = geo.internal.elementExtent(axH, ...
     crs, ErrorId = "geo:coastline:NoBasemap");
 
@@ -225,5 +229,12 @@ function crs = leadingArguments(crs)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     crs = []
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Source = "builtin"
 end
 end

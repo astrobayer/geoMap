@@ -1,4 +1,4 @@
-function H = inset(axH, crs, options)
+function H = inset(axH, varargin)
 %GEO.INSET  A locator globe showing where the map is.
 %
 %   SYNTAX
@@ -107,29 +107,16 @@ function H = inset(axH, crs, options)
 
 arguments
     axH (1,1) matlab.graphics.axis.Axes
-    crs = []
-    options.Size (1,1) double {mustBeInRange(options.Size, 0.05, 0.6)} = 0.3
-    options.Location (1,1) string = ""
     % PV-168, third element through the grammar. Location is the
     % four-corner sugar; Reference reaches every code, in or out; Offset
     % is points, positive right and up. EMPTY defaults (R5), so two
     % statements of one fact are refused rather than picked between.
-    options.Reference (1,1) string {mustBeMember(options.Reference, ...
-        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
-    options.Justify (1,1) string {mustBeMember(options.Justify, ...
-        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
-    options.Offset (1,2) double {mustBeFinite} = [0 0]
-    options.Outside {mustBeScalarOrEmpty} = []
-    options.Ocean (1,3) double {mustBeInRange(options.Ocean, 0, 1)} = [0.85 0.92 0.97]
-    options.Land double = []
-    options.Coast (1,3) double {mustBeInRange(options.Coast, 0, 1)} = [0.3 0.3 0.3]
-    options.Border (1,3) double {mustBeInRange(options.Border, 0, 1)} = [0 0 0]
-    options.BorderWidth (1,1) double {mustBePositive} = 1
-    options.ExtentColor (1,3) double {mustBeInRange(options.ExtentColor, 0, 1)} = [0.85 0.1 0.1]
-    options.ExtentWidth (1,1) double {mustBePositive} = 1.5
-    options.Source = "builtin"
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = geo.internal.optionsEntry("inset", string.empty, varargin, 1);
+crs = leadingArguments(leading{:});
 sugar = geo.internal.placementSugar("inset");   % PV-246: one vocabulary
 options.Place = geo.internal.placementOf(options, ...
     Sugar = sugar.Sugar, SugarOutside = sugar.SugarOutside, ...
@@ -289,4 +276,11 @@ figPts = hgconvertunits(figH, [0 0 1 1], 'normalized', 'points', figH);
 set(H.Axes, 'Units', 'normalized', ...
     'Position', rect ./ figPts([3 4 3 4]));
 geo.internal.layout("setRect", axH, "inset", rect);
+end
+
+function crs = leadingArguments(crs)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
+end
 end

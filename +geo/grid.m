@@ -1,4 +1,4 @@
-function G = grid(lon, lat, Z, options)
+function G = grid(lon, varargin)
 %GEO.GRID  Validated lon/lat grid, checked once so nothing re-checks it.
 %
 %   SYNTAX
@@ -136,18 +136,12 @@ function G = grid(lon, lat, Z, options)
 
 arguments
     lon
-    lat double = []
-    Z double = []
-    options.Topo double = []
-    options.Source (1,1) string = ""
-    options.Units (1,1) string = ""
-    options.Registration (1,1) string ...
-        {mustBeMember(options.Registration, ...
-                      ["auto" "posting" "cell"])} = "auto"
 end
-
-% Idempotent form. Checked before anything else so a grid never pays for
-% re-validation, which is what makes it safe to call this everywhere.
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = geo.internal.optionsEntry("grid", string.empty, varargin, 2);
+[lat, Z] = leadingArguments(leading{:});
 if isstruct(lon)
     if isBridgePayload(lon)
         G = fromBridge(lon, nargin);
@@ -488,5 +482,13 @@ if nIn > 1
         ['A geo.grid was given as the first argument, so the remaining ' ...
          'arguments have nothing to describe. Pass the struct alone, or ' ...
          'the loose triple.']);
+end
+end
+
+function [lat, Z] = leadingArguments(lat, Z)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    lat double = []
+    Z double = []
 end
 end

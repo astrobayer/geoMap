@@ -1,4 +1,4 @@
-function S = gmtScript(G, crs, Z, options)
+function S = gmtScript(G, varargin)
 %GEO.GMTSCRIPT  geo.map's call, compiled to a GMT script - no GMT needed.
 %
 %   SYNTAX
@@ -174,31 +174,18 @@ function S = gmtScript(G, crs, Z, options)
 
 arguments
     G
-    crs = []
-    Z = []
-    options.CRS = []
-    options.Basemap = true
-    options.Contours = false
-    options.Polygons = false
-    options.Stipple = false
-    options.Graticule = true
-    options.Coastline = true
-    options.Rivers = false
-    options.Region = false
-    options.Track = false
-    options.Points = false
-    options.Frame = true
-    options.Colorbar = true
-    options.Title = ""
-    options.ScaleBar = false
-    options.NorthArrow = false
-    options.Inset = false
-    options.Export = ""
-    options.Width (1,1) string = "15c"
-    options.Output (1,1) string = "map.pdf"
 end
-
-[G, crs] = geo.internal.resolveMapInput(G, crs, Z, CRS = options.CRS);
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs, leading] = geo.internal.optionsEntry( ...
+    "gmtScript", ...
+    ["CRS", "Basemap", "Contours", "Polygons", "Stipple", "Graticule", "Coastline", "Rivers", ...
+     "Region", "Track", "Points", "Frame", "Colorbar", "Title", "ScaleBar", "NorthArrow", ...
+     "Inset"], varargin, 2);
+[crs, Z] = leadingArguments(leading{:});
+data = dataArguments(dataPairs{:});
+[G, crs] = geo.internal.resolveMapInput(G, crs, Z, CRS = data.CRS);
 mustBeWidth(options.Width);
 [outName, outFormat] = outputParts(options.Output);
 
@@ -222,18 +209,18 @@ if ~(isequal(options.Export, "") || isequal(options.Export, false))
         'Export is not an option here: geo.gmtRender writes the file named by Output.');
 end
 supported = supportedFields();
-bm = element(options.Basemap, "Basemap", supported);
+bm = element(data.Basemap, "Basemap", supported);
 if isempty(bm)
     bm = struct();          % Basemap cannot be off, as in geo.map
 end
-gr = element(options.Graticule, "Graticule", supported);
-co = element(options.Coastline, "Coastline", supported);
-ri = element(options.Rivers, "Rivers", supported);
-fr = element(options.Frame, "Frame", supported);
-cb = element(options.Colorbar, "Colorbar", supported);
-sb = element(options.ScaleBar, "ScaleBar", supported);
-na = element(options.NorthArrow, "NorthArrow", supported);
-ti = titleElement(options.Title, supported);
+gr = element(data.Graticule, "Graticule", supported);
+co = element(data.Coastline, "Coastline", supported);
+ri = element(data.Rivers, "Rivers", supported);
+fr = element(data.Frame, "Frame", supported);
+cb = element(data.Colorbar, "Colorbar", supported);
+sb = element(data.ScaleBar, "ScaleBar", supported);
+na = element(data.NorthArrow, "NorthArrow", supported);
+ti = titleElement(data.Title, supported);
 if ~isempty(sb) && (~isfield(sb, 'Length') || isnan(sb.Length))
     error('geo:gmtScript:ScaleBarLength', ...
         ['ScaleBar needs an explicit Length under GMT: geo.scalebar''s ' ...
@@ -617,4 +604,35 @@ if ~any(fmt == ["pdf" "png" "jpg" "eps" "tif"])
         'Output must end in .pdf, .png, .jpg, .eps or .tif; got "%s".', output);
 end
 name = string(name);
+end
+
+function [crs, Z] = leadingArguments(crs, Z)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
+    Z = []
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.CRS = []
+    data.Basemap = true
+    data.Contours = false
+    data.Polygons = false
+    data.Stipple = false
+    data.Graticule = true
+    data.Coastline = true
+    data.Rivers = false
+    data.Region = false
+    data.Track = false
+    data.Points = false
+    data.Frame = true
+    data.Colorbar = true
+    data.Title = ""
+    data.ScaleBar = false
+    data.NorthArrow = false
+    data.Inset = false
+end
 end

@@ -1,4 +1,4 @@
-function c = crs(name, options)
+function c = crs(name, varargin)
 %GEO.CRS  Validated projection spec with a queryable domain.
 %
 %   SYNTAX
@@ -184,26 +184,18 @@ function c = crs(name, options)
 
 arguments
     name (1,1) string
-    options.CenterLongitude (1,1) double {mustBeReal, mustBeFinite} = 0
-    options.CenterLatitude (1,1) double {mustBeReal} = NaN
-    options.Hemisphere (1,1) string ...
-        {mustBeMember(options.Hemisphere, ["north" "south"])} = "north"
-    options.StandardParallel (1,1) double {mustBeReal} = NaN
-    options.StandardParallel2 (1,1) double {mustBeReal} = NaN
     % PV-183. The oblique equator, said one of three ways - GMT's -Jo
     % forms. EMPTY throughout per R5, so the resolver can tell which was
     % given and refuse two at once rather than pick.
-    options.Azimuth {mustBeScalarOrEmpty, mustBeReal, mustBeFinite} = []
-    options.SecondPoint double {mustBeReal} = []
-    options.Pole double {mustBeReal} = []
     % PV-182. EMPTY, not the table's value, so an omission stays
     % distinguishable from a caller who named the same number (R5).
     % The table supplies it when nothing was said; a caller who says
     % something is obeyed or refused, never quietly clamped.
-    options.Horizon {mustBeScalarOrEmpty, mustBeReal, mustBePositive} = []
-    options.Radius (1,1) double {mustBeReal, mustBePositive} = 6371.0072
 end
-
+arguments (Repeating)
+    varargin
+end
+options = geo.internal.optionsEntry("crs", string.empty, varargin);
 name = lower(strtrim(name));
 if ~any(name == geo.internal.projectionNames())
     error('geo:crs:UnknownProjection', ...

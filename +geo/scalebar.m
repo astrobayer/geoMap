@@ -1,4 +1,4 @@
-function H = scalebar(axH, crs, options)
+function H = scalebar(axH, varargin)
 %GEO.SCALEBAR  A bar whose length is the distance it claims.
 %
 %   SYNTAX
@@ -148,37 +148,24 @@ function H = scalebar(axH, crs, options)
 
 arguments
     axH (1,1) matlab.graphics.axis.Axes
-    crs = []
-    options.Units (1,1) string {mustBeMember(options.Units, ["km" "mi"])} = "km"
-    options.Length (1,1) double = NaN
-    options.TargetFraction (1,1) double {mustBePositive} = 0.25
-    options.Segments (1,1) double {mustBeInteger, mustBePositive} = 4
     % PV-168. Two spellings, one placement. Location is the eight-word
     % sugar - "southwest" - inside the map, an inward margin of 0.06 of
     % the diagonal along the edges it names. Reference is GMT's code and
     % reaches every corner, in or out; Offset is a translation in POINTS,
     % positive right and up. EMPTY defaults (R5) so two statements of one
     % fact can be refused rather than picked between.
-    options.Location (1,1) string = ""
-    options.Reference (1,1) string {mustBeMember(options.Reference, ...
-        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
-    options.Justify (1,1) string {mustBeMember(options.Justify, ...
-        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
-    options.Offset (1,2) double {mustBeFinite} = [0 0]
-    options.Outside {mustBeScalarOrEmpty} = []
     % EMPTY (R5, PV-233): the colour resolves through
     % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
     % page or an ink has been stated on this figure; a colour given
     % here is obeyed exactly, on any page.
-    options.Colors double = []
-    options.Thickness (1,1) double {mustBePositive} = 0.012
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
-    options.FontName string {mustBeScalarOrEmpty} = ""
-    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
-    options.WarnAbove (1,1) double {mustBePositive} = 1.05
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = geo.internal.optionsEntry("scalebar", string.empty, varargin, 1);
+crs = leadingArguments(leading{:});
 options.Colors = geo.internal.pageStyle("of", axH, "rail", options.Colors);
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
     FontSize = options.FontSize, FontName = options.FontName);
@@ -426,4 +413,11 @@ h = text('Parent', axH, 'Position', [x y 6], 'String', str, ...
     'FontName', options.FontName, 'FontSize', options.FontSize, ...
     'Color', geo.internal.pageStyle("of", axH, "ink"), ...
     'Clipping', 'off');
+end
+
+function crs = leadingArguments(crs)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
+end
 end

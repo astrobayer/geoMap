@@ -1,4 +1,4 @@
-function H = title(axH, str, options)
+function H = title(axH, str, varargin)
 %GEO.TITLE  A map title, placed above the map and known to the layout.
 %
 %   SYNTAX
@@ -101,29 +101,20 @@ arguments
     str (1,:) string
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
-    options.FontName string {mustBeScalarOrEmpty} = ""
-    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
-    options.FontWeight (1,1) string {mustBeMember(options.FontWeight, ["normal" "bold"])} = "bold"
     % EMPTY (R5, PV-233): the colour resolves through
     % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
     % page or an ink has been stated on this figure; a colour given
     % here is obeyed exactly, on any page.
-    options.Color double = []
-    options.Gap (1,1) double {mustBeNonnegative} = 0.03
-    options.Interpreter (1,1) string {mustBeMember(options.Interpreter, ["none" "tex" "latex"])} = "none"
     % PV-168, the last element. A title had no placement at all: above
     % the map, centred, and nothing to say otherwise. It reads the same
     % grammar as every other element now. The default is the old
     % behaviour exactly - top centre, outside, Gap clear of the map -
     % and EMPTY defaults (R5) let it be said or left unsaid.
-    options.Reference (1,1) string {mustBeMember(options.Reference, ...
-        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
-    options.Justify (1,1) string {mustBeMember(options.Justify, ...
-        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
-    options.Offset (1,2) double {mustBeFinite} = [0 0]
-    options.Outside {mustBeScalarOrEmpty} = []
 end
-
+arguments (Repeating)
+    varargin
+end
+options = geo.internal.optionsEntry("title", string.empty, varargin);
 options.Color = geo.internal.pageStyle("of", axH, "ink", options.Color);
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, "title", ...
     FontSize = options.FontSize, FontName = options.FontName);

@@ -1,4 +1,4 @@
-function T = track(lon, lat, options)
+function T = track(lon, varargin)
 %GEO.TRACK  Validated along-track series, NaN gaps preserved.
 %
 %   SYNTAX
@@ -95,13 +95,13 @@ function T = track(lon, lat, options)
 
 arguments
     lon
-    lat = []
-    options.Time = []
-    options.Obs = []
-    options.Source (1,1) string = ""
-    options.Units (1,1) string = ""
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs, leading] = geo.internal.optionsEntry("track", ["Time" "Obs"], varargin, 1);
+lat = leadingArguments(leading{:});
+data = dataArguments(dataPairs{:});
 if isstruct(lon)
     geo.internal.mustBeIdentity(lon, "geo.track", 'geo:track:NotATrack');
     T = lon;
@@ -127,8 +127,8 @@ for f = ["Time" "Obs"]
     end
 end
 
-if ~isempty(options.Time)
-    t = options.Time(:);
+if ~isempty(data.Time)
+    t = data.Time(:);
     finite = ~ismissing(t);
     d = diff(t(finite));
     if any(d < 0)
@@ -145,10 +145,25 @@ T = struct( ...
     'Identity', "geo.track", ...
     'Lon', double(lon), ...
     'Lat', double(lat), ...
-    'Time', options.Time, ...
-    'Obs', double(options.Obs), ...
+    'Time', data.Time, ...
+    'Obs', double(data.Obs), ...
     'NumPoints', n, ...
     'NumGaps', geo.internal.countGaps(lon), ...
     'Source', options.Source, ...
     'Units', options.Units);
+end
+
+function lat = leadingArguments(lat)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    lat = []
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Time = []
+    data.Obs = []
+end
 end

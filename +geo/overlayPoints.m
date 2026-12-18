@@ -1,4 +1,4 @@
-function H = overlayPoints(axH, P, crs, options)
+function H = overlayPoints(axH, P, varargin)
 %GEO.OVERLAYPOINTS  Scattered locations, coloured and optionally sized.
 %
 %   SYNTAX
@@ -107,27 +107,14 @@ function H = overlayPoints(axH, P, crs, options)
 arguments
     axH (1,1) matlab.graphics.axis.Axes
     P
-    crs = []
-    options.Marker (1,1) string = "o"
-    options.MarkerSize (1,1) double {mustBePositive} = 36
-    options.SizeRange (1,2) double {mustBePositive} = [16 400]
-    options.SizeScale (1,1) string {mustBeMember(options.SizeScale, ["area" "radius"])} = "area"
-    options.Colormap double = []
-    options.CLim double = []
-    options.EdgeColor (1,3) double {mustBeInRange(options.EdgeColor, 0, 1)} = [0 0 0]
-    options.EdgeWidth (1,1) double {mustBeNonnegative} = 0.5
-    options.FaceAlpha (1,1) double {mustBeInRange(options.FaceAlpha, 0, 1)} = 1
-    options.Legend (1,1) logical = true
-    options.LegendValues double = []
-    options.LegendLabel (1,1) string = ""
-    options.LegendLocation (1,1) string = "southeast"
-    options.LabelColor (1,3) double {mustBeInRange(options.LabelColor, 0, 1)} = [0 0 0]
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
-    options.FontName string {mustBeScalarOrEmpty} = ""
-    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = geo.internal.optionsEntry("overlayPoints", string.empty, varargin, 1);
+crs = leadingArguments(leading{:});
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
     FontSize = options.FontSize, FontName = options.FontName);
 
@@ -361,4 +348,11 @@ end
 rect = geo.internal.avoidRectCollisions(rect, obstacles, dir, Bounds = box);
 set(H.Legend.Axes, 'Units', 'points', 'Position', rect);
 geo.internal.layout("setRect", axH, "points", rect);
+end
+
+function crs = leadingArguments(crs)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
+end
 end

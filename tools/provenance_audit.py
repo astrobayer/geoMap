@@ -26,6 +26,16 @@ from __future__ import annotations
 import json, pathlib, re, sys
 
 FOOTER = "geoMap v2.0 |"
+# The four files of the common options standard are carried word for word
+# from ci-admin (options/PINS.txt) and checked there; tOptionsConformance
+# pins them. A local rule applied to them would be a second authority.
+CARRIED = {"+geo/private/optionsEngine.m", "+geo/+internal/optionsEntry.m",
+           "tests/tOptionsEngine.m", "tests/tOptionsConformance.m"}
+
+
+def carried(root, f) -> bool:
+    return f.relative_to(root).as_posix() in CARRIED
+
 # A refuted value paired with the corrected one that replaces it.
 #
 # The rule is NOT a filename allow-list. A file may cite a refuted value
@@ -51,7 +61,7 @@ REFUTED = {
 def scan(root: pathlib.Path):
     problems, provisional = [], []
     for f in sorted(root.rglob("*.m")):
-        if ".git" in f.parts:
+        if ".git" in f.parts or carried(root, f):
             continue
         txt = f.read_text()
         if FOOTER not in txt:

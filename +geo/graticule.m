@@ -1,4 +1,4 @@
-function H = graticule(axH, crs, options)
+function H = graticule(axH, varargin)
 %GEO.GRATICULE  Meridians, parallels and their labels.
 %
 %   SYNTAX
@@ -219,9 +219,6 @@ function H = graticule(axH, crs, options)
 
 arguments
     axH (1,1) matlab.graphics.axis.Axes
-    crs = []
-    options.StepLon = "auto"
-    options.StepLat = "auto"
     % PV-175. GMT's -B carries THREE intervals: annotation, frame and
     % grid. StepLon/StepLat are the ANNOTATION interval - what the
     % labels sit on - and GridStep is what the LINES are drawn on.
@@ -231,15 +228,12 @@ arguments
     % is geo.frame's FrameStep, for the same reason and by the same
     % rule; geo.niceTicks stays the one authority, so a step that is
     % "auto" anywhere is the same "auto" everywhere.
-    options.GridStepLon = []
-    options.GridStepLat = []
     % PV-179. GMT's MAP_GRID_CROSS_SIZE, and its own one-line trade:
     % "0 means draw continuous gridlines instead". On a filled
     % equivalent-water-height field a continuous graticule crosses the
     % data everywhere and competes with it; crosses at the intersections
     % give the same positional reference over a few dozen pixels. EMPTY
     % is continuous, which is what it has always drawn (R5).
-    options.GridCrossSize {mustBeScalarOrEmpty, mustBeReal, mustBeNonnegative} = []
     % PV-174. INSIDE. The annotations move with the frame's ticks: an
     % inside frame that kept its labels outside would defeat the whole
     % purpose, which is that nothing hangs outside the data extent.
@@ -247,38 +241,25 @@ arguments
     % frame is inside follows it, and a caller who says so explicitly is
     % obeyed either way. One authority for the fact WHICH SIDE THE
     % ANNOTATIONS ARE ON, and it is the frame's Type.
-    options.LabelSide (1,1) string {mustBeMember(options.LabelSide, ...
-        ["auto" "outside" "inside"])} = "auto"
-    options.LonLimit (1,2) double = [NaN NaN]
-    options.LatLimit (1,2) double = [NaN NaN]
     % EMPTY (R5, PV-233): the colour resolves through
     % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
     % page or an ink has been stated on this figure; a colour given
     % here is obeyed exactly, on any page.
-    options.Color double = []
-    options.LineStyle (1,1) string = "--"
-    options.LineWidth (1,1) double {mustBePositive} = 0.5
-    options.Labels (1,1) logical = true
     % PV-170. GMT's FORMAT_GEO_MAP, as two choices: the form - decimal
     % degrees, degrees and minutes, or degrees, minutes and seconds - and
     % the sign - hemisphere letters or a minus. "auto" picks the coarsest
     % form that writes EVERY tick exactly, so one map's labels agree.
-    options.LabelFormat (1,1) string {mustBeMember(options.LabelFormat, ...
-        ["auto" "decimal" "dm" "dms"])} = "auto"
-    options.LabelSign (1,1) string {mustBeMember(options.LabelSign, ...
-        ["letters" "sign"])} = "letters"
-    options.LonLabelEdge (1,1) string {mustBeMember(options.LonLabelEdge, ["bottom" "top" "both" "none"])} = "bottom"
-    options.LatLabelEdge (1,1) string {mustBeMember(options.LatLabelEdge, ["left" "right" "both" "none"])} = "left"
-    options.LabelGap (1,1) double {mustBeNonnegative} = 0.034
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
-    options.FontName string {mustBeScalarOrEmpty} = ""
     % EMPTY, not 9 (R5): an omission must be distinguishable from a
     % choice. Empty means "derive from the axes"; any number the caller
     % names is obeyed exactly, including 9.
-    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = geo.internal.optionsEntry("graticule", string.empty, varargin, 1);
+crs = leadingArguments(leading{:});
 options.Color = geo.internal.pageStyle("of", axH, "grid", options.Color);
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
     FontSize = options.FontSize, FontName = options.FontName);
@@ -990,5 +971,12 @@ if abs(v - round(v)) < 1e-9
     s = string(round(v));
 else
     s = string(round(v, 4));
+end
+end
+
+function crs = leadingArguments(crs)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
 end
 end

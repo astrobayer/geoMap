@@ -1,4 +1,4 @@
-function G = readGrid(source, options)
+function G = readGrid(source, varargin)
 %GEO.READGRID  Read a raster, or a window of one, into a validated GEO.GRID.
 %
 %   SYNTAX
@@ -218,14 +218,15 @@ function G = readGrid(source, options)
 
 arguments
     source
-    options.Variable (1,1) string = ""
-    options.Region = []
-    options.Stride (1,2) double {mustBeInteger, mustBePositive} = [1 1]
-    options.Lon (1,:) double = []
-    options.Lat (:,1) double = []
-    options.Units (1,1) string = ""
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = geo.internal.optionsEntry("readGrid", ["Region"], varargin);
+data = dataArguments(dataPairs{:});
+for name = string(fieldnames(data))'
+    options.(name) = data.(name);
+end
 [lonLim, latLim] = resolveRegion(options.Region);
 hasRegion = ~any(isnan([lonLim latLim]));
 
@@ -1041,5 +1042,12 @@ switch ext
         names = stem + [".pgw", ".pngw", ".wld"];
     otherwise
         names = stem + [".tfw", ".tifw", ".wld"];
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Region = []
 end
 end

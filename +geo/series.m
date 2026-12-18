@@ -1,4 +1,4 @@
-function H = series(axH, T, options)
+function H = series(axH, T, varargin)
 %GEO.SERIES  One time series: line, gaps, and an uncertainty band.
 %
 %   SYNTAX
@@ -134,29 +134,13 @@ function H = series(axH, T, options)
 arguments
     axH (1,1) matlab.graphics.axis.Axes
     T
-    options.Offset (1,1) double {mustBeFinite} = 0
-    options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = [0 0 0]
-    options.LineWidth (1,1) double {mustBePositive} = 1
-    options.LineStyle (1,1) string = "-"
-    options.Marker (1,1) string = "none"
-    options.MarkerSize (1,1) double {mustBePositive} = 4
-    options.Uncertainty double = []
-    options.BandAlpha (1,1) double {mustBeInRange(options.BandAlpha, 0, 1)} = 0.25
-    options.BandColor double = []
-    options.GapThreshold (1,1) string = "auto"
-    options.GapFactor (1,1) double {mustBePositive} = 5
-    options.GapBridge (1,1) string ...
-        {mustBeMember(options.GapBridge, ["" ":" "--" "-." "-"])} = ""
-    options.BridgeColor double = []
-    options.Label (1,1) string = ""
-    options.LabelSide (1,1) string {mustBeMember(options.LabelSide, ["right" "left"])} = "right"
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
-    options.FontName string {mustBeScalarOrEmpty} = ""
-    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
-    options.ZLevel (1,1) double = 0
 end
-
+arguments (Repeating)
+    varargin
+end
+options = geo.internal.optionsEntry("series", string.empty, varargin);
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
     FontSize = options.FontSize, FontName = options.FontName);
 

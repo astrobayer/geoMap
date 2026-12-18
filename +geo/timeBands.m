@@ -1,4 +1,4 @@
-function H = timeBands(axH, options)
+function H = timeBands(axH, varargin)
 %GEO.TIMEBANDS  Alternating period bands behind a time series.
 %
 %   SYNTAX
@@ -122,21 +122,15 @@ function H = timeBands(axH, options)
 
 arguments
     axH (1,1) matlab.graphics.axis.Axes
-    options.TimeFormat (1,1) string = ""
-    options.Period (1,1) string = ""
-    options.Edges double = []
-    options.Span double = []
     % EMPTY (R5, PV-233): the colour resolves through
     % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
     % page or an ink has been stated on this figure; a colour given
     % here is obeyed exactly, on any page.
-    options.Color double = []
-    options.Alpha (1,1) double {mustBeInRange(options.Alpha, 0, 1)} = 1
-    options.Parity (1,1) string ...
-        {mustBeMember(options.Parity, ["" "odd" "even"])} = ""
-    options.ZLevel (1,1) double {mustBeFinite} = -1
 end
-
+arguments (Repeating)
+    varargin
+end
+options = geo.internal.optionsEntry("timeBands", string.empty, varargin);
 options.Color = geo.internal.pageStyle("of", axH, "band", options.Color);
 span = spanOf(options, axH);
 [edges, period, fmt] = edgesOf(options, axH, span);

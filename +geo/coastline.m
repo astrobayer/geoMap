@@ -1,4 +1,4 @@
-function H = coastline(axH, crs, options)
+function H = coastline(axH, varargin)
 %GEO.COASTLINE  Shorelines, rivers or an outline, cut at the frame.
 %
 %   SYNTAX
@@ -113,16 +113,12 @@ function H = coastline(axH, crs, options)
 
 arguments
     axH (1,1) matlab.graphics.axis.Axes
-    crs = []
-    options.Source = "builtin"
-    options.Kind (1,1) string {mustBeMember(options.Kind, ["coastline" "river" "outline"])} = "coastline"
-    options.Levels double = []
-    options.Color double = []
-    options.LineWidth (1,1) double = NaN
-    options.LineStyle (1,1) string = "-"
-    options.Resolution (1,1) string = "c"
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = geo.internal.optionsEntry("coastline", string.empty, varargin, 1);
+crs = leadingArguments(leading{:});
 [crs, lonLim, latLim, base, ~, ~, diag] = geo.internal.elementExtent(axH, ...
     crs, ErrorId = "geo:coastline:NoBasemap");
 
@@ -224,3 +220,10 @@ n = sum(diff([false, finite]) == 1);
 end
 
 % ======================================================================
+
+function crs = leadingArguments(crs)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
+end
+end

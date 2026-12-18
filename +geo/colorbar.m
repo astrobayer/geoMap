@@ -1,4 +1,4 @@
-function H = colorbar(axH, options)
+function H = colorbar(axH, varargin)
 %GEO.COLORBAR  One colour scale, in four styles.
 %
 %   SYNTAX
@@ -202,7 +202,6 @@ function H = colorbar(axH, options)
 
 arguments
     axH (1,1) matlab.graphics.axis.Axes
-    options.Style (1,1) string {mustBeMember(options.Style, ["gmt" "half" "dual"])} = "gmt"
     % PV-168 / D-050. ONE PLACEMENT GRAMMAR, spelled two ways. Location is
     % the four-word sugar - "southoutside" - and it means Reference "BC",
     % Outside, horizontal. Reference is GMT's own justification code; with
@@ -210,43 +209,25 @@ arguments
     % leaves the corners empty, and can be nudged by Offset. EMPTY
     % defaults throughout (R5), so saying nothing is distinguishable from
     % saying the same thing twice - and saying two things is refused.
-    options.Location (1,1) string = ""
-    options.Reference (1,1) string {mustBeMember(options.Reference, ...
-        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
-    options.Justify (1,1) string {mustBeMember(options.Justify, ...
-        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
-    options.Offset (1,2) double {mustBeFinite} = [0 0]
-    options.Outside {mustBeScalarOrEmpty} = []
     % A corner code implies no orientation. The rule here: EMPTY derives
     % it - T*/B* and MC horizontal, ML/MR vertical, and a CORNER
     % HORIZONTAL - the last being a choice (Claude's, 03-Sep-2026, made
     % so the surface could ship; reversible on PV-168's row).
-    options.Orientation (1,1) string {mustBeMember(options.Orientation, ...
-        ["" "horizontal" "vertical"])} = ""
-    options.Anchor (1,:) matlab.graphics.axis.Axes = ...
-        matlab.graphics.axis.Axes.empty(1, 0)
-    options.Label (1,1) string = ""
-    options.LabelSide (1,1) string {mustBeMember(options.LabelSide, ["far" "near"])} = "far"
-    options.Arrows (1,1) string {mustBeMember(options.Arrows, ["auto" "on" "off"])} = "auto"
-    options.Subticks = "auto"
-    options.Length (1,1) double {mustBePositive} = 0.6
-    options.Thickness (1,1) double {mustBePositive} = 12
-    options.CLim double = []
-    options.Colormap double = []
     % EMPTY (R5, PV-233): the colour resolves through
     % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
     % page or an ink has been stated on this figure; a colour given
     % here is obeyed exactly, on any page.
-    options.Color double = []
-    options.DiscreteLevels (1,1) double = NaN
-    options.SecondCLim double = []
-    options.SecondLabel (1,1) string = ""
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
-    options.FontName string {mustBeScalarOrEmpty} = ""
-    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = geo.internal.optionsEntry("colorbar", ["Anchor"], varargin);
+data = dataArguments(dataPairs{:});
+for name = string(fieldnames(data))'
+    options.(name) = data.(name);
+end
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
     FontSize = options.FontSize, FontName = options.FontName);
 
@@ -1022,4 +1003,11 @@ H.Reserved = geom.Position;
 H.Clearance = geom.Clearance;
 H.Deficit = geom.Deficit;
 geo.internal.layout("setData", axH, "colorbar", H);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Anchor (1,:) matlab.graphics.axis.Axes = matlab.graphics.axis.Axes.empty(1, 0)
+end
 end

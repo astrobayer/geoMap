@@ -1,4 +1,4 @@
-function H = export(figs, files, options)
+function H = export(figs, files, varargin)
 %GEO.EXPORT  Write figures to files at an exact physical size.
 %
 %   SYNTAX
@@ -215,25 +215,17 @@ function H = export(figs, files, options)
 arguments
     figs
     files (1,:) string
-    options.Width double {mustBeScalarOrEmpty, mustBePositive, mustBeFinite} = []
     % PV-181. THREE WAYS TO SIZE A PAGE, ONE AT A TIME. Width is the page;
     % Scale is 1:N and MapWidth is the map's own width on the page - GMT's
     % lower-case and upper-case projection arguments - and each of the
     % two resolves to a page width through the map's plotted fraction of
     % the figure. All three EMPTY (R5): nothing said means 17, and two
     % said means a refusal, never a quiet winner.
-    options.Scale = []
-    options.MapWidth double {mustBeScalarOrEmpty, mustBePositive, mustBeFinite} = []
-    options.Height double {mustBePositive} = []
-    options.Units (1,1) string {mustBeMember(options.Units, ["centimeters" "inches" "points"])} = "centimeters"
-    options.Resolution (1,1) double {mustBePositive, mustBeFinite} = 300
-    options.ContentType (1,1) string {mustBeMember(options.ContentType, ["auto" "vector" "image"])} = "auto"
-    options.BackgroundColor double = []
-    options.Crop (1,1) logical = false
-    options.UseParallel (1,1) string {mustBeMember(options.UseParallel, ["never" "auto" "always"])} = "never"
-    options.CloseAfter (1,1) logical = false
 end
-
+arguments (Repeating)
+    varargin
+end
+options = geo.internal.optionsEntry("export", string.empty, varargin);
 isBuilder = classifyInput(figs);
 n = numel(figs);
 if numel(files) ~= n

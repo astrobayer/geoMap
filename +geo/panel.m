@@ -1,4 +1,4 @@
-function H = panel(spec, options)
+function H = panel(spec, varargin)
 %GEO.PANEL  Several maps and series in one figure, on one layout.
 %
 %   L4-FRONT
@@ -215,55 +215,37 @@ function H = panel(spec, options)
 
 arguments
     spec struct
-    options.Layout (1,2) double = [NaN NaN]
-    options.ColorbarLabel (1,1) string = ""
     % Both caps by default on a shared bar: it stands alone under the
     % panel with no tile beside it to say where the scale runs out.
-    options.ColorbarArrows (1,1) string {mustBeMember( ...
-        options.ColorbarArrows, ["auto" "on" "off"])} = "on"
-    options.TileSpacing (1,1) string = "compact"
-    options.Padding (1,1) string = "compact"
     % PV-195, D-052. EMPTY means the default tile, 420 x 315 pt - MATLAB's
     % factory figure at 96 dpi - so the page is decided by the toolbox
     % and not by the host's DefaultFigurePosition. Numbers are points;
     % strings carry a unit (D-051). GEO.INTERNAL.PANELPAGE is the authority.
-    options.TileSize = []
     % EMPTY means the root's DefaultFigureVisible (R5). The figure is
     % built INVISIBLE whatever this says and shown last - see the body.
-    options.Visible = []
-    options.SharedCLim double = []
     % PV-190b. Same shape as SharedCLim, for the same reason: a reader
     % assumes tiles are comparable. EMPTY means on when more than one
     % tile is a map, and it does nothing at all unless a tile normalises
     % its shading - the injected statistics are INERT under
     % Normalize = "none", which TestB2 asserts to the bit.
-    options.SharedShading double = []
     % "shared" was added in PV-166. "last" does NOT mean "one bar for
     % the panel" - it means the last map TILE draws its own, which is
     % why it sits under that one tile and takes its space. "shared"
     % anchors a single bar to the LAYOUT instead, so it spans the panel.
-    options.Colorbar (1,1) string {mustBeMember(options.Colorbar, ...
-        ["last" "each" "none" "shared"])} = "last"
-    options.LinkX (1,1) logical = true
-    options.EqualHeights (1,1) logical = true
-    options.Title (1,1) string = ""
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
     % EMPTY (R5, PV-233): nothing stated leaves the page and every
     % element's colour exactly as they shipped. A statement here is
     % registered on the FIGURE by GEO.INTERNAL.PAGESTYLE, so the
     % elements read one answer rather than being told nine times.
-    options.Page double = []
-    options.Ink double = []
-    options.FontName string {mustBeScalarOrEmpty} = ""
     % EMPTY, not 9 (R5, PV-164): the fronts must not hand a hard
     % size down, or geo.graticule can never size the labels to the
     % axes. Empty travels as 'nothing was said'; a number is obeyed.
-    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
-    options.Export (1,1) string = ""
-    options.ExportOptions struct = struct()
 end
-
+arguments (Repeating)
+    varargin
+end
+options = geo.internal.optionsEntry("panel", string.empty, varargin);
 n = numel(spec);
 if n == 0
     error('geo:panel:NoTiles', ...

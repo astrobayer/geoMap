@@ -233,6 +233,14 @@ d = dir(fullfile(root, '**', '*.m'));
 d = d(~[d.isdir]);
 keep = ~contains(string({d.folder}), [".git", "docs"]);
 d = d(keep);
+% The four files of the common options standard are carried word for word
+% from ci-admin (options/PINS.txt) and checked there; tOptionsConformance
+% pins them. A local rule applied to them would be a second authority.
+carried = ["+geo/private/optionsEngine.m" "+geo/+internal/optionsEntry.m" ...
+           "tests/tOptionsEngine.m" "tests/tOptionsConformance.m"];
+rels = replace(erase(string(fullfile({d.folder}, {d.name})), ...
+                     string(root) + filesep), "\", "/");
+d = d(~ismember(rels, carried));
 files = struct('path', {}, 'rel', {}, 'name', {}, 'text', {}, ...
                'lines', {}, 'code', {}, 'inGeo', {}, 'isLog', {});
 for i = 1:numel(d)

@@ -1,4 +1,4 @@
-function IG = imageGrid(lon, lat, RGB, options)
+function IG = imageGrid(lon, lat, RGB, varargin)
 %GEO.IMAGEGRID  A true-colour raster on a geographic axes pair.
 %
 %   SYNTAX
@@ -111,12 +111,11 @@ arguments
     lon (1,:) double {mustBeReal, mustBeFinite}
     lat (1,:) double {mustBeReal, mustBeFinite}
     RGB {mustBeNumeric}
-    options.Registration (1,1) string {mustBeMember(options.Registration, ...
-        ["cell" "posting"])} = "cell"
-    options.Source (1,1) string = ""
-    options.Alpha double = []
 end
-
+arguments (Repeating)
+    varargin
+end
+options = geo.internal.optionsEntry("imageGrid", string.empty, varargin);
 nLon = numel(lon);
 nLat = numel(lat);
 if ndims(RGB) ~= 3 || size(RGB, 3) ~= 3 || size(RGB, 1) ~= nLat || ...

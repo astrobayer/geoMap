@@ -11,6 +11,33 @@ test-point count, and say so in their own words.
 
 ---
 
+## 5.0.0 - 2026-12-18
+
+**MAJOR: every option through the common options engine (PV-262, D-080).** The options
+standard of every astrobayer toolbox (ci-admin `docs/OPTIONS_STANDARD.md`, draft PR ci-admin
+#67; the owner, 18-Dec-2026: "I want one scheme and no confusion").
+
+- `geo.optionSet` is the single point of access to the options of the 44 functions that take
+  name-value options: `geo.optionSet()` lists the targets, `geo.optionSet("map", "-doc")`
+  prints a table, `o = geo.optionSet("hillshade", Azimuth = 300)` completes, checks and
+  stamps them (SHA-256 in `o.meta.hash`), and `geo.hillshade(lon, lat, z, o)` takes the
+  struct as it takes the pairs (pairs win over the struct).
+- Breaking for callers: an option error is now `geo:options:<kind>` (`unknownName` with the
+  nearest name, `badType`, `badSize`, `badRange`, `notAllowed`, `badValue`), not MATLAB's
+  `MATLAB:validators:*` or `MATLAB:validation:*`; a complex or text value where a number is
+  declared is `badType`; an exact numeric conversion is accepted (`int8(8)` for 8).
+- What is data, not an option, is passed as before and is not in `opts`: graphics handles
+  (`Parent`, `Anchor`), per-point and per-cell arrays (`Obs`, `SizeData`, `Time`, `Mask`,
+  `Opacity`), CRS structs, region specifications, cells of pairs, function handles, and
+  `geo.map`'s and `geo.gmtScript`'s element switches (each `false`, `true` or a struct the
+  element itself checks). `tools/optionsTypes.json` holds the decisions by hand where an
+  arguments block declared no class.
+- New: `geo.optionSet`, `+geo/private/optionsSchemas.m` (the one authority of the options),
+  `tests/TestOptionSet.m`; carried word for word from ci-admin: `+geo/private/optionsEngine.m`
+  (engine 1.2.0), `+geo/+internal/optionsEntry.m`, `tests/tOptionsEngine.m`,
+  `tests/tOptionsConformance.m`. The default tier runs the two carried classes whole; the
+  scanners (`mcheck`, `provenance_audit`, `geoMapAudit`) skip the four carried files.
+
 ## 4.1.1 - 2026-12-12
 
 **PATCH: the common repository layout (PV-261, D-079).** ci-admin `docs/REPO_LAYOUT.md`;

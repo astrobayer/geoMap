@@ -1,4 +1,4 @@
-function [x, y] = project(lon, lat, crs, options)
+function [x, y] = project(lon, lat, crs, varargin)
 %GEO.PROJECT  Forward projection, nineteen ways, NaN outside the domain.
 %
 %   SYNTAX
@@ -109,10 +109,11 @@ arguments
     lon double {mustBeReal}
     lat double {mustBeReal}
     crs (1,1) struct {geo.internal.mustBeCrs}
-    options.Window (1,1) string ...
-        {mustBeMember(options.Window, ["halfopen" "closed"])} = "halfopen"
 end
-
+arguments (Repeating)
+    varargin
+end
+options = geo.internal.optionsEntry("project", string.empty, varargin);
 [lon, lat] = geo.internal.pairCoordinates(lon, lat, 'geo:project:SizeMismatch');
 
 % F2: wrap FIRST, always, for every projection including Robinson.

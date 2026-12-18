@@ -1,4 +1,4 @@
-function P = points(lon, lat, options)
+function P = points(lon, varargin)
 %GEO.POINTS  Validated scattered point set, with optional size and labels.
 %
 %   SYNTAX
@@ -87,14 +87,14 @@ function P = points(lon, lat, options)
 
 arguments
     lon
-    lat = []
-    options.Obs = []
-    options.SizeData = []
-    options.Labels string = string.empty
-    options.Source (1,1) string = ""
-    options.Units (1,1) string = ""
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs, leading] = geo.internal.optionsEntry( ...
+    "points", ["Obs" "SizeData"], varargin, 1);
+lat = leadingArguments(leading{:});
+data = dataArguments(dataPairs{:});
 if isstruct(lon)
     geo.internal.mustBeIdentity(lon, "geo.points", 'geo:points:NotAPoints');
     P = lon;
@@ -124,23 +124,38 @@ if ~isempty(options.Labels) && numel(options.Labels) ~= n
         numel(options.Labels), n);
 end
 
-if ~isempty(options.SizeData) && any(options.SizeData < 0)
+if ~isempty(data.SizeData) && any(data.SizeData < 0)
     error('geo:points:NegativeSize', ...
         ['SizeData has %d negative entry/entries. A negative marker ' ...
          'area is not a small marker; it is a sign error upstream, and ' ...
          'silently taking its absolute value would hide that.'], ...
-        sum(options.SizeData < 0));
+        sum(data.SizeData < 0));
 end
 
 P = struct( ...
     'Identity', "geo.points", ...
     'Lon', double(lon), ...
     'Lat', double(lat), ...
-    'Obs', double(options.Obs), ...
-    'SizeData', double(options.SizeData), ...
+    'Obs', double(data.Obs), ...
+    'SizeData', double(data.SizeData), ...
     'Labels', options.Labels, ...
     'NumPoints', n, ...
     'NumLocated', sum(isfinite(lon(:)) & isfinite(lat(:))), ...
     'Source', options.Source, ...
     'Units', options.Units);
+end
+
+function lat = leadingArguments(lat)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    lat = []
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Obs = []
+    data.SizeData = []
+end
 end

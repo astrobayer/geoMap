@@ -41,6 +41,16 @@ FORBIDDEN_IN_GEO = ["range", "prctile", "caxis", "eval", "evalin",
                     "light", "material", "shading"]
 
 REQUIRED_HELP = ["DESCRIPTION", "See also"]
+# The four files of the common options standard are carried word for word
+# from ci-admin (options/PINS.txt) and checked there; tOptionsConformance
+# pins them. A local rule applied to them would be a second authority.
+CARRIED = {"+geo/private/optionsEngine.m", "+geo/+internal/optionsEntry.m",
+           "tests/tOptionsEngine.m", "tests/tOptionsConformance.m"}
+
+
+def carried(root, f) -> bool:
+    return f.relative_to(root).as_posix() in CARRIED
+
 
 
 def strip_code(line: str) -> str:
@@ -159,6 +169,8 @@ def check_forbidden(root: pathlib.Path):
     if not geo.exists():
         return problems
     for f in geo.rglob("*.m"):
+        if carried(root, f):
+            continue
         for lineno, raw in enumerate(f.read_text().splitlines(), 1):
             code = strip_code(raw)
             for name in FORBIDDEN_IN_GEO:
@@ -333,7 +345,7 @@ def main():
         print("\nSELF-TEST FAILED. No claim from this run may be believed.")
         return 2
 
-    files = sorted(root.rglob("*.m"))
+    files = sorted(f for f in root.rglob("*.m") if not carried(root, f))
     problems = []
     for f in files:
         _, p = check_balance(f)

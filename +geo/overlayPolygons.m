@@ -1,4 +1,4 @@
-function H = overlayPolygons(axH, P, crs, options)
+function H = overlayPolygons(axH, P, varargin)
 %GEO.OVERLAYPOLYGONS  A value per polygon: mascons, basins, tiles.
 %
 %   SYNTAX
@@ -98,16 +98,12 @@ function H = overlayPolygons(axH, P, crs, options)
 arguments
     axH (1,1) matlab.graphics.axis.Axes
     P
-    crs = []
-    options.Values double = []
-    options.CLim double = []
-    options.Colormap double = []
-    options.FaceAlpha (1,1) double {mustBeInRange(options.FaceAlpha, 0, 1)} = 1
-    options.EdgeColor = "none"
-    options.LineWidth (1,1) double {mustBePositive} = 0.5
-    options.NaNColor double = []
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = geo.internal.optionsEntry("overlayPolygons", string.empty, varargin, 1);
+crs = leadingArguments(leading{:});
 [crs, lonLim, latLim, base] = geo.internal.elementExtent(axH, crs, ...
     ErrorId = "geo:overlayPolygons:NoBasemap");
 rings = ringsOf(P);
@@ -349,4 +345,11 @@ h = patch('Parent', axH, 'XData', x, 'YData', y, ...
     'ZData', 2 * ones(size(x)), 'FaceColor', colour, ...
     'FaceAlpha', options.FaceAlpha, 'EdgeColor', options.EdgeColor, ...
     'LineWidth', options.LineWidth, 'FaceLighting', 'none');
+end
+
+function crs = leadingArguments(crs)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
+end
 end

@@ -1,4 +1,4 @@
-function H = stipple(axH, G, crs, options)
+function H = stipple(axH, G, varargin)
 %GEO.STIPPLE  Mark where a field is significant, deterministically.
 %
 %   SYNTAX
@@ -96,16 +96,12 @@ function H = stipple(axH, G, crs, options)
 arguments
     axH (1,1) matlab.graphics.axis.Axes
     G
-    crs = []
-    options.Style (1,1) string {mustBeMember(options.Style, ["dots" "hatch"])} = "dots"
-    options.Density (1,1) double {mustBePositive} = 2000
-    options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = [0 0 0]
-    options.MarkerSize (1,1) double {mustBePositive} = 2
-    options.LineWidth (1,1) double {mustBePositive} = 0.4
-    options.Angle (1,1) double = 45
-    options.Spacing (1,1) double {mustBePositive} = 6
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = geo.internal.optionsEntry("stipple", string.empty, varargin, 1);
+crs = leadingArguments(leading{:});
 G = geo.grid(G);
 [crs, lonLim, latLim, ~, ~, ~, diag] = geo.internal.elementExtent(axH, crs, ...
     ErrorId = "geo:stipple:NoBasemap");
@@ -253,5 +249,12 @@ pos = geo.internal.axesRectPoints(axH);
 inches = pos(3) / 72;
 if ~isfinite(inches) || inches <= 0
     inches = 6;
+end
+end
+
+function crs = leadingArguments(crs)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
 end
 end

@@ -1,4 +1,4 @@
-function H = frame(axH, crs, options)
+function H = frame(axH, varargin)
 %GEO.FRAME  The segmented neatline, at constant on-screen thickness.
 %
 %   SYNTAX
@@ -226,50 +226,36 @@ function H = frame(axH, crs, options)
 
 arguments
     axH (1,1) matlab.graphics.axis.Axes
-    crs = []
     % PV-176 / D-051: a number is a fraction of the projected diagonal,
     % as it always was; a string carries its unit - "0.8pt" is a width
     % in POINTS, the invariant the resize machinery already preserves.
-    options.Thickness = 0.012
     % PV-177: the band's outline, EMPTY per R5 so an absent value is
     % derived - GMT's rule, MAP_FRAME_PEN = 0.1 x MAP_FRAME_WIDTH - and an
     % explicit one is obeyed.
-    options.EdgeWidth {mustBeScalarOrEmpty, mustBeReal, mustBePositive} = []
     % PV-174: TYPE is orthogonal to STYLE. Style is how the boundary is
     % COMPUTED; Type is what is DRAWN on it - GMT's MAP_FRAME_TYPE.
-    options.Type (1,1) string {mustBeMember(options.Type, ...
-        ["fancy" "plain" "inside"])} = "fancy"
     % PV-178: "auto" is off on a fancy frame, whose alternation IS the
     % tick, and on for plain, which marks nothing without them.
-    options.Ticks (1,1) string {mustBeMember(options.Ticks, ...
-        ["auto" "on" "off"])} = "auto"
     % Points; GMT's MAP_TICK_LENGTH sign convention - positive OUTSIDE
     % the map, negative inside.
-    options.TickLength (1,1) double {mustBeReal, mustBeFinite} = 5
     % PV-206: set the limits the frame will need and draw NOTHING, so a
     % front can reserve the band BEFORE any element converts points to
     % data and the scale never moves under a consumer.
-    options.ReserveOnly (1,1) logical = false
     % EMPTY (R5, PV-233): the colour resolves through
     % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
     % page or an ink has been stated on this figure; a colour given
     % here is obeyed exactly, on any page.
-    options.Colors double = []
-    options.Style (1,1) string {mustBeMember(options.Style, ["auto" "graticule" "rectangle" "fixed"])} = "auto"
-    options.Segments (1,1) double {mustBeInteger, mustBePositive} = 16
-    options.StepLon = "auto"
-    options.StepLat = "auto"
     % PV-175. The band's own interval - GMT's f in -Ba10f5. EMPTY
     % follows StepLon/StepLat, which is what it has always done (R5),
     % so a fancy frame can alternate finer than its labels without
     % forcing more of them - the density PV-164 spent five findings
     % reducing from the other side.
-    options.FrameStepLon = []
-    options.FrameStepLat = []
-    options.LonLimit (1,2) double = [NaN NaN]
-    options.LatLimit (1,2) double = [NaN NaN]
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = geo.internal.optionsEntry("frame", string.empty, varargin, 1);
+crs = leadingArguments(leading{:});
 options.Colors = geo.internal.pageStyle("of", axH, "rail", options.Colors);
 H = drawFrame(axH, crs, options);
 if options.ReserveOnly
@@ -1037,4 +1023,11 @@ function h = framePatch(axH, x, y, colour)
 h = patch('Parent', axH, 'XData', x, 'YData', y, ...
     'ZData', 6 * ones(size(x)), 'FaceColor', colour, ...
     'EdgeColor', [0 0 0], 'FaceLighting', 'none');   % pen set by drawFrame
+end
+
+function crs = leadingArguments(crs)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
+end
 end

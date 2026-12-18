@@ -1,4 +1,4 @@
-function [figH, axH, H] = basemap(G, crs, options)
+function [figH, axH, H] = basemap(G, varargin)
 %GEO.BASEMAP  Draw a projected raster: one surface, no lights.
 %
 %   SYNTAX
@@ -289,33 +289,8 @@ function [figH, axH, H] = basemap(G, crs, options)
 
 arguments
     G
-    crs = "equirectangular"
-    options.Colormap (:,3) double {mustBeInRange(options.Colormap, 0, 1)} = double.empty(0, 3)
-    options.ColormapName (1,1) string = "viridis"
-    options.CLim (1,2) double = [NaN NaN]
-    options.CLimMode (1,1) string {mustBeMember(options.CLimMode, ["auto" "percentile"])} = "auto"
-    options.CLimPercentile (1,2) double {mustBeInRange(options.CLimPercentile, 0, 100)} = [2 98]
-    options.DiscreteLevels (1,1) double = NaN
-    options.Divergent (1,1) logical = false
-    options.Hillshade (1,1) string {mustBeMember(options.Hillshade, ["single" "multi" "off"])} = "single"
-    options.Azimuth (1,1) double = 315
-    options.Elevation (1,1) double = 45
-    options.Ambient (1,1) double {mustBeInRange(options.Ambient, 0, 1)} = 0.35
-    options.ZFactor = "auto"
     % PV-189: forwarded whole, so the map paths can ask for what
     % geo.hillshade offers - PV-190a's lesson, learned once.
-    options.Normalize (1,1) string {mustBeMember(options.Normalize, ...
-        ["none" "laplace" "cauchy"])} = "none"
-    options.NormalizeAmplitude (1,1) double {mustBePositive} = 1
-    options.NormalizeOffset {mustBeScalarOrEmpty, mustBeReal, mustBeFinite} = []
-    options.NormalizeSigma {mustBeScalarOrEmpty, mustBeReal, mustBePositive} = []
-    options.NaNColor (1,3) double {mustBeInRange(options.NaNColor, 0, 1)} = [1 1 1]
-    options.Mask = []
-    options.MaskMethod (1,1) string {mustBeMember(options.MaskMethod, ["explicit" "threshold" "polygon"])} = "explicit"
-    options.MaskThreshold (1,1) double = NaN
-    options.MaskPolygon (:,2) double = double.empty(0, 2)
-    options.MaskPolygonSide (1,1) string {mustBeMember(options.MaskPolygonSide, ["inside" "outside"])} = "outside"
-    options.MaskColor (1,3) double {mustBeInRange(options.MaskColor, 0, 1)} = [0.7 0.7 0.7]
     % PV-231. BOTH EMPTY BY DEFAULT, so an omission is a different thing
     % from a choice and today's render is untouched (R5, and the
     % D-063/D-065 pattern - measurement can say a path is better, which
@@ -323,11 +298,17 @@ arguments
     % decision, because a default reaches every stored figure).
     % Unconstrained here because each takes more than one type, and the
     % refusal belongs in the body where it can carry its own identifier.
-    options.Underlay = []
-    options.Opacity = []
-    options.Parent = []
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs, leading] = geo.internal.optionsEntry( ...
+    "basemap", ["Mask" "Underlay" "Opacity" "Parent"], varargin, 1);
+crs = leadingArguments(leading{:});
+data = dataArguments(dataPairs{:});
+for name = string(fieldnames(data))'
+    options.(name) = data.(name);
+end
 [G, image] = resolveKind(G, options);
 crs = resolveCrs(crs);
 
@@ -1155,5 +1136,22 @@ else
     cmap = double.empty(0, 3);
     shade = [];
     CData = gatherBands(image.RGB, Z, size(image.RGB, 1) * size(image.RGB, 2));
+end
+end
+
+function crs = leadingArguments(crs)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = "equirectangular"
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Mask = []
+    data.Underlay = []
+    data.Opacity = []
+    data.Parent = []
 end
 end

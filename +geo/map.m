@@ -1,4 +1,4 @@
-function H = map(G, crs, Z, options)
+function H = map(G, varargin)
 %GEO.MAP  A finished map in one call.
 %
 %   L4-FRONT
@@ -166,44 +166,29 @@ function H = map(G, crs, Z, options)
 
 arguments
     G
-    crs = []
-    Z = []
-    options.CRS = []
-    options.Basemap = true
-    options.Contours = false
-    options.Polygons = false
-    options.Stipple = false
-    options.Graticule = true
-    options.Coastline = true
-    options.Rivers = false
-    options.Region = false
-    options.Track = false
-    options.Points = false
-    options.Frame = true
-    options.Colorbar = true
-    options.Title = ""
-    options.ScaleBar = false
-    options.NorthArrow = false
-    options.Inset = false
-    options.Export (1,1) string = ""
-    options.ExportOptions struct = struct()
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
     % EMPTY (R5, PV-233): nothing stated leaves the page and every
     % element's colour exactly as they shipped. A statement here is
     % registered on the FIGURE by GEO.INTERNAL.PAGESTYLE, so the
     % elements read one answer rather than being told nine times.
-    options.Page double = []
-    options.Ink double = []
-    options.FontName string {mustBeScalarOrEmpty} = ""
     % EMPTY, not 9 (R5, PV-164): the fronts must not hand a hard
     % size down, or geo.graticule can never size the labels to the
     % axes. Empty travels as 'nothing was said'; a number is obeyed.
-    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
-    options.Parent = []
-    options.Projection = missing
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs, leading] = geo.internal.optionsEntry( ...
+    "map", ...
+    ["CRS", "Basemap", "Contours", "Polygons", "Stipple", "Graticule", "Coastline", "Rivers", ...
+     "Region", "Track", "Points", "Frame", "Colorbar", "Title", "ScaleBar", "NorthArrow", ...
+     "Inset", "Parent", "Projection"], varargin, 2);
+[crs, Z] = leadingArguments(leading{:});
+data = dataArguments(dataPairs{:});
+for name = string(fieldnames(data))'
+    options.(name) = data.(name);
+end
 if ~ismissing(options.Projection)
     error('geo:map:ProjectionOption', ...
         ['Projection is a geo.crs in v2, not a front option. v1''s six ' ...
@@ -381,4 +366,37 @@ if isempty(idx)
 end
 data = nv{2 * idx};
 nv([2 * idx - 1, 2 * idx]) = [];
+end
+
+function [crs, Z] = leadingArguments(crs, Z)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
+    Z = []
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.CRS = []
+    data.Basemap = true
+    data.Contours = false
+    data.Polygons = false
+    data.Stipple = false
+    data.Graticule = true
+    data.Coastline = true
+    data.Rivers = false
+    data.Region = false
+    data.Track = false
+    data.Points = false
+    data.Frame = true
+    data.Colorbar = true
+    data.Title = ""
+    data.ScaleBar = false
+    data.NorthArrow = false
+    data.Inset = false
+    data.Parent = []
+    data.Projection = missing
+end
 end

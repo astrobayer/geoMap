@@ -1,4 +1,4 @@
-function H = timeCursor(axH, epoch, options)
+function H = timeCursor(axH, epoch, varargin)
 %GEO.TIMECURSOR  Where in time the figure is: one line, with its date.
 %
 %   SYNTAX
@@ -126,25 +126,17 @@ arguments
     % arguments-block rejection would say MATLAB:validators:... and
     % nothing about what a cursor needs (PV-231's precedent).
     epoch
-    options.TimeFormat (1,1) string = ""
-    options.Label (1,1) string = ""
-    options.DateLabel {mustBeScalarOrEmpty} = []
-    options.DateFormat (1,1) string = ""
     % EMPTY (R5, PV-233): the colour resolves through
     % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
     % page or an ink has been stated on this figure; a colour given
     % here is obeyed exactly, on any page.
-    options.Color double = []
-    options.LineWidth (1,1) double {mustBePositive} = 1
-    options.LineStyle (1,1) string = "-"
-    options.Layer (1,1) string ...
-        {mustBeMember(options.Layer, ["top" "bottom"])} = "top"
     % EMPTY (R5, PV-173): size and face resolve through
     % GEO.INTERNAL.TEXTSTYLE from the axes unless the caller names them.
-    options.FontName string {mustBeScalarOrEmpty} = ""
-    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
-
+arguments (Repeating)
+    varargin
+end
+options = geo.internal.optionsEntry("timeCursor", string.empty, varargin);
 options.Color = geo.internal.pageStyle("of", axH, "cursor", options.Color);
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, ...
     "annotation", FontSize = options.FontSize, ...

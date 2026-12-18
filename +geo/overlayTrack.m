@@ -1,4 +1,4 @@
-function H = overlayTrack(axH, T, crs, options)
+function H = overlayTrack(axH, T, varargin)
 %GEO.OVERLAYTRACK  An along-track series, as a wiggle or a coloured line.
 %
 %   SYNTAX
@@ -190,29 +190,17 @@ function H = overlayTrack(axH, T, crs, options)
 arguments
     axH (1,1) matlab.graphics.axis.Axes
     T
-    crs = []
-    options.Style (1,1) string {mustBeMember(options.Style, ["gradient" "bicolor" "line" "markers"])} = "gradient"
-    options.Scale = "auto"
-    options.ScaleFraction (1,1) double {mustBePositive} = 0.06
     % PV-199. A wiggle is a QUANTITATIVE display and this is the key to
     % read it by: a vertical bar of Key observation units at the same
     % Scale as the ribbon, its unit beside it - GMT's -D+w<length>+l.
     % Placed by the same grammar as every element (PV-168). EMPTY is no
     % key; the display is then a picture of a shape, which the help says.
-    options.Key double {mustBeScalarOrEmpty, mustBePositive, mustBeFinite} = []
-    options.KeyReference (1,1) string {mustBeMember(options.KeyReference, ...
-        ["TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = "MR"
-    options.KeyOffset (1,2) double {mustBeFinite} = [0 0]
-    options.Colormap double = []
-    options.CLim double = []
-    options.BicolorColors (2,3) double {mustBeInRange(options.BicolorColors, 0, 1)} = [0 0.35 0.7; 0.75 0.1 0.1]
-    options.Baseline (1,1) logical = true
-    options.BaselineColor (1,3) double {mustBeInRange(options.BaselineColor, 0, 1)} = [0.2 0.2 0.2]
-    options.PositiveAzimuth {mustBeScalarOrEmpty, mustBeReal, mustBeFinite} = 90
-    options.LineWidth (1,1) double {mustBePositive} = 1.2
-    options.MarkerSize (1,1) double {mustBePositive} = 24
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = geo.internal.optionsEntry("overlayTrack", string.empty, varargin, 1);
+crs = leadingArguments(leading{:});
 T = geo.track(T);
 [crs, lonLim, latLim, base, ~, ~, diag] = geo.internal.elementExtent(axH, ...
     crs, ErrorId = "geo:overlayTrack:NoBasemap");
@@ -342,7 +330,7 @@ H.All = objects;
 % something to preserve: "auto" and a number depend on nothing the
 % resize changes, and a no-op keeps the entry's footprint and state.
 if isPaperScale(options.Scale)
-    nv = namedargs2cell(options);
+    nv = namedargs2cell(rmfield(options, "meta"));
     geo.internal.layout("register", axH, "track", ...
         @(a) geo.overlayTrack(a, T, crs, nv{:}));
 else
@@ -640,5 +628,12 @@ else
     h = patch('Parent', axH, 'Vertices', verts, 'Faces', faces, ...
         'FaceVertexCData', [rgb; rgb], 'FaceColor', faceColour, ...
         'EdgeColor', 'none', 'FaceLighting', 'none');
+end
+end
+
+function crs = leadingArguments(crs)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
 end
 end

@@ -1,4 +1,4 @@
-function out = greatCircle(from, to, options)
+function out = greatCircle(from, varargin)
 %GEO.GREATCIRCLE  Spherical distance, bearing and destination.
 %
 %   SYNTAX
@@ -106,12 +106,12 @@ function out = greatCircle(from, to, options)
 
 arguments
     from (:,2) double {mustBeReal}
-    to (:,2) double {mustBeReal} = double.empty(0, 2)
-    options.Radius (1,1) double {mustBeReal, mustBePositive} = 6371.0072
-    options.Bearing (:,1) double {mustBeReal} = []
-    options.Distance (:,1) double {mustBeReal} = []
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = geo.internal.optionsEntry("greatCircle", string.empty, varargin, 1);
+to = leadingArguments_greatCircle(leading{:});
 wantDestination = ~isempty(options.Bearing) || ~isempty(options.Distance);
 if wantDestination && ~isempty(to)
     error('geo:greatCircle:AmbiguousForm', ...
@@ -171,4 +171,11 @@ out = struct( ...
     'DistanceKm', distKm, ...
     'InitialBearingDeg', mod(initial / d2r, 360), ...
     'FinalBearingDeg', mod(finalB / d2r, 360));
+end
+
+function to = leadingArguments_greatCircle(to)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    to (:,2) double {mustBeReal} = double.empty(0, 2)
+end
 end

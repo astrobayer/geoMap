@@ -1,5 +1,5 @@
 % geoMap — cartographic visualisation in base MATLAB
-% Version 4.1.1 12-Dec-2026
+% Version 5.0.0 18-Dec-2026
 %
 %   THIS FILE IS THE VERSION AUTHORITY.
 %
@@ -93,6 +93,9 @@
 %   L4 — the optional GMT backend (D-072): compile needs no GMT, rendering does
 %     geo.gmtScript        - geo.map's call, compiled to a GMT script - no GMT needed.
 %     geo.gmtRender        - Run a compiled GMT script and return the figure it wrote.
+%
+%   Options — the single point of access (ci-admin's options standard)
+%     geo.optionSet        - Complete, check and stamp the options of a function.
 %
 %   Compatibility
 %     geo.v1.imagesc       - v1's geoImagesc call, drawn by v2.

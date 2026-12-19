@@ -1,4 +1,4 @@
-function R = region(spec, options)
+function R = region(varargin)
 %GEO.REGION  Resolve an area of interest into a padded box and outline.
 %
 %   SYNTAX
@@ -131,29 +131,12 @@ function R = region(spec, options)
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 15-Aug-2026 | Claude Opus 5 (Anthropic)
 
-arguments
-    spec = []
-    options.Padding (1,1) double {mustBeReal, mustBeNonnegative} = 0.05
-    % PV-186b. GMT's -R...+r: the two corners are the LOWER-LEFT and
-    % UPPER-RIGHT of the PROJECTED rectangle, not of a lon/lat box.
-    % Its own documentation says why - "useful for map projections that
-    % are oblique, making meridians and parallels poor choices for map
-    % boundaries" - and that is the case PV-183 just made reachable.
-    % The projection is REQUIRED with this form, because the same two
-    % corners name a different region under every projection: the form
-    % is a statement about the MAP, not about the sphere.
-    options.Corners (1,1) logical = false
-    options.CRS = []
+arguments (Repeating)
+    varargin
 end
-
-% PV-186a. A GRID IS A REGION. The grid already carries the extent every
-% consumer wants, and writing it out by hand is four reductions a caller
-% should not have to spell - and gets wrong, because a cell-registered
-% grid's extent is its cell BOUNDARIES, half a step outside the centres.
-% GEO.GRID resolved that already and publishes LonRegion/LatRegion, so
-% the limits are TAKEN from it rather than recomputed (R1). Before the
-% identity check, because a grid is a struct too and would otherwise be
-% mistaken for a region.
+[options, dataPairs, leading] = geo.internal.optionsEntry("region", "CRS", varargin, 1);
+spec = leadingArguments_region(leading{:});
+data = dataArguments_region(dataPairs{:});
 if isstruct(spec) && isfield(spec, 'Identity') && ...
         string(spec.Identity) == "geo.grid"
 % PADDING IS 0 HERE, for the reason the 1x4 box path already records: a
@@ -189,7 +172,7 @@ if options.Corners
             ['Corners = true takes [lonLL latLL lonUR latUR] - the two ' ...
              'geographic corners of the PROJECTED rectangle.']);
     end
-    if isempty(options.CRS)
+    if isempty(data.CRS)
         error('geo:region:CornersNeedCRS', ...
             ['Corners = true is a statement about the MAP: the same two ' ...
              'corners name a different region under every projection, ' ...
@@ -199,7 +182,7 @@ if options.Corners
     end
     % geo.crs is not idempotent (its own help says so), so a CRS
     % struct passes through and a name is built.
-    crsIn = options.CRS;
+    crsIn = data.CRS;
     if ~isstruct(crsIn), crsIn = geo.crs(crsIn); end
     R = fromCorners(spec, crsIn, options.Padding);
     return
@@ -395,4 +378,18 @@ R = struct( ...
     'Padding', padding, ...
     'IsBox', isBox, ...
     'IsEmpty', isEmpty);
+end
+
+function spec = leadingArguments_region(spec)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    spec = []
+end
+end
+
+function data = dataArguments_region(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.CRS = []
+end
 end

@@ -1,4 +1,4 @@
-function [T, trackID] = splitTracks(track, options)
+function [T, trackID] = splitTracks(track, varargin)
 %GEO.SPLITTRACKS  Split one continuous series into separate passes.
 %
 %   SYNTAX
@@ -116,16 +116,15 @@ function [T, trackID] = splitTracks(track, options)
 
 arguments
     track (1,1) struct
-    options.GroupID (:,1) double = []
-    options.TimeGapThreshold (1,1) string = "auto"
-    options.TimeGapFactor (1,1) double {mustBePositive} = 5
-    options.SpatialJumpThreshold (1,1) double = NaN
-    options.MaxTrackDuration (1,1) double = NaN
-    options.MaxTrackPoints (1,1) double = NaN
-    options.MinTrackPoints (1,1) double {mustBeInteger, mustBePositive} = 2
-    options.Region = []
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = geo.internal.optionsEntry("splitTracks", "Region", varargin);
+data = dataArguments_splitTracks(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
+end
 geo.internal.mustBeIdentity(track, "geo.track", 'geo:track:NotATrack');
 
 if ~isempty(track.Time) && ~isnumeric(track.Time)
@@ -337,4 +336,11 @@ if R.IsBox
 end
 % inpolygon is base MATLAB and handles NaN-separated multi-part outlines.
 tf = inpolygon(lon, lat, R.Outline(:, 1), R.Outline(:, 2));
+end
+
+function data = dataArguments_splitTracks(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Region = []
+end
 end

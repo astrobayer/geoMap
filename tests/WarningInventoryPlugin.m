@@ -31,13 +31,28 @@ classdef WarningInventoryPlugin < matlab.unittest.plugins.TestRunnerPlugin
 %   EXAMPLE
 %     runner.addPlugin(WarningInventoryPlugin());
 %
+%     THE TWO SUITES CARRIED FROM CI-ADMIN (tOptionsEngine,
+%     tOptionsConformance) are not inventoried. tOptionsEngine provokes the
+%     engine's warnings on purpose (verifyWarning on a former option name),
+%     and a carried file is edited only in ci-admin, so it cannot call
+%     tc.suppressWarning; the rejected alternative, registering
+%     geo:options:deprecatedName as allowed, would excuse the same warning
+%     leaking from geoMap's own code. Judged there, not here - as the
+%     coverage report already says of them.
+%
 %   See also RUNGEOMAPTESTS.
 %
 %   ---------------------------------------------------------------------
 %   geoMap v2.0 | 13-Aug-2026 | Claude Opus 5 (Anthropic)
+%   Carried suites skipped: 19-Dec-2026 | Claude Opus 5.5 (Anthropic)
 
     properties (SetAccess = private)
         Inventory = struct()
+    end
+
+    properties (Constant, Access = private)
+        % the suites carried word for word from ci-admin options/
+        Carried = ["tOptionsEngine" "tOptionsConformance"]
     end
 
     methods (Access = protected)
@@ -63,6 +78,11 @@ classdef WarningInventoryPlugin < matlab.unittest.plugins.TestRunnerPlugin
             % GEOMAPTESTCASE.SUPPRESSWARNING mean what its name says: a
             % test that documents and disables a warning it provokes is no
             % longer reported as having leaked one.
+            if ~isempty(id) && any(startsWith(string(pluginData.Name), ...
+                    plugin.Carried + "/"))
+                id = '';
+            end
+
             if ~isempty(id)
                 state = warning('query', id);
                 if strcmp(state.state, 'off')

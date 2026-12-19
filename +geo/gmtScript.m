@@ -1,4 +1,4 @@
-function S = gmtScript(G, crs, Z, options)
+function S = gmtScript(G, varargin)
 %GEO.GMTSCRIPT  geo.map's call, compiled to a GMT script - no GMT needed.
 %
 %   SYNTAX
@@ -174,30 +174,20 @@ function S = gmtScript(G, crs, Z, options)
 
 arguments
     G
-    crs = []
-    Z = []
-    options.CRS = []
-    options.Basemap = true
-    options.Contours = false
-    options.Polygons = false
-    options.Stipple = false
-    options.Graticule = true
-    options.Coastline = true
-    options.Rivers = false
-    options.Region = false
-    options.Track = false
-    options.Points = false
-    options.Frame = true
-    options.Colorbar = true
-    options.Title = ""
-    options.ScaleBar = false
-    options.NorthArrow = false
-    options.Inset = false
-    options.Export = ""
-    options.Width (1,1) string = "15c"
-    options.Output (1,1) string = "map.pdf"
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs, leading] = geo.internal.optionsEntry( ...
+    "gmtScript", ...
+    ["CRS", "Basemap", "Contours", "Polygons", "Stipple", "Graticule", "Coastline", "Rivers", ...
+     "Region", "Track", "Points", "Frame", "Colorbar", "Title", "ScaleBar", "NorthArrow", ...
+     "Inset"], varargin, 2);
+[crs, Z] = leadingArguments_gmtScript(leading{:});
+data = dataArguments_gmtScript(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
+end
 [G, crs] = geo.internal.resolveMapInput(G, crs, Z, CRS = options.CRS);
 mustBeWidth(options.Width);
 [outName, outFormat] = outputParts(options.Output);
@@ -617,4 +607,35 @@ if ~any(fmt == ["pdf" "png" "jpg" "eps" "tif"])
         'Output must end in .pdf, .png, .jpg, .eps or .tif; got "%s".', output);
 end
 name = string(name);
+end
+
+function [crs, Z] = leadingArguments_gmtScript(crs, Z)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
+    Z = []
+end
+end
+
+function data = dataArguments_gmtScript(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.CRS = []
+    data.Basemap = true
+    data.Contours = false
+    data.Polygons = false
+    data.Stipple = false
+    data.Graticule = true
+    data.Coastline = true
+    data.Rivers = false
+    data.Region = false
+    data.Track = false
+    data.Points = false
+    data.Frame = true
+    data.Colorbar = true
+    data.Title = ""
+    data.ScaleBar = false
+    data.NorthArrow = false
+    data.Inset = false
+end
 end

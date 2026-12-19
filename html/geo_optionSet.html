@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>geo.optionSet - geoMap</title>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}p.errgroup{font-weight:600;margin:1em 0 .2em;color:#222}dl.errors{margin-top:.2em}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<nav><a href="index.html">geoMap</a></nav>
+<h1>geo.optionSet</h1>
+<p class="h1line">Complete, check and stamp the options of a function.</p>
+<h2>Syntax</h2>
+<pre class="syntax">     targets = geo.optionSet()
+     opts    = geo.optionSet(target)
+     opts    = geo.optionSet(target, Name, Value, ...)
+     opts    = geo.optionSet(target, partial, Name, Value, ...)
+     T       = geo.optionSet(target, &quot;-doc&quot;)
+     opts    = geo.optionSet(target, ..., &quot;-save&quot;, file)
+     opts    = geo.optionSet(target, &quot;-load&quot;, file)
+</pre>
+<h2>Description</h2>
+<p>The single point of access to the options of every function of the toolbox (the options standard, ci-admin docs/OPTIONS_STANDARD.md). A target has the name of its function (a class method: Class_method). The result holds every option of the target as a field, with its default where none was given, checked against the target's schema, and a stamp (opts.meta) with a SHA-256 of the content for a run record. Every function completes and checks its options in the same way on entry, so this function is needed only to prepare, inspect, save or reuse them: o = geo.optionSet(&quot;animate&quot;, ...); y = geo.animate(data, o, Name, Value); % pairs win over the struct What a function takes as DATA (objects, handles, tables, series) is no option and is not in opts; it is passed as before.</p>
+
+<h2>Inputs</h2>
+<table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>target</code></td><td>(1,1) string</td><td>a target; omitted: the list of targets</td></tr>
+<tr><td><code>partial</code></td><td>(1,1) struct</td><td>options given so far (may be a stamped result)</td></tr>
+<tr><td><code>Name</code></td><td>(1,1) string</td><td>an option of the target (exact, case-sensitive), or a flag: &quot;-doc&quot;, &quot;-save&quot; file, &quot;-load&quot; file, &quot;-preset&quot; name, &quot;-check&quot; &quot;static&quot;|&quot;resources&quot;</td></tr>
+<tr><td><code>Value</code></td><td></td><td>its value</td></tr></table>
+
+<h2>Outputs</h2>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>opts</code></td><td>(1,1) struct</td><td>every option in the schema's order, and .meta: .target, .schemaVersion, .engine, .level, .assumed (1,k) string, .hash (1,1) string</td></tr>
+<tr><td><code>targets</code></td><td>(1,n) string</td><td>the targets</td></tr>
+<tr><td><code>T</code></td><td>(n,6) table</td><td>Name, Class, Size, Default, Kind, Description; displayed as ans when no output is asked for</td></tr></table>
+<h2>Accuracy</h2>
+<div class="accuracy"><p>Not applicable: nothing is computed but the stamp, a SHA-256 of the canonical text of the options, which is exact.</p>
+</div>
+<h2>Errors</h2>
+<p>geo:options:&lt;kind&gt;, where &lt;kind&gt; is one of unknownTarget, unknownName (with the nearest name), badType, badSize, badRange, notAllowed, badValue, rule, missing, badCall, cannotRead, cannotWrite, wrongTarget, noJvm. The engine builds the identifier from the prefix &quot;geo&quot;. Several problems of one call are ONE error; each is a cause (ME.cause{k}).</p>
+<p>ALGORITHM The engine resolves, highest first: name-value pairs, the struct, a preset, a derived default, the static default; checks class, size, range, admitted values, rules and (with &quot;-check&quot; &quot;resources&quot;) files; stamps the result with a SHA-256 of its canonical text. A stamped struct passes unchecked.</p>
+
+
+<h2>Example</h2>
+<pre class="example">targets = geo.optionSet();
+geo.optionSet(targets(1), <span class="str">&quot;-doc&quot;</span>)
+o = geo.optionSet(targets(1));</pre>
+<h2>Limitations</h2>
+<p>Names are exact (case-sensitive), as everywhere in geoMap (no partial matching). Graphics handles, per-point and per-cell arrays, CRS structs and other data are not options and are never stored in opts.</p>
+<p>The engine is the common one of the astrobayer toolboxes (private/optionsEngine.m, carried word for word; its version is in opts.meta.engine). Generated by ci-admin's convertToEngine.py.</p>
+
+<h2>See also</h2>
+<p><code>geo.internal.optionsEntry</code></p>
+<footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
+</body></html>
+<!-- helpsha256: c1ccb814cbb92bb077750ef8b65dd9966cd6a679bd7add3b524906e318aa4fbe -->

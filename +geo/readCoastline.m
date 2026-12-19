@@ -1,4 +1,4 @@
-function [xy, meta] = readCoastline(source, options)
+function [xy, meta] = readCoastline(source, varargin)
 %GEO.READCOASTLINE  One coastline reader, replacing v1's four.
 %
 %   SYNTAX
@@ -167,14 +167,11 @@ function [xy, meta] = readCoastline(source, options)
 
 arguments
     source
-    options.Format (1,1) string = "auto"
-    options.Levels (1,:) double {mustBeInteger} = 1:6
-    options.Split (1,1) string ...
-        {mustBeMember(options.Split, ["interpolate" "break"])} = "interpolate"
-    options.Member (1,1) string = ""
-    options.DataPool (1,1) string = ""
 end
-
+arguments (Repeating)
+    varargin
+end
+options = geo.internal.optionsEntry("readCoastline", string.empty, varargin);
 if isnumeric(source)
     xy = double(source);
     meta = makeMeta("<array>", "array", xy, options.Levels, "verified");

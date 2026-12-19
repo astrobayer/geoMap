@@ -1,4 +1,4 @@
-function H = overlayContours(axH, G, crs, options)
+function H = overlayContours(axH, G, varargin)
 %GEO.OVERLAYCONTOURS  Contour lines of a field, projected and broken.
 %
 %   SYNTAX
@@ -101,24 +101,18 @@ function H = overlayContours(axH, G, crs, options)
 arguments
     axH (1,1) matlab.graphics.axis.Axes
     G
-    crs = []
-    options.Levels double = []
-    options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = [0 0 0]
-    options.LineWidth (1,1) double {mustBePositive} = 0.75
-    options.DashNegative (1,1) logical = true
-    options.Labels (1,1) logical = false
-    options.LabelSpacing double {mustBeScalarOrEmpty, mustBePositive} = []
     % PV-172. GMT's -Gd and -Gn: a spacing along the line, or a fixed
     % COUNT per run - which is what keeps a short closed mascon contour
     % from getting no label while a long one gets a crowd. Both EMPTY
     % (R5): nothing said is a spacing of 0.35, two said is refused.
-    options.LabelCount double {mustBeScalarOrEmpty, mustBePositive, mustBeInteger} = []
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
-    options.FontName string {mustBeScalarOrEmpty} = ""
-    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = geo.internal.optionsEntry("overlayContours", string.empty, varargin, 1);
+crs = leadingArguments_overlayContours(leading{:});
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, "inline", ...
     FontSize = options.FontSize, FontName = options.FontName);
 
@@ -371,4 +365,11 @@ for k = 1:numel(x)
         'Clipping', 'on');
 end
 h = h(1:m);
+end
+
+function crs = leadingArguments_overlayContours(crs)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
+end
 end

@@ -1,4 +1,4 @@
-function H = timeseries(T, options)
+function H = timeseries(T, varargin)
 %GEO.TIMESERIES  Several stations' records, stacked and labelled.
 %
 %   L4-FRONT
@@ -158,38 +158,23 @@ function H = timeseries(T, options)
 
 arguments
     T
-    options.Offset = true
-    options.OffsetSpacing double = []
-    options.Labels string = string.empty(1, 0)
-    options.Colors double = []
-    options.Uncertainty cell = {}
-    options.ReferenceLines double = []
-    options.ReferenceColor (1,3) double = [0.6 0.6 0.6]
-    options.GapThreshold (1,1) string = "auto"
-    options.GapFactor (1,1) double {mustBePositive} = 5
-    options.YLabel (1,1) string = ""
-    options.Title (1,1) string = ""
-    options.LineWidth (1,1) double {mustBePositive} = 1
-    options.Marker (1,1) string = "none"
     % EMPTY (R5, PV-234): an omission draws no cursor, so every call
     % that predates this option renders exactly as it did. UNCONSTRAINED
     % because the epoch may be a number or a datetime and the refusal
     % belongs to GEO.TIMECURSOR, which names the cause.
-    options.Cursor = []
-    options.CursorOptions struct = struct()
     % EMPTY, not FALSE (R5): false SAYS no bands and empty says nothing
     % was said, and only the second may ever change meaning later.
-    options.Bands {mustBeScalarOrEmpty, mustBeNumericOrLogical} = []
-    options.BandOptions struct = struct()
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
-    options.FontName string {mustBeScalarOrEmpty} = ""
-    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
-    options.Parent = []
-    options.Export (1,1) string = ""
-    options.ExportOptions struct = struct()
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = geo.internal.optionsEntry("timeseries", ["Uncertainty" "Parent"], varargin);
+data = dataArguments_timeseries(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
+end
 T = normalise(T);
 notNumeric = find(arrayfun(@(s) ~isempty(s.Time) && ~isnumeric(s.Time), T));
 if ~isempty(notNumeric)
@@ -413,4 +398,12 @@ if ~isfinite(lo)
     hi = 1;
 end
 span = [lo hi];
+end
+
+function data = dataArguments_timeseries(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Uncertainty cell = {}
+    data.Parent = []
+end
 end

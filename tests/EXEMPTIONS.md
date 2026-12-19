@@ -27,6 +27,10 @@ become false is a finding.
 | verifyManifest | metamorphic | File order in the manifest is fixed by the generator. |
 | verifyManifest | speed | I/O bound on a fixture of a few files; a ratio would measure the filesystem cache. |
 | verifyManifest | precision | No numerical claim; the hash comparison is exact by construction. |
+| geo.optionSet | reference | The engine's oracle is ci-admin's, carried as tOptionsEngine; geoMap holds no second authority for it (options standard R7). |
+| geo.optionSet | precision | No numerical claim: it completes, checks and stamps options. |
+| geo.optionSet | vectorisation | One target per call by design; the list of targets is its batched form, asserted under `contract`. |
+| geo.optionSet | speed | Its cost is the engine's, measured in ci-admin (0.7 ms with options, 12 us without); a budget here would measure the same code twice. |
 | geo.internal.sha256OfText | metamorphic | A hash has no invariance worth asserting beyond determinism, which is covered under `contract`. Re-read 20-Aug-2026 when the function moved into +geo (PV-127) and still true: SHA-256 is deliberately not homomorphic, so there is no relation between the digest of a part and the digest of the whole to assert. |
 | geo.internal.sha256OfText | speed | Not on any hot path. `geo.cache` calls it once per coastline key, against a read that takes orders of magnitude longer. A budget would measure the JVM. |
 | geo.internal.sha256OfText | precision | Exact by construction, and asserted against the NIST vectors rather than against itself under `reference`. |

@@ -1,4 +1,4 @@
-function P = points(lon, lat, options)
+function P = points(lon, varargin)
 %GEO.POINTS  Validated scattered point set, with optional size and labels.
 %
 %   SYNTAX
@@ -87,14 +87,17 @@ function P = points(lon, lat, options)
 
 arguments
     lon
-    lat = []
-    options.Obs = []
-    options.SizeData = []
-    options.Labels string = string.empty
-    options.Source (1,1) string = ""
-    options.Units (1,1) string = ""
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs, leading] = geo.internal.optionsEntry( ...
+    "points", ["Obs" "SizeData"], varargin, 1);
+lat = leadingArguments_points(leading{:});
+data = dataArguments_points(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
+end
 if isstruct(lon)
     geo.internal.mustBeIdentity(lon, "geo.points", 'geo:points:NotAPoints');
     P = lon;
@@ -143,4 +146,19 @@ P = struct( ...
     'NumLocated', sum(isfinite(lon(:)) & isfinite(lat(:))), ...
     'Source', options.Source, ...
     'Units', options.Units);
+end
+
+function lat = leadingArguments_points(lat)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    lat = []
+end
+end
+
+function data = dataArguments_points(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Obs = []
+    data.SizeData = []
+end
 end

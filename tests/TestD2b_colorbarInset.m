@@ -328,7 +328,7 @@ classdef TestD2b_colorbarInset < GeoMapTestCase
             % And the option it no longer has is REFUSED rather than
             % ignored - the defect PV-185b removed from geo.crs.
             tc.verifyError(@() geo.colorbar(ax, Style = "native"), ...
-                'MATLAB:validators:mustBeMember');
+                'geo:options:notAllowed');   % 5.0.0: the options engine's identifier
         end
 
         function theNativeBarsDiscreteLevelsLandOnBlockBoundaries(tc)

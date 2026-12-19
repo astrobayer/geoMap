@@ -1,4 +1,4 @@
-function out = colormaps(cmd, a, b, options)
+function out = colormaps(cmd, varargin)
 %GEO.COLORMAPS  Presets, discretisation, and truecolor mapping in one place.
 %
 %   SYNTAX
@@ -136,27 +136,22 @@ function out = colormaps(cmd, a, b, options)
 arguments
     cmd (1,1) string {mustBeMember(cmd, ...
         ["names" "get" "discretize" "truecolor" "read" "write"])}
-    a = []
-    b = []
-    options.CLim (1,2) double = [NaN NaN]
-    options.UnderColor double = []
-    options.OverColor double = []
-    options.Mask = []
-    options.MaskColor (1,3) double = [0.7 0.7 0.7]
-    options.NaNColor (1,3) double = [1 1 1]
-    options.Shade double = []
     % PV-187. OPT-IN, default unchanged (D-065). "multiply" is the
     % shipped rgb .* Shade; "hsv" is GMT's illumination, which takes a
     % SIGNED intensity in [-1,1] and moves (s,v) toward a limit pair
     % without touching hue. Both are recoverable given the shade, which
     % is the property the multiply was chosen for and which the HSV
     % move keeps - measured at 1.1e-14 through the inverse.
-    options.ShadeMode (1,1) string {mustBeMember(options.ShadeMode, ...
-        ["multiply" "hsv"])} = "multiply"
-    options.ShadeMinSV (1,2) double {mustBeInRange(options.ShadeMinSV, 0, 1)} = [1 0.3]
-    options.ShadeMaxSV (1,2) double {mustBeInRange(options.ShadeMaxSV, 0, 1)} = [0.1 1]
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs, leading] = geo.internal.optionsEntry("colormaps", "Mask", varargin, 2);
+[a, b] = leadingArguments_colormaps(leading{:});
+data = dataArguments_colormaps(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
+end
 switch cmd
     case "names"
         out = presetNames();
@@ -418,5 +413,20 @@ try
     writelines(out, path);
 catch
     error('geo:colormaps:FileNotWritable', 'Cannot write %s.', path);
+end
+end
+
+function [a, b] = leadingArguments_colormaps(a, b)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    a = []
+    b = []
+end
+end
+
+function data = dataArguments_colormaps(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Mask = []
 end
 end

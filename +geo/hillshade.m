@@ -1,4 +1,4 @@
-function [shade, aux] = hillshade(lon, lat, topo, options)
+function [shade, aux] = hillshade(lon, lat, topo, varargin)
 %GEO.HILLSHADE  Analytic Horn hillshade with the spherical metric.
 %
 %   SYNTAX
@@ -141,9 +141,6 @@ arguments
     lon (1,:) double {mustBeReal}
     lat (:,1) double {mustBeReal}
     topo double {mustBeReal}
-    options.Azimuth (1,1) double {mustBeReal} = 315
-    options.Elevation (1,1) double {mustBeReal} = 45
-    options.Ambient (1,1) double {mustBeInRange(options.Ambient, 0, 1)} = 0.35
     % PV-188. OPT-IN, and the default is unchanged (D-065, with D-063 as
     % precedent). "lambert" is the shipped one-sided shade in [Ambient,1];
     % "signed" is GMT's intensity in [-1,1], zero on ground lit exactly as
@@ -151,24 +148,17 @@ arguments
     % darkens. The one-sided form cannot leave flat ground alone at any
     % elevation: measured 0.8096 at 45 degrees, so every colour is 19 per
     % cent down before any relief is drawn.
-    options.Range (1,1) string {mustBeMember(options.Range, ...
-        ["lambert" "signed"])} = "lambert"
-    options.ZFactor = "auto"
-    options.Multi (1,1) logical = false
-    options.Radius (1,1) double {mustBePositive} = 6371.0072
     % PV-189 / D-063. OFF by default - GMT's own default is none, and
     % -Ne0.6 is its advice to a user who does not know what to pick, not
     % what grdgradient does unasked. Offset and Sigma are EMPTY per R5 so
     % that "derive it from this field" is distinguishable from a caller
     % who handed the same number in - which is what PV-190b does across a
     % panel's tiles.
-    options.Normalize (1,1) string {mustBeMember(options.Normalize, ...
-        ["none" "laplace" "cauchy"])} = "none"
-    options.NormalizeAmplitude (1,1) double {mustBePositive} = 1
-    options.NormalizeOffset {mustBeScalarOrEmpty, mustBeReal, mustBeFinite} = []
-    options.NormalizeSigma {mustBeScalarOrEmpty, mustBeReal, mustBePositive} = []
 end
-
+arguments (Repeating)
+    varargin
+end
+options = geo.internal.optionsEntry("hillshade", string.empty, varargin);
 if ~isequal(size(topo), [numel(lat) numel(lon)])
     error('geo:hillshade:SizeMismatch', ...
         'topo is %dx%d but the axes give %dx%d.', ...

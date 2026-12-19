@@ -1,4 +1,4 @@
-function H = overlayVectors(axH, G, crs, options)
+function H = overlayVectors(axH, G, varargin)
 %GEO.OVERLAYVECTORS  Arrows for a vector field, honest on every CRS.
 %
 %   SYNTAX
@@ -100,15 +100,12 @@ function H = overlayVectors(axH, G, crs, options)
 arguments
     axH (1,1) matlab.graphics.axis.Axes
     G (1,1) struct
-    crs = []
-    options.U double = []
-    options.V double = []
-    options.Stride (1,2) double {mustBePositive, mustBeInteger} = [4 4]
-    options.Scale (1,1) double {mustBePositive} = 1.5
-    options.Color (1,3) double {mustBeInRange(options.Color, 0, 1)} = [0 0 0]
-    options.LineWidth (1,1) double {mustBePositive} = 0.75
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = geo.internal.optionsEntry("overlayVectors", string.empty, varargin, 1);
+crs = leadingArguments_overlayVectors(leading{:});
 geo.internal.mustBeIdentity(G, "geo.grid", 'geo:overlayVectors:NotAGrid');
 if isempty(options.U) || isempty(options.V)
     error('geo:overlayVectors:MissingComponent', ...
@@ -237,4 +234,11 @@ tip = line(axH, x1, y1, 'LineStyle', 'none', 'Marker', '.', ...
 
 H = struct('Line', ln, 'Tips', tip, 'NumDrawn', n, ...
     'Stride', options.Stride, 'ScaleDeg', options.Scale * stepDeg);
+end
+
+function crs = leadingArguments_overlayVectors(crs)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
+end
 end

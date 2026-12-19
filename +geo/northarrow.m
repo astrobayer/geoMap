@@ -1,4 +1,4 @@
-function H = northarrow(axH, crs, options)
+function H = northarrow(axH, varargin)
 %GEO.NORTHARROW  A north arrow pointing where north actually is.
 %
 %   SYNTAX
@@ -107,35 +107,22 @@ function H = northarrow(axH, crs, options)
 
 arguments
     axH (1,1) matlab.graphics.axis.Axes
-    crs = []
     % PV-168. Two spellings, one placement. Location is the eight-word
     % sugar - "northeast" - inside the map with a margin of 0.05 of the
     % diagonal; Reference is GMT's code and reaches every corner, in or
     % out; Offset is points, positive right and up. EMPTY defaults (R5).
-    options.Location (1,1) string = ""
-    options.Reference (1,1) string {mustBeMember(options.Reference, ...
-        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
-    options.Justify (1,1) string {mustBeMember(options.Justify, ...
-        ["" "TL" "TC" "TR" "ML" "MC" "MR" "BL" "BC" "BR"])} = ""
-    options.Offset (1,2) double {mustBeFinite} = [0 0]
-    options.Outside {mustBeScalarOrEmpty} = []
-    options.Size (1,1) double {mustBePositive} = 0.08
     % EMPTY (R5, PV-233): the colour resolves through
     % GEO.INTERNAL.PAGESTYLE, which hands back today's literal unless a
     % page or an ink has been stated on this figure; a colour given
     % here is obeyed exactly, on any page.
-    options.Colors double = []
-    options.LineWidth (1,1) double {mustBePositive} = 1
-    options.Label (1,1) string = "N"
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
-    options.FontName string {mustBeScalarOrEmpty} = ""
-    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
-
-% PAGE THEN INK, which is the reverse of a frame rail: the arrow's
-% left half is the light one. FLIPUD only where nothing was stated -
-% a caller who names both halves means the order they wrote.
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = geo.internal.optionsEntry("northarrow", string.empty, varargin, 1);
+crs = leadingArguments_northarrow(leading{:});
 if isempty(options.Colors)
     options.Colors = flipud(geo.internal.pageStyle("of", axH, "rail"));
 end
@@ -274,4 +261,11 @@ function h = half(axH, P, colour)
 h = patch('Parent', axH, 'XData', P(:, 1).', 'YData', P(:, 2).', ...
     'ZData', 6 * ones(1, size(P, 1)), 'FaceColor', colour, ...
     'EdgeColor', 'none', 'FaceLighting', 'none');
+end
+
+function crs = leadingArguments_northarrow(crs)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
+end
 end

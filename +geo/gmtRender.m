@@ -1,4 +1,4 @@
-function file = gmtRender(S, options)
+function file = gmtRender(S, varargin)
 %GEO.GMTRENDER  Run a compiled GMT script and return the figure it wrote.
 %
 %   SYNTAX
@@ -78,10 +78,11 @@ function file = gmtRender(S, options)
 
 arguments
     S (1,1) struct
-    options.Folder (1,1) string = ""
-    options.Keep (1,1) logical = false
 end
-
+arguments (Repeating)
+    varargin
+end
+options = geo.internal.optionsEntry("gmtRender", string.empty, varargin);
 if ~isfield(S, 'Identity') || S.Identity ~= "geo.gmtScript"
     error('geo:gmtRender:NotAScript', 'S must come from geo.gmtScript.');
 end

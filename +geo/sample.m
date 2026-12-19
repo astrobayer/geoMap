@@ -1,4 +1,4 @@
-function V = sample(G, lon, lat, options)
+function V = sample(G, varargin)
 %GEO.SAMPLE  The value of a grid under a point set or a track.
 %
 %   SYNTAX
@@ -100,12 +100,12 @@ function V = sample(G, lon, lat, options)
 
 arguments
     G (1,1) struct
-    lon = []
-    lat double = []
-    options.Method (1,1) string ...
-        {mustBeMember(options.Method, ["bilinear" "nearest"])} = "bilinear"
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = geo.internal.optionsEntry("sample", string.empty, varargin, 2);
+[lon, lat] = leadingArguments_sample(leading{:});
 geo.internal.mustBeIdentity(G, "geo.grid", 'geo:sample:NotAGrid');
 
 % A track given alone: unpack through geo.track's own validation, so a
@@ -134,4 +134,12 @@ end
 V = nan(size(lon));
 ok = ~isnan(lon) & ~isnan(lat);
 V(ok) = F(double(lat(ok)), geo.wrapLongitude(double(lon(ok)), ctr));
+end
+
+function [lon, lat] = leadingArguments_sample(lon, lat)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    lon = []
+    lat double = []
+end
 end

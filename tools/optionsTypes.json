@@ -1,0 +1,128 @@
+{
+ "basemap": {
+  "Mask": "data",
+  "Opacity": "data",
+  "Underlay": "data"
+ },
+ "coastline": {
+  "Source": "data"
+ },
+ "colorbar": {
+  "Outside": [
+   "logical"
+  ]
+ },
+ "colormaps": {
+  "Mask": "data"
+ },
+ "export": {
+  "Scale": [
+   "double",
+   "string"
+  ]
+ },
+ "frame": {
+  "FrameStepLat": [
+   "double"
+  ],
+  "FrameStepLon": [
+   "double"
+  ],
+  "Thickness": [
+   "double",
+   "string"
+  ]
+ },
+ "gmtScript": {
+  "Basemap": "data",
+  "Coastline": "data",
+  "Colorbar": "data",
+  "Contours": "data",
+  "Frame": "data",
+  "Graticule": "data",
+  "Inset": "data",
+  "NorthArrow": "data",
+  "Points": "data",
+  "Polygons": "data",
+  "Region": "data",
+  "Rivers": "data",
+  "ScaleBar": "data",
+  "Stipple": "data",
+  "Title": "data",
+  "Track": "data"
+ },
+ "graticule": {
+  "GridStepLat": [
+   "double"
+  ],
+  "GridStepLon": [
+   "double"
+  ]
+ },
+ "inset": {
+  "Outside": [
+   "logical"
+  ],
+  "Source": "data"
+ },
+ "map": {
+  "Basemap": "data",
+  "Coastline": "data",
+  "Colorbar": "data",
+  "Contours": "data",
+  "Frame": "data",
+  "Graticule": "data",
+  "Inset": "data",
+  "NorthArrow": "data",
+  "Points": "data",
+  "Polygons": "data",
+  "Region": "data",
+  "Rivers": "data",
+  "ScaleBar": "data",
+  "Stipple": "data",
+  "Title": "data",
+  "Track": "data"
+ },
+ "northarrow": {
+  "Outside": [
+   "logical"
+  ]
+ },
+ "panel": {
+  "TileSize": [
+   "double",
+   "string"
+  ],
+  "Visible": [
+   "string"
+  ]
+ },
+ "scalebar": {
+  "Outside": [
+   "logical"
+  ]
+ },
+ "splitTracks": {
+  "Region": "data"
+ },
+ "timeCursor": {
+  "DateLabel": [
+   "logical"
+  ]
+ },
+ "timeseries": {
+  "Cursor": [
+   "double",
+   "datetime"
+  ],
+  "Offset": [
+   "logical",
+   "double"
+  ]
+ },
+ "title": {
+  "Outside": [
+   "logical"
+  ]
+ }
+}

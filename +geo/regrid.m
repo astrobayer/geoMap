@@ -1,4 +1,4 @@
-function out = regrid(src, lonQ, latQ, options)
+function out = regrid(src, lonQ, latQ, varargin)
 %GEO.REGRID  Resample a grid, periodically, and conservatively if asked.
 %
 %   SYNTAX
@@ -94,11 +94,11 @@ arguments
     src (1,1) struct
     lonQ (1,:) double {mustBeReal}
     latQ (:,1) double {mustBeReal}
-    options.Method (1,1) string ...
-        {mustBeMember(options.Method, ...
-            ["bilinear" "conservative" "nearest"])} = "bilinear"
 end
-
+arguments (Repeating)
+    varargin
+end
+options = geo.internal.optionsEntry("regrid", string.empty, varargin);
 geo.internal.mustBeIdentity(src, "geo.grid", 'geo:regrid:NotAGrid');
 
 if options.Method == "conservative"

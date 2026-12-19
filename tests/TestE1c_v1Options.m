@@ -62,12 +62,17 @@ classdef TestE1c_v1Options < GeoMapTestCase
         end
 
         function opts = v2Options(~, fn)
-            %V2OPTIONS  A v2 function's own option list, from its source.
-            txt = string(splitlines(fileread(which(fn))));
-            i = find(strtrim(txt) == "arguments", 1);
-            j = find(strtrim(txt) == "end" & (1:numel(txt))' > i, 1);
-            opts = unique(string(regexp(strjoin(txt(i:j), newline), ...
-                'options\.([A-Za-z]\w*)', 'tokens')));
+            %V2OPTIONS  A v2 function's option and data names: since 5.0.0 the
+            %   options are its target's schema (geo.optionSet), the data names the
+            %   local dataArguments block of its source.
+            T = geo.optionSet(extractAfter(fn, "geo."), "-doc");
+            opts = string(T.Name)';
+            txt = string(fileread(which(fn)));
+            blk = regexp(txt, 'function data = dataArguments\w*\(data\).*?\n\s*end\s*\n', ...
+                'match', 'once');
+            if ~ismissing(blk) && strlength(blk) > 0
+                opts = [opts, unique(string(regexp(blk, 'data\.([A-Za-z]\w*)', 'tokens')))];
+            end
         end
 
         function G = worldGrid(~)

@@ -1,4 +1,4 @@
-function P = particles(G, options)
+function P = particles(G, varargin)
 %GEO.PARTICLES  Tracers advected through a gridded velocity field.
 %
 %   SYNTAX
@@ -120,20 +120,12 @@ function P = particles(G, options)
 
 arguments
     G (1,1) struct
-    options.U double = []
-    options.V double = []
-    options.SeedLon (1, :) double = []
-    options.SeedLat (1, :) double = []
-    options.NSteps (1, 1) double {mustBePositive, mustBeInteger} = 200
-    options.TimeStep (1, 1) double {mustBePositive} = 1
-    options.Radius (1, 1) double {mustBePositive} = 6371000
-    options.File (1, 1) string = ""
-    options.CRS (1, 1) string = "equirectangular"
-    options.FrameStride (1, 1) double {mustBePositive, mustBeInteger} = 5
-    options.TrailColor (1, 3) double {mustBeInRange(options.TrailColor, 0, 1)} = [0.1 0.1 0.1]
-    options.AnimateArgs (1, :) cell = {}
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = geo.internal.optionsEntry("particles", "AnimateArgs", varargin);
+data = dataArguments_particles(dataPairs{:});
 geo.internal.mustBeIdentity(G, "geo.grid", 'geo:particles:NotAGrid');
 if isempty(options.U) || isempty(options.V) ...
         || isempty(options.SeedLon) || isempty(options.SeedLat)
@@ -208,7 +200,7 @@ if strlength(options.File) > 0
     % Quoted name-value spelling on purpose: the equals syntax must be
     % last in a call, and AnimateArgs expands in the middle (FVAPN).
     P.Animation = geo.animate(stack, options.File, ...
-        'CRS', options.CRS, options.AnimateArgs{:}, ...
+        'CRS', options.CRS, data.AnimateArgs{:}, ...
         'FrameFcn', @(ax, k) drawTrail(ax, lon, lat, frames(k), ...
         crsS, col));
 end
@@ -246,4 +238,11 @@ line(ax, x, y, 'Color', col, 'LineWidth', 0.9);
 [hx, hy] = geo.project(lon(:, upTo).', lat(:, upTo).', crs);
 line(ax, hx, hy, 'LineStyle', 'none', 'Marker', '.', ...
     'MarkerSize', 8, 'Color', col);
+end
+
+function data = dataArguments_particles(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.AnimateArgs (1, :) cell = {}
+end
 end

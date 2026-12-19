@@ -1,4 +1,4 @@
-function H = coastline(axH, crs, options)
+function H = coastline(axH, varargin)
 %GEO.COASTLINE  Shorelines, rivers or an outline, cut at the frame.
 %
 %   SYNTAX
@@ -113,16 +113,16 @@ function H = coastline(axH, crs, options)
 
 arguments
     axH (1,1) matlab.graphics.axis.Axes
-    crs = []
-    options.Source = "builtin"
-    options.Kind (1,1) string {mustBeMember(options.Kind, ["coastline" "river" "outline"])} = "coastline"
-    options.Levels double = []
-    options.Color double = []
-    options.LineWidth (1,1) double = NaN
-    options.LineStyle (1,1) string = "-"
-    options.Resolution (1,1) string = "c"
 end
-
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs, leading] = geo.internal.optionsEntry("coastline", "Source", varargin, 1);
+crs = leadingArguments_coastline(leading{:});
+data = dataArguments_coastline(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
+end
 [crs, lonLim, latLim, base, ~, ~, diag] = geo.internal.elementExtent(axH, ...
     crs, ErrorId = "geo:coastline:NoBasemap");
 
@@ -224,3 +224,17 @@ n = sum(diff([false, finite]) == 1);
 end
 
 % ======================================================================
+
+function crs = leadingArguments_coastline(crs)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    crs = []
+end
+end
+
+function data = dataArguments_coastline(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Source = "builtin"
+end
+end

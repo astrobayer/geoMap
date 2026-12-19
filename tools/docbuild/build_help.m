@@ -201,7 +201,9 @@ L = string(splitlines(fileread(p)));
 groups = struct('Name', {}, 'Functions', {});
 current = "";
 for k = 1:numel(L)
-    head = regexp(L(k), '^%\s{3}(L\d[^\n]*|Compatibility)\s*$', 'tokens', 'once');
+    % 'Options' since 5.0.0: the single point of access of ci-admin's options standard
+    % is its own group, not a row of whatever group stands above it.
+    head = regexp(L(k), '^%\s{3}(L\d[^\n]*|Options[^\n]*|Compatibility)\s*$', 'tokens', 'once');
     if ~isempty(head)
         current = strtrim(string(head{1}));
         groups(end + 1) = struct('Name', current, ...

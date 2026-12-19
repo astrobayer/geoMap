@@ -1,4 +1,4 @@
-function ticks = niceTicks(lo, hi, options)
+function ticks = niceTicks(lo, hi, varargin)
 %GEO.NICETICKS  Round tick values, by a CEILING policy that never overshoots.
 %
 %   SYNTAX
@@ -73,11 +73,11 @@ function ticks = niceTicks(lo, hi, options)
 arguments
     lo (1,1) double {mustBeReal, mustBeFinite}
     hi (1,1) double {mustBeReal, mustBeFinite}
-    options.Mode (1,1) string ...
-        {mustBeMember(options.Mode, ["linear" "graticule"])} = "linear"
-    options.TargetCount (1,1) double {mustBePositive} = 6
 end
-
+arguments (Repeating)
+    varargin
+end
+options = geo.internal.optionsEntry("niceTicks", string.empty, varargin);
 if hi <= lo
     error('geo:niceTicks:EmptyRange', ...
         'hi (%g) must be greater than lo (%g).', hi, lo);

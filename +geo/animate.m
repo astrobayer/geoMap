@@ -1,4 +1,4 @@
-function H = animate(stack, file, options)
+function H = animate(stack, file, varargin)
 %GEO.ANIMATE  A stack of grids to GIF/AVI/MP4 under ONE colour scale.
 %
 %   SYNTAX
@@ -329,18 +329,12 @@ function H = animate(stack, file, options)
 arguments
     stack (:, :) struct
     file (1, 1) string
-    options.FrameRate (1, 1) double {mustBePositive} = 4
-    options.CLim double = []
-    options.FrameLabels string = string.empty
     % EMPTY (R5, PV-234): no panel, so the frame is one map exactly as
     % it always was. A spec here changes what a frame IS, which is why
     % it is not a flag beside one.
-    options.Panel struct = struct.empty(1, 0)
-    options.PanelOptions (1, :) cell = {}
     % UNCONSTRAINED so the refusal carries its own identifier: an
     % arguments-block rejection would say MATLAB:validators:... and
     % nothing about what a cursor needs (PV-231's precedent).
-    options.Epochs = []
     % A NAME OR A STRUCT (PV-235), and EMPTY rather than the name
     % itself (R5, PV-234). Declared (1,1) string, the option could not
     % carry a hemisphere, so a south polar animation was unreachable;
@@ -348,33 +342,36 @@ arguments
     % statement, and a panel film has to tell them apart. Both are
     % checked in GEO.INTERNAL.FILMPLAN, where the refusal can carry its
     % own identifier.
-    options.CRS = []
     % EMPTY (R5, PV-234): resolves to 12, the documented default.
-    options.Width double {mustBeScalarOrEmpty, mustBePositive} = []
     % EMPTY (R5): an omission takes the host's aspect, as it always has,
     % and a number determines the page. See the OPTIONS block.
-    options.Height double {mustBeScalarOrEmpty, mustBePositive} = []
     % EMPTY (R5, PV-234): resolves to "centimeters".
-    options.Units (1, 1) string = ""
-    options.Resolution (1, 1) double {mustBePositive} = 150
     % EMPTY (R5, PV-233): nothing stated leaves the page and every
     % element's colour exactly as they shipped. A statement here is
     % registered on the FIGURE by GEO.INTERNAL.PAGESTYLE, so the
     % elements read one answer rather than being told nine times.
-    options.Page double = []
-    options.Ink double = []
-    options.GeoArgs (1, :) cell = {}
-    options.FrameFcn = []
 end
-
-% THE WHOLE FILM IS DECIDED BEFORE IT STARTS, AND NO FIGURE EXISTS WHILE
-% IT IS. Every refusal this function can raise about what the caller said
-% - the projection, the page, the pairing of tiles to stack rows, the
-% epochs, the labels - belongs to GEO.INTERNAL.FILMPLAN, which creates
-% nothing; the render then has nothing left to refuse except what it
-% MEASURES off a drawn frame. That ordering used to be a property of how
-% the body happened to be written, and PV-233 measured what it costs to
-% lose it; here it is structural, because the body is these two lines.
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = geo.internal.optionsEntry( ...
+    "animate", ["Panel" "PanelOptions" "Epochs" "CRS" "GeoArgs" "FrameFcn"], varargin);
+data = dataArguments_animate(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
+end
 plan = geo.internal.filmPlan(stack, options);
 H = geo.internal.filmFrames(plan, file, options);
+end
+
+function data = dataArguments_animate(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Panel struct = struct.empty(1, 0)
+    data.PanelOptions (1, :) cell = {}
+    data.Epochs = []
+    data.CRS = []
+    data.GeoArgs (1, :) cell = {}
+    data.FrameFcn = []
+end
 end

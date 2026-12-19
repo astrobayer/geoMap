@@ -1,4 +1,4 @@
-function H = nativeColorbar(axH, options)
+function H = nativeColorbar(axH, varargin)
 %GEO.NATIVECOLORBAR  MATLAB's own colour bar, with this toolbox's fonts.
 %
 %   SYNTAX
@@ -98,17 +98,13 @@ function H = nativeColorbar(axH, options)
 
 arguments
     axH (1,1) matlab.graphics.axis.Axes
-    options.Location (1,1) string {mustBeMember(options.Location, ...
-        ["southoutside" "northoutside" "eastoutside" "westoutside"])} ...
-        = "southoutside"
-    options.Label (1,1) string = ""
-    options.DiscreteLevels (1,1) double = NaN
     % EMPTY (R5, PV-173): size and face resolve through GEO.INTERNAL.TEXTSTYLE
     % from the axes unless the caller names them; a number or a face is obeyed.
-    options.FontName string {mustBeScalarOrEmpty} = ""
-    options.FontSize double {mustBeScalarOrEmpty, mustBePositive} = []
 end
-
+arguments (Repeating)
+    varargin
+end
+options = geo.internal.optionsEntry("nativeColorbar", string.empty, varargin);
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
     FontSize = options.FontSize, FontName = options.FontName);
 

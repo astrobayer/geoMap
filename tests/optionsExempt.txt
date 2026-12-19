@@ -1,0 +1,4 @@
+# The public functions that keep their arguments block, and why (options
+# standard R1). function <name> <reason>   target <name> <reason>
+function wrapLongitude per-element kernel: every projection, grid and track calls it (33797 calls in six animation points); through the engine it cost a third of the film tests
+function project per-element kernel: the forward projection of every drawn point (27565 calls in the same six points)

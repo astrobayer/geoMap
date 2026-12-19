@@ -7925,3 +7925,9 @@ count three ways equal. The prediction said 902; the engine's carried test gaine
   warning leaking from geoMap's own code.
 `build_help()` changed one page, `html/geo_optionSet.html` (its See-also line apart from the footer),
 committed with this record. Second run predicted 903 / 898 / 0 / 5, with a fresh manifest.
+
+**Tier A, second serial run** (`b3420bc`, matthiaspc, scratch clone, a fresh `makeManifest` first):
+**903 points, 898 passed, 0 failed, 5 filtered, every condition ok** (manifest verified, warning
+inventory, speed budgets not selected, category coverage, figure census, static audit) - the
+prediction. Since then only the common files (engine 1.3.4, optionsEntry 1.2.0, the carried tests
+re-pinned) and the schema file's unused helper removed; no geoMap function changed.

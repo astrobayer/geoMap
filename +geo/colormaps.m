@@ -146,7 +146,7 @@ end
 arguments (Repeating)
     varargin
 end
-[options, dataPairs, leading] = geo.internal.optionsEntry("colormaps", ["Mask"], varargin, 2);
+[options, dataPairs, leading] = geo.internal.optionsEntry("colormaps", "Mask", varargin, 2);
 [a, b] = leadingArguments_colormaps(leading{:});
 data = dataArguments_colormaps(dataPairs{:});
 for dataName = string(fieldnames(data))'

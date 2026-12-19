@@ -134,7 +134,7 @@ function R = region(varargin)
 arguments (Repeating)
     varargin
 end
-[options, dataPairs, leading] = geo.internal.optionsEntry("region", ["CRS"], varargin, 1);
+[options, dataPairs, leading] = geo.internal.optionsEntry("region", "CRS", varargin, 1);
 spec = leadingArguments_region(leading{:});
 data = dataArguments_region(dataPairs{:});
 if isstruct(spec) && isfield(spec, 'Identity') && ...

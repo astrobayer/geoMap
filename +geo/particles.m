@@ -124,7 +124,7 @@ end
 arguments (Repeating)
     varargin
 end
-[options, dataPairs] = geo.internal.optionsEntry("particles", ["AnimateArgs"], varargin);
+[options, dataPairs] = geo.internal.optionsEntry("particles", "AnimateArgs", varargin);
 data = dataArguments_particles(dataPairs{:});
 geo.internal.mustBeIdentity(G, "geo.grid", 'geo:particles:NotAGrid');
 if isempty(options.U) || isempty(options.V) ...

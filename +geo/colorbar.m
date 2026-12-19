@@ -223,7 +223,7 @@ end
 arguments (Repeating)
     varargin
 end
-[options, dataPairs] = geo.internal.optionsEntry("colorbar", ["Anchor"], varargin);
+[options, dataPairs] = geo.internal.optionsEntry("colorbar", "Anchor", varargin);
 data = dataArguments_colorbar(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);

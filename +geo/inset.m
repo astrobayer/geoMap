@@ -115,7 +115,7 @@ end
 arguments (Repeating)
     varargin
 end
-[options, dataPairs, leading] = geo.internal.optionsEntry("inset", ["Source"], varargin, 1);
+[options, dataPairs, leading] = geo.internal.optionsEntry("inset", "Source", varargin, 1);
 crs = leadingArguments_inset(leading{:});
 data = dataArguments_inset(dataPairs{:});
 for dataName = string(fieldnames(data))'

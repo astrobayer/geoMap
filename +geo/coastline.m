@@ -117,7 +117,7 @@ end
 arguments (Repeating)
     varargin
 end
-[options, dataPairs, leading] = geo.internal.optionsEntry("coastline", ["Source"], varargin, 1);
+[options, dataPairs, leading] = geo.internal.optionsEntry("coastline", "Source", varargin, 1);
 crs = leadingArguments_coastline(leading{:});
 data = dataArguments_coastline(dataPairs{:});
 for dataName = string(fieldnames(data))'

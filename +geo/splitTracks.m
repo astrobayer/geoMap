@@ -120,7 +120,7 @@ end
 arguments (Repeating)
     varargin
 end
-[options, dataPairs] = geo.internal.optionsEntry("splitTracks", ["Region"], varargin);
+[options, dataPairs] = geo.internal.optionsEntry("splitTracks", "Region", varargin);
 data = dataArguments_splitTracks(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);

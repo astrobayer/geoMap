@@ -1,4 +1,4 @@
-function lonOut = wrapLongitude(lon, varargin)
+function lonOut = wrapLongitude(lon, lon0, options)
 %GEO.WRAPLONGITUDE  Wrap longitudes into a half-open window, exactly.
 %
 %   SYNTAX
@@ -97,12 +97,13 @@ arguments
     % whether a caller holds its longitudes as a row, a column or a grid.
     % Orientation preservation is a contract test, not a comment.
     lon double {mustBeReal}
+    lon0 (1,1) double {mustBeReal, mustBeFinite} = 0
+    options.Window (1,1) string ...
+        {mustBeMember(options.Window, ["halfopen" "closed"])} = "halfopen"
 end
-arguments (Repeating)
-    varargin
-end
-[options, ~, leading] = geo.internal.optionsEntry("wrapLongitude", string.empty, varargin, 1);
-lon0 = leadingArguments_wrapLongitude(leading{:});
+
+% Formulation A. See ACCURACY: this is not interchangeable with the form
+% that folds lon0 into a single offset.
 lonOut = mod(lon - lon0 + 180, 360) - 180 + lon0;
 
 if options.Window == "closed"
@@ -120,12 +121,5 @@ if options.Window == "closed"
     d = lon - lon0;
     inside = abs(d) <= 180;
     lonOut(inside) = lon(inside);
-end
-end
-
-function lon0 = leadingArguments_wrapLongitude(lon0)
-% The optional positional arguments, as the arguments block declared them.
-arguments
-    lon0 (1,1) double {mustBeReal, mustBeFinite} = 0
 end
 end

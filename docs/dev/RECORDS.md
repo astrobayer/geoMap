@@ -7931,3 +7931,13 @@ committed with this record. Second run predicted 903 / 898 / 0 / 5, with a fresh
 inventory, speed budgets not selected, category coverage, figure census, static audit) - the
 prediction. Since then only the common files (engine 1.3.4, optionsEntry 1.2.0, the carried tests
 re-pinned) and the schema file's unused helper removed; no geoMap function changed.
+
+**CI on A8, `87441b2`** (job 155684002823, attempt 2): stopped by the job's 8 minutes in the static
+audit after the suite. Per class against the last green PR job (49347545745): 1597.5 s -> 2201.3 s
+of class time, TestE5_animate 396.6 -> 640.1 s, TestE4_panel 206.6 -> 325.5, TestD1_elements
+179.1 -> 247.2, TestE1_map 58.2 -> 106.7, TestE2_dataMaps 42.7 -> 100.0. Profiled on matthiaspc
+(six points of TestE5_animate, 92.4 s): 32.2 s in `optionsEntry`, 62840 calls, of them 33797 from
+`geo.wrapLongitude` and 27565 from `geo.project` - the per-element kernels every grid, track and
+graticule calls. **Both keep their arguments blocks** (the owner's ruling on kernels, 18-Dec-2026:
+"Exempt kernels"), with rows in `tests/optionsExempt.txt`; their targets left the schema. Their
+one option, `Window`, is unchanged; the count is unchanged (903).

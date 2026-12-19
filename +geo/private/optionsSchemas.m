@@ -71,7 +71,6 @@ registry = struct();
     registry.panel = @iTarget_panel;
     registry.particles = @iTarget_particles;
     registry.points = @iTarget_points;
-    registry.project = @iTarget_project;
     registry.readCoastline = @iTarget_readCoastline;
     registry.readGrid = @iTarget_readGrid;
     registry.region = @iTarget_region;
@@ -86,7 +85,6 @@ registry = struct();
     registry.timeseries = @iTarget_timeseries;
     registry.title = @iTarget_title;
     registry.track = @iTarget_track;
-    registry.wrapLongitude = @iTarget_wrapLongitude;
 end
 
 % ------------------------------------------------------------------------------------------------
@@ -1208,20 +1206,6 @@ S.rules = cell(0, 3);
 end
 
 % ------------------------------------------------------------------------------------------------
-function S = iTarget_project()
-% The options of geo.project,
-% generated from its arguments block by convertToEngine.py.
-S.name = "project";
-S.version = 1;
-S.fields = {
-    "Window", "halfopen", "string", [1 1], ...
-        "see the help of geo.project", ...
-        {"Allowed", ["halfopen" "closed"]}
-    };
-S.rules = cell(0, 3);
-end
-
-% ------------------------------------------------------------------------------------------------
 function S = iTarget_readCoastline()
 % The options of geo.readCoastline,
 % generated from its arguments block by convertToEngine.py.
@@ -1705,16 +1689,3 @@ S.fields = {
 S.rules = cell(0, 3);
 end
 
-% ------------------------------------------------------------------------------------------------
-function S = iTarget_wrapLongitude()
-% The options of geo.wrapLongitude,
-% generated from its arguments block by convertToEngine.py.
-S.name = "wrapLongitude";
-S.version = 1;
-S.fields = {
-    "Window", "halfopen", "string", [1 1], ...
-        "see the help of geo.wrapLongitude", ...
-        {"Allowed", ["halfopen" "closed"]}
-    };
-S.rules = cell(0, 3);
-end

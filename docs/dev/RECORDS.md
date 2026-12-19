@@ -7958,3 +7958,20 @@ owner's ruling). PATCH 5.0.1; the count is unchanged (903, 898 passed and 5 filt
 ok, the prediction met (726 s serial). **CI on A8**: green at `8f2454a` and at `38da169`
 (job 7 min 00 s).
 
+## R-098 - Stage R, PV-264: the reproducible manual, 19-Dec-2026, **tier B (Python gates in the session; CI on A8), tier A for the manual**
+
+The owner, 19-Dec-2026: "Do 1 to 5" (item 5 of the suggestions after the 1.3.0 round: builds
+that give the same bytes from the same inputs, so a byte comparison can prove a document in
+sync). Found while checking: `docs/geoMap-manual.pdf` still carried `geoMap 4.1.0` in its title
+while the sources were at 5.0.1 - the manual "is built when it is built" (its requirements
+file) and no gate reads it, so 4.1.1, 5.0.0 and 5.0.1 left it behind. reportlab takes the
+PDF's `/CreationDate`, `/ModDate` and `/ID` from `SOURCE_DATE_EPOCH`; `build_manual.py` sets it
+to the version's date from the manifest (`geo.version`, from `Contents.m`; a caller's value
+wins) and `requirements.txt` pins reportlab 5.0.1 (it read `>=4.0`). PATCH 5.0.2; the count
+is unchanged (903).
+
+**Tier A (the manual), matthiaspc, scratch clone at `d3e82cf`, `setup_geoMap(Save = false)`,
+`pathdef.m` unchanged:** `build_manual` (MATLAB half: 55 functions, 19 projections, 6 walkthrough
+steps, 27 files) and then `tools/docbuild/build_manual.py` twice with Python 3.13 and reportlab
+5.0.1: the two PDFs byte-identical (`isequal` of the files), 4.2 MB, title `geoMap 5.0.2 -
+Reference Manual`, `/CreationDate` 19-Dec-2026 00:00 UTC. Committed as built there (`515989a`).

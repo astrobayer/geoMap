@@ -6,4 +6,4 @@
 # document no gate reads. The manual is built when it is built.
 #
 # reportlab is a pure-Python wheel, so this needs no toolchain.
-reportlab>=4.0
+reportlab==5.0.1   # pinned (5.0.2): the same version gives the same bytes

@@ -102,7 +102,7 @@ arguments (Repeating)
     varargin
 end
 [options, ~, leading] = geo.internal.optionsEntry("wrapLongitude", string.empty, varargin, 1);
-lon0 = leadingArguments(leading{:});
+lon0 = leadingArguments_wrapLongitude(leading{:});
 lonOut = mod(lon - lon0 + 180, 360) - 180 + lon0;
 
 if options.Window == "closed"
@@ -123,7 +123,7 @@ if options.Window == "closed"
 end
 end
 
-function lon0 = leadingArguments(lon0)
+function lon0 = leadingArguments_wrapLongitude(lon0)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     lon0 (1,1) double {mustBeReal, mustBeFinite} = 0

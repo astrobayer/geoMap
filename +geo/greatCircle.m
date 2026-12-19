@@ -111,7 +111,7 @@ arguments (Repeating)
     varargin
 end
 [options, ~, leading] = geo.internal.optionsEntry("greatCircle", string.empty, varargin, 1);
-to = leadingArguments(leading{:});
+to = leadingArguments_greatCircle(leading{:});
 wantDestination = ~isempty(options.Bearing) || ~isempty(options.Distance);
 if wantDestination && ~isempty(to)
     error('geo:greatCircle:AmbiguousForm', ...
@@ -173,7 +173,7 @@ out = struct( ...
     'FinalBearingDeg', mod(finalB / d2r, 360));
 end
 
-function to = leadingArguments(to)
+function to = leadingArguments_greatCircle(to)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     to (:,2) double {mustBeReal} = double.empty(0, 2)

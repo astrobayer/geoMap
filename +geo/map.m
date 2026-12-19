@@ -184,8 +184,8 @@ end
     ["CRS", "Basemap", "Contours", "Polygons", "Stipple", "Graticule", "Coastline", "Rivers", ...
      "Region", "Track", "Points", "Frame", "Colorbar", "Title", "ScaleBar", "NorthArrow", ...
      "Inset", "Parent", "Projection"], varargin, 2);
-[crs, Z] = leadingArguments(leading{:});
-data = dataArguments(dataPairs{:});
+[crs, Z] = leadingArguments_map(leading{:});
+data = dataArguments_map(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);
 end
@@ -368,7 +368,7 @@ data = nv{2 * idx};
 nv([2 * idx - 1, 2 * idx]) = [];
 end
 
-function [crs, Z] = leadingArguments(crs, Z)
+function [crs, Z] = leadingArguments_map(crs, Z)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     crs = []
@@ -376,7 +376,7 @@ arguments
 end
 end
 
-function data = dataArguments(data)
+function data = dataArguments_map(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.CRS = []

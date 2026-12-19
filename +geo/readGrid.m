@@ -223,7 +223,7 @@ arguments (Repeating)
     varargin
 end
 [options, dataPairs] = geo.internal.optionsEntry("readGrid", ["Region"], varargin);
-data = dataArguments(dataPairs{:});
+data = dataArguments_readGrid(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);
 end
@@ -1045,7 +1045,7 @@ switch ext
 end
 end
 
-function data = dataArguments(data)
+function data = dataArguments_readGrid(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.Region = []

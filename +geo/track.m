@@ -100,8 +100,8 @@ arguments (Repeating)
     varargin
 end
 [options, dataPairs, leading] = geo.internal.optionsEntry("track", ["Time" "Obs"], varargin, 1);
-lat = leadingArguments(leading{:});
-data = dataArguments(dataPairs{:});
+lat = leadingArguments_track(leading{:});
+data = dataArguments_track(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);
 end
@@ -156,14 +156,14 @@ T = struct( ...
     'Units', options.Units);
 end
 
-function lat = leadingArguments(lat)
+function lat = leadingArguments_track(lat)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     lat = []
 end
 end
 
-function data = dataArguments(data)
+function data = dataArguments_track(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.Time = []

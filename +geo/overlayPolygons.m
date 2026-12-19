@@ -103,7 +103,7 @@ arguments (Repeating)
     varargin
 end
 [options, ~, leading] = geo.internal.optionsEntry("overlayPolygons", string.empty, varargin, 1);
-crs = leadingArguments(leading{:});
+crs = leadingArguments_overlayPolygons(leading{:});
 [crs, lonLim, latLim, base] = geo.internal.elementExtent(axH, crs, ...
     ErrorId = "geo:overlayPolygons:NoBasemap");
 rings = ringsOf(P);
@@ -347,7 +347,7 @@ h = patch('Parent', axH, 'XData', x, 'YData', y, ...
     'LineWidth', options.LineWidth, 'FaceLighting', 'none');
 end
 
-function crs = leadingArguments(crs)
+function crs = leadingArguments_overlayPolygons(crs)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     crs = []

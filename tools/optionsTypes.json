@@ -114,6 +114,10 @@
   "Cursor": [
    "double",
    "datetime"
+  ],
+  "Offset": [
+   "logical",
+   "double"
   ]
  },
  "title": {

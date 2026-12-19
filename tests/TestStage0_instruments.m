@@ -534,6 +534,9 @@ classdef TestStage0_instruments < GeoMapTestCase
             % again, and the speed points stay out.
             s = matlab.unittest.TestSuite.fromFolder( ...
                 fullfile(geoMapDevRoot(), 'tests'));
+            % the two carried classes of the options standard carry no tag and run
+            % whole in the fast tier (ci-admin docs/OPTIONS_STANDARD.md, R7)
+            s = s(~startsWith(string({s.Name}), ["tOptionsEngine/" "tOptionsConformance/"]));
             names = string({s.Name});
             tags = @(x) string(x.Tags);
             isCorrect = arrayfun(@(x) any(ismember(tags(x), ["contract" ...

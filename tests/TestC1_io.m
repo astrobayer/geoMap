@@ -111,10 +111,9 @@ classdef TestC1_io < GeoMapTestCase
 
         function strideMustBeAPositiveWholeNumber(tc)
             g = tc.syntheticGridFile();
-            tc.verifyError(@() geo.readGrid(g, Stride = 0), ...
-                'MATLAB:validators:mustBePositive');
-            tc.verifyError(@() geo.readGrid(g, Stride = 2.5), ...
-                'MATLAB:validators:mustBeInteger');
+            % 5.0.0: the options engine's identifier for both
+            tc.verifyError(@() geo.readGrid(g, Stride = 0), 'geo:options:badRange');
+            tc.verifyError(@() geo.readGrid(g, Stride = 2.5), 'geo:options:badRange');
         end
 
         function aRegionDisjointFromTheFileSaysWhichIsWhich(tc)

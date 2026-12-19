@@ -171,7 +171,7 @@ arguments (Repeating)
     varargin
 end
 [options, dataPairs] = geo.internal.optionsEntry("timeseries", ["Uncertainty" "Parent"], varargin);
-data = dataArguments(dataPairs{:});
+data = dataArguments_timeseries(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);
 end
@@ -400,7 +400,7 @@ end
 span = [lo hi];
 end
 
-function data = dataArguments(data)
+function data = dataArguments_timeseries(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.Uncertainty cell = {}

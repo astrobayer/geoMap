@@ -68,9 +68,10 @@ classdef TestE1c_v1Options < GeoMapTestCase
             T = geo.optionSet(extractAfter(fn, "geo."), "-doc");
             opts = string(T.Name)';
             txt = string(fileread(which(fn)));
-            blk = extractBetween(txt, "function data = dataArguments", "end" + newline + "end");
-            if ~isempty(blk)
-                opts = [opts, unique(string(regexp(blk(1), 'data\.([A-Za-z]\w*)', 'tokens')))];
+            blk = regexp(txt, 'function data = dataArguments\w*\(data\).*?\n\s*end\s*\n', ...
+                'match', 'once');
+            if ~ismissing(blk) && strlength(blk) > 0
+                opts = [opts, unique(string(regexp(blk, 'data\.([A-Za-z]\w*)', 'tokens')))];
             end
         end
 

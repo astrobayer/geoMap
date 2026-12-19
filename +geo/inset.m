@@ -116,8 +116,8 @@ arguments (Repeating)
     varargin
 end
 [options, dataPairs, leading] = geo.internal.optionsEntry("inset", ["Source"], varargin, 1);
-crs = leadingArguments(leading{:});
-data = dataArguments(dataPairs{:});
+crs = leadingArguments_inset(leading{:});
+data = dataArguments_inset(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);
 end
@@ -282,14 +282,14 @@ set(H.Axes, 'Units', 'normalized', ...
 geo.internal.layout("setRect", axH, "inset", rect);
 end
 
-function crs = leadingArguments(crs)
+function crs = leadingArguments_inset(crs)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     crs = []
 end
 end
 
-function data = dataArguments(data)
+function data = dataArguments_inset(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.Source = "builtin"

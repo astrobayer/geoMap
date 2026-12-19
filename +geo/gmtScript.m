@@ -183,8 +183,8 @@ end
     ["CRS", "Basemap", "Contours", "Polygons", "Stipple", "Graticule", "Coastline", "Rivers", ...
      "Region", "Track", "Points", "Frame", "Colorbar", "Title", "ScaleBar", "NorthArrow", ...
      "Inset"], varargin, 2);
-[crs, Z] = leadingArguments(leading{:});
-data = dataArguments(dataPairs{:});
+[crs, Z] = leadingArguments_gmtScript(leading{:});
+data = dataArguments_gmtScript(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);
 end
@@ -609,7 +609,7 @@ end
 name = string(name);
 end
 
-function [crs, Z] = leadingArguments(crs, Z)
+function [crs, Z] = leadingArguments_gmtScript(crs, Z)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     crs = []
@@ -617,7 +617,7 @@ arguments
 end
 end
 
-function data = dataArguments(data)
+function data = dataArguments_gmtScript(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.CRS = []

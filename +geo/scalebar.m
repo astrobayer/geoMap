@@ -165,7 +165,7 @@ arguments (Repeating)
     varargin
 end
 [options, ~, leading] = geo.internal.optionsEntry("scalebar", string.empty, varargin, 1);
-crs = leadingArguments(leading{:});
+crs = leadingArguments_scalebar(leading{:});
 options.Colors = geo.internal.pageStyle("of", axH, "rail", options.Colors);
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
     FontSize = options.FontSize, FontName = options.FontName);
@@ -415,7 +415,7 @@ h = text('Parent', axH, 'Position', [x y 6], 'String', str, ...
     'Clipping', 'off');
 end
 
-function crs = leadingArguments(crs)
+function crs = leadingArguments_scalebar(crs)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     crs = []

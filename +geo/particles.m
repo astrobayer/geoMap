@@ -125,7 +125,7 @@ arguments (Repeating)
     varargin
 end
 [options, dataPairs] = geo.internal.optionsEntry("particles", ["AnimateArgs"], varargin);
-data = dataArguments(dataPairs{:});
+data = dataArguments_particles(dataPairs{:});
 geo.internal.mustBeIdentity(G, "geo.grid", 'geo:particles:NotAGrid');
 if isempty(options.U) || isempty(options.V) ...
         || isempty(options.SeedLon) || isempty(options.SeedLat)
@@ -240,7 +240,7 @@ line(ax, hx, hy, 'LineStyle', 'none', 'Marker', '.', ...
     'MarkerSize', 8, 'Color', col);
 end
 
-function data = dataArguments(data)
+function data = dataArguments_particles(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.AnimateArgs (1, :) cell = {}

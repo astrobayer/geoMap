@@ -304,8 +304,8 @@ arguments (Repeating)
 end
 [options, dataPairs, leading] = geo.internal.optionsEntry( ...
     "basemap", ["Mask" "Underlay" "Opacity" "Parent"], varargin, 1);
-crs = leadingArguments(leading{:});
-data = dataArguments(dataPairs{:});
+crs = leadingArguments_basemap(leading{:});
+data = dataArguments_basemap(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);
 end
@@ -1139,14 +1139,14 @@ else
 end
 end
 
-function crs = leadingArguments(crs)
+function crs = leadingArguments_basemap(crs)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     crs = "equirectangular"
 end
 end
 
-function data = dataArguments(data)
+function data = dataArguments_basemap(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.Mask = []

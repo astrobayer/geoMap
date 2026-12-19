@@ -114,7 +114,7 @@ arguments (Repeating)
     varargin
 end
 [options, ~, leading] = geo.internal.optionsEntry("overlayPoints", string.empty, varargin, 1);
-crs = leadingArguments(leading{:});
+crs = leadingArguments_overlayPoints(leading{:});
 [options.FontSize, options.FontName] = geo.internal.textStyle(axH, "annotation", ...
     FontSize = options.FontSize, FontName = options.FontName);
 
@@ -350,7 +350,7 @@ set(H.Legend.Axes, 'Units', 'points', 'Position', rect);
 geo.internal.layout("setRect", axH, "points", rect);
 end
 
-function crs = leadingArguments(crs)
+function crs = leadingArguments_overlayPoints(crs)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     crs = []

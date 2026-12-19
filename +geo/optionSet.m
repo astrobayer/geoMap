@@ -38,7 +38,7 @@ function varargout = optionSet(target, varargin)
 %                             .assumed (1,k) string, .hash (1,1) string
 %     targets  (1,n) string   the targets
 %     T        (n,6) table    Name, Class, Size, Default, Kind, Description;
-%                             printed when no output is asked for
+%                             displayed as ans when no output is asked for
 %
 %   ACCURACY
 %     Not applicable: nothing is computed but the stamp, a SHA-256 of the
@@ -78,9 +78,7 @@ if nargin < 1
     target = "";
 end
 out = optionsEngine(optionsSchemas(), "geo", target, varargin{:});
-if nargout == 0 && istable(out)
-    disp(out);
-else
-    varargout{1} = out;
-end
+% returned, never printed: library code does not print (geoMapAudit), and a call
+% without a semicolon displays the table as ans
+varargout{1} = out;
 end

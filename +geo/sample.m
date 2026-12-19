@@ -105,7 +105,7 @@ arguments (Repeating)
     varargin
 end
 [options, ~, leading] = geo.internal.optionsEntry("sample", string.empty, varargin, 2);
-[lon, lat] = leadingArguments(leading{:});
+[lon, lat] = leadingArguments_sample(leading{:});
 geo.internal.mustBeIdentity(G, "geo.grid", 'geo:sample:NotAGrid');
 
 % A track given alone: unpack through geo.track's own validation, so a
@@ -136,7 +136,7 @@ ok = ~isnan(lon) & ~isnan(lat);
 V(ok) = F(double(lat(ok)), geo.wrapLongitude(double(lon(ok)), ctr));
 end
 
-function [lon, lat] = leadingArguments(lon, lat)
+function [lon, lat] = leadingArguments_sample(lon, lat)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     lon = []

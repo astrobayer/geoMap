@@ -200,7 +200,7 @@ arguments (Repeating)
     varargin
 end
 [options, ~, leading] = geo.internal.optionsEntry("overlayTrack", string.empty, varargin, 1);
-crs = leadingArguments(leading{:});
+crs = leadingArguments_overlayTrack(leading{:});
 T = geo.track(T);
 [crs, lonLim, latLim, base, ~, ~, diag] = geo.internal.elementExtent(axH, ...
     crs, ErrorId = "geo:overlayTrack:NoBasemap");
@@ -631,7 +631,7 @@ else
 end
 end
 
-function crs = leadingArguments(crs)
+function crs = leadingArguments_overlayTrack(crs)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     crs = []

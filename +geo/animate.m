@@ -356,7 +356,7 @@ arguments (Repeating)
 end
 [options, dataPairs] = geo.internal.optionsEntry( ...
     "animate", ["Panel" "PanelOptions" "Epochs" "CRS" "GeoArgs" "FrameFcn"], varargin);
-data = dataArguments(dataPairs{:});
+data = dataArguments_animate(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);
 end
@@ -364,7 +364,7 @@ plan = geo.internal.filmPlan(stack, options);
 H = geo.internal.filmFrames(plan, file, options);
 end
 
-function data = dataArguments(data)
+function data = dataArguments_animate(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.Panel struct = struct.empty(1, 0)

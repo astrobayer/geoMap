@@ -118,8 +118,8 @@ arguments (Repeating)
     varargin
 end
 [options, dataPairs, leading] = geo.internal.optionsEntry("coastline", ["Source"], varargin, 1);
-crs = leadingArguments(leading{:});
-data = dataArguments(dataPairs{:});
+crs = leadingArguments_coastline(leading{:});
+data = dataArguments_coastline(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);
 end
@@ -225,14 +225,14 @@ end
 
 % ======================================================================
 
-function crs = leadingArguments(crs)
+function crs = leadingArguments_coastline(crs)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     crs = []
 end
 end
 
-function data = dataArguments(data)
+function data = dataArguments_coastline(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.Source = "builtin"

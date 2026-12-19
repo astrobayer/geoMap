@@ -141,7 +141,7 @@ arguments (Repeating)
     varargin
 end
 [options, ~, leading] = geo.internal.optionsEntry("grid", string.empty, varargin, 2);
-[lat, Z] = leadingArguments(leading{:});
+[lat, Z] = leadingArguments_grid(leading{:});
 if isstruct(lon)
     if isBridgePayload(lon)
         G = fromBridge(lon, nargin);
@@ -485,7 +485,7 @@ if nIn > 1
 end
 end
 
-function [lat, Z] = leadingArguments(lat, Z)
+function [lat, Z] = leadingArguments_grid(lat, Z)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     lat double = []

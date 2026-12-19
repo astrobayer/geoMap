@@ -105,7 +105,7 @@ arguments (Repeating)
     varargin
 end
 [options, ~, leading] = geo.internal.optionsEntry("overlayVectors", string.empty, varargin, 1);
-crs = leadingArguments(leading{:});
+crs = leadingArguments_overlayVectors(leading{:});
 geo.internal.mustBeIdentity(G, "geo.grid", 'geo:overlayVectors:NotAGrid');
 if isempty(options.U) || isempty(options.V)
     error('geo:overlayVectors:MissingComponent', ...
@@ -236,7 +236,7 @@ H = struct('Line', ln, 'Tips', tip, 'NumDrawn', n, ...
     'Stride', options.Stride, 'ScaleDeg', options.Scale * stepDeg);
 end
 
-function crs = leadingArguments(crs)
+function crs = leadingArguments_overlayVectors(crs)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     crs = []

@@ -147,8 +147,8 @@ arguments (Repeating)
     varargin
 end
 [options, dataPairs, leading] = geo.internal.optionsEntry("colormaps", ["Mask"], varargin, 2);
-[a, b] = leadingArguments(leading{:});
-data = dataArguments(dataPairs{:});
+[a, b] = leadingArguments_colormaps(leading{:});
+data = dataArguments_colormaps(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);
 end
@@ -416,7 +416,7 @@ catch
 end
 end
 
-function [a, b] = leadingArguments(a, b)
+function [a, b] = leadingArguments_colormaps(a, b)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     a = []
@@ -424,7 +424,7 @@ arguments
 end
 end
 
-function data = dataArguments(data)
+function data = dataArguments_colormaps(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.Mask = []

@@ -135,8 +135,8 @@ arguments (Repeating)
     varargin
 end
 [options, dataPairs, leading] = geo.internal.optionsEntry("region", ["CRS"], varargin, 1);
-spec = leadingArguments(leading{:});
-data = dataArguments(dataPairs{:});
+spec = leadingArguments_region(leading{:});
+data = dataArguments_region(dataPairs{:});
 if isstruct(spec) && isfield(spec, 'Identity') && ...
         string(spec.Identity) == "geo.grid"
 % PADDING IS 0 HERE, for the reason the 1x4 box path already records: a
@@ -380,14 +380,14 @@ R = struct( ...
     'IsEmpty', isEmpty);
 end
 
-function spec = leadingArguments(spec)
+function spec = leadingArguments_region(spec)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     spec = []
 end
 end
 
-function data = dataArguments(data)
+function data = dataArguments_region(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.CRS = []

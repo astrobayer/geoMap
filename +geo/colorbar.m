@@ -224,7 +224,7 @@ arguments (Repeating)
     varargin
 end
 [options, dataPairs] = geo.internal.optionsEntry("colorbar", ["Anchor"], varargin);
-data = dataArguments(dataPairs{:});
+data = dataArguments_colorbar(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);
 end
@@ -1005,7 +1005,7 @@ H.Deficit = geom.Deficit;
 geo.internal.layout("setData", axH, "colorbar", H);
 end
 
-function data = dataArguments(data)
+function data = dataArguments_colorbar(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.Anchor (1,:) matlab.graphics.axis.Axes = matlab.graphics.axis.Axes.empty(1, 0)

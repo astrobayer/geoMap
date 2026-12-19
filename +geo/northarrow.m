@@ -122,7 +122,7 @@ arguments (Repeating)
     varargin
 end
 [options, ~, leading] = geo.internal.optionsEntry("northarrow", string.empty, varargin, 1);
-crs = leadingArguments(leading{:});
+crs = leadingArguments_northarrow(leading{:});
 if isempty(options.Colors)
     options.Colors = flipud(geo.internal.pageStyle("of", axH, "rail"));
 end
@@ -263,7 +263,7 @@ h = patch('Parent', axH, 'XData', P(:, 1).', 'YData', P(:, 2).', ...
     'EdgeColor', 'none', 'FaceLighting', 'none');
 end
 
-function crs = leadingArguments(crs)
+function crs = leadingArguments_northarrow(crs)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     crs = []

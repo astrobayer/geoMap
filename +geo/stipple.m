@@ -101,7 +101,7 @@ arguments (Repeating)
     varargin
 end
 [options, ~, leading] = geo.internal.optionsEntry("stipple", string.empty, varargin, 1);
-crs = leadingArguments(leading{:});
+crs = leadingArguments_stipple(leading{:});
 G = geo.grid(G);
 [crs, lonLim, latLim, ~, ~, ~, diag] = geo.internal.elementExtent(axH, crs, ...
     ErrorId = "geo:stipple:NoBasemap");
@@ -252,7 +252,7 @@ if ~isfinite(inches) || inches <= 0
 end
 end
 
-function crs = leadingArguments(crs)
+function crs = leadingArguments_stipple(crs)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     crs = []

@@ -93,8 +93,8 @@ arguments (Repeating)
 end
 [options, dataPairs, leading] = geo.internal.optionsEntry( ...
     "points", ["Obs" "SizeData"], varargin, 1);
-lat = leadingArguments(leading{:});
-data = dataArguments(dataPairs{:});
+lat = leadingArguments_points(leading{:});
+data = dataArguments_points(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);
 end
@@ -148,14 +148,14 @@ P = struct( ...
     'Units', options.Units);
 end
 
-function lat = leadingArguments(lat)
+function lat = leadingArguments_points(lat)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     lat = []
 end
 end
 
-function data = dataArguments(data)
+function data = dataArguments_points(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.Obs = []

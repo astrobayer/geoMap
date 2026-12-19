@@ -255,7 +255,7 @@ arguments (Repeating)
     varargin
 end
 [options, ~, leading] = geo.internal.optionsEntry("frame", string.empty, varargin, 1);
-crs = leadingArguments(leading{:});
+crs = leadingArguments_frame(leading{:});
 options.Colors = geo.internal.pageStyle("of", axH, "rail", options.Colors);
 H = drawFrame(axH, crs, options);
 if options.ReserveOnly
@@ -1025,7 +1025,7 @@ h = patch('Parent', axH, 'XData', x, 'YData', y, ...
     'EdgeColor', [0 0 0], 'FaceLighting', 'none');   % pen set by drawFrame
 end
 
-function crs = leadingArguments(crs)
+function crs = leadingArguments_frame(crs)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     crs = []

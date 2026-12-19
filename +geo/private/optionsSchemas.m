@@ -1718,5 +1718,3 @@ S.fields = {
     };
 S.rules = cell(0, 3);
 end
-
-end

@@ -8,8 +8,8 @@ authors:
     orcid: "https://orcid.org/0000-0001-9669-127X"
 repository-code: "https://github.com/astrobayer/geoMap"
 license: MIT
-version: "5.0.0"
-date-released: "2026-08-22"
+version: "5.0.1"
+date-released: 2026-12-19
 keywords:
   - MATLAB
   - cartography

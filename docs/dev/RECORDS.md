@@ -7953,3 +7953,8 @@ there on matthiaspc: 84 us a memoised call, 130 us a stamped struct, against 1.2
 the engine. `wrapLongitude` and `project` stay exempt as per-element kernels (R-096, the
 owner's ruling). PATCH 5.0.1; the count is unchanged (903, 898 passed and 5 filtered predicted).
 
+**Tier A, matthiaspc, `38da169`** (1.3.0 as merged in ci-admin #69; scratch clone, setup
+`Save = false`, serial run, `pathdef.m` unchanged): 903 = 898 + 0 + 5 filtered, every condition
+ok, the prediction met (726 s serial). **CI on A8**: green at `8f2454a` and at `38da169`
+(job 7 min 00 s).
+

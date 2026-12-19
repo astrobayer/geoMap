@@ -68,6 +68,9 @@
     <tocitem target="geo_gmtScript.html">geo.gmtScript</tocitem>
     <tocitem target="geo_gmtRender.html">geo.gmtRender</tocitem>
   </tocitem>
+  <tocitem target="index.html">Options — the single point of access (ci-admin's options standard)
+    <tocitem target="geo_optionSet.html">geo.optionSet</tocitem>
+  </tocitem>
   <tocitem target="index.html">Compatibility
     <tocitem target="geo_v1_imagesc.html">geo.v1.imagesc</tocitem>
   </tocitem>

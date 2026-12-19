@@ -7969,3 +7969,9 @@ PDF's `/CreationDate`, `/ModDate` and `/ID` from `SOURCE_DATE_EPOCH`; `build_man
 to the version's date from the manifest (`geo.version`, from `Contents.m`; a caller's value
 wins) and `requirements.txt` pins reportlab 5.0.1 (it read `>=4.0`). PATCH 5.0.2; the count
 is unchanged (903).
+
+**Tier A (the manual), matthiaspc, scratch clone at `d3e82cf`, `setup_geoMap(Save = false)`,
+`pathdef.m` unchanged:** `build_manual` (MATLAB half: 55 functions, 19 projections, 6 walkthrough
+steps, 27 files) and then `tools/docbuild/build_manual.py` twice with Python 3.13 and reportlab
+5.0.1: the two PDFs byte-identical (`isequal` of the files), 4.2 MB, title `geoMap 5.0.2 -
+Reference Manual`, `/CreationDate` 19-Dec-2026 00:00 UTC. Committed as built there (`515989a`).

@@ -177,7 +177,8 @@ function redraw(axH, str, options)
 %REDRAW  On resize, re-place against the new plotted box.
 %   The gap is a fraction of the diagonal, so it has to be recomputed
 %   rather than remembered.
-nv = namedargs2cell(options);
+assumed = options.meta.assumed(~contains(options.meta.assumed, "."));
+nv = namedargs2cell(rmfield(options, ["meta", assumed]));   % what was stated, no stamp
 geo.title(axH, str, nv{:});
 end
 

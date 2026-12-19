@@ -348,7 +348,10 @@ function [routes, heights, widths, scales] = exportOnWorkers(figs, files, option
 %   The worker re-enters this same function with UseParallel="never", so
 %   the parallel path and the serial path cannot drift apart.
 n = numel(figs);
-nv = namedargs2cell(options);
+% Only what the caller STATED travels: the worker completes its own defaults,
+% and the stamp (meta) is no option of geo.export.
+assumed = options.meta.assumed(~contains(options.meta.assumed, "."));
+nv = namedargs2cell(rmfield(options, ["meta", assumed]));
 pool = gcp();
 % D-044 / PV-163: THE MAIN PROCESS'S FIGURE CONTEXT TRAVELS INTO THE
 % WORKERS. A worker's own DefaultFigurePosition is the headless one,

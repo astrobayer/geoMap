@@ -7910,3 +7910,18 @@ identifiers); each is a finding to be read, not a tolerance.
 `oracle_sync` 0, `version_sync` 0; the mirror not run (no pyproj, no GDAL in the session).
 Tier A: pending.
 
+
+**Tier A, first serial run** (`b72a83d`, matthiaspc, scratch clone, `build_help()` then
+`rungeoMapTests("default", Parallel = "off")`; the pool run before it stopped making progress after
+`TestG2_axesRect` and was ended): **903 points, 898 passed, 0 failed, the same 5 filtered**, the
+count three ways equal. The prediction said 902; the engine's carried test gained one point since
+(1.3.3), so 903 is the prediction kept. Two conditions red, neither a defect of the code:
+- *manifest verified*: the scratch clone held the `MANIFEST.txt` of an earlier checkout (untracked,
+  written by the run before); the altered files are exactly those changed since.
+- *warning inventory*: `geo:options:deprecatedName` three times, from `tOptionsEngine`, which
+  provokes it on purpose and, being carried, cannot call `tc.suppressWarning`.
+  `WarningInventoryPlugin` now skips the two carried suites (judged in ci-admin, as the coverage
+  report already says); registering the identifier was rejected because it would excuse the same
+  warning leaking from geoMap's own code.
+`build_help()` changed one page, `html/geo_optionSet.html` (its See-also line apart from the footer),
+committed with this record. Second run predicted 903 / 898 / 0 / 5, with a fresh manifest.

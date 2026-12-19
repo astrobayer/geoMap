@@ -25,8 +25,10 @@ Run:  python3 tools/docbuild/build_manual.py
 
 from __future__ import annotations
 
+import datetime
 import html
 import json
+import os
 import pathlib
 import re
 import sys
@@ -1038,8 +1040,25 @@ def chapter_references(b: Builder):
 
 
 # --------------------------------------------------------------------
+def source_date_epoch(date: str) -> str:
+    """The version's date (geo.version, from Contents.m) as seconds since 1970, UTC."""
+    for fmt in ("%d-%b-%Y", "%Y-%m-%d"):
+        try:
+            day = datetime.datetime.strptime(date, fmt)
+        except ValueError:
+            continue
+        return str(int(day.replace(tzinfo=datetime.timezone.utc).timestamp()))
+    raise SystemExit("build_manual.py: the manifest's date %r is not dd-Mmm-yyyy" % date)
+
+
 def main() -> int:
     functions, manifest = read_inputs()
+    # REPRODUCIBLE BYTES (5.0.2). reportlab takes the PDF's creation date and
+    # its /ID from SOURCE_DATE_EPOCH; without it both are the clock, and two
+    # builds of the same inputs differ. The version's date makes the same
+    # inputs and the same reportlab (requirements.txt pins it) give the same
+    # file. A caller's value wins.
+    os.environ.setdefault("SOURCE_DATE_EPOCH", source_date_epoch(manifest["date"]))
     s = styles()
     b = Builder(s)
 

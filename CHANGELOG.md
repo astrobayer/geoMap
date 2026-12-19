@@ -11,6 +11,14 @@ test-point count, and say so in their own words.
 
 ---
 
+## 5.0.2 - 2026-12-19
+
+**PATCH: the reference manual is reproducible, and rebuilt (PV-264, R-098).**
+`tools/docbuild/build_manual.py` dates the PDF by the version's date (`SOURCE_DATE_EPOCH`,
+which reportlab takes for the dates and the file identifier) and `tools/docbuild/requirements.txt`
+pins reportlab 5.0.1, so the same inputs give the same bytes. `docs/geoMap-manual.pdf` was
+still the 4.1.0 build; it is rebuilt from 5.0.2. No function changes.
+
 ## 5.0.1 - 2026-12-19
 
 **PATCH: the common entry helper `optionsEntry` 1.3.0 (PV-263, R-097; ci-admin #69).** A call

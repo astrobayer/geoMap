@@ -11,6 +11,13 @@ test-point count, and say so in their own words.
 
 ---
 
+## 5.0.1 - 2026-12-19
+
+**PATCH: the common entry helper `optionsEntry` 1.3.0 (PV-263, R-097; ci-admin #69).** A call
+that gives only small name-value pairs, or only a stamped options struct, is answered from a
+memo of what the engine returned for the same input (not for a derived default, a former name
+or a failed call). `tests/tOptionsConformance.m` re-pinned. No result changes.
+
 ## 5.0.0 - 2026-12-18
 
 **MAJOR: every option through the common options engine (PV-262, D-080).** The options

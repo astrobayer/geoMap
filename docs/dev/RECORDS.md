@@ -7941,3 +7941,20 @@ of class time, TestE5_animate 396.6 -> 640.1 s, TestE4_panel 206.6 -> 325.5, Tes
 graticule calls. **Both keep their arguments blocks** (the owner's ruling on kernels, 18-Dec-2026:
 "Exempt kernels"), with rows in `tests/optionsExempt.txt`; their targets left the schema. Their
 one option, `Window`, is unchanged; the count is unchanged (903).
+
+## R-097 - Stage R, PV-263: the common entry helper with a memo, 19-Dec-2026, **tier B (Python gates in the session; CI on A8), tier A owed**
+
+The owner, 19-Dec-2026: "Yes go ahead" (the fast path for options already checked, in ci-admin)
+and "Both yes" (the kernels). `+geo/+internal/optionsEntry.m` and `tests/tOptionsConformance.m`
+are ci-admin's 1.3.0 word for word (ci-admin #69): a call of small name-value pairs alone, or
+of a stamped struct alone, is answered from a memo of the struct the engine returned for the
+same input; a derived default, a former name and a failed call are never memoised. Measured
+there on matthiaspc: 84 us a memoised call, 130 us a stamped struct, against 1.28 ms through
+the engine. `wrapLongitude` and `project` stay exempt as per-element kernels (R-096, the
+owner's ruling). PATCH 5.0.1; the count is unchanged (903, 898 passed and 5 filtered predicted).
+
+**Tier A, matthiaspc, `38da169`** (1.3.0 as merged in ci-admin #69; scratch clone, setup
+`Save = false`, serial run, `pathdef.m` unchanged): 903 = 898 + 0 + 5 filtered, every condition
+ok, the prediction met (726 s serial). **CI on A8**: green at `8f2454a` and at `38da169`
+(job 7 min 00 s).
+

@@ -7975,3 +7975,7 @@ is unchanged (903).
 steps, 27 files) and then `tools/docbuild/build_manual.py` twice with Python 3.13 and reportlab
 5.0.1: the two PDFs byte-identical (`isequal` of the files), 4.2 MB, title `geoMap 5.0.2 -
 Reference Manual`, `/CreationDate` 19-Dec-2026 00:00 UTC. Committed as built there (`515989a`).
+
+## R-099 - Stage R, PV-265: records-only commits skip MATLAB, 21-Dec-2026, **tier B (static gates in the session; CI on A8)**
+
+CI only, no version change: the pull-request job `local` runs on ci-actions v3.1.0 with `records-only: HANDOVER.md, CHANGELOG.md, docs/dev/RECORDS.md, docs/dev/records/**` and `actions: read` (the owner, 2026-12-19: "Do 1 to 5", item 2; the runner group admits v3.1.0 since 2026-12-21). A commit that changes only these files since MATLAB last ran green on the pull request runs the static script and skips MATLAB; the job still reports. No MATLAB test reads them. Piloted in gracefoReading #11: its HANDOVER-only commit ran in 45 s, both MATLAB steps skipped.

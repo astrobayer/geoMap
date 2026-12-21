@@ -91,6 +91,10 @@ function out = setup_geoMap(options)
 %                        touched, so a second geoMap elsewhere on the
 %                        path is left alone - and CHECK will tell you it
 %                        is there.
+%     FileID     -1      File identifier from fopen the printed report also
+%                        goes to (-1: none), through geo.internal.logbook
+%                        (ci-admin R8).
+%     ShowOnScreen true  Print the report on screen.
 %
 %   INPUTS
 %     (none)
@@ -212,6 +216,8 @@ arguments
     options.DataPool (1,1) string = ""
     options.Check (1,1) logical = false
     options.Uninstall (1,1) logical = false
+    options.FileID (1,1) double {mustBeInteger} = -1   % R8: where the report goes
+    options.ShowOnScreen (1,1) logical = true
 end
 saveAsked = ~isempty(options.Save) && options.Save;
 doSave = isempty(options.Save) || options.Save;
@@ -238,7 +244,7 @@ names = setup_geoMap_developerFolders();
 if options.Check
     out = setup_geoMap_check(root, names);
     if nargout == 0
-        setup_geoMap_report(out, pool);
+        setup_geoMap_report(out, pool, options);
         clear out
     end
     return
@@ -280,8 +286,8 @@ end
 % there. Printed only when nobody takes the output, so a caller that wants
 % the folder list gets it quietly. Missing data never fail here.
 if nargout == 0
-    fprintf('%s\n', geo.internal.dataReport(pool));
-    fprintf('Tests: runTest_geoMap (tier "fast"), runTest_geoMap("deep").\n');
+    setup_geoMap_say(options, '%s\n', geo.internal.dataReport(pool));
+    setup_geoMap_say(options, 'Tests: runTest_geoMap (tier "fast"), runTest_geoMap("deep").\n');
 else
     out = folders;
 end
@@ -407,56 +413,56 @@ tf = a == b;
 end
 
 % ======================================================================
-function setup_geoMap_report(R, pool)
+function setup_geoMap_report(R, pool, options)
 %SETUP_GEOMAP_REPORT  Print the check, when nothing was asked for.
 %   PRINTING IS THE POINT OF A CHECK RUN AT THE PROMPT, and it happens
 %   only when NARGOUT is zero, so a caller that wants the struct gets the
 %   struct and no output. The no-printing rule is about +geo, which this
 %   file is not in - a user typing setup_geoMap(Check = true) is asking to
 %   be told something.
-fprintf('\ngeoMap installation check\n');
-fprintf('  root         %s\n', R.Root);
+setup_geoMap_say(options, '\ngeoMap installation check\n');
+setup_geoMap_say(options, '  root         %s\n', R.Root);
 if R.Version == ""
-    fprintf('  version      NOT REACHABLE - +geo is not on the path\n');
+    setup_geoMap_say(options, '  version      NOT REACHABLE - +geo is not on the path\n');
 else
-    fprintf('  version      %s\n', R.Version);
+    setup_geoMap_say(options, '  version      %s\n', R.Version);
 end
-fprintf('  toolbox      %s\n', setup_geoMap_tick(R.Installed, ...
+setup_geoMap_say(options, '  toolbox      %s\n', setup_geoMap_tick(R.Installed, ...
     'on the path', 'NOT on the path - run setup_geoMap'));
-fprintf('  developer    %s\n', setup_geoMap_tick(R.Developer, ...
+setup_geoMap_say(options, '  developer    %s\n', setup_geoMap_tick(R.Developer, ...
     'all four folders on the path', 'incomplete'));
 for k = 1:numel(R.Folders)
-    fprintf('     %-5s %s\n', ...
+    setup_geoMap_say(options, '     %-5s %s\n', ...
         string(setup_geoMap_tick(R.OnPath(k), 'yes', 'NO')), R.Folders(k));
 end
-fprintf('  data/        %s\n', setup_geoMap_tick(R.DataPresent, ...
+setup_geoMap_say(options, '  data/        %s\n', setup_geoMap_tick(R.DataPresent, ...
     'present', 'MISSING - coastlines and colour tables live there'));
-fprintf('  html    %s\n', setup_geoMap_tick(R.DocsBuilt, ...
+setup_geoMap_say(options, '  html    %s\n', setup_geoMap_tick(R.DocsBuilt, ...
     'built - `doc geoMap` resolves', ...
     'NOT built - run build_help in tools/docbuild'));
 if ~isempty(R.Missing)
-    fprintf('  MISSING FOLDERS\n');
-    fprintf('     %s\n', R.Missing);
+    setup_geoMap_say(options, '  MISSING FOLDERS\n');
+    setup_geoMap_say(options, '     %s\n', R.Missing);
 end
 if R.Shadowed
-    fprintf(['  SHADOWED     another geoMap answers first:\n' ...
+    setup_geoMap_say(options, ['  SHADOWED     another geoMap answers first:\n' ...
              '     %s\n' ...
              '     Two clones on one path is the defect that looks ' ...
              'like a wrong result.\n'], R.VersionFile);
 end
 if ~isempty(R.SavedStale)
-    fprintf(['  SAVED PATH   %d entr(y/ies) no longer exist and MATLAB ' ...
+    setup_geoMap_say(options, ['  SAVED PATH   %d entr(y/ies) no longer exist and MATLAB ' ...
              'warns at every start:\n'], numel(R.SavedStale));
-    fprintf('     %s\n', R.SavedStale);
-    fprintf(['     Clear them with:  setup_geoMap(Uninstall = true)\n' ...
+    setup_geoMap_say(options, '     %s\n', R.SavedStale);
+    setup_geoMap_say(options, ['     Clear them with:  setup_geoMap(Uninstall = true)\n' ...
              '                       then:  setup_geoMap()\n']);
 end
 % Check adds nothing to the path, so the data block is asked for only when
 % the toolbox is reachable; otherwise the report says why it is absent.
 if strlength(R.Version) > 0
-    fprintf('\n%s\n\n', geo.internal.dataReport(pool));
+    setup_geoMap_say(options, '\n%s\n\n', geo.internal.dataReport(pool));
 else
-    fprintf('\n  data         not listed: +geo is not on the path\n\n');
+    setup_geoMap_say(options, '\n  data         not listed: +geo is not on the path\n\n');
 end
 end
 
@@ -573,4 +579,15 @@ function names = setup_geoMap_developerFolders()
 %   cannot ask GEOMAPDEVROOT, because it is what puts GEOMAPDEVROOT on
 %   the path.
 names = ["tests" "tools" "tools/docbuild" "docs/dev/records"];
+end
+
+% ======================================================================
+function setup_geoMap_say(options, varargin)
+%SETUP_GEOMAP_SAY  One piece of the report through geo.internal.logbook (R8).
+%   From this file's folder, so that the package answers also when +geo is
+%   not on the path (the check reports that case) or another geoMap
+%   shadows it: the current folder comes first.
+here = cd(fileparts(mfilename('fullpath')));
+back = onCleanup(@() cd(here));
+geo.internal.logbook(sprintf(varargin{:}), options.FileID, options.ShowOnScreen);
 end

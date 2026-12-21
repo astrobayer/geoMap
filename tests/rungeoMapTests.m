@@ -417,7 +417,7 @@ classes = unique(extractBefore(string({suite.Name}) + "/", "/"));
 ok = true;
 for i = 1:numel(classes)
     cls = classes(i);
-    if any(cls == ["tOptionsEngine" "tOptionsConformance"])
+    if any(cls == ["tOptionsEngine" "tOptionsConformance" "tLogbook"])
         % Carried word for word from ci-admin (options standard R7); they
         % cannot declare what they cover without being edited here.
         fprintf('  %-30s carried from ci-admin: judged there, not here.\n', cls);

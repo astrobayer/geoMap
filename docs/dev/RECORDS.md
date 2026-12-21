@@ -7979,3 +7979,20 @@ Reference Manual`, `/CreationDate` 19-Dec-2026 00:00 UTC. Committed as built the
 ## R-099 - Stage R, PV-265: records-only commits skip MATLAB, 21-Dec-2026, **tier B (static gates in the session; CI on A8)**
 
 CI only, no version change: the pull-request job `local` runs on ci-actions v3.1.0 with `records-only: HANDOVER.md, CHANGELOG.md, docs/dev/RECORDS.md, docs/dev/records/**` and `actions: read` (the owner, 2026-12-19: "Do 1 to 5", item 2; the runner group admits v3.1.0 since 2026-12-21). A commit that changes only these files since MATLAB last ran green on the pull request runs the static script and skips MATLAB; the job still reports. No MATLAB test reads them. Piloted in gracefoReading #11: its HANDOVER-only commit ran in 45 s, both MATLAB steps skipped.
+
+## R-100 - Stage R, PV-266: every message through the carried logbook, 21-Dec-2026, **tier B (Python gates in the session); tier A and A8 owed**
+
+The owner, 21-Dec-2026: "Adopt for all messaging in all repos the attached function for
+messaging. fileID and showOnScreen become Options in every function that prints messages on the
+screen" (ci-admin `docs/OPTIONS_STANDARD.md` R8, ci-admin #72). `+geo/+internal/logbook.m` and
+`tests/tLogbook.m` are carried word for word (in the carried lists of `mcheck.py`,
+`provenance_audit.py` and `geoMapAudit`, and beside the other two carried classes in
+`geoMapTier`, `rungeoMapTests`' category coverage, `WarningInventoryPlugin` and
+`TestStage0_instruments`). `+geo` prints nothing, as before; `geo.optionSet` returns its table.
+The two root files that print take `FileID` and `ShowOnScreen`: `runTest_geoMap`'s one line, and
+`setup_geoMap`'s data block and `Check` report, the latter called from the file's own folder so
+that the package answers also when `+geo` is not on the path or is shadowed (the case the check
+reports). Out of scope, as in every repository: `buildfile.m`, `tools/`, `examples/`, and the
+error report of `runTest_geoMap(Exit = true)` on stderr. MINOR 5.1.0; predicted 913 points
+(903 + 3 + 7). The manual is not rebuilt in this round (its MATLAB half needs the owner's host).
+

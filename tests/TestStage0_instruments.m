@@ -536,7 +536,8 @@ classdef TestStage0_instruments < GeoMapTestCase
                 fullfile(geoMapDevRoot(), 'tests'));
             % the two carried classes of the options standard carry no tag and run
             % whole in the fast tier (ci-admin docs/OPTIONS_STANDARD.md, R7)
-            s = s(~startsWith(string({s.Name}), ["tOptionsEngine/" "tOptionsConformance/"]));
+            s = s(~startsWith(string({s.Name}), ["tOptionsEngine/" ...
+                "tOptionsConformance/" "tLogbook/"]));
             names = string({s.Name});
             tags = @(x) string(x.Tags);
             isCorrect = arrayfun(@(x) any(ismember(tags(x), ["contract" ...

@@ -11,6 +11,17 @@ test-point count, and say so in their own words.
 
 ---
 
+## 5.1.0 - 2026-12-21
+
+**MINOR: every message through the carried logbook (PV-266, R-100; ci-admin
+`docs/OPTIONS_STANDARD.md` R8).** The owner, 21-Dec-2026: "Adopt for all messaging in all repos
+the attached function for messaging. fileID and showOnScreen become Options in every function
+that prints messages on the screen". `geo.internal.logbook(msg, fileID, showOnScreen)` and
+`tests/tLogbook.m` are carried word for word from ci-admin `options/` (1.0.0, pinned by
+`tests/tOptionsConformance.m` 1.3.0). `+geo` prints nothing (it never did); the two files that
+print, `setup_geoMap` and `runTest_geoMap`, take `FileID` (-1: no file) and `ShowOnScreen`
+(true) and print through the logbook. Defaults unchanged.
+
 ## 5.0.2 - 2026-12-19
 
 **PATCH: the reference manual is reproducible, and rebuilt (PV-264, R-098).**

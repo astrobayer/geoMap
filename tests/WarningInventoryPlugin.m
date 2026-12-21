@@ -52,7 +52,7 @@ classdef WarningInventoryPlugin < matlab.unittest.plugins.TestRunnerPlugin
 
     properties (Constant, Access = private)
         % the suites carried word for word from ci-admin options/
-        Carried = ["tOptionsEngine" "tOptionsConformance"]
+        Carried = ["tOptionsEngine" "tOptionsConformance" "tLogbook"]
     end
 
     methods (Access = protected)

@@ -7996,3 +7996,9 @@ reports). Out of scope, as in every repository: `buildfile.m`, `tools/`, `exampl
 error report of `runTest_geoMap(Exit = true)` on stderr. MINOR 5.1.0; predicted 913 points
 (903 + 3 + 7). The manual is not rebuilt in this round (its MATLAB half needs the owner's host).
 
+**Verdict (R-100).** A8 at `c7bde9f`, the pull request's run: 913 points, 908 passed, 0 failed, 5
+incomplete (the realdata points the fast tier filters), as predicted; `tLogbook` 7 points, judged
+in ci-admin. Merged by the owner as #190. Tier A, matthiaspc (scratch clone, `Save = false`,
+`pathdef.m` unchanged): `build_help` ran, and no page differs from the commit but in line endings.
+The manual's MATLAB half was not run: the manual still carries 5.0.2.
+

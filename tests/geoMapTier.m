@@ -53,7 +53,8 @@ hasTag = @(tags) arrayfun(@(x) any(ismember(tags, string(x.Tags))), suite);
 % The two test classes of the common options standard are carried word for
 % word from ci-admin and carry no tag; the standard has every runner run
 % them whole on every pull request, so the default tier takes them by name.
-carried = startsWith(string({suite.Name}), ["tOptionsEngine/" "tOptionsConformance/"]);
+carried = startsWith(string({suite.Name}), ["tOptionsEngine/" "tOptionsConformance/" ...
+    "tLogbook/"]);
 switch selector
     case "default"
         suite = suite((hasTag(correctnessTags) | carried) & ~hasTag("realdata"));

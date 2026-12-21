@@ -59,6 +59,10 @@ function ok = runTest_geoMap(tier, options)
 %     Exit      false  End MATLAB when the run is over, with status 0
 %                      for a green run and 1 otherwise. For
 %                      `matlab -batch`.
+%     FileID    -1     File identifier from fopen this entry point's
+%                      line also goes to (-1: none), through
+%                      geo.internal.logbook (ci-admin R8).
+%     ShowOnScreen true  Print that line on screen.
 %
 %   ACCURACY
 %     No numerical claim of its own. It reports what RUNGEOMAPTESTS
@@ -97,6 +101,8 @@ arguments
     tier (1,1) string = "fast"
     options.DataPool (1,1) string = ""
     options.Exit (1,1) logical = false
+    options.FileID (1,1) double {mustBeInteger} = -1   % R8: where the line goes
+    options.ShowOnScreen (1,1) logical = true
 end
 
 if ~any(tier == ["fast" "deep"])
@@ -127,7 +133,8 @@ if options.Exit
     % THE STATUS IS THE RUN'S. An error below is printed and is a red
     % run; nothing is owed after EXIT.
     try
-        ok = runTest_geoMap(tier, DataPool = pool);
+        ok = runTest_geoMap(tier, DataPool = pool, FileID = options.FileID, ...
+            ShowOnScreen = options.ShowOnScreen);
     catch err
         fprintf(2, '%s\n', getReport(err));
         ok = false;
@@ -154,7 +161,8 @@ else
         setenv("DATAPOOL", pool);
     end
 end
-fprintf('runTest_geoMap: tier %s, DATAPOOL "%s"\n', tier, getenv("DATAPOOL"));
+geo.internal.logbook(sprintf('runTest_geoMap: tier %s, DATAPOOL "%s"\n', tier, ...
+    getenv("DATAPOOL")), options.FileID, options.ShowOnScreen);           % R8
 
 makeManifest;
 ok = rungeoMapTests(selector);

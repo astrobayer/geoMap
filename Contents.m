@@ -1,5 +1,5 @@
 % geoMap — cartographic visualisation in base MATLAB
-% Version 5.0.2 19-Dec-2026
+% Version 5.1.0 21-Dec-2026
 %
 %   THIS FILE IS THE VERSION AUTHORITY.
 %

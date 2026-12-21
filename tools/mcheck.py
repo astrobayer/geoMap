@@ -45,7 +45,8 @@ REQUIRED_HELP = ["DESCRIPTION", "See also"]
 # from ci-admin (options/PINS.txt) and checked there; tOptionsConformance
 # pins them. A local rule applied to them would be a second authority.
 CARRIED = {"+geo/private/optionsEngine.m", "+geo/+internal/optionsEntry.m",
-           "tests/tOptionsEngine.m", "tests/tOptionsConformance.m"}
+           "tests/tOptionsEngine.m", "tests/tOptionsConformance.m",
+           "+geo/+internal/logbook.m", "tests/tLogbook.m"}
 
 
 def carried(root, f) -> bool:

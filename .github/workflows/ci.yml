@@ -207,8 +207,20 @@ jobs:
   # says on every pull request when html is stale.
   local:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.tier != 'mirror' }}
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.2
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v3.1.0
+    # actions: read for records-only (ci-actions v3.1.0): which earlier commit ran MATLAB green
+    permissions:
+      contents: read
+      actions: read
     with:
+      # A commit that changes only these files since MATLAB last ran green on this
+      # pull request runs the static script and skips MATLAB (ci-actions v3.1.0).
+      # Only files no MATLAB test reads; what the script checks stays checked.
+      records-only: |
+        HANDOVER.md
+        CHANGELOG.md
+        docs/dev/RECORDS.md
+        docs/dev/records/**
       # THE STATIC GATES, in Git Bash on A8 before MATLAB starts (D-076;
       # a hosted job until 2026-12-09). Standard-library Python only, in
       # the order the hosted job ran them; a failure stops the job before

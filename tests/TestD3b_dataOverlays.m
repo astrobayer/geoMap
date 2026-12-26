@@ -292,6 +292,36 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
             tc.verifyError(@() geo.overlayTrack(ax, [a d]), 'geo:track:NotATrack');
         end
 
+        function aTrackIsColouredOnItsOwnScale(tc)
+            % PV-271. A residual of 2 cm over topography took the
+            % topography's limits and had ONE colour from end to end. The
+            % limits are the track's own, symmetric about zero, and what
+            % the caller names is obeyed.
+            f = tc.figureFor();
+            ax = axes('Parent', f);
+            G = tc.demoGrid();
+            G.Z = 5000 * G.Z;
+            geo.basemap(G, "equirectangular", Parent = ax, Hillshade = "off");
+            lon = -80:80;
+            obs = 2 * sind(6 * lon) + 0.5;
+            T = geo.track(lon, 0 * lon, Obs = obs, Units = "cm");
+            H = geo.overlayTrack(ax, T, Style = "line", Baseline = false);
+            tc.verifyEqual(H.CLim, geo.symmetricLimits(obs));
+            c = reshape(H.Objects.CData(1, :, :), [], 3);
+            tc.verifyGreaterThan(size(unique(c, 'rows'), 1), 40, ...
+                "the track must use its colormap, not one row of it");
+            H = geo.overlayTrack(ax, T, Style = "line", CLim = [-9 9], ...
+                Colormap = gray(8));
+            tc.verifyEqual(H.CLim, [-9 9]);
+            tc.verifyEqual(H.Colormap, gray(8));
+            % Without Obs a colour would decode to nothing, so there is one.
+            H = geo.overlayTrack(ax, geo.track(lon, 0 * lon), ...
+                Style = "line", Baseline = false, BaselineColor = [0.1 0.2 0.3]);
+            tc.verifyFalse(H.ColoursObs);
+            c = reshape(H.Objects.CData, [], 3);
+            tc.verifyEqual(unique(c, 'rows'), [0.1 0.2 0.3], AbsTol = 1e-12);
+        end
+
         function bothReplaceRatherThanDuplicate(tc)
             ax = tc.mapAxes();
             T = tc.demoTrack();

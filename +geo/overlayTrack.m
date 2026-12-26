@@ -27,6 +27,12 @@ function H = overlayTrack(axH, T, varargin)
 %     compared by eye. A SECOND CALL REPLACES THE FIRST, as with every
 %     element of a map; it does not add to it.
 %
+%     THE COLOURS ARE THE TRACK'S OWN, symmetric about zero (PV-271).
+%     They used to be the basemap's, and a residual of 2 cm over
+%     topography in metres then had one colour from end to end.
+%     GEO.COLORBAR with Source = "track" draws the bar for them;
+%     GEO.TRACKMAP does so by itself.
+%
 %     RUNS ARE BROKEN THREE WAYS AND ALL THREE ARE NEEDED. NaN in the
 %     coordinates or the observation is a gap in the data. The seam of
 %     the projection, 180 degrees from its central meridian, is crossed by
@@ -103,8 +109,13 @@ function H = overlayTrack(axH, T, varargin)
 %     KeyReference   "MR"        Where the key sits: GMT's justification
 %                                code, inside the map, with a margin.
 %     KeyOffset      [0 0]       Points, positive right and up.
-%     Colormap       []          Defaults to the basemap's.
-%     CLim           []          Defaults to the basemap's.
+%     Colormap       []          EMPTY: "vik", a diverging map with zero
+%                                in the middle. A track without Obs is
+%                                drawn in BaselineColor.
+%     CLim           []          EMPTY: GEO.SYMMETRICLIMITS of the
+%                                track's own Obs. Give the basemap's
+%                                limits and colormap to read both off
+%                                one bar.
 %     BicolorColors  [0 0.35 0.7; 0.75 0.1 0.1]  Negative, positive.
 %     Baseline       true        Draw the undeviated path underneath.
 %     BaselineColor  [0.2 0.2 0.2]
@@ -136,6 +147,11 @@ function H = overlayTrack(axH, T, varargin)
 %                                    returns is two runs afterwards, and
 %                                    that is the cut working.
 %          CLim        (1,2) double
+%          Colormap    (:,3) double
+%          ColoursObs  (1,1) logical True where a colour means a value:
+%                                    not for "bicolor", nor without Obs.
+%          HasUnder    (1,1) logical Observations lie below CLim(1), and
+%          HasOver     (1,1) logical above CLim(2).
 %          Key         (1,2) graphics The key's bar (Line) and label
 %                                    (Text), or empty when no Key.
 %          KeyRect     (1,4) double   Its footprint in figure points,
@@ -216,7 +232,7 @@ end
 crs = leadingArguments_overlayTrack(leading{:});
 numTracks = numel(T);
 T = geo.internal.joinTracks(T);
-[crs, lonLim, latLim, base, ~, ~, diag] = geo.internal.elementExtent(axH, ...
+[crs, lonLim, latLim, ~, ~, ~, diag] = geo.internal.elementExtent(axH, ...
     crs, ErrorId = "geo:overlayTrack:NoBasemap");
 
 % CUT AT THE FRAME, like every other overlay since PV-142 - which left
@@ -236,7 +252,8 @@ B = geo.internal.mapBoundary(crs, [lonLim(1) lonLim(2)], ...
 
 needsObs = any(options.Style == ["gradient" "bicolor"]);
 obs = T.Obs;
-if isempty(obs)
+hasObs = ~isempty(obs);
+if ~hasObs
     if needsObs
         error('geo:overlayTrack:NoObs', ...
             ['Style "%s" draws the observation as a deviation from the ' ...
@@ -246,8 +263,7 @@ if isempty(obs)
     obs = zeros(size(T.Lon));
 end
 
-[cLim, cmap] = geo.internal.colourScale(base, obs, ...
-    Colormap = options.Colormap, CLim = options.CLim);
+[cLim, cmap] = trackColours(obs, hasObs, options);
 scale = resolveScale(options, obs, diag, axH);
 
 prior = geo.internal.layout("data", axH, "track");
@@ -310,7 +326,10 @@ objects = [groups{:}];
 H = struct('Objects', objects, 'Style', options.Style, 'Scale', scale, ...
     'NumTracks', numTracks, ...
     'NumRuns', nRuns, 'NumCuts', nCuts, 'ExtentCuts', nExtentCuts, ...
-    'CLim', cLim, 'NormalScatterDeg', max([scat, 0], [], 'omitnan'), 'All', objects);
+    'CLim', cLim, 'Colormap', cmap, ...
+    'ColoursObs', hasObs && options.Style ~= "bicolor", ...
+    'HasUnder', any(obs(:) < cLim(1)), 'HasOver', any(obs(:) > cLim(2)), ...
+    'NormalScatterDeg', max([scat, 0], [], 'omitnan'), 'All', objects);
 % PV-202. WARN ABOVE A STATED THRESHOLD, once per call. TEN DEGREES,
 % derived (R6): a smooth sinusoidal track at 0.25-degree spacing reads
 % 0.84 degrees RMS; the same track with its coordinates quantised to
@@ -396,6 +415,24 @@ br = geo.internal.dataRect(axH, [r(1) r(2) 2 * cap hgt], "points");
 lo = min([br(1:2); lr(1:2)], [], 1);
 hi = max([br(1:2) + br(3:4); lr(1:2) + lr(3:4)], [], 1);
 rectPt = [lo, hi - lo];
+end
+
+function [cLim, cmap] = trackColours(obs, hasObs, options)
+%TRACKCOLOURS  The track's own scale: diverging, symmetric about zero.
+%   PV-271. GEO.INTERNAL.COLOURSCALE still answers for a degenerate range;
+%   it is given no basemap, because the basemap's limits describe another
+%   quantity on almost every map a track is drawn on.
+cmap = options.Colormap;
+if isempty(cmap) && hasObs
+    cmap = geo.colormaps("get", "vik", 256);
+elseif isempty(cmap)
+    cmap = repmat(options.BaselineColor, 2, 1);     % nothing to decode
+end
+cLim = options.CLim;
+if isempty(cLim)
+    cLim = geo.symmetricLimits(obs);
+end
+[cLim, cmap] = geo.internal.colourScale([], obs, Colormap = cmap, CLim = cLim);
 end
 
 function tf = isPaperScale(scale)

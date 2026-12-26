@@ -129,8 +129,13 @@ function H = colorbar(axH, varargin)
 %                          0 discrete).
 %     Length     0.6       Bar length, as a fraction of the map's side.
 %     Thickness  12        Bar thickness, in points.
-%     CLim       []        Defaults to the basemap's.
-%     Colormap   []        Defaults to the basemap's.
+%     Source     "basemap"  "basemap" | "track" - whose colours the bar
+%                          describes. The two bars are two elements: one
+%                          does not replace the other, so a field and the
+%                          track over it can each have one, at different
+%                          Locations (PV-271).
+%     CLim       []        Defaults to the Source's.
+%     Colormap   []        Defaults to the Source's.
 %     Color      []        The bar's rule, box and labels. Empty: the
 %                ink in force (PV-233), which is [0 0 0]. The bar had
 %                no colour option at all before that row.
@@ -175,6 +180,9 @@ function H = colorbar(axH, varargin)
 %                                 CLim and Colormap were given either
 %     geo:colorbar:ImageBasemap - the basemap is an image, which has no
 %                                 colour scale to describe, and the
+%                                 scale was not given here either
+%     geo:colorbar:NoTrackScale - Source = "track" on axes with no track
+%                                 whose colours carry a value, and the
 %                                 scale was not given here either
 %     geo:colorbar:NoSecondCLim - Style = "dual" without SecondCLim
 %     geo:colorbar:BadLocation  - a location that is not one of the four
@@ -247,7 +255,8 @@ if options.Style == "dual" && isempty(options.SecondCLim)
 end
 
 [cLim, cmap] = colourFrom(axH, options);
-prior = geo.internal.layout("data", axH, "colorbar");
+kind = kindOf(options);
+prior = geo.internal.layout("data", axH, kind);
 if ~isempty(prior)
     delete(prior.All(isgraphics(prior.All)));
 end
@@ -256,19 +265,40 @@ H = drawBar(axH, cLim, cmap, options);
 H.CLim = cLim;
 H.Style = options.Style;
 
-geo.internal.layout("register", axH, "colorbar", ...
+geo.internal.layout("register", axH, kind, ...
     @(a) reposition(a, options));
-geo.internal.layout("setData", axH, "colorbar", H);
+geo.internal.layout("setData", axH, kind, H);
 end
 
 % ======================================================================
+function kind = kindOf(options)
+%KINDOF  The registry name of this bar. The basemap's bar and the track's
+%   have one each, so that drawing the second does not delete the first.
+if options.Source == "track"
+    kind = "trackbar";
+else
+    kind = "colorbar";
+end
+end
+
 function [cLim, cmap] = colourFrom(axH, options)
-%COLOURFROM  The basemap's colour scale, unless told otherwise.
+%COLOURFROM  The basemap's colour scale, or the track's, unless told otherwise.
 %   One source of truth: a colorbar that disagreed with the map it sits
 %   beside would be worse than no colorbar.
 cLim = options.CLim;
 cmap = options.Colormap;
-if isempty(cLim) || isempty(cmap)
+if (isempty(cLim) || isempty(cmap)) && options.Source == "track"
+    T = geo.internal.layout("data", axH, "track");
+    if isempty(T) || ~T.ColoursObs
+        error('geo:colorbar:NoTrackScale', ...
+            ['These axes carry no track whose colours mean a value: none ' ...
+             'was drawn, or it has no Obs, or its Style is "bicolor". ' ...
+             'Draw one with geo.overlayTrack first, or pass CLim and ' ...
+             'Colormap.']);
+    end
+    if isempty(cLim), cLim = T.CLim; end
+    if isempty(cmap), cmap = T.Colormap; end
+elseif isempty(cLim) || isempty(cmap)
     base = geo.internal.layout("data", axH, "basemap");
     if isempty(base)
         error('geo:colorbar:NoBasemap', ...
@@ -479,8 +509,8 @@ function [lo, hi] = capsWanted(axH, options)
 %   cannot disagree. They did: the box was sized without consulting this
 %   and the caps fell outside it.
 %
-%   The answer is GEO.BASEMAP's - it computed the limits and it has the
-%   field - so it is read from the layout registry rather than recovered
+%   The answer is the SOURCE's - it computed the limits and it has the
+%   values - so it is read from the layout registry rather than recovered
 %   from the drawn surface. Nothing searches for anything.
 lo = false;
 hi = false;
@@ -492,7 +522,7 @@ if options.Arrows == "on"
     hi = true;
     return
 end
-base = geo.internal.layout("data", axH, "basemap");
+base = geo.internal.layout("data", axH, options.Source);
 if isempty(base)
     return
 end
@@ -982,7 +1012,7 @@ function reposition(axH, options)
 %   so a resize moves one Position and touches nothing else. v1 deleted
 %   and rebuilt every handle on every resize, which is why the handles it
 %   returned were stale by the time anybody used them.
-H = geo.internal.layout("data", axH, "colorbar");
+H = geo.internal.layout("data", axH, kindOf(options));
 if isempty(H) || ~isgraphics(H.Axes)
     return
 end
@@ -1002,7 +1032,7 @@ set(H.Axes, 'Units', 'points', 'Position', geom.Position);
 H.Reserved = geom.Position;
 H.Clearance = geom.Clearance;
 H.Deficit = geom.Deficit;
-geo.internal.layout("setData", axH, "colorbar", H);
+geo.internal.layout("setData", axH, kindOf(options), H);
 end
 
 function data = dataArguments_colorbar(data)

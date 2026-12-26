@@ -11,9 +11,12 @@ function [cLim, cmap] = colourScale(base, values, options)
 %     have one, and failing both what do the values themselves suggest.
 %
 %     ONE MEANING PER FIGURE. The default is the BASEMAP's scale, so a
-%     mascon layer, a track and the raster underneath them all decode
-%     against one GEO.COLORBAR. A figure carrying two silent colour
-%     scales has to be read twice and will be read once.
+%     mascon layer and the raster underneath it decode against one
+%     GEO.COLORBAR. A figure carrying two silent colour scales has to be
+%     read twice and will be read once. GEO.OVERLAYTRACK is the
+%     exception since PV-271 and passes no basemap: an along-track
+%     residual is not the quantity under it, and its scale is not
+%     silent, because it has a bar of its own.
 %
 %     THIS EXISTS BECAUSE THE AUDIT DEMANDED IT, FOR THE FIFTH TIME.
 %     GEO.OVERLAYTRACK and GEO.OVERLAYPOINTS were written with an

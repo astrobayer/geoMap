@@ -50,8 +50,7 @@ G = geo.grid(lon, lat, Z);
 
 bLon = [-77 -73 -68 -60 -52 -49 -51 -57 -66 -74 -78 -77];
 bLat = [ -2   3   5   4   0  -4 -10 -14 -14  -9  -6  -2];
-B = geo.track([bLon bLon(1)], [bLat bLat(1)], ...
-    Obs = zeros(1, numel(bLon) + 1));
+B = geo.track([bLon bLon(1)], [bLat bLat(1)]);
 
 H = geo.map(G, "equirectangular", ...
     Basemap = struct('Colormap', flipud(geo.colormaps("get", "vik")), ...

@@ -20,6 +20,10 @@ function H = trackmap(T, crs, varargin)
 %     forwarded to GEO.MAP untouched, so the option surface has one home
 %     and this file has no table of its own.
 %
+%     THE COLOUR BAR DESCRIBES THE TRACK, with its units as the label,
+%     wherever the track's colours carry a value. For "bicolor", and for a
+%     track without Obs, they do not, and the bar is the backdrop's.
+%
 %     THE EXTENT HAS A PRECEDENCE: explicit LonLimit/LatLimit beat
 %     Region, and Region beats the track's own bounding box padded by
 %     Pad. The pad applies only to the automatic box - limits and a
@@ -105,7 +109,25 @@ joined = geo.internal.joinTracks(T);
 [R, G, crs] = geo.internal.mapBackdrop([joined.Lon(:) joined.Lat(:)], crs, own);
 rest = geo.internal.withData(rest, "Track", struct('T', T));
 
+rest = barForTrack(rest, joined);
+
 H = geo.map(G, crs, rest{:});
 H.Region = R;
 H.Grid = G;
+end
+
+function rest = barForTrack(rest, T)
+%BARFORTRACK  Point the colour bar at the track, where its colours decode.
+%   PV-271. The backdrop is topography, and a bar for it beside a track
+%   of residuals is read as the residuals' bar. Colorbar = false stays
+%   off, and a Source or Label the caller named stays theirs.
+names = string(rest(1:2:end));
+bar = find(names == "Colorbar", 1);
+spec = rest{2 * find(names == "Track", 1)};
+isFlat = isempty(T.Obs) || (isfield(spec, 'Style') && spec.Style == "bicolor");
+if isFlat || (~isempty(bar) && isequal(rest{2 * bar}, false))
+    return
+end
+rest = geo.internal.withData(rest, "Colorbar", ...
+    struct('Source', "track", 'Label', string(T.Units)));
 end

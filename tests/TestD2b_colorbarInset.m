@@ -201,6 +201,30 @@ classdef TestD2b_colorbarInset < GeoMapTestCase
             tc.verifyError(@() geo.inset(ax), 'geo:inset:NoBasemap');
         end
 
+        function theTrackHasABarOfItsOwn(tc)
+            % PV-271. The track's colours are its own scale, so a bar can
+            % be drawn for them, beside the field's and not instead of
+            % it; the caps follow the track's data, not the field's.
+            ax = tc.mapAxes();
+            tc.verifyError(@() geo.colorbar(ax, Source = "track"), ...
+                'geo:colorbar:NoTrackScale');
+            lon = -80:80;
+            T = geo.track(lon, 0 * lon, Obs = 30 * sind(6 * lon), Units = "cm");
+            geo.overlayTrack(ax, T, Style = "bicolor");
+            tc.verifyError(@() geo.colorbar(ax, Source = "track"), ...
+                'geo:colorbar:NoTrackScale');
+            K = geo.overlayTrack(ax, T, CLim = [-10 40]);
+            F = geo.colorbar(ax);
+            H = geo.colorbar(ax, Source = "track", Location = "eastoutside");
+            tc.verifyEqual(H.CLim, [-10 40]);
+            tc.verifyEqual(numel(H.Caps), 1, ...
+                "data lies below -10 and none above 40");
+            tc.verifyTrue(K.HasUnder && ~K.HasOver);
+            tc.verifyTrue(isgraphics(F.Axes), "the field's bar must stay");
+            base = geo.internal.layout("data", ax, "basemap");
+            tc.verifyEqual(F.CLim, base.CLim);
+        end
+
         function aBarOnAnImageBasemapIsRefusedBeforeAnythingIsDrawn(tc)
             % PV-236. An image carries no colour scale: GEO.IMAGEGRID's
             % registry entry holds CLim [NaN NaN] and a 0x3 colormap, and

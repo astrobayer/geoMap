@@ -28,6 +28,14 @@ function [figH, axH, H] = basemap(G, varargin)
 %     shading can be asserted at all. D-009, and the static audit rejects
 %     `light`, `material` and `shading` anywhere in +geo.
 %
+%     A FIELD IS NOT SHADED BY ITS OWN SLOPE UNLESS ASKED (PV-272, 6.0.0).
+%     That was the default, and it changed every colour while the bar
+%     stayed unshaded: on a synthetic global field a value read back
+%     through the bar was wrong by 5 to 7 per cent of the range on
+%     average and by up to 46. The exaggeration is relative, so a field
+%     of 0.25 mm was shaded exactly as one of 25 cm. Terrain under a
+%     field is a different statement, and a grid makes it with Topo.
+%
 %     ONE SURFACE, DRAWN FLAT AT z = 0. Everything else in the toolbox
 %     stacks above it on the documented z-ladder: contours and polygons
 %     at 2, graticule 3, coastline 4, overlays 5, frame 6. With `view(2)`
@@ -83,7 +91,13 @@ function [figH, axH, H] = basemap(G, varargin)
 %                                           name, so a signed anomaly
 %                                           field got asymmetric limits
 %                                           and a false zero.
-%     Hillshade       (1,1) string  "single"  "single" | "multi" | "off".
+%     Hillshade       (1,1) string  "auto"  "auto" | "single" | "multi" |
+%                                           "off". "auto" shades with one
+%                                           light where the grid carries
+%                                           topography (Topo) and does not
+%                                           shade otherwise; "single" and
+%                                           "multi" without Topo shade the
+%                                           field by its own slope.
 %     Azimuth         (1,1) double  315     Light direction, deg cw of N.
 %     Elevation       (1,1) double  45      Light height above horizon.
 %     Ambient         (1,1) double  0.35    Shade floor.
@@ -916,11 +930,12 @@ end
 end
 
 function shade = resolveShade(options, lon, lat, Z, topo)
-%RESOLVESHADE  Hillshade the topography if there is any, else the field.
-%   Shading Z itself is what makes a bare anomaly map readable, and it is
-%   what v1 did when no topography was supplied. Topo wins when present
-%   because terrain is what a reader expects relief to describe.
-if options.Hillshade == "off"
+%RESOLVESHADE  Hillshade the topography; the field itself only on request.
+%   PV-272 / D-081. Topo wins when present because terrain is what a
+%   reader expects relief to describe. Shading Z by its own slope is what
+%   v1 did and what "single" and "multi" still do without Topo; as the
+%   default it changed the colour a value gets (see DESCRIPTION).
+if options.Hillshade == "off" || (options.Hillshade == "auto" && isempty(topo))
     shade = [];
     return
 end

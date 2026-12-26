@@ -166,16 +166,33 @@ classdef TestE6_gmt < GeoMapTestCase
         end
 
         function shadingWarnsWhenItIsNotGeoMaps(tc)
-            % R5: geo.map shades by default and GMT cannot shade the same
-            % way, so an OMITTED Hillshade warns; "off" is silent. Read
+            % R5: geo.map shades a grid that carries Topo and GMT cannot
+            % shade the same way, so an OMITTED Hillshade warns there and
+            % only there (PV-272); "off" is silent. Read
             % through LASTWARN under suppressWarning, as handover 2.5
             % prescribes: a disabled warning still sets lastwarn, which is
             % what lets the silent half be asserted the same way.
             tc.suppressWarning('geo:gmtScript:ShadingNotEquivalent');
+            relief = tc.G;
+            relief.Topo = relief.Z;
+            other = tc.G;
+            other.Topo = -relief.Z;
+            shades = @(S) any(contains(S.Lines, "-I+a"));
             lastwarn('');
-            geo.gmtScript(tc.G, "mollweide");
+            S = geo.gmtScript(relief, "mollweide");
             [~, id] = lastwarn;
             tc.verifyEqual(id, 'geo:gmtScript:ShadingNotEquivalent');
+            tc.verifyTrue(shades(S), "relief must be illuminated");
+            lastwarn('');
+            S = geo.gmtScript(other, "mollweide");
+            [~, id] = lastwarn;
+            tc.verifyEqual(id, 'geo:gmtScript:ShadingNotEquivalent');
+            tc.verifyFalse(shades(S), "a field must not be shaded by itself");
+            lastwarn('');
+            S = geo.gmtScript(tc.G, "mollweide");
+            [~, id] = lastwarn;
+            tc.verifyEqual(id, '', "a grid without Topo is not shaded");
+            tc.verifyFalse(shades(S));
             lastwarn('');
             tc.compile();
             [~, id] = lastwarn;

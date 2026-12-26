@@ -402,6 +402,34 @@ classdef TestB3_colormaps < GeoMapTestCase
 
     methods (Test, TestTags = {'robustness'})
 
+        function aCptWithUnequalSlicesKeepsItsBreaks(tc)
+            % PV-274. The colormap took one row per slice, so a table
+            % with breaks at 0, 10 and 100 put the first colour on the
+            % first third of the range instead of the first tenth, and a
+            % ramp in two slices was three flat colours.
+            f = tempname + ".cpt";
+            tc.addTeardown(@() delete(f));
+            fid = fopen(f, 'w');
+            fprintf(fid, '0 255 0 0 10 255 0 0\n10 0 0 0 100 0 0 255\n');
+            fclose(fid);
+            S = geo.colormaps("read", f);
+            z = 100 * ((1:256).' - 0.5) / 256;
+            red = z < 10;
+            tc.verifyEqual(S.Colormap(red, :), repmat([1 0 0], nnz(red), 1));
+            blue = (z(~red) - 10) / 90;
+            % 1e-12: a few ulp of numbers in [0, 1].
+            tc.verifyEqual(S.Colormap(~red, :), [0 * blue, 0 * blue, blue], ...
+                AbsTol = 1e-12);
+            tc.verifyEqual(S.ZLim, [0 100]);
+        end
+
+        function everyNameThatDrawsIsListed(tc)
+            % PV-274: vik, roma and broc drew, and neither "names" nor
+            % the error that lists the presets said that they exist.
+            tc.verifyTrue(all(ismember(["vik" "roma" "broc"], ...
+                geo.colormaps("names"))));
+        end
+
         function aMalformedCptIsRefusedByLineNumber(tc)
             f = tempname + ".cpt";
             fid = fopen(f, 'w');

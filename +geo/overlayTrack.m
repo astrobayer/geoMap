@@ -21,9 +21,24 @@ function H = overlayTrack(axH, T, varargin)
 %     whole content is the amplitude. Two segments of one orbit could not
 %     be compared by eye, which is the only way anybody reads them.
 %
+%     SEVERAL TRACKS GO IN ONE CALL, as an array: [T1 T2], or what
+%     GEO.SPLITTRACKS returns. They share one scale, one set of colour
+%     limits and one key, so ascending and descending passes can be
+%     compared by eye. A SECOND CALL REPLACES THE FIRST, as with every
+%     element of a map; it does not add to it.
+%
+%     THE COLOURS ARE THE TRACK'S OWN, symmetric about zero (PV-271).
+%     They used to be the basemap's, and a residual of 2 cm over
+%     topography in metres then had one colour from end to end.
+%     GEO.COLORBAR with Source = "track" draws the bar for them;
+%     GEO.TRACKMAP does so by itself.
+%
 %     RUNS ARE BROKEN THREE WAYS AND ALL THREE ARE NEEDED. NaN in the
-%     coordinates or the observation is a gap in the data. A jump in
-%     longitude is the antimeridian. And a segment that will not shrink
+%     coordinates or the observation is a gap in the data. The seam of
+%     the projection, 180 degrees from its central meridian, is crossed by
+%     every satellite track: the track is cut there with the crossing
+%     INTERPOLATED on both sides, so it runs to both edges of the map,
+%     whether its longitudes are wrapped or not. And a segment that will not shrink
 %     under bisection is a branch cut - which v1 did not test for on
 %     tracks at all, though it did on coastlines, so a track crossing a
 %     projection's seam drew a ribbon straight across the map.
@@ -66,7 +81,8 @@ function H = overlayTrack(axH, T, varargin)
 %
 %   INPUTS
 %     axH  (1,1) matlab.graphics.axis.Axes  An axes with a basemap.
-%     T    (1,1) struct  A GEO.TRACK. Its Obs field is what is drawn;
+%     T    (1,:) struct  A GEO.TRACK, or an array of them in one unit.
+%                        The Obs field is what is drawn;
 %                        without one there is nothing to make a wiggle
 %                        from and only "line" and "markers" are possible.
 %     crs  A GEO.CRS or a name. Defaults to the basemap's.
@@ -93,8 +109,13 @@ function H = overlayTrack(axH, T, varargin)
 %     KeyReference   "MR"        Where the key sits: GMT's justification
 %                                code, inside the map, with a margin.
 %     KeyOffset      [0 0]       Points, positive right and up.
-%     Colormap       []          Defaults to the basemap's.
-%     CLim           []          Defaults to the basemap's.
+%     Colormap       []          EMPTY: "vik", a diverging map with zero
+%                                in the middle. A track without Obs is
+%                                drawn in BaselineColor.
+%     CLim           []          EMPTY: GEO.SYMMETRICLIMITS of the
+%                                track's own Obs. Give the basemap's
+%                                limits and colormap to read both off
+%                                one bar.
 %     BicolorColors  [0 0.35 0.7; 0.75 0.1 0.1]  Negative, positive.
 %     Baseline       true        Draw the undeviated path underneath.
 %     BaselineColor  [0.2 0.2 0.2]
@@ -113,18 +134,24 @@ function H = overlayTrack(axH, T, varargin)
 %          Style       (1,1) string
 %          Scale       (1,1) double  Map units per observation unit, as
 %                                    used - ONE number for the whole
-%                                    track, whatever it was broken into.
+%                                    call, whatever it was broken into.
+%          NumTracks   (1,1) double  How many tracks the call was given.
 %          NumRuns     (1,1) double
-%          NumCuts     (1,1) double  Branch cuts broken.
+%          NumCuts     (1,1) double  Seam crossings and branch cuts broken.
 %          ExtentCuts  (1,1) double  Cuts made where the track LEAVES
 %                                    the frame. Distinct from NumCuts,
-%                                    which counts antimeridian jumps: one
+%                                    which counts seam crossings: one
 %                                    name carrying two meanings is the
 %                                    aliasing one-name-per-thing forbids.
 %                                    A track that leaves the frame and
 %                                    returns is two runs afterwards, and
 %                                    that is the cut working.
 %          CLim        (1,2) double
+%          Colormap    (:,3) double
+%          ColoursObs  (1,1) logical True where a colour means a value:
+%                                    not for "bicolor", nor without Obs.
+%          HasUnder    (1,1) logical Observations lie below CLim(1), and
+%          HasOver     (1,1) logical above CLim(2).
 %          Key         (1,2) graphics The key's bar (Line) and label
 %                                    (Text), or empty when no Key.
 %          KeyRect     (1,4) double   Its footprint in figure points,
@@ -152,6 +179,8 @@ function H = overlayTrack(axH, T, varargin)
 %                                    a paper unit. A unit this overlay
 %                                    does not read is refused by
 %                                    GEO.INTERNAL.PARSELENGTH.
+%     geo:joinTracks:MixedUnits    - the tracks name different units
+%     geo:joinTracks:MixedObs      - some tracks carry Obs, some do not
 %
 %   WARNINGS
 %     geo:overlayTrack:JitteryNormal - the traverse normal swings more
@@ -201,8 +230,9 @@ arguments (Repeating)
 end
 [options, ~, leading] = geo.internal.optionsEntry("overlayTrack", string.empty, varargin, 1);
 crs = leadingArguments_overlayTrack(leading{:});
-T = geo.track(T);
-[crs, lonLim, latLim, base, ~, ~, diag] = geo.internal.elementExtent(axH, ...
+numTracks = numel(T);
+T = geo.internal.joinTracks(T);
+[crs, lonLim, latLim, ~, ~, ~, diag] = geo.internal.elementExtent(axH, ...
     crs, ErrorId = "geo:overlayTrack:NoBasemap");
 
 % CUT AT THE FRAME, like every other overlay since PV-142 - which left
@@ -222,7 +252,8 @@ B = geo.internal.mapBoundary(crs, [lonLim(1) lonLim(2)], ...
 
 needsObs = any(options.Style == ["gradient" "bicolor"]);
 obs = T.Obs;
-if isempty(obs)
+hasObs = ~isempty(obs);
+if ~hasObs
     if needsObs
         error('geo:overlayTrack:NoObs', ...
             ['Style "%s" draws the observation as a deviation from the ' ...
@@ -232,8 +263,7 @@ if isempty(obs)
     obs = zeros(size(T.Lon));
 end
 
-[cLim, cmap] = geo.internal.colourScale(base, obs, ...
-    Colormap = options.Colormap, CLim = options.CLim);
+[cLim, cmap] = trackColours(obs, hasObs, options);
 scale = resolveScale(options, obs, diag, axH);
 
 prior = geo.internal.layout("data", axH, "track");
@@ -241,28 +271,32 @@ if ~isempty(prior)
     delete(prior.All(isgraphics(prior.All)));
 end
 
-runs = contiguousRuns(T.Lon(:).', T.Lat(:).', obs(:).');
 target = diag / 200;
+[lonT, latT, obsT, atSeam, nCuts] = cutAtSeam(T.Lon(:).', T.Lat(:).', ...
+    obs(:).', crs, target);
+runs = contiguousRuns(lonT, latT, obsT);
 % Collected into cells and joined once: the number of drawn pieces is
 % not known until every run has been projected and cut (F13).
 groups = cell(1, 0);
 scat = nan(1, 0);
-nCuts = 0;
 nRuns = 0;
 nExtentCuts = 0;
 for k = 1:numel(runs)
     idx = runs{k};
-    lonK = T.Lon(idx).';
-    latK = T.Lat(idx).';
-    obsK = obs(idx).';
-    [lonK, latK, cinfo] = geo.internal.clipToBoundary(lonK, latK, B);
-    invK = false(size(lonK));
+    obsK = obsT(idx);
+    invK = atSeam(idx);
+    [lonK, latK, cinfo] = geo.internal.clipToBoundary(lonT(idx), latT(idx), B);
     if cinfo.Clipped
         obsK = interpObs(obsK, cinfo.SourceIndex);
         % D-040: a FRACTIONAL source index IS the invented-vertex
         % marker - the clip already says which points it made up at
-        % the frame, and the ribbon tapers to zero exactly there.
-        invK = mod(cinfo.SourceIndex(:).', 1) ~= 0;
+        % the frame, and the ribbon tapers to zero exactly there. A
+        % vertex invented at the seam keeps its own marker.
+        src = cinfo.SourceIndex(:).';
+        kept = mod(src, 1) == 0;
+        wasSeam = invK;
+        invK = ~kept;
+        invK(kept) = wasSeam(src(kept));
         nExtentCuts = nExtentCuts + cinfo.NumCuts;
     end
     if numel(lonK) < 1
@@ -290,8 +324,12 @@ end
 objects = [groups{:}];
 
 H = struct('Objects', objects, 'Style', options.Style, 'Scale', scale, ...
+    'NumTracks', numTracks, ...
     'NumRuns', nRuns, 'NumCuts', nCuts, 'ExtentCuts', nExtentCuts, ...
-    'CLim', cLim, 'NormalScatterDeg', max([scat, 0], [], 'omitnan'), 'All', objects);
+    'CLim', cLim, 'Colormap', cmap, ...
+    'ColoursObs', hasObs && options.Style ~= "bicolor", ...
+    'HasUnder', any(obs(:) < cLim(1)), 'HasOver', any(obs(:) > cLim(2)), ...
+    'NormalScatterDeg', max([scat, 0], [], 'omitnan'), 'All', objects);
 % PV-202. WARN ABOVE A STATED THRESHOLD, once per call. TEN DEGREES,
 % derived (R6): a smooth sinusoidal track at 0.25-degree spacing reads
 % 0.84 degrees RMS; the same track with its coordinates quantised to
@@ -379,6 +417,24 @@ hi = max([br(1:2) + br(3:4); lr(1:2) + lr(3:4)], [], 1);
 rectPt = [lo, hi - lo];
 end
 
+function [cLim, cmap] = trackColours(obs, hasObs, options)
+%TRACKCOLOURS  The track's own scale: diverging, symmetric about zero.
+%   PV-271. GEO.INTERNAL.COLOURSCALE still answers for a degenerate range;
+%   it is given no basemap, because the basemap's limits describe another
+%   quantity on almost every map a track is drawn on.
+cmap = options.Colormap;
+if isempty(cmap) && hasObs
+    cmap = geo.colormaps("get", "vik", 256);
+elseif isempty(cmap)
+    cmap = repmat(options.BaselineColor, 2, 1);     % nothing to decode
+end
+cLim = options.CLim;
+if isempty(cLim)
+    cLim = geo.symmetricLimits(obs);
+end
+[cLim, cmap] = geo.internal.colourScale([], obs, Colormap = cmap, CLim = cLim);
+end
+
 function tf = isPaperScale(scale)
 %ISPAPERSCALE  The one spelling whose meaning depends on the axes' size.
 tf = (isstring(scale) || ischar(scale)) && string(scale) ~= "auto";
@@ -430,6 +486,63 @@ if ~isscalar(options.Scale) || ~isfinite(options.Scale) || options.Scale <= 0
          'carrying a paper unit such as "500cm".']);
 end
 scale = options.Scale;
+end
+
+function [lon, lat, obs, atSeam, nSeam] = cutAtSeam(lon, lat, obs, crs, target)
+%CUTATSEAM  Break the track where it crosses the projection's seam.
+%   PV-268. The seam lies 180 degrees from the central meridian, on the
+%   left AND the right edge of a cylindrical map. Between two samples the
+%   track goes the short way round; where that crosses the seam, one
+%   vertex is put on each edge, with latitude and observation interpolated
+%   along the segment, and a gap between them. ATSEAM marks the invented
+%   vertices, as the clip marks its own, so the ribbon ends on the edge
+%   (D-040).
+%
+%   ONLY WHERE THE TWO EDGES ARE APART ON THE MAP. Around a pole the seam
+%   is an ordinary meridian and the track must not be touched; the test is
+%   the projected distance between the two vertices, not a list of
+%   projections.
+n = numel(lon);
+atSeam = false(1, n);
+nSeam = 0;
+rel = geo.wrapLongitude(lon - crs.CenterLongitude, 0);
+i = find(abs(diff(rel)) > 180);
+if isempty(i)
+    return
+end
+step = rel(i + 1) - rel(i);
+step = step - 360 * sign(step);          % the short way; + is eastward
+side = sign(step);
+f = (180 * side - rel(i)) ./ step;       % where along the segment, 0..1
+% GEO.PROJECT folds +180 onto -180, so the edge itself would land on the
+% wrong side. 1e-9 degree is 0.1 mm on the ground.
+edge = 180 - 1e-9;
+latC = lat(i) + f .* (lat(i + 1) - lat(i));
+obsC = obs(i) + f .* (obs(i + 1) - obs(i));
+[xa, ya] = geo.project(crs.CenterLongitude + side * edge, latC, crs);
+[xb, yb] = geo.project(crs.CenterLongitude - side * edge, latC, crs);
+apart = hypot(xa - xb, ya - yb) > target;
+nSeam = nnz(apart);
+if nSeam == 0
+    return
+end
+i = i(apart);  side = side(apart);  f = f(apart);
+latC = latC(apart);  obsC = obsC(apart);
+% A sample that lies exactly on the seam is one of the two vertices
+% already; a second copy would be a point without a direction.
+out = f > 0;
+in = f < 1;
+gap = nan(1, nSeam);
+[~, order] = sort([1:n, i(out) + 0.25, i + 0.5, i(in) + 0.75]);
+lon = [lon, crs.CenterLongitude + side(out) * edge, gap, ...
+       crs.CenterLongitude - side(in) * edge];
+lat = [lat, latC(out), gap, latC(in)];
+obs = [obs, obsC(out), gap, obsC(in)];
+atSeam = [atSeam, true(1, nnz(out)), false(1, nSeam), true(1, nnz(in))];
+lon = lon(order);
+lat = lat(order);
+obs = obs(order);
+atSeam = atSeam(order);
 end
 
 function runs = contiguousRuns(lon, lat, obs)
@@ -573,6 +686,12 @@ ny = tx ./ len;
 % A smooth track turns a fraction of a degree per sample; a rounded one
 % swings tens. The caller reports it and warns above a documented
 % threshold (R4), so the figure says so itself.
+%
+% NAN, NOT ZERO, WHERE A TURN WAS SKIPPED (PV-269). Growing TURN inside
+% the loop filled the skipped places with zero, which lowered the RMS,
+% and a run in which EVERY pair is skipped - two identical positions -
+% never created it: the next line then failed on an undefined variable.
+turn = nan(1, n - 1);
 for k = 1:n - 1
     if jump(k) || len(k) == 1 && tx(k) == 0 && ty(k) == 0, continue, end   % a jump, or a repeated point
     if len(k + 1) == 1 && tx(k + 1) == 0 && ty(k + 1) == 0, continue, end

@@ -255,6 +255,75 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
                 'geo:overlayPoints:NothingToDraw');
         end
 
+        function severalTracksShareOneCall(tc)
+            % PV-270. A second call replaces the first, by contract, so
+            % two passes could not be on one map: the first vanished
+            % without a word. As an array they are drawn together, at
+            % the scale of the larger, and one key serves both.
+            lon = -20:2:20;
+            up = geo.track(lon, 2 * lon, Obs = 1 * sind(9 * lon), Units = "cm");
+            down = geo.track(lon, -2 * lon, Obs = 4 * sind(9 * lon), Units = "cm");
+            H = geo.overlayTrack(tc.mapAxes(), [up down], Baseline = false, Key = 2);
+            tc.verifyEqual([H.NumTracks H.NumRuns], [2 2]);
+            tc.verifyEqual(numel(H.Key), 2, "one key: a bar and its label");
+            alone = geo.overlayTrack(tc.mapAxes(), down, Baseline = false);
+            tc.verifyEqual(H.Scale, alone.Scale, ...
+                "the scale must be the larger track's", RelTol = 1e-12);
+            tc.verifyEqual(H.Objects(2).Vertices, alone.Objects(1).Vertices, ...
+                "and the member is drawn as it would be alone", AbsTol = 1e-12);
+            m = geo.trackmap([up down], Colorbar = false);
+            tc.addTeardown(@() close(m.Figure));
+            tc.verifyEqual([m.Track.NumTracks m.Track.NumRuns], [2 2]);
+        end
+
+        function tracksThatCannotShareAScaleAreRefused(tc)
+            % PV-270. One scale over two units is a wrong figure, and a
+            % member without Obs would vanish from the wiggle.
+            a = geo.track([0 1], [0 1], Obs = [1 2], Units = "cm");
+            b = geo.track([2 3], [0 1], Obs = [1 2], Units = "um/s");
+            c = geo.track([4 5], [0 1]);
+            ax = tc.mapAxes();
+            tc.verifyError(@() geo.overlayTrack(ax, [a b]), ...
+                'geo:joinTracks:MixedUnits');
+            tc.verifyError(@() geo.overlayTrack(ax, [a c]), ...
+                'geo:joinTracks:MixedObs');
+            d = a;
+            d.Identity = "geo.points";
+            tc.verifyError(@() geo.overlayTrack(ax, [a d]), 'geo:track:NotATrack');
+        end
+
+        function aTrackIsColouredOnItsOwnScale(tc)
+            % PV-271. A residual of 2 cm over topography took the
+            % topography's limits and had ONE colour from end to end. The
+            % limits are the track's own, symmetric about zero, and what
+            % the caller names is obeyed.
+            f = tc.figureFor();
+            ax = axes('Parent', f);
+            G = tc.demoGrid();
+            G.Z = 5000 * G.Z;
+            geo.basemap(G, "equirectangular", Parent = ax, Hillshade = "off");
+            lon = -80:80;
+            obs = 2 * sind(6 * lon) + 0.5;
+            T = geo.track(lon, 0 * lon, Obs = obs, Units = "cm");
+            H = geo.overlayTrack(ax, T, Style = "line", Baseline = false);
+            tc.verifyEqual(H.CLim, geo.symmetricLimits(obs));
+            c = reshape(H.Objects.CData(1, :, :), [], 3);
+            % The sine takes about 30 values at whole degrees; on the
+            % topography's limits it took one.
+            tc.verifyGreaterThan(size(unique(c, 'rows'), 1), 20, ...
+                "the track must use its colormap, not one row of it");
+            H = geo.overlayTrack(ax, T, Style = "line", CLim = [-9 9], ...
+                Colormap = gray(8));
+            tc.verifyEqual(H.CLim, [-9 9]);
+            tc.verifyEqual(H.Colormap, gray(8));
+            % Without Obs a colour would decode to nothing, so there is one.
+            H = geo.overlayTrack(ax, geo.track(lon, 0 * lon), ...
+                Style = "line", Baseline = false, BaselineColor = [0.1 0.2 0.3]);
+            tc.verifyFalse(H.ColoursObs);
+            c = reshape(H.Objects.CData, [], 3);
+            tc.verifyEqual(unique(c, 'rows'), [0.1 0.2 0.3], AbsTol = 1e-12);
+        end
+
         function bothReplaceRatherThanDuplicate(tc)
             ax = tc.mapAxes();
             T = tc.demoTrack();
@@ -451,6 +520,79 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
                 'A track crossing the seam must be drawn in pieces.');
         end
 
+        function aWrappedOrbitIsCutAtTheSeam(tc)
+            % PV-268. The point above is unwrapped, 150 to 210, and
+            % passed while every REAL track - longitudes in -180..180 -
+            % drew a streak across the map: the midpoint of 179.9 and
+            % -179.9 is 0, so the jump looked like a curve. Three
+            % revolutions of a polar orbit; the longest drawn piece must
+            % stay clear of the streak and the track must reach both edges.
+            t = 0:20:3 * 5640;
+            u = 360 * t / 5640;
+            lat = asind(sind(89) * sind(u));
+            lon = geo.wrapLongitude( ...
+                atan2d(cosd(89) * sind(u), cosd(u)) - 360 * t / 86164, 0);
+            tc.assertTrue(any(abs(diff(lon)) > 180), ...
+                "the premise: the longitudes must wrap");
+            T = geo.track(lon, lat, Obs = sind(3 * u));
+            for name = ["equirectangular" "equalearth"]
+                ax = tc.mapAxes(name);
+                H = geo.overlayTrack(ax, T, Style = "line", Baseline = false);
+                tc.verifyGreaterThan(H.NumCuts, 0, name);
+                width = diff(xlim(ax));
+                worst = 0;
+                right = -Inf;
+                left = Inf;
+                for h = H.Objects
+                    x = h.XData(1, :);
+                    y = h.YData(1, :);
+                    worst = max(worst, max(hypot(diff(x), diff(y))));
+                    right = max(right, max(x));
+                    left = min(left, min(x));
+                end
+                % HALF THE MAP, not a step length: one 20 s step is 1.3
+                % degrees along the track, and one degree from the pole
+                % that is up to 66 degrees of longitude, which
+                % equirectangular rightly draws as a long piece.
+                tc.verifyLessThan(worst, 0.5 * width, name);
+                if name == "equirectangular"
+                    tc.verifyEqual([left right], [-pi pi], ...
+                        "the track must reach both edges", AbsTol = 1e-6);
+                end
+            end
+        end
+
+        function aRunOfOnePlaceTwiceDraws(tc)
+            % PV-269. A merged product repeats a sample; cut between two
+            % gaps it is a run of two identical positions, where no
+            % normal turns. Both ribbon styles failed on an undefined
+            % variable.
+            T = geo.track([0 10 NaN 30 30 NaN 50 60], ...
+                [0 5 NaN 8 8 NaN 10 12], Obs = [1 2 NaN 3 3 NaN 2 1]);
+            for style = ["gradient" "bicolor"]
+                H = geo.overlayTrack(tc.mapAxes(), T, Style = style);
+                tc.verifyEqual(H.NumRuns, 3, style);
+                tc.verifyTrue(isfinite(H.NormalScatterDeg), style);
+            end
+        end
+
+        function theSeamIsNoCutAroundAPole(tc)
+            % PV-268, the other direction: on a polar map 180 degrees is
+            % an ordinary meridian. The wrapped pair used to be CUT there,
+            % because the midpoint of 175 and -175 lies across the pole.
+            c = geo.crs("polarstereographic", Hemisphere = "north");
+            [~, ~, info] = geo.internal.projectPolyline([175 -175], ...
+                [70 70], c, Target = 0.01);
+            tc.verifyEqual(info.NumCuts, 0);
+            [~, ~, info] = geo.internal.projectPolyline([179.9 -179.9], ...
+                [10 10], geo.crs("equirectangular"), Target = 0.01);
+            tc.verifyEqual(info.NumCuts, 1);
+            lon = geo.wrapLongitude(150:5:210, 0);
+            T = geo.track(lon, 70 * ones(size(lon)), Obs = ones(size(lon)));
+            H = geo.overlayTrack(tc.mapAxes(c), T, Style = "line");
+            tc.verifyEqual([H.NumRuns H.NumCuts], [1 0]);
+        end
+
         function pointsWithoutSizeDataGetNoLegend(tc)
             ax = tc.mapAxes();
             P = geo.points([0 20], [10 20], Obs = [1 2]);
@@ -513,6 +655,31 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
             tc.verifyGreaterThan(max(max(abs(A - B))), 1e-6, ...
                 "with no preferred azimuth the reversed track must " + ...
                 "draw on the other side, and it did not");
+        end
+
+        function wrappedAndUnwrappedLongitudesDrawOneTrack(tc)
+            % PV-268. 190 and -170 are one meridian, so the two spellings
+            % are one track - the ribbon included, which must end on the
+            % edge at zero width on both sides of the seam.
+            lon = 150:7:220;
+            lat = linspace(-30, 40, numel(lon));
+            obs = 2 + sind(3 * lon);
+            A = geo.overlayTrack(tc.mapAxes(), geo.track(lon, lat, Obs = obs), ...
+                Baseline = false);
+            B = geo.overlayTrack(tc.mapAxes(), ...
+                geo.track(geo.wrapLongitude(lon, 0), lat, Obs = obs), ...
+                Baseline = false);
+            tc.assertEqual(numel(A.Objects), 2);
+            tc.assertEqual(numel(B.Objects), 2);
+            for k = 1:2
+                % 1e-12: the wrap itself rounds, in the last bits of 220.
+                tc.verifyEqual(B.Objects(k).Vertices, A.Objects(k).Vertices, ...
+                    AbsTol = 1e-12);
+            end
+            v = A.Objects(1).Vertices;
+            n = size(v, 1) / 2;
+            tc.verifyEqual(v(end, :), v(n, :), ...
+                "the ribbon must have zero width on the edge", AbsTol = 1e-12);
         end
 
         function drawOrderDoesNotChangeTheResult(tc)

@@ -8002,3 +8002,40 @@ in ci-admin. Merged by the owner as #190. Tier A, matthiaspc (scratch clone, `Sa
 `pathdef.m` unchanged): `build_help` ran, and no page differs from the commit but in line endings.
 The manual's MATLAB half was not run: the manual still carries 5.0.2.
 
+## R-101 - Stage S, PV-267 to PV-274: a colour means the value the bar gives it, 26-Dec-2026, **tier B (Python gates in the session; CI on A8), tier A owed**
+
+The owner, 26-Dec-2026, asked for a review of the toolbox for gravity-field maps and
+along-track data, and answered its two questions "Yes to both, start with the correctness fixes
+and do everything else as suggested" (D-081). One commit per row; one more for a mistake of
+PV-270 and PV-271 found while re-reading the diff (an array of tracks became one struct per track
+on its way to `geo.map`).
+
+**How it was measured.** No MATLAB in the session: the arithmetic of the shipped code was
+ported to Python and run there. No MATLAB point has been seen to fail on the old code; what
+follows is the ports' answer.
+
+| row | shipped | repaired |
+|---|---|---|
+| PV-267 | length of a full parallel 0 | 6.2832, 5.1747, 5.0634, 2.2157 R in four projections |
+| PV-268 | longest segment of a three-revolution orbit 100% of the map's width | 18%; wrapped and unwrapped longitudes draw the same vertices, difference 0.0 |
+| PV-272 | value read back through the bar wrong by 5 to 7% of the range on average, up to 46% (synthetic global field) | 0: `CData` is the unshaded table, asserted bit for bit |
+
+PV-273 and PV-274 were found while reading the code for PV-272: `[2 98]` divided by 100, and one
+row per slice.
+
+**Found, not repaired here.** `docs/geoMap-manual.pdf` still carries 5.0.2; its MATLAB half
+needs the owner's host, and its figures change with D-081.
+
+**The help pages.** `html/geo_*.html` were written by a Python port of `build_help`'s function
+pages, not by MATLAB. The port reproduced all 55 committed pages byte for byte before the first
+change. `build_help` on the owner's host is the check still owed.
+
+**Prediction.** 929 points (913 + 16): 924 passed, 0 failed, 5 filtered.
+
+**First run on A8, `c17062a`: 929 points, 3 failed.** (1) The 30N parallel on Lambert conformal:
+drawn 5.4769 against an arc of 5.4776 in closed form, so the line is right; the point's own sum
+of 8.0135 had counted the chord across the seam, 2.5364, as line. (2) A point asked for more
+than 40 colours of a sine that takes 29 values at whole degrees. (3) A defect older than this
+round: `geo.trackmap(T, Name = ...)` without a CRS took the first option name for the CRS, and so
+did `geo.pointmap`; the call is the one their help shows. Repaired, with one more point:
+predicted 930 = 925 + 0 + 5.

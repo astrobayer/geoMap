@@ -20,6 +20,10 @@ function H = trackmap(T, crs, varargin)
 %     forwarded to GEO.MAP untouched, so the option surface has one home
 %     and this file has no table of its own.
 %
+%     THE COLOUR BAR DESCRIBES THE TRACK, with its units as the label,
+%     wherever the track's colours carry a value. For "bicolor", and for a
+%     track without Obs, they do not, and the bar is the backdrop's.
+%
 %     THE EXTENT HAS A PRECEDENCE: explicit LonLimit/LatLimit beat
 %     Region, and Region beats the track's own bounding box padded by
 %     Pad. The pad applies only to the automatic box - limits and a
@@ -27,7 +31,8 @@ function H = trackmap(T, crs, varargin)
 %     mean the map does not show the extent its own arguments name.
 %
 %   INPUTS
-%     T    A GEO.TRACK, or anything GEO.TRACK accepts.
+%     T    A GEO.TRACK, or an array of them in one unit, drawn at one
+%          scale (see GEO.OVERLAYTRACK).
 %     crs  A GEO.CRS or a projection name. Empty gives equirectangular
 %          centred on the map, which is a neutral choice for a regional
 %          extent and is stated rather than assumed.
@@ -70,6 +75,8 @@ function H = trackmap(T, crs, varargin)
 %
 %   ERRORS
 %     geo:mapBackdrop:NoFinitePoints - the track has no finite position
+%     geo:joinTracks:MixedUnits      - the tracks name different units
+%     geo:joinTracks:MixedObs        - some tracks carry Obs, some do not
 %     (everything else is raised by GEO.MAP or by the elements)
 %
 %   EXAMPLE
@@ -96,13 +103,44 @@ arguments (Repeating)
     varargin
 end
 
-T = geo.track(T);
+if mod(numel(varargin), 2) == 1
+    varargin = [{crs}, varargin];       % no CRS was given: CRS holds a name
+    crs = [];
+end
+joined = geo.internal.joinTracks(T);
 [own, rest] = geo.internal.splitOptions(varargin, ...
     geo.internal.backdropOptions());
-[R, G, crs] = geo.internal.mapBackdrop([T.Lon(:) T.Lat(:)], crs, own);
-rest = geo.internal.withData(rest, "Track", struct('T', T));
+[R, G, crs] = geo.internal.mapBackdrop([joined.Lon(:) joined.Lat(:)], crs, own);
+% The braces keep an ARRAY of tracks one value: struct('T', T) makes one
+% struct per track.
+rest = geo.internal.withData(rest, "Track", struct('T', {T}));
+rest = barForTrack(rest, joined);
 
 H = geo.map(G, crs, rest{:});
 H.Region = R;
 H.Grid = G;
+end
+
+function rest = barForTrack(rest, T)
+%BARFORTRACK  Point the colour bar at the track, where its colours decode.
+%   PV-271. The backdrop is topography, and a bar for it beside a track
+%   of residuals is read as the residuals' bar. Colorbar = false stays
+%   off, and a Source or Label the caller named stays theirs.
+names = string(rest(1:2:end));
+bar = find(names == "Colorbar", 1);
+spec = rest{2 * find(names == "Track", 1)};
+isFlat = isempty(T.Obs) || ...
+    (isfield(spec, 'Style') && string(spec.Style) == "bicolor");
+if isFlat
+    return
+end
+if ~isempty(bar)
+    given = rest{2 * bar};
+    if isequal(given, false) || (isstruct(given) && ...
+            isfield(given, 'Source') && string(given.Source) ~= "track")
+        return
+    end
+end
+rest = geo.internal.withData(rest, "Colorbar", ...
+    struct('Source', "track", 'Label', string(T.Units)));
 end

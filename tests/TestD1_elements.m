@@ -634,6 +634,39 @@ classdef TestD1_elements < GeoMapTestCase
             tc.verifyEmpty(H.Shade);
         end
 
+        function aFieldIsNotShadedByItsOwnSlope(tc)
+            % PV-272 / D-081. By default the colour of a cell is the
+            % colour the bar gives its value, bit for bit; relief comes
+            % from the grid's Topo and from nothing else, and a caller
+            % who names a mode still gets it.
+            G = tc.smallGrid();
+            crs = "equirectangular";
+            [~, ~, H] = geo.basemap(G, crs, Parent = tc.axesFor());
+            tc.verifyEmpty(H.Shade);
+            ref = geo.colormaps("truecolor", G.Z, H.Colormap, ...
+                CLim = H.CLim, NaNColor = [1 1 1]);
+            tc.verifyTrue(isequal(H.Surface.CData(1:end-1, 1:end-1, :), ref));
+            [~, ~, H] = geo.basemap(G, crs, Parent = tc.axesFor(), ...
+                Hillshade = "single");
+            tc.verifyNotEmpty(H.Shade, "a mode that is named is obeyed");
+
+            [LON, LAT] = meshgrid(G.Lon, G.Lat);
+            G.Topo = 1000 * sind(5 * LON) .* cosd(3 * LAT);
+            [~, ~, A] = geo.basemap(G, crs, Parent = tc.axesFor());
+            [~, ~, B] = geo.basemap(G, crs, Parent = tc.axesFor(), ...
+                Hillshade = "single");
+            tc.assertNotEmpty(A.Shade);
+            tc.verifyEqual(A.Shade, B.Shade);
+            G.Z = -3 * G.Z + 1;
+            [~, ~, C] = geo.basemap(G, crs, Parent = tc.axesFor());
+            tc.verifyEqual(C.Shade, A.Shade, ...
+                "the relief is the topography's, whatever the field");
+
+            [~, ~, H] = geo.basemap(geo.readGrid("builtin", Stride = [8 8]), ...
+                crs, Parent = tc.axesFor());
+            tc.verifyNotEmpty(H.Shade, "the shipped topography stays a relief map");
+        end
+
         function aSecondCallReplacesRatherThanDuplicates(tc)
             % Idempotence, asserted by a CONSTANT HANDLE COUNT. v1 grew a
             % second surface, a second graticule and a second frame on
@@ -1222,6 +1255,68 @@ classdef TestD1_elements < GeoMapTestCase
                 "worst graticule segment, all " + ...
                     numel(geo.internal.projectionNames()) + " projections", ...
                 "fraction of map diagonal");
+        end
+
+        function aFullParallelIsDrawnAllTheWayRound(tc)
+            % PV-267. +180 folds onto -180, so a parallel given by its
+            % two ends had length zero and no global map showed one; the
+            % densification criterion above is a MAXIMUM and passed. The
+            % LENGTH is what notices, and it has a closed form twice:
+            % 2*pi on equirectangular, and the circumference of the
+            % circle through the parallel on polar stereographic, where
+            % the two ends coincide truly and not by folding.
+            G = tc.demoGrid();
+            ax = tc.axesFor();
+            geo.basemap(G, "equirectangular", Parent = ax, Hillshade = "off");
+            H = geo.graticule(ax, StepLon = 60, StepLat = 30);
+            L = arrayfun(@(h) tc.drawnLength(h), H.Parallels);
+            % 1e-5: the last piece before the seam is bisected to 1e-4
+            % degrees and cut, 3e-7 of the turn; the rest is roundoff.
+            tc.verifyAndRecord(max(abs(L - 2 * pi)) / (2 * pi), 1e-5, ...
+                "equirectangular parallels against a full turn", "relative");
+
+            ax = tc.axesFor();
+            c = geo.crs("polarstereographic", Hemisphere = "north");
+            geo.basemap(G, c, Parent = ax, Hillshade = "off");
+            H = geo.graticule(ax, StepLon = 60, StepLat = 30);
+            k = find(abs(H.LatTicks - 60) < 1e-9, 1);
+            tc.assertNotEmpty(k, 'The 60-degree parallel must be drawn.');
+            [xr, yr] = geo.project(0, 60, c);
+            want = 2 * pi * hypot(xr, yr);
+            % 2e-3: chords against an arc, (step/radius)^2/24, with the
+            % step at most 5 degrees: 3e-4. The rest is margin.
+            tc.verifyAndRecord( ...
+                abs(tc.drawnLength(H.Parallels(k)) - want) / want, 2e-3, ...
+                "polar stereographic 60N against its circle", "relative");
+        end
+
+        function everyProjectionDrawsTheVisiblePartOfAParallel(tc)
+            % PV-267 on all of the register: the 30N parallel is drawn as
+            % long as a dense sampling of it says it is. The sampling is
+            % GEO.PROJECT's own, certified against PROJ. The step across
+            % the seam is not part of the line: it is the one where the
+            % longitude wraps, and on a Lambert map its chord, 2.54, is
+            % less than a tenth of the map and passes for a piece of it.
+            G = tc.demoGrid();
+            for name = geo.internal.projectionNames()
+                crs = tc.crsFor(name);
+                ax = tc.axesFor();
+                [~, ~, B] = geo.basemap(G, crs, Parent = ax, Hillshade = "off");
+                H = geo.graticule(ax, StepLon = 60, StepLat = 30);
+                k = find(abs(H.LatTicks - 30) < 1e-9, 1);
+                tc.assertNotEmpty(k, name);
+                lon = linspace(-180, 180, 7201);
+                [x, y] = geo.project(lon, 30 * ones(1, 7201), crs);
+                wraps = abs(diff(geo.wrapLongitude( ...
+                    lon - crs.CenterLongitude, 0))) > 180;
+                d = hypot(diff(x), diff(y));
+                size0 = hypot(diff(B.DataLimits.XLim), diff(B.DataLimits.YLim));
+                want = sum(d(isfinite(d) & ~wraps & d < size0 / 10));
+                % 1 per cent: the sampling stops up to 0.05 degree short
+                % of a domain edge at each end and chords undercut arcs.
+                tc.verifyEqual(tc.drawnLength(H.Parallels(k)), want, ...
+                    name, RelTol = 0.01);
+            end
         end
 
         function aBranchCutIsBrokenRatherThanDrawnAcross(tc)
@@ -1918,6 +2013,12 @@ classdef TestD1_elements < GeoMapTestCase
             cols = find(any(red, 1));
         end
 
+
+        function s = drawnLength(~, h)
+            %DRAWNLENGTH  Length of a drawn line, its NaN breaks excluded.
+            d = hypot(diff(h.XData), diff(h.YData));
+            s = sum(d(isfinite(d)));
+        end
 
         function c = crsFor(~, name)
             %CRSFOR  A usable CRS for each projection in the register.

@@ -11,6 +11,36 @@ test-point count, and say so in their own words.
 
 ---
 
+## 6.0.0 - 2026-12-26
+
+**MAJOR: a colour means the value the bar gives it (PV-267 to PV-274, R-101, D-081).** Two
+defaults change stored figures; the rest are fixes.
+
+Changed defaults, and how to get the old figure back:
+
+- **`Hillshade` is `"auto"`: only a grid that carries `Topo` is shaded.** It was `"single"`,
+  which shaded any other field by its own slope and so moved its colours away from the bar's.
+  Old figure: `Basemap = struct(Hillshade = "single")`. `geo.readGrid("builtin")` carries `Topo`;
+  topography read from another file is shaded with `geo.grid(G.Lon, G.Lat, G.Z, Topo = G.Z)`
+  or with `Hillshade = "single"`.
+- **A track has its own colours**: limits symmetric about zero from its own `Obs`, in `vik`.
+  They were the basemap's. Old figure: `CLim = H.Basemap.CLim, Colormap = H.Basemap.Colormap`.
+  A track without `Obs` is drawn in `BaselineColor`.
+- **The bar of `geo.trackmap` describes the track** where its colours carry a value. Old
+  figure: `Colorbar = struct(Source = "basemap")`.
+- **`CLimMode = "percentile"` gives the percentiles named.** `[2 98]` gave the 0.02th and the
+  0.98th.
+
+New: `geo.overlayTrack` and `geo.trackmap` take an array of tracks, drawn at one scale with one
+key; `geo.colorbar(ax, Source = "track")`, which stands beside the field's bar; `geo.regrid`
+carries `Topo`.
+
+Fixed: `geo.trackmap(T, Name = ...)` and `geo.pointmap(P, Name = ...)` without a CRS stopped
+with an error, although their help shows that call; a parallel round the whole globe was not drawn; a track in wrapped longitudes drew a
+line across the map at +/-180; a run of one position given twice stopped with an index error; a
+`.cpt` with unequal intervals was read with its colours at the wrong values; `geo.colormaps("names")`
+did not list `vik`, `roma` and `broc`.
+
 ## 5.1.0 - 2026-12-21
 
 **MINOR: every message through the carried logbook (PV-266, R-100; ci-admin

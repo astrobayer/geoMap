@@ -78,7 +78,11 @@ function H = map(G, varargin)
 %                         GEO.REGION's own vertices. v1's AreaOfInterest.
 %                         The struct's R field is the region, and takes
 %                         anything GEO.REGION takes.
-%     Track       false   GEO.OVERLAYTRACK. Struct must carry T.
+%     Track       false   GEO.OVERLAYTRACK. Struct must carry T; for an
+%                         array of tracks write struct('T', {tracks}). Its
+%                         colours are its own scale; Colorbar describes
+%                         the field, and GEO.COLORBAR(ax, Source =
+%                         "track") adds the track's.
 %     Points      false   GEO.OVERLAYPOINTS. Struct must carry P.
 %     Frame       true    GEO.FRAME
 %     Colorbar    true    GEO.COLORBAR

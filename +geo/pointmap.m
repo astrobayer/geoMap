@@ -73,6 +73,10 @@ arguments (Repeating)
     varargin
 end
 
+if mod(numel(varargin), 2) == 1
+    varargin = [{crs}, varargin];       % no CRS was given: CRS holds a name
+    crs = [];
+end
 P = geo.points(P);
 [own, rest] = geo.internal.splitOptions(varargin, ...
     geo.internal.backdropOptions());

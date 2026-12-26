@@ -117,7 +117,7 @@ check.
 | D-062 | one PR per batch, one commit per row, version bumped once at the end |
 | D-063 | hillshade normalisation opt-in; GMT's `-Ne0.6` is advice, not behaviour |
 | D-064 | `equirectangular` stays the default projection — changing it rebaselines every frozen image and the PV-143 diagnostics at once |
-| D-065 | signed intensity and HSV illumination ship opt-in; current defaults stand |
+| D-065 | signed intensity and HSV illumination ship opt-in; the default shading is D-081's |
 | D-066 | one text authority, `geo.internal.textStyle`; a size derived per role is a WHOLE point |
 | D-067 | the colour bar makes room by shrinking the MAP, not by growing the FIGURE |
 | D-068 | no frame where the projection's domain cuts the extent — **refused**, not given a plain one. GMT's rule for that case only; D-055 stands wherever the boundary closes |
@@ -128,6 +128,7 @@ check.
 | D-074 | the PR runs the FAST tier on committed excerpts; `extended` (by measured time, listed by name), `realdata` (whole-product points, by tag) and `speed` run when started |
 | D-077 | every correctness point runs on every PR: the `extended` tier of D-074 is gone, the fast tier runs on a pool (`geoMapRunOnPool`), tree writers serially after it (`geoMapRunsInSession`) |
 | D-079 | the common repository layout (ci-admin `docs/REPO_LAYOUT.md`, 4.1.1): `dev/` dissolved, `HANDOVER.md` at the root, `html/`, `examples/` |
+| D-081 | a colour means the value the bar gives it (6.0.0): `Hillshade` defaults to `"auto"`, relief only from `Topo`; a track has its own symmetric limits and its own bar (`geo.colorbar(Source = "track")`) |
 | D-078 | one setup `setup_geoMap` (saves unless `Save = false`), one test entry point `runTest_geoMap(tier)`; readers take ABSOLUTE paths (4.1.0: or a bare file name `which` finds on the MATLAB path); nothing looks a data folder up, no preference is read (4.0.0, breaking) |
 
 **The pattern in D-063/064/065:** measurement can say a new path is better; that

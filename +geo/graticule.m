@@ -428,7 +428,21 @@ function [x, y, seg] = traceLine(lonEnds, latEnds, crs, target)
 %   The work is GEO.INTERNAL.PROJECTPOLYLINE's; this only says that a
 %   generated line may be densified, which a data polyline may not. See
 %   that function for why a segment that will not shrink is a cut.
-[x, y, info] = geo.internal.projectPolyline(lonEnds, latEnds, crs, ...
+%
+%   SEEDED EVERY 5 DEGREES, NOT WITH THE TWO ENDS ALONE (PV-267). The
+%   refinement only halves a segment that is too long ON THE MAP, and the
+%   two ends say nothing about the line between them: +180 folds onto
+%   -180, so a whole parallel had length zero, was never halved, and was
+%   missing from every global map; and a line whose ends are both outside
+%   the domain was dropped with whatever part of it is visible. Five
+%   degrees is a sampling choice, not a tolerance: the refinement still
+%   decides the final spacing, and only an arc shorter than 5 degrees
+%   between two seeds outside the domain can still be missed.
+span = max(abs(diff(lonEnds)), abs(diff(latEnds)));
+n = max(2, ceil(span / 5) + 1);
+[x, y, info] = geo.internal.projectPolyline( ...
+    linspace(lonEnds(1), lonEnds(2), n), ...
+    linspace(latEnds(1), latEnds(2), n), crs, ...
     Target = target, Densify = true);
 seg = info.MaxSegment;
 end

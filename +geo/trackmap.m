@@ -103,6 +103,10 @@ arguments (Repeating)
     varargin
 end
 
+if mod(numel(varargin), 2) == 1
+    varargin = [{crs}, varargin];       % no CRS was given: CRS holds a name
+    crs = [];
+end
 joined = geo.internal.joinTracks(T);
 [own, rest] = geo.internal.splitOptions(varargin, ...
     geo.internal.backdropOptions());

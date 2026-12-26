@@ -283,6 +283,16 @@ classdef TestE2_dataMaps < GeoMapTestCase
             tc.verifyEqual(H.Graticule.LonTicks(2) - H.Graticule.LonTicks(1), 20);
         end
 
+        function theCrsMayBeLeftOut(tc)
+            % The call both helps show. The first option name was taken
+            % for the CRS, and the rest was then refused as odd.
+            H = tc.keep(geo.trackmap(tc.demoPass(), Colorbar = false));
+            tc.verifyFalse(isfield(H, 'Colorbar'));
+            P = geo.points([1 5 9], [41 43 42], Obs = [1 2 3]);
+            H = tc.keep(geo.pointmap(P, Colorbar = false));
+            tc.verifyFalse(isfield(H, 'Colorbar'));
+        end
+
         function theBarOfATrackMapDescribesTheTrack(tc)
             % PV-271. The bar beside a map of residuals described the
             % topography under them. It is the track's wherever its

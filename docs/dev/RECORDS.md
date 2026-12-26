@@ -8031,3 +8031,11 @@ pages, not by MATLAB. The port reproduced all 55 committed pages byte for byte b
 change. `build_help` on the owner's host is the check still owed.
 
 **Prediction.** 929 points (913 + 16): 924 passed, 0 failed, 5 filtered.
+
+**First run on A8, `c17062a`: 929 points, 3 failed.** (1) The 30N parallel on Lambert conformal:
+drawn 5.4769 against an arc of 5.4776 in closed form, so the line is right; the point's own sum
+of 8.0135 had counted the chord across the seam, 2.5364, as line. (2) A point asked for more
+than 40 colours of a sine that takes 29 values at whole degrees. (3) A defect older than this
+round: `geo.trackmap(T, Name = ...)` without a CRS took the first option name for the CRS, and so
+did `geo.pointmap`; the call is the one their help shows. Repaired, with one more point:
+predicted 930 = 925 + 0 + 5.

@@ -1293,8 +1293,10 @@ classdef TestD1_elements < GeoMapTestCase
         function everyProjectionDrawsTheVisiblePartOfAParallel(tc)
             % PV-267 on all of the register: the 30N parallel is drawn as
             % long as a dense sampling of it says it is. The sampling is
-            % GEO.PROJECT's own, certified against PROJ; a jump longer
-            % than a tenth of the map is a seam and is not counted.
+            % GEO.PROJECT's own, certified against PROJ. The step across
+            % the seam is not part of the line: it is the one where the
+            % longitude wraps, and on a Lambert map its chord, 2.54, is
+            % less than a tenth of the map and passes for a piece of it.
             G = tc.demoGrid();
             for name = geo.internal.projectionNames()
                 crs = tc.crsFor(name);
@@ -1303,11 +1305,13 @@ classdef TestD1_elements < GeoMapTestCase
                 H = geo.graticule(ax, StepLon = 60, StepLat = 30);
                 k = find(abs(H.LatTicks - 30) < 1e-9, 1);
                 tc.assertNotEmpty(k, name);
-                [x, y] = geo.project(linspace(-180, 180, 7201), ...
-                    30 * ones(1, 7201), crs);
+                lon = linspace(-180, 180, 7201);
+                [x, y] = geo.project(lon, 30 * ones(1, 7201), crs);
+                wraps = abs(diff(geo.wrapLongitude( ...
+                    lon - crs.CenterLongitude, 0))) > 180;
                 d = hypot(diff(x), diff(y));
                 size0 = hypot(diff(B.DataLimits.XLim), diff(B.DataLimits.YLim));
-                want = sum(d(isfinite(d) & d < size0 / 10));
+                want = sum(d(isfinite(d) & ~wraps & d < size0 / 10));
                 % 1 per cent: the sampling stops up to 0.05 degree short
                 % of a domain edge at each end and chords undercut arcs.
                 tc.verifyEqual(tc.drawnLength(H.Parallels(k)), want, ...

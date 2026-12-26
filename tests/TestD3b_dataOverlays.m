@@ -308,7 +308,9 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
             H = geo.overlayTrack(ax, T, Style = "line", Baseline = false);
             tc.verifyEqual(H.CLim, geo.symmetricLimits(obs));
             c = reshape(H.Objects.CData(1, :, :), [], 3);
-            tc.verifyGreaterThan(size(unique(c, 'rows'), 1), 40, ...
+            % The sine takes about 30 values at whole degrees; on the
+            % topography's limits it took one.
+            tc.verifyGreaterThan(size(unique(c, 'rows'), 1), 20, ...
                 "the track must use its colormap, not one row of it");
             H = geo.overlayTrack(ax, T, Style = "line", CLim = [-9 9], ...
                 Colormap = gray(8));

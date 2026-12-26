@@ -35,7 +35,8 @@ New: `geo.overlayTrack` and `geo.trackmap` take an array of tracks, drawn at one
 key; `geo.colorbar(ax, Source = "track")`, which stands beside the field's bar; `geo.regrid`
 carries `Topo`.
 
-Fixed: a parallel round the whole globe was not drawn; a track in wrapped longitudes drew a
+Fixed: `geo.trackmap(T, Name = ...)` and `geo.pointmap(P, Name = ...)` without a CRS stopped
+with an error, although their help shows that call; a parallel round the whole globe was not drawn; a track in wrapped longitudes drew a
 line across the map at +/-180; a run of one position given twice stopped with an index error; a
 `.cpt` with unequal intervals was read with its colours at the wrong values; `geo.colormaps("names")`
 did not list `vik`, `roma` and `broc`.

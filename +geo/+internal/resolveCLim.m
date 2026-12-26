@@ -38,9 +38,9 @@ function cLim = resolveCLim(options, Z)
 %
 %   ACCURACY
 %     Exact: no arithmetic beyond GEO.QUANTILE and GEO.SYMMETRICLIMITS,
-%     whose own ACCURACY blocks hold. Moved from GEO.BASEMAP unchanged, so
-%     every figure drawn before PV-245 draws the same pixels after it; the
-%     native suite is the guard. MOVED WHOLE, AND THAT IS THE POINT: the
+%     whose own ACCURACY blocks hold; CLimPercentile = [2 98] of 0:100 is
+%     [2 98], asserted. Until 6.0.0 the percentages were divided by 100 on
+%     the way, and [2 98] drew the limits of [0.02 0.98]. MOVED WHOLE, AND THAT IS THE POINT: the
 %     GMT prototype's hand copy of this rule stopped at the first END and
 %     so never had the widening - its "bitwise" agreement held on five
 %     cases none of which was constant or all-NaN (R-080).
@@ -78,8 +78,9 @@ elseif options.Divergent
         cLim = geo.symmetricLimits(Z);
     end
 elseif options.CLimMode == "percentile"
-    cLim = [geo.quantile(Z, options.CLimPercentile(1) / 100), ...
-            geo.quantile(Z, options.CLimPercentile(2) / 100)];
+    % GEO.QUANTILE takes PER CENT. A division by 100 here gave the 0.02th
+    % and the 0.98th percentile, so nearly every cell saturated (PV-273).
+    cLim = geo.quantile(Z, options.CLimPercentile);
 else
     cLim = [min(Z(:), [], 'omitnan'), max(Z(:), [], 'omitnan')];
 end

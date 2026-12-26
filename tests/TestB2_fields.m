@@ -256,6 +256,18 @@ classdef TestB2_fields < GeoMapTestCase
                 1e-12, "F4 seam at lon 179.5", "");
         end
 
+        function percentileLimitsAreThePercentilesNamed(tc)
+            % PV-273. [2 98] gave the 0.02th and 0.98th percentiles. The
+            % two renderers agreed with each other all along, which is
+            % why nothing noticed; 0:100 has its percentiles by eye.
+            o = struct('CLim', [NaN NaN], 'Divergent', false, ...
+                'CLimMode', "percentile", 'CLimPercentile', [2 98]);
+            Z = [0:100, NaN];
+            tc.verifyEqual(geo.internal.resolveCLim(o, Z), [2 98]);
+            o.CLimPercentile = [25 50];
+            tc.verifyEqual(geo.internal.resolveCLim(o, Z), [25 50]);
+        end
+
         function topographyIsRegriddedWithItsField(tc)
             % PV-272. geo.regrid dropped Topo, so a map of the result
             % lost its relief. Affine in lon and lat, bilinear is exact.

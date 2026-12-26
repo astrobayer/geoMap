@@ -45,6 +45,12 @@ function [x, y, info] = projectPolyline(lon, lat, crs, options)
 %                                   are cut. Inf breaks nothing and
 %                                   densifies nothing.
 %     Densify  (1,1) logical false  Keep the points bisection produced.
+%                                   False also means the vertices are
+%                                   DATA: two neighbours more than 180
+%                                   degrees apart are joined the short
+%                                   way round. True takes the longitudes
+%                                   as given, so a generated line may
+%                                   run the long way on purpose.
 %     MaxPoints (1,1) double 20000  Ceiling on the densified result.
 %
 %   OUTPUTS
@@ -121,7 +127,8 @@ end
 if options.Densify
     [lon, lat, x, y] = densify(lon, lat, x, y, crs, options);
 end
-[x, y, nCuts, src] = breakCuts(lon, lat, x, y, crs, options.Target);
+[x, y, nCuts, src] = breakCuts(lon, lat, x, y, crs, options.Target, ...
+    ~options.Densify);
 
 info.MaxSegment = longestDrawn(x, y);
 info.NumCuts = nCuts;
@@ -176,11 +183,18 @@ d = hypot(diff(x), diff(y));
 split = wide & ((bothIn & d > target) | oneIn);
 end
 
-function [x, y, nCuts, src] = breakCuts(lon, lat, x, y, crs, target)
+function [x, y, nCuts, src] = breakCuts(lon, lat, x, y, crs, target, shortWay)
 %BREAKCUTS  NaN wherever the line jumps rather than bends.
 %   A segment is tested by projecting its midpoint: if neither half is
 %   shorter than the whole, the segment is not a curve that sampling can
 %   resolve.
+%
+%   THE MIDPOINT MUST LIE ON THE SEGMENT THAT WAS MEASURED (PV-268). A
+%   ground track in wrapped longitudes steps from 179.9 to -179.9, and the
+%   mean of the two is 0, the far side of the Earth: the halves came out
+%   shorter than the whole, the jump was called a curve, and a streak the
+%   width of the map was drawn. Between two data vertices the longitude
+%   therefore goes the short way round.
 finite = isfinite(x) & isfinite(y);
 bothIn = finite(1:end-1) & finite(2:end);
 d = hypot(diff(x), diff(y));
@@ -194,7 +208,11 @@ end
 isCut = false(1, numel(candidate));
 for k = 1:numel(candidate)
     i = candidate(k);
-    isCut(k) = doesNotShrink(lon(i), lat(i), lon(i + 1), lat(i + 1), ...
+    lonB = lon(i + 1);
+    if shortWay && abs(lonB - lon(i)) > 180
+        lonB = lonB - 360 * round((lonB - lon(i)) / 360);
+    end
+    isCut(k) = doesNotShrink(lon(i), lat(i), lonB, lat(i + 1), ...
         x(i), y(i), x(i + 1), y(i + 1), crs);
 end
 idx = candidate(isCut);

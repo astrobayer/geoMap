@@ -22,8 +22,11 @@ function H = overlayTrack(axH, T, varargin)
 %     be compared by eye, which is the only way anybody reads them.
 %
 %     RUNS ARE BROKEN THREE WAYS AND ALL THREE ARE NEEDED. NaN in the
-%     coordinates or the observation is a gap in the data. A jump in
-%     longitude is the antimeridian. And a segment that will not shrink
+%     coordinates or the observation is a gap in the data. The seam of
+%     the projection, 180 degrees from its central meridian, is crossed by
+%     every satellite track: the track is cut there with the crossing
+%     INTERPOLATED on both sides, so it runs to both edges of the map,
+%     whether its longitudes are wrapped or not. And a segment that will not shrink
 %     under bisection is a branch cut - which v1 did not test for on
 %     tracks at all, though it did on coastlines, so a track crossing a
 %     projection's seam drew a ribbon straight across the map.
@@ -115,10 +118,10 @@ function H = overlayTrack(axH, T, varargin)
 %                                    used - ONE number for the whole
 %                                    track, whatever it was broken into.
 %          NumRuns     (1,1) double
-%          NumCuts     (1,1) double  Branch cuts broken.
+%          NumCuts     (1,1) double  Seam crossings and branch cuts broken.
 %          ExtentCuts  (1,1) double  Cuts made where the track LEAVES
 %                                    the frame. Distinct from NumCuts,
-%                                    which counts antimeridian jumps: one
+%                                    which counts seam crossings: one
 %                                    name carrying two meanings is the
 %                                    aliasing one-name-per-thing forbids.
 %                                    A track that leaves the frame and
@@ -241,28 +244,32 @@ if ~isempty(prior)
     delete(prior.All(isgraphics(prior.All)));
 end
 
-runs = contiguousRuns(T.Lon(:).', T.Lat(:).', obs(:).');
 target = diag / 200;
+[lonT, latT, obsT, atSeam, nCuts] = cutAtSeam(T.Lon(:).', T.Lat(:).', ...
+    obs(:).', crs, target);
+runs = contiguousRuns(lonT, latT, obsT);
 % Collected into cells and joined once: the number of drawn pieces is
 % not known until every run has been projected and cut (F13).
 groups = cell(1, 0);
 scat = nan(1, 0);
-nCuts = 0;
 nRuns = 0;
 nExtentCuts = 0;
 for k = 1:numel(runs)
     idx = runs{k};
-    lonK = T.Lon(idx).';
-    latK = T.Lat(idx).';
-    obsK = obs(idx).';
-    [lonK, latK, cinfo] = geo.internal.clipToBoundary(lonK, latK, B);
-    invK = false(size(lonK));
+    obsK = obsT(idx);
+    invK = atSeam(idx);
+    [lonK, latK, cinfo] = geo.internal.clipToBoundary(lonT(idx), latT(idx), B);
     if cinfo.Clipped
         obsK = interpObs(obsK, cinfo.SourceIndex);
         % D-040: a FRACTIONAL source index IS the invented-vertex
         % marker - the clip already says which points it made up at
-        % the frame, and the ribbon tapers to zero exactly there.
-        invK = mod(cinfo.SourceIndex(:).', 1) ~= 0;
+        % the frame, and the ribbon tapers to zero exactly there. A
+        % vertex invented at the seam keeps its own marker.
+        src = cinfo.SourceIndex(:).';
+        kept = mod(src, 1) == 0;
+        wasSeam = invK;
+        invK = ~kept;
+        invK(kept) = wasSeam(src(kept));
         nExtentCuts = nExtentCuts + cinfo.NumCuts;
     end
     if numel(lonK) < 1
@@ -430,6 +437,63 @@ if ~isscalar(options.Scale) || ~isfinite(options.Scale) || options.Scale <= 0
          'carrying a paper unit such as "500cm".']);
 end
 scale = options.Scale;
+end
+
+function [lon, lat, obs, atSeam, nSeam] = cutAtSeam(lon, lat, obs, crs, target)
+%CUTATSEAM  Break the track where it crosses the projection's seam.
+%   PV-268. The seam lies 180 degrees from the central meridian, on the
+%   left AND the right edge of a cylindrical map. Between two samples the
+%   track goes the short way round; where that crosses the seam, one
+%   vertex is put on each edge, with latitude and observation interpolated
+%   along the segment, and a gap between them. ATSEAM marks the invented
+%   vertices, as the clip marks its own, so the ribbon ends on the edge
+%   (D-040).
+%
+%   ONLY WHERE THE TWO EDGES ARE APART ON THE MAP. Around a pole the seam
+%   is an ordinary meridian and the track must not be touched; the test is
+%   the projected distance between the two vertices, not a list of
+%   projections.
+n = numel(lon);
+atSeam = false(1, n);
+nSeam = 0;
+rel = geo.wrapLongitude(lon - crs.CenterLongitude, 0);
+i = find(abs(diff(rel)) > 180);
+if isempty(i)
+    return
+end
+step = rel(i + 1) - rel(i);
+step = step - 360 * sign(step);          % the short way; + is eastward
+side = sign(step);
+f = (180 * side - rel(i)) ./ step;       % where along the segment, 0..1
+% GEO.PROJECT folds +180 onto -180, so the edge itself would land on the
+% wrong side. 1e-9 degree is 0.1 mm on the ground.
+edge = 180 - 1e-9;
+latC = lat(i) + f .* (lat(i + 1) - lat(i));
+obsC = obs(i) + f .* (obs(i + 1) - obs(i));
+[xa, ya] = geo.project(crs.CenterLongitude + side * edge, latC, crs);
+[xb, yb] = geo.project(crs.CenterLongitude - side * edge, latC, crs);
+apart = hypot(xa - xb, ya - yb) > target;
+nSeam = nnz(apart);
+if nSeam == 0
+    return
+end
+i = i(apart);  side = side(apart);  f = f(apart);
+latC = latC(apart);  obsC = obsC(apart);
+% A sample that lies exactly on the seam is one of the two vertices
+% already; a second copy would be a point without a direction.
+out = f > 0;
+in = f < 1;
+gap = nan(1, nSeam);
+[~, order] = sort([1:n, i(out) + 0.25, i + 0.5, i(in) + 0.75]);
+lon = [lon, crs.CenterLongitude + side(out) * edge, gap, ...
+       crs.CenterLongitude - side(in) * edge];
+lat = [lat, latC(out), gap, latC(in)];
+obs = [obs, obsC(out), gap, obsC(in)];
+atSeam = [atSeam, true(1, nnz(out)), false(1, nSeam), true(1, nnz(in))];
+lon = lon(order);
+lat = lat(order);
+obs = obs(order);
+atSeam = atSeam(order);
 end
 
 function runs = contiguousRuns(lon, lat, obs)

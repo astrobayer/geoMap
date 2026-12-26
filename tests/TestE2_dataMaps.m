@@ -298,6 +298,11 @@ classdef TestE2_dataMaps < GeoMapTestCase
             H = tc.keep(geo.trackmap(T, [], 'Colorbar', struct('Label', "mine")));
             tc.verifyTrue(any(arrayfun(@(h) string(h.String) == "mine", ...
                 H.Colorbar.Labels)));
+            H = tc.keep(geo.trackmap(T, [], ...
+                'Colorbar', struct('Source', "basemap")));
+            tc.verifyEqual(H.Colorbar.CLim, H.Basemap.CLim);
+            tc.verifyFalse(any(arrayfun(@(h) string(h.String) == "cm", ...
+                H.Colorbar.Labels)), "cm is the track's unit, not the field's");
         end
 
         function exportingFromAFrontWritesTheFile(tc)

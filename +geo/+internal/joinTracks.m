@@ -72,6 +72,9 @@ if numel(units) > 1
          'has a meaning only in one unit; convert them first.'], ...
         strjoin(units, " and "));
 end
+if isempty(units)
+    units = "";
+end
 hasObs = ~cellfun(@isempty, obs);
 if any(hasObs) && ~all(hasObs)
     error('geo:joinTracks:MixedObs', ...
@@ -86,5 +89,5 @@ obs = [obs{:}];
 last = numel(lon);
 obs(last:end) = [];                     % the separator after the last member
 T = geo.track(lon(1:last - 1), lat(1:last - 1), Obs = obs, ...
-    Units = strjoin(units, ""), Source = tracks(1).Source);
+    Units = units, Source = tracks(1).Source);
 end

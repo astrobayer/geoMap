@@ -107,8 +107,9 @@ joined = geo.internal.joinTracks(T);
 [own, rest] = geo.internal.splitOptions(varargin, ...
     geo.internal.backdropOptions());
 [R, G, crs] = geo.internal.mapBackdrop([joined.Lon(:) joined.Lat(:)], crs, own);
-rest = geo.internal.withData(rest, "Track", struct('T', T));
-
+% The braces keep an ARRAY of tracks one value: struct('T', T) makes one
+% struct per track.
+rest = geo.internal.withData(rest, "Track", struct('T', {T}));
 rest = barForTrack(rest, joined);
 
 H = geo.map(G, crs, rest{:});
@@ -124,9 +125,17 @@ function rest = barForTrack(rest, T)
 names = string(rest(1:2:end));
 bar = find(names == "Colorbar", 1);
 spec = rest{2 * find(names == "Track", 1)};
-isFlat = isempty(T.Obs) || (isfield(spec, 'Style') && spec.Style == "bicolor");
-if isFlat || (~isempty(bar) && isequal(rest{2 * bar}, false))
+isFlat = isempty(T.Obs) || ...
+    (isfield(spec, 'Style') && string(spec.Style) == "bicolor");
+if isFlat
     return
+end
+if ~isempty(bar)
+    given = rest{2 * bar};
+    if isequal(given, false) || (isstruct(given) && ...
+            isfield(given, 'Source') && string(given.Source) ~= "track")
+        return
+    end
 end
 rest = geo.internal.withData(rest, "Colorbar", ...
     struct('Source', "track", 'Label', string(T.Units)));

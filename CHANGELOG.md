@@ -11,6 +11,19 @@ test-point count, and say so in their own words.
 
 ---
 
+## 6.2.0 - 2026-12-27
+
+**MINOR: an orbit's data against the orbit (PV-278 to PV-280, R-103, D-082).**
+
+- **`geo.orbitDiagram`**: time to the right, argument of latitude upwards, the observation in
+  colour; for range-rate and accelerometer residuals. The samples are drawn, not bins.
+- **`geo.orbitProfile`**: the observation against latitude or argument of latitude, ascending and
+  descending arcs in their own colours.
+- **`geo.splitTracks(..., Arcs = "each")`** also breaks where the latitude turns; `"ascending"` and
+  `"descending"` keep one kind. The third output is the direction per sample.
+- **`geo.series` and `geo.timeseries` draw a `datetime` Time** with dates at round instants on the
+  axis. `geo.splitTracks` takes one too, as long as no threshold in units is stated.
+
 ## 6.1.0 - 2026-12-27
 
 **MINOR: the layout is made for the page (PV-275 to PV-277, R-102).** Exported figures and small

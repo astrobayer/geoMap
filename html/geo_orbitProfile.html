@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>geo.orbitProfile - geoMap</title>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}p.errgroup{font-weight:600;margin:1em 0 .2em;color:#222}dl.errors{margin-top:.2em}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<nav><a href="index.html">geoMap</a></nav>
+<h1>geo.orbitProfile</h1>
+<p class="h1line">Along-track values against latitude, arc by arc.</p>
+<h2>Syntax</h2>
+<pre class="syntax">     H = GEO.ORBITPROFILE(AX, T)
+     H = GEO.ORBITPROFILE(AX, T, Name, Value)
+</pre>
+<h2>Description</h2>
+<p>Draws the observation of an orbit against where on the orbit it was taken: against latitude, or against the argument of latitude. What repeats with every revolution lies on top of itself there, which it does not against time.</p>
+<p>ASCENDING AND DESCENDING ARCS HAVE THEIR OWN COLOURS, because at one latitude they are half a day of local time and half a revolution apart. An error that depends on either shows as two bundles.</p>
+<p>ONE LINE PER DIRECTION, broken at the turns and at the gaps, so that a month of arcs is two objects.</p>
+
+<h2>Inputs</h2>
+<table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>axH</code></td><td>(1,1) matlab.graphics.axis.Axes</td><td>Any axes; no basemap.</td></tr>
+<tr><td><code>T</code></td><td>(1,:) struct</td><td>GEO.TRACKs carrying Obs. Time is used to find the gaps and may be missing.</td></tr></table>
+<h2>Options</h2>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>Against</code></td><td>&quot;latitude&quot;</td><td>or &quot;argument&quot;: the argument of latitude, 0 to 360 degrees from the ascending node.</td></tr>
+<tr><td><code>Inclination</code></td><td>[]</td><td>Degrees, for &quot;argument&quot;. Empty: the highest latitude, which needs a track that goes over its northernmost or southernmost point.</td></tr>
+<tr><td><code>GapFactor</code></td><td>5</td><td>Passed to GEO.SPLITTRACKS as TimeGapFactor.</td></tr>
+<tr><td><code>Offset</code></td><td>0</td><td>Added to Obs before drawing, for stacking.</td></tr>
+<tr><td><code>Colors</code></td><td>[0.84 0.37 0; 0 0.45 0.7]</td><td>Ascending, descending. The two hold for readers who do not see red and green apart.</td></tr>
+<tr><td><code>LineWidth</code></td><td></td><td>0.5</td></tr>
+<tr><td><code>Key</code></td><td>true</td><td>The two words, each in its colour, in the upper corners of the axes.</td></tr>
+<tr><td><code>FontName</code></td><td>&quot;&quot;</td><td>Empty: Helvetica.</td></tr>
+<tr><td><code>FontSize</code></td><td>[]</td><td>Empty: derived from the axes by GEO.INTERNAL.TEXTSTYLE; a number is obeyed.</td></tr></table>
+<h2>Outputs</h2>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Fields: Ascending   (1,1) Line Descending  (1,1) Line Key         (1,2) Text or empty Inclination (1,1) double  Used for the argument; NaN against latitude. All         (1,:)</td></tr></table>
+<h2>Accuracy</h2>
+<div class="accuracy"><p>The drawn ordinate is Obs plus Offset, exactly, and the abscissa is the track's own latitude, exactly. The argument of latitude is that of a circular orbit; GEO.INTERNAL.ORBITARCS states what geodetic latitudes and an estimated inclination cost.</p>
+</div>
+<h2>Errors</h2>
+<dl class="errors"><dt><code>geo:orbitProfile:NoObs</code></dt><dd>a track carries no Obs Propagated:</dd>
+<dt><code>geo:orbitArcs:InclinationUnknown</code></dt><dd>no track turns, and Inclination is not given</dd>
+<dt><code>geo:orbitArcs:InclinationTooLow</code></dt><dd>the track goes higher</dd></dl>
+
+<h2>Example</h2>
+<pre class="example">T = geo.track(lon, lat, Time = t, Obs = residual, Units = <span class="str">&quot;nm/s&quot;</span>);
+geo.orbitProfile(axes, T, Against = <span class="str">&quot;argument&quot;</span>);</pre>
+<h2>Limitations</h2>
+<p>It draws the samples and does not average them.</p>
+
+<h2>See also</h2>
+<p><a href="geo_orbitDiagram.html"><code>geo.orbitDiagram</code></a>, <a href="geo_splitTracks.html"><code>geo.splitTracks</code></a>, <a href="geo_series.html"><code>geo.series</code></a>, <a href="geo_track.html"><code>geo.track</code></a></p>
+<footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
+</body></html>
+<!-- helpsha256: 229394636c68a281758376b999c4a3189027debdf205cafb01e33b9c326dd3af -->

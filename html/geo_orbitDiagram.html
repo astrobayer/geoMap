@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>geo.orbitDiagram - geoMap</title>
+<style>body{font-family:Helvetica,Arial,sans-serif;max-width:52em;margin:2em auto;padding:0 1em;color:#222;line-height:1.5}nav{border-bottom:1px solid #ddd;padding-bottom:.5em;margin-bottom:1.5em}h1{margin-bottom:.2em}.h1line{color:#555;margin-top:0;font-size:1.1em}h2{margin-top:1.8em;border-bottom:1px solid #eee;padding-bottom:.2em}table.args{border-collapse:collapse;width:100%}table.args th{text-align:left;background:#f6f6f6;padding:.4em .6em;border:1px solid #e0e0e0}table.args td{padding:.4em .6em;border:1px solid #e0e0e0;vertical-align:top}code{background:#f4f4f4;padding:0 .2em;border-radius:2px}pre{background:#f8f8f8;border:1px solid #eee;padding:.8em;overflow-x:auto}pre.syntax{background:#fbfbfb}.accuracy{border-left:3px solid #4a7;padding-left:.9em;background:#f6fbf8}.warn{border-left:3px solid #c62;padding-left:.9em;background:#fdf6f2}p.errgroup{font-weight:600;margin:1em 0 .2em;color:#222}dl.errors{margin-top:.2em}dl.errors dt{margin-top:.6em}dl.errors dd{margin-left:1.5em;color:#444}.kw{color:#0a5}.str{color:#a50}.cmt{color:#888;font-style:italic}.broken{background:#fdd}ul.index{columns:2;list-style:none;padding-left:0}footer{margin-top:3em;color:#888;font-size:.9em;border-top:1px solid #eee;padding-top:.6em}</style></head><body>
+<nav><a href="index.html">geoMap</a></nav>
+<h1>geo.orbitDiagram</h1>
+<p class="h1line">Along-track values over time and argument of latitude.</p>
+<h2>Syntax</h2>
+<pre class="syntax">     H = GEO.ORBITDIAGRAM(AX, T)
+     H = GEO.ORBITDIAGRAM(AX, T, Name, Value)
+</pre>
+<h2>Description</h2>
+<p>Time runs to the right, the argument of latitude upwards from the ascending node, and the colour is the observation. Every revolution is one steep line, and a month of them is an image. This is how residuals of an inter-satellite range rate or of an accelerometer are read: what is fixed to the orbit is a horizontal band, what is fixed to an epoch a vertical one, and what follows the Earth's shadow or a tide is slanted.</p>
+<p>THE SAMPLES THEMSELVES ARE DRAWN, not bins of them, so nothing is averaged and no bin width has to be chosen. A line is as wide as the distance between two revolutions, and that follows the axes when its size changes.</p>
+<p>THE COLOURS are the track's own, as in GEO.OVERLAYTRACK: symmetric about zero, in &quot;vik&quot;.</p>
+
+<h2>Inputs</h2>
+<table class="args"><tr><th>Argument</th><th>Type</th><th>Description</th></tr><tr><td><code>axH</code></td><td>(1,1) matlab.graphics.axis.Axes</td><td>Any axes; no basemap.</td></tr>
+<tr><td><code>T</code></td><td>(1,:) struct</td><td>GEO.TRACKs carrying Obs and Time. A datetime Time gives a dated axis (GEO.SERIES).</td></tr></table>
+<h2>Options</h2>
+<table class="args"><tr><th>Option</th><th>Default</th><th>Description</th></tr><tr><td><code>CLim</code></td><td>[]</td><td>Empty: GEO.SYMMETRICLIMITS of Obs.</td></tr>
+<tr><td><code>Colormap</code></td><td>[]</td><td>Nx3. Empty: &quot;vik&quot;.</td></tr>
+<tr><td><code>Inclination</code></td><td>[]</td><td>Degrees. Empty: the highest latitude, which needs a track that goes over its northernmost or southernmost point.</td></tr>
+<tr><td><code>GapFactor</code></td><td>5</td><td>Passed to GEO.SPLITTRACKS as TimeGapFactor.</td></tr>
+<tr><td><code>LineWidth</code></td><td>[]</td><td>Points. Empty: the distance between two revolutions, but at least 0.5.</td></tr>
+<tr><td><code>Colorbar</code></td><td>true</td><td>GEO.NATIVECOLORBAR beside the axes.</td></tr>
+<tr><td><code>Label</code></td><td>&quot;&quot;</td><td>The bar's label. Empty: the track's Units.</td></tr>
+<tr><td><code>FontName</code></td><td>&quot;&quot;</td><td>Empty: Helvetica.</td></tr>
+<tr><td><code>FontSize</code></td><td>[]</td><td>Empty: derived from the axes by GEO.INTERNAL.TEXTSTYLE; a number is obeyed.</td></tr></table>
+<h2>Outputs</h2>
+<table class="args"><tr><th>Output</th><th>Type</th><th>Description</th></tr><tr><td><code>H</code></td><td>(1,1) struct</td><td>Fields: Strip       (1,1) Surface  All revolutions, NaN between them. Bar         (1,1) ColorBar or empty CLim        (1,2) double Period      (1,1) double   One revolution in units of the time axis; NaN below two ascending nodes. Inclination (1,1) double   Given or found, degrees. All         (1,:)</td></tr></table>
+<h2>Accuracy</h2>
+<div class="accuracy"><p>Time and colour are the samples', exactly. The argument of latitude is that of a circular orbit; GEO.INTERNAL.ORBITARCS states what geodetic latitudes and an estimated inclination cost.</p>
+</div>
+<h2>Errors</h2>
+<dl class="errors"><dt><code>geo:orbitDiagram:NoTime</code></dt><dd>a track carries no Time</dd>
+<dt><code>geo:orbitDiagram:NoObs</code></dt><dd>a track carries no Obs Propagated:</dd>
+<dt><code>geo:orbitArcs:InclinationUnknown</code></dt><dd>no track turns, and Inclination is not given</dd>
+<dt><code>geo:orbitArcs:InclinationTooLow</code></dt><dd>the track goes higher</dd>
+<dt><code>geo:timeScale:BadTrackTime</code></dt><dd>Time is a duration</dd></dl>
+
+<h2>Example</h2>
+<pre class="example">T = geo.track(lon, lat, Time = t, Obs = residual, Units = <span class="str">&quot;nm/s&quot;</span>);
+geo.orbitDiagram(axes, T, Inclination = 89);</pre>
+<h2>Limitations</h2>
+<p>One diagram per axes; a second call replaces the first. Where two revolutions are less than 0.5 points apart they cover each other - about 40 days of GRACE on a page 17 cm wide.</p>
+
+<h2>See also</h2>
+<p><a href="geo_orbitProfile.html"><code>geo.orbitProfile</code></a>, <a href="geo_overlayTrack.html"><code>geo.overlayTrack</code></a>, <a href="geo_splitTracks.html"><code>geo.splitTracks</code></a>, <a href="geo_nativeColorbar.html"><code>geo.nativeColorbar</code></a></p>
+<footer>geoMap v2.0 - generated by docbuild/build_help.m</footer>
+</body></html>
+<!-- helpsha256: 408889f87b52bb881fa6b04e1d39f643ebca58294146aa9a5b787a4ae311bd93 -->

@@ -8076,3 +8076,27 @@ over the edge at 8.5 and at 17 cm. Growth is needed only at 8.5 cm from 5:3: 145
 that meet; the text's size is not scaled with the page.
 
 **Prediction.** 938 points (930 + 8): 933 passed, 0 failed, 5 filtered.
+
+## R-103 - Stage S, PV-278 to PV-280: an orbit's data against the orbit, 27-Dec-2026, **tier B (Python gates in the session; CI on A8), tier A owed**
+
+Third step of the review of 26-Dec-2026.
+
+**The angle is a coordinate to draw at**, not an analysis of the observation, so it stays inside
+D-028; it is internal for the same reason. It comes from the latitude and the direction of travel.
+A port over one day of an 89 degree orbit of 94 minutes:
+
+| sampling | inclination | largest error | RMS |
+|---|---|---|---|
+| 60 s | given | 7.1e-13 deg | 4.7e-14 deg |
+| 60 s | highest latitude | 0.23 deg | 0.034 deg |
+| 5 s | given | 0.17 deg | 0.0072 deg |
+| 5 s | highest latitude | 0.085 deg | 0.0037 deg |
+
+The 0.17 degree is one sample next to a turn, counted as ascending although it lies behind the
+turn: the first draft of the help called that case exact, the port refuted it. A step of 5 s is
+0.32 degree.
+
+**A piece that never turns is refused** where the inclination would be read from it: its highest
+latitude is not the inclination.
+
+**Prediction.** 947 points (938 + 9): 942 passed, 0 failed, 5 filtered.

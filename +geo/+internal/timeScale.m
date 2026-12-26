@@ -7,6 +7,9 @@ function varargout = timeScale(command, varargin)
 %     x     = GEO.INTERNAL.TIMESCALE("toAxes", FMT, WHEN)
 %     t     = GEO.INTERNAL.TIMESCALE("toDatetime", FMT, X)
 %     edges = GEO.INTERNAL.TIMESCALE("periodEdges", FMT, SPAN, PERIOD)
+%     [T, TF] = GEO.INTERNAL.TIMESCALE("track", AX, T)
+%     ticks = GEO.INTERNAL.TIMESCALE("ticks", FMT, SPAN)
+%             GEO.INTERNAL.TIMESCALE("ruler", AX)
 %
 %   DESCRIPTION
 %     GEO.SERIES draws Time as whatever number it holds and says so:
@@ -35,6 +38,13 @@ function varargout = timeScale(command, varargin)
 %     and silently lose the band, which is why the numbers stay numbers
 %     and the convention is carried beside them (R2).
 %
+%     A DATETIME TRACK IS DRAWN ALL THE SAME (PV-279). "track" turns its
+%     Time into the axes' convention, "datenum" where none is stated:
+%     nothing has to be guessed, because a datetime says what it is. And
+%     because the reader should not meet the numbers, "ruler" writes
+%     dates at round instants - full hours, days, months, years - and
+%     writes them again when the limits change.
+%
 %     THE THREE CONVENTIONS, and why these three. "datenum" and
 %     "posixtime" are what a stored record arrives in; "decimalyear" is
 %     what a gravimetry time series is usually plotted against. All
@@ -57,6 +67,7 @@ function varargout = timeScale(command, varargin)
 %     X        numeric  Numbers on the time axis.
 %     SPAN     (1,2) double  [first last] on the time axis.
 %     PERIOD   (1,1) string  "year" or "decade".
+%     T        (1,1) struct  A GEO.TRACK.
 %
 %   OUTPUTS
 %     fmt    (1,1) string  The convention in force, "" if none is.
@@ -65,6 +76,11 @@ function varargout = timeScale(command, varargin)
 %     edges  (1,:) double  Period boundaries covering SPAN, in the
 %            axes' own units, ascending, first one at or before
 %            SPAN(1) and last one at or after SPAN(2).
+%     T      (1,1) struct  The track with numbers for Time.
+%     TF     (1,1) logical  Its Time was a datetime.
+%     ticks  (1,1) struct  At (1,:) double, Label (1,:) string and
+%            Context (1,1) string: what the labels leave out, the year
+%            of days and the date of hours; "" where nothing is.
 %
 %   ACCURACY
 %     Exact for "datenum" and "posixtime": both round-trip 1 January of
@@ -87,6 +103,8 @@ function varargout = timeScale(command, varargin)
 %       geo:timeScale:BadSpan        - a span that is not two
 %                                      ascending finite numbers
 %       geo:timeScale:BadPeriod      - not "year" or "decade"
+%       geo:timeScale:BadTrackTime   - a track's Time is neither
+%                                      numeric nor a datetime
 %
 %   EXAMPLE
 %     fmt = geo.internal.timeScale("resolve", ax, "datenum");
@@ -125,10 +143,17 @@ switch command
     case "periodEdges"
         varargout{1} = doPeriodEdges(string(varargin{1}), varargin{2}, ...
             string(varargin{3}));
+    case "track"
+        [varargout{1:2}] = doTrack(varargin{1:2});
+    case "ticks"
+        varargout{1} = doTicks(string(varargin{1}), varargin{2});
+    case "ruler"
+        doRuler(varargin{1});
+        varargout = {};
     otherwise
         error('geo:timeScale:BadCommand', ...
             ['"%s" is not a time-scale command. Known: resolve, of, ' ...
-             'toAxes, toDatetime, periodEdges.'], command);
+             'toAxes, toDatetime, periodEdges, track, ticks, ruler.'], command);
 end
 end
 
@@ -242,6 +267,103 @@ switch period
             '"%s" is not a period. Known: year, decade.', period);
 end
 edges = doToAxes(fmt, startOfYear(years, zoneOf(fmt)));
+end
+
+function [T, isDated] = doTrack(ax, T)
+%DOTRACK  A track whose Time is numbers on this axis.
+isDated = isdatetime(T.Time);
+if isDated
+    fmt = doOf(ax);
+    if fmt == ""
+        fmt = doResolve(ax, "datenum");
+    end
+    T.Time = doToAxes(fmt, T.Time);
+elseif ~isempty(T.Time) && ~isnumeric(T.Time)
+    error('geo:timeScale:BadTrackTime', ...
+        ['Time is a %s. A time axis takes datetimes, or numbers under ' ...
+         'one of the conventions; a %s has no date to put on it.'], ...
+        class(T.Time), class(T.Time));
+end
+end
+
+function ticks = doTicks(fmt, span)
+%DOTICKS  Round instants across a span, and what to write at them.
+%   AT MOST SEVEN. The candidates are the steps a calendar has; the first
+%   that needs no more than six intervals is taken.
+mustBeStated(fmt, "a dated axis");
+t = doToDatetime(fmt, double(span));
+nDays = days(t(2) - t(1));
+%        step  unit  days
+steps = [1 1 1/1440;  2 1 2/1440;  5 1 5/1440;  10 1 10/1440; 15 1 15/1440
+         30 1 30/1440];
+steps = [steps; 1 2 1/24; 2 2 2/24; 3 2 3/24; 6 2 6/24; 12 2 12/24
+         1 3 1; 2 3 2; 5 3 5; 10 3 10; 1 4 30; 2 4 61; 3 4 91; 6 4 182
+         1 5 365; 2 5 730; 5 5 1826; 10 5 3652; 20 5 7305; 50 5 18262];
+k = find(nDays ./ steps(:, 3) <= 6, 1);
+if isempty(k), k = size(steps, 1); end
+n = steps(k, 1);
+switch steps(k, 2)
+    case 1
+        first = dateshift(t(1), 'start', 'day');
+        at = first + minutes(0:n:1440 * (nDays + 1));
+        shape = 'HH:mm';
+    case 2
+        first = dateshift(t(1), 'start', 'day');
+        at = first + hours(0:n:24 * (nDays + 1));
+        shape = 'HH:mm';
+    case 3
+        % FROM THE FIRST OF THE MONTH, and again in the next one, so the
+        % days written are 1, 6, 11 and not whatever the record starts on.
+        first = dateshift(t(1), 'start', 'month') + calmonths(0:ceil(nDays / 28));
+        in = reshape(0:n:30, [], 1);
+        in(n > 1 & in > 30 - n / 2) = [];   % none crowds the next month's first
+        at = first + days(in);
+        at = reshape(at(month(at) == month(first)), 1, []);
+        shape = 'd MMM';
+    case 4
+        first = dateshift(t(1), 'start', 'year');
+        at = first + calmonths(0:n:12 * (ceil(nDays / 365) + 1));
+        shape = 'MMM uuuu';
+    otherwise
+        first = floor(year(t(1)) / n) * n;
+        at = startOfYear(first:n:year(t(2)) + 1, zoneOf(fmt));
+        shape = 'uuuu';
+end
+at = at(at >= t(1) & at <= t(2));
+label = string(at, shape, 'en_US');
+context = "";
+if steps(k, 2) < 3 && ~isempty(at)
+    % Midnight says which day begins there.
+    isDay = at == dateshift(at, 'start', 'day');
+    label(isDay) = string(at(isDay), 'd MMM', 'en_US');
+    context = unique(string(t, 'd MMM uuuu', 'en_US'), 'stable');
+elseif steps(k, 2) == 3
+    context = unique(string(t, 'uuuu', 'en_US'), 'stable');
+end
+ticks = struct('At', doToAxes(fmt, at), 'Label', label, ...
+    'Context', strjoin(context, " to "));
+end
+
+function doRuler(ax)
+%DORULER  Dates on the axis, now and whenever its limits change.
+%   THE CONTEXT GOES INTO THE X LABEL only while that is empty or still
+%   carries the last one written here: a caller's own label stays.
+if ax.XLimMode == "auto"
+    ax.XLimitMethod = 'tight';      % round datenums are not round dates
+end
+ticks = doTicks(doOf(ax), ax.XLim);
+ax.XTick = ticks.At;
+ax.XTickLabel = cellstr(ticks.Label);
+written = geo.internal.layout("data", ax, "timeRuler");
+if isempty(written)
+    written = "";
+    geo.internal.layout("register", ax, "timeRuler", @(~) []);
+    ax.XAxis.LimitsChangedFcn = @(~, ~) doRuler(ax);
+end
+if string(ax.XLabel.String) == written
+    ax.XLabel.String = ticks.Context;
+    geo.internal.layout("setData", ax, "timeRuler", ticks.Context);
+end
 end
 
 % ======================================================================

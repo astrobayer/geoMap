@@ -493,6 +493,20 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
             end
         end
 
+        function aRunOfOnePlaceTwiceDraws(tc)
+            % PV-269. A merged product repeats a sample; cut between two
+            % gaps it is a run of two identical positions, where no
+            % normal turns. Both ribbon styles failed on an undefined
+            % variable.
+            T = geo.track([0 10 NaN 30 30 NaN 50 60], ...
+                [0 5 NaN 8 8 NaN 10 12], Obs = [1 2 NaN 3 3 NaN 2 1]);
+            for style = ["gradient" "bicolor"]
+                H = geo.overlayTrack(tc.mapAxes(), T, Style = style);
+                tc.verifyEqual(H.NumRuns, 3, style);
+                tc.verifyTrue(isfinite(H.NormalScatterDeg), style);
+            end
+        end
+
         function theSeamIsNoCutAroundAPole(tc)
             % PV-268, the other direction: on a polar map 180 degrees is
             % an ordinary meridian. The wrapped pair used to be CUT there,

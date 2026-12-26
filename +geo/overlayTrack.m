@@ -637,6 +637,12 @@ ny = tx ./ len;
 % A smooth track turns a fraction of a degree per sample; a rounded one
 % swings tens. The caller reports it and warns above a documented
 % threshold (R4), so the figure says so itself.
+%
+% NAN, NOT ZERO, WHERE A TURN WAS SKIPPED (PV-269). Growing TURN inside
+% the loop filled the skipped places with zero, which lowered the RMS,
+% and a run in which EVERY pair is skipped - two identical positions -
+% never created it: the next line then failed on an undefined variable.
+turn = nan(1, n - 1);
 for k = 1:n - 1
     if jump(k) || len(k) == 1 && tx(k) == 0 && ty(k) == 0, continue, end   % a jump, or a repeated point
     if len(k + 1) == 1 && tx(k + 1) == 0 && ty(k + 1) == 0, continue, end

@@ -107,7 +107,24 @@ else
     Zi = pointwise(src, lonQ, latQ, options.Method);
 end
 
-out = geo.grid(lonQ, latQ, Zi, Source = src.Source, Units = src.Units);
+% TOPOGRAPHY TRAVELS TOO (PV-272). It was dropped here without a word,
+% and a map of the result had lost its relief. For a topography grid it
+% IS the field, so it is not interpolated a second time.
+topo = src.Topo;
+if isequaln(topo, src.Z)
+    topo = Zi;
+elseif ~isempty(topo)
+    from = src;
+    from.Z = topo;
+    if options.Method == "conservative"
+        topo = conservative(from, lonQ, latQ);
+    else
+        topo = pointwise(from, lonQ, latQ, options.Method);
+    end
+end
+
+out = geo.grid(lonQ, latQ, Zi, Topo = topo, Source = src.Source, ...
+    Units = src.Units);
 % An interpolated anomaly is still an anomaly: FieldKind travels (R2,
 % D-033). Assigned after construction because only the bridge path may
 % SET it; every rebuild merely preserves what arrived.

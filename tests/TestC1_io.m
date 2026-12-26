@@ -1348,6 +1348,7 @@ classdef TestC1_io < GeoMapTestCase
             tc.verifyGreaterThan(size(xy, 1), 0);
             G = geo.readGrid("builtin", Stride = [8 8]);
             tc.verifyNotEmpty(G.Z);
+            tc.verifyEqual(G.Topo, G.Z, "the shipped topography says it is one");
         end
 
         function aRelativeDataPoolIsRefused(tc)

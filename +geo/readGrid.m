@@ -89,7 +89,8 @@ function G = readGrid(source, varargin)
 %             which case the selection is applied to it in memory - the
 %             same two arguments mean the same thing whether the source
 %             is still on disk or already read. Topo is carried through
-%             the same indices as Z.
+%             the same indices as Z. "builtin" is the shipped topography,
+%             and its Topo is its Z, so GEO.BASEMAP shades it.
 %
 %   OPTIONS
 %     Variable  (1,1) string  [""]  NetCDF variable name; auto-detected
@@ -252,7 +253,8 @@ if hasRegion && (~isempty(options.Lon) || ~isempty(options.Lat))
 end
 
 source = string(source);
-if source == "builtin"
+isBuiltin = source == "builtin";
+if isBuiltin
     % THE SHIPPED TOPOGRAPHY, NAMED THE WAY GEO.READCOASTLINE ALREADY
     % NAMES ITS OWN. Added when geo.trackmap and geo.pointmap needed a
     % background: without it each front would carry the data path as a
@@ -341,6 +343,12 @@ catch ME
         error('geo:grid:TooFewPoints', '%s', why);
     end
     rethrow(ME);
+end
+if isBuiltin
+    % IT IS TOPOGRAPHY, SO IT SAYS SO: Topo is what GEO.BASEMAP shades by
+    % default (PV-272). A file read by name does not get it, because
+    % nothing here can tell an elevation from an anomaly.
+    G.Topo = G.Z;
 end
 end
 

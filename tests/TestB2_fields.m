@@ -256,6 +256,23 @@ classdef TestB2_fields < GeoMapTestCase
                 1e-12, "F4 seam at lon 179.5", "");
         end
 
+        function topographyIsRegriddedWithItsField(tc)
+            % PV-272. geo.regrid dropped Topo, so a map of the result
+            % lost its relief. Affine in lon and lat, bilinear is exact.
+            lon = 0:2:20;
+            lat = (-10:2:10).';
+            topo = 3 * lon + 2 * lat;
+            G = geo.grid(lon, lat, lon - lat, Topo = topo);
+            lonQ = 1:3:19;
+            latQ = (-9:3:9).';
+            R = geo.regrid(G, lonQ, latQ, Method = "bilinear");
+            % 1e-12: a few ulp of values up to 80.
+            tc.verifyEqual(R.Topo, 3 * lonQ + 2 * latQ, AbsTol = 1e-12);
+            tc.verifyEqual(R.Z, lonQ - latQ, AbsTol = 1e-12);
+            G.Topo = [];
+            tc.verifyEmpty(geo.regrid(G, lonQ, latQ).Topo);
+        end
+
         function flatTerrainShadesAnalytically(tc)
             % Exact closed form, so machine precision is the tolerance.
             s = geo.hillshade(linspace(-10,10,21), (-1:1).', zeros(3,21), ...

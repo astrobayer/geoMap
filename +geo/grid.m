@@ -50,6 +50,8 @@ function G = grid(lon, varargin)
 %
 %   OPTIONS
 %     Topo   (M,N) double  []   Elevation on the same grid, for hillshade.
+%                               GEO.BASEMAP shades a map by default only
+%                               where this is given.
 %     Source   (1,1) string  ""   Where the data came from. Travels with it.
 %     Registration  (1,1) string  "auto"  "auto" | "posting" | "cell":
 %                                         whether LON and LAT name cell

@@ -634,6 +634,39 @@ classdef TestD1_elements < GeoMapTestCase
             tc.verifyEmpty(H.Shade);
         end
 
+        function aFieldIsNotShadedByItsOwnSlope(tc)
+            % PV-272 / D-081. By default the colour of a cell is the
+            % colour the bar gives its value, bit for bit; relief comes
+            % from the grid's Topo and from nothing else, and a caller
+            % who names a mode still gets it.
+            G = tc.smallGrid();
+            crs = "equirectangular";
+            [~, ~, H] = geo.basemap(G, crs, Parent = tc.axesFor());
+            tc.verifyEmpty(H.Shade);
+            ref = geo.colormaps("truecolor", G.Z, H.Colormap, ...
+                CLim = H.CLim, NaNColor = [1 1 1]);
+            tc.verifyTrue(isequal(H.Surface.CData(1:end-1, 1:end-1, :), ref));
+            [~, ~, H] = geo.basemap(G, crs, Parent = tc.axesFor(), ...
+                Hillshade = "single");
+            tc.verifyNotEmpty(H.Shade, "a mode that is named is obeyed");
+
+            [LON, LAT] = meshgrid(G.Lon, G.Lat);
+            G.Topo = 1000 * sind(5 * LON) .* cosd(3 * LAT);
+            [~, ~, A] = geo.basemap(G, crs, Parent = tc.axesFor());
+            [~, ~, B] = geo.basemap(G, crs, Parent = tc.axesFor(), ...
+                Hillshade = "single");
+            tc.assertNotEmpty(A.Shade);
+            tc.verifyEqual(A.Shade, B.Shade);
+            G.Z = -3 * G.Z + 1;
+            [~, ~, C] = geo.basemap(G, crs, Parent = tc.axesFor());
+            tc.verifyEqual(C.Shade, A.Shade, ...
+                "the relief is the topography's, whatever the field");
+
+            [~, ~, H] = geo.basemap(geo.readGrid("builtin", Stride = [8 8]), ...
+                crs, Parent = tc.axesFor());
+            tc.verifyNotEmpty(H.Shade, "the shipped topography stays a relief map");
+        end
+
         function aSecondCallReplacesRatherThanDuplicates(tc)
             % Idempotence, asserted by a CONSTANT HANDLE COUNT. v1 grew a
             % second surface, a second graticule and a second frame on

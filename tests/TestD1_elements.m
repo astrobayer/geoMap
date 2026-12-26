@@ -1224,6 +1224,64 @@ classdef TestD1_elements < GeoMapTestCase
                 "fraction of map diagonal");
         end
 
+        function aFullParallelIsDrawnAllTheWayRound(tc)
+            % PV-267. +180 folds onto -180, so a parallel given by its
+            % two ends had length zero and no global map showed one; the
+            % densification criterion above is a MAXIMUM and passed. The
+            % LENGTH is what notices, and it has a closed form twice:
+            % 2*pi on equirectangular, and the circumference of the
+            % circle through the parallel on polar stereographic, where
+            % the two ends coincide truly and not by folding.
+            G = tc.demoGrid();
+            ax = tc.axesFor();
+            geo.basemap(G, "equirectangular", Parent = ax, Hillshade = "off");
+            H = geo.graticule(ax, StepLon = 60, StepLat = 30);
+            L = arrayfun(@(h) tc.drawnLength(h), H.Parallels);
+            % 1e-5: the last piece before the seam is bisected to 1e-4
+            % degrees and cut, 3e-7 of the turn; the rest is roundoff.
+            tc.verifyAndRecord(max(abs(L - 2 * pi)) / (2 * pi), 1e-5, ...
+                "equirectangular parallels against a full turn", "relative");
+
+            ax = tc.axesFor();
+            c = geo.crs("polarstereographic", Hemisphere = "north");
+            geo.basemap(G, c, Parent = ax, Hillshade = "off");
+            H = geo.graticule(ax, StepLon = 60, StepLat = 30);
+            k = find(abs(H.LatTicks - 60) < 1e-9, 1);
+            tc.assertNotEmpty(k, 'The 60-degree parallel must be drawn.');
+            [xr, yr] = geo.project(0, 60, c);
+            want = 2 * pi * hypot(xr, yr);
+            % 2e-3: chords against an arc, (step/radius)^2/24, with the
+            % step at most 5 degrees: 3e-4. The rest is margin.
+            tc.verifyAndRecord( ...
+                abs(tc.drawnLength(H.Parallels(k)) - want) / want, 2e-3, ...
+                "polar stereographic 60N against its circle", "relative");
+        end
+
+        function everyProjectionDrawsTheVisiblePartOfAParallel(tc)
+            % PV-267 on all of the register: the 30N parallel is drawn as
+            % long as a dense sampling of it says it is. The sampling is
+            % GEO.PROJECT's own, certified against PROJ; a jump longer
+            % than a tenth of the map is a seam and is not counted.
+            G = tc.demoGrid();
+            for name = geo.internal.projectionNames()
+                crs = tc.crsFor(name);
+                ax = tc.axesFor();
+                [~, ~, B] = geo.basemap(G, crs, Parent = ax, Hillshade = "off");
+                H = geo.graticule(ax, StepLon = 60, StepLat = 30);
+                k = find(abs(H.LatTicks - 30) < 1e-9, 1);
+                tc.assertNotEmpty(k, name);
+                [x, y] = geo.project(linspace(-180, 180, 7201), ...
+                    30 * ones(1, 7201), crs);
+                d = hypot(diff(x), diff(y));
+                size0 = hypot(diff(B.DataLimits.XLim), diff(B.DataLimits.YLim));
+                want = sum(d(isfinite(d) & d < size0 / 10));
+                % 1 per cent: the sampling stops up to 0.05 degree short
+                % of a domain edge at each end and chords undercut arcs.
+                tc.verifyEqual(tc.drawnLength(H.Parallels(k)), want, ...
+                    name, RelTol = 0.01);
+            end
+        end
+
         function aBranchCutIsBrokenRatherThanDrawnAcross(tc)
             % REGRESSION, and the defect this checkpoint nearly shipped.
             % Transverse Mercator's meridians 120 degrees from the
@@ -1918,6 +1976,12 @@ classdef TestD1_elements < GeoMapTestCase
             cols = find(any(red, 1));
         end
 
+
+        function s = drawnLength(~, h)
+            %DRAWNLENGTH  Length of a drawn line, its NaN breaks excluded.
+            d = hypot(diff(h.XData), diff(h.YData));
+            s = sum(d(isfinite(d)));
+        end
 
         function c = crsFor(~, name)
             %CRSFOR  A usable CRS for each projection in the register.

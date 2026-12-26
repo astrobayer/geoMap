@@ -23,7 +23,10 @@ function out = colormaps(cmd, varargin)
 %     ship the same way in data/crameri_colormaps.txt (G.5). Two more
 %     verbs speak GMT: colormaps("read", path) parses a .cpt into its
 %     slice table plus a drawable colormap, and colormaps("write", S,
-%     path) re-emits the slices unchanged - values, not comments.
+%     path) re-emits the slices unchanged - values, not comments. The
+%     colormap has equal steps in z whatever the widths of the slices:
+%     draw it with CLim = S.ZLim and each value has the file's colour, to
+%     one row in 256.
 %
 %     THE THREE TABLES ARE CC0 AND ARE HERE ON PURPOSE. B.3 first dropped
 %     them, reasoning that reproducing third-party tables is copying.
@@ -186,7 +189,7 @@ end
 function names = presetNames()
 %PRESETNAMES  One authority on what exists.
 names = ["divergent" "sequential" "viridis" "magma" "cividis" ...
-         "parula" "jet" "turbo" "gray"];
+         "vik" "roma" "broc" "parula" "jet" "turbo" "gray"];
 end
 
 function cmap = preset(name, n)
@@ -384,8 +387,28 @@ if isempty(rows)
         '%s contains no slice rows.', path);
 end
 S = struct('Identity', "geo.cpt", 'Slices', rows, ...
-    'Colormap', min(max([rows(:, 2:4); rows(end, 6:8)] / 255, 0), 1), ...
+    'Colormap', min(max(cptColormap(rows) / 255, 0), 1), ...
     'ZLim', [rows(1, 1) rows(end, 5)]);
+end
+
+function rgb = cptColormap(rows)
+%CPTCOLORMAP  The slices as a colormap, whose rows have ONE width in z.
+%   PV-274. One row per slice is that only where the slices are equally
+%   wide and many: a table with breaks at 0, 10 and 1000 gave its first
+%   ten units a third of the colours, and a two-slice ramp became three
+%   flat colours. Such a table is sampled at the centres of 256 rows.
+nRows = 256;
+width = rows(:, 5) - rows(:, 1);
+% 1e-6 relative: a published table carries about 6 significant digits.
+isEven = max(abs(width - width(1))) <= 1e-6 * abs(width(1));
+if isEven && size(rows, 1) >= nRows
+    rgb = [rows(:, 2:4); rows(end, 6:8)];
+    return
+end
+z = rows(1, 1) + (rows(end, 5) - rows(1, 1)) * ((1:nRows).' - 0.5) / nRows;
+k = max(sum(z >= rows(:, 1).', 2), 1);
+t = min(max((z - rows(k, 1)) ./ (rows(k, 5) - rows(k, 1)), 0), 1);
+rgb = rows(k, 2:4) + t .* (rows(k, 6:8) - rows(k, 2:4));
 end
 
 % ======================================================================

@@ -84,25 +84,21 @@ classdef TestE1_map < GeoMapTestCase
             % Offset in points is an exact translation of the anchor.
             ax = tc.mapAxes();
             H0 = geo.title(ax, "t");
-            pb = geo.internal.plottedBox(ax);
-            p = geo.internal.axesRectPoints(ax);
-            xl = xlim(ax);  yl = ylim(ax);
-            top = yl(1) + (pb(2) + pb(4) - p(2)) / p(4) * diff(yl);
+            yl = ylim(ax);                      % they span the map (PV-275)
+            top = yl(2);
             tc.verifyGreaterThan(H0.Text.Position(2), top, "the default is not above the map");
             tc.verifyEqual(string(H0.Text.HorizontalAlignment), "center");
             tc.verifyEqual(string(H0.Text.VerticalAlignment), "bottom");
             ax2 = tc.mapAxes();
             H1 = geo.title(ax2, "t", Reference = "BL", Outside = false);
-            pb2 = geo.internal.plottedBox(ax2);
-            p2 = geo.internal.axesRectPoints(ax2);
             yl2 = ylim(ax2);
-            bottom = yl2(1) + (pb2(2) - p2(2)) / p2(4) * diff(yl2);
+            bottom = yl2(1);
             tc.verifyGreaterThan(H1.Text.Position(2), bottom, "inside means above the bottom edge");
             tc.verifyEqual(string(H1.Text.HorizontalAlignment), "left");
             tc.verifyEqual(string(H1.Text.VerticalAlignment), "bottom");
             ax3 = tc.mapAxes();
             H2 = geo.title(ax3, "t", Offset = [7 -3]);
-            p3 = geo.internal.axesRectPoints(ax3);
+            p3 = geo.internal.plotBoxPoints(ax3);
             dpp = diff(xlim(ax3)) / p3(3);
             tc.verifyEqual(H2.Text.Position(1:2) - H0.Text.Position(1:2), ...
                 [7 -3] * dpp, 'AbsTol', 1e-9);
@@ -351,13 +347,35 @@ classdef TestE1_map < GeoMapTestCase
             [~, ~, ~, ~, ~, yl, diag] = geo.internal.elementExtent(H.Axes, []);
             T = geo.title(H.Axes, "Mass trend", Gap = gap);
             box = geo.internal.plottedBox(H.Axes);
-            p = tc.axesPoints(H.Axes);
-            drawnPt = p(2) + (T.Text.Position(2) - yl(1)) / (yl(2) - yl(1)) * p(4);
-            clearance = drawnPt - (box(2) + box(4));
-            wanted = gap * diag / (yl(2) - yl(1)) * p(4);
+            top = geo.internal.dataRect(H.Axes, [0, T.Text.Position(2), 0, 0], "points");
+            clearance = top(2) - (box(2) + box(4));
+            wanted = gap * diag / (yl(2) - yl(1)) * box(4);
+            % The first version converted the anchor with the axes' rectangle,
+            % as GEO.TITLE did, and the two agreed on a title too low (PV-275).
             tc.verifyAndRecord(abs(clearance - wanted) / wanted, 1e-9, ...
                 "title clearance above the map vs Gap times the diagonal", ...
                 "relative");
+        end
+
+        function theTitleClearsTheLabelsOnTheTopEdge(tc)
+            % PV-276. The gap is measured from the map's edge, and longitude
+            % labels on the top edge stand in it. The premise is the same
+            % title over a bare edge: it stays at its gap, and there it
+            % would touch the labels.
+            low = struct('Text', "Mass trend", 'Gap', 0);
+            grat = struct('LonLabelEdge', "top", 'StepLon', 60);
+            H = tc.keep(geo.map(tc.worldGrid(), geo.crs("equirectangular"), ...
+                Title = low, Graticule = grat, Colorbar = false));
+            bare = tc.keep(geo.map(tc.worldGrid(), geo.crs("equirectangular"), ...
+                Title = low, Graticule = struct('StepLon', 60), Colorbar = false));
+            labels = geo.internal.textRects(H.Graticule.Labels( ...
+                H.Graticule.LabelIsMeridian));
+            title = geo.internal.textRects(H.Title.Text);
+            tc.verifyGreaterThan(title(2), max(labels(:, 2) + labels(:, 4)), ...
+                'the title stands on the labels');
+            alone = geo.internal.textRects(bare.Title.Text);
+            tc.verifyLessThan(alone(2), max(labels(:, 2) + labels(:, 4)), ...
+                'the premise: at its gap it would have');
         end
 
         function theTitleSitsAboveTheMapNotAboveTheAxes(tc)

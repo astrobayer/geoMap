@@ -11,6 +11,26 @@ test-point count, and say so in their own words.
 
 ---
 
+## 6.1.0 - 2026-12-27
+
+**MINOR: the layout is made for the page (PV-275 to PV-277, R-102).** Exported figures and small
+ones look different; nothing in the interface is removed.
+
+- **`geo.export` lays the figure out at the size of the page.** The colour bar, the frame, the
+  labels, the title and the inset are placed again there, the map gives up room where one of
+  them would leave the page, and the figure is then put back as it was. Before, the bar kept its
+  length and place in the window. A page whose `Height` is left open grows where the map is down
+  to half its size and the text still does not fit. `H.AtPageSize` says for which files it was done; text keeps its
+  size in points. Not for `Crop = true` and `.gif`, whose size is the window's.
+- **Text no longer runs into text when a map gets smaller.** The graticule's labels keep their
+  distance from the map and hide where they would collide (`LabelsHidden`); a short colour bar
+  shows every second number, or fewer, and always the zero (`NumbersHidden`); a title moves clear
+  of labels on the top edge and of a bar above the map.
+- Fixed: on an axes wider or taller than its map, the title stood too low, and the scale bar, the
+  north arrow, the track's key and offsets in points were off by the ratio of the two boxes. A
+  frame width in points was wrong on a map bound by its height.
+- After a resize the frame's and the title's handles stay valid, with what was set on them.
+
 ## 6.0.0 - 2026-12-26
 
 **MAJOR: a colour means the value the bar gives it (PV-267 to PV-274, R-101, D-081).** Two

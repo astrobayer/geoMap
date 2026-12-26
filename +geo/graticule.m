@@ -163,6 +163,9 @@ function H = graticule(axH, varargin)
 %                                parallel has collapsed to, so that label
 %                                has the least claim to the corner
 %                                (PV-152).
+%          LabelsHidden (1,1) logical  The figure was made smaller and the
+%                                labels no longer all fit: those that
+%                                collide are hidden until it grows again.
 %          LonTicks   (1,:) double The degrees actually drawn.
 %          LatTicks   (1,:) double
 %          MaxSegment (1,1) double Longest projected segment, as a
@@ -329,8 +332,9 @@ labels = gobjects(1, 0);
 dropped = strings(1, 0);
 values = double.empty(1, 0);
 isLon = false(1, 0);
+spots = zeros(0, 4);
 if options.Labels
-    [labels, dropped, values, isLon] = placeLabels(axH, crs, lonTicks, latTicks, lonLim, latLim, ...
+    [labels, dropped, values, isLon, spots] = placeLabels(axH, crs, lonTicks, latTicks, lonLim, latLim, ...
         diag, options);
 end
 
@@ -346,9 +350,10 @@ H = struct('Meridians', meridians, 'Parallels', parallels, ...
     'Labels', labels, 'LonTicks', lonTicks, 'LatTicks', latTicks, ...
     'MaxSegment', worst / max(diag, eps), 'LabelsOmitted', dropped, ...
     'LabelValues', values, 'LabelIsMeridian', isLon, ...
-    'All', [meridians, parallels, labels]);
+    'LabelsHidden', false, 'All', [meridians, parallels, labels]);
 
-geo.internal.layout("register", axH, "graticule", @(~) []);
+geo.internal.layout("register", axH, "graticule", ...
+    @(a) relabel(a, spots, isLon, diag, options));
 geo.internal.layout("setData", axH, "graticule", H);
 end
 
@@ -371,7 +376,7 @@ e = get(probe, 'Extent');
 % so the first tile measured came back a different size from its
 % siblings. GEO.MAP dispatches this function and GEO.PANEL builds tiles
 % of maps, so this site runs in exactly that case.
-pos = geo.internal.axesRectPoints(axH);
+pos = geo.internal.plotBoxPoints(axH);
 % 1.6 x the label pitch: the label itself plus a clear gap. Below that
 % two labels read as one word, which is what a 12 x 24 panel showed.
 nLon = floor(pos(3) / max(1.6 * e(3), eps));
@@ -454,7 +459,7 @@ function h = gridCrosses(axH, crs, gridLon, gridLat, sizePt, options)
 %   The arms are sizePt long in FIGURE POINTS, converted through the
 %   axes so a cross is the same size on the page whatever the extent -
 %   which is what MAP_GRID_CROSS_SIZE means.
-p = geo.internal.axesRectPoints(axH);
+p = geo.internal.plotBoxPoints(axH);
 sx = sizePt / 2 * diff(axH.XLim) / p(3);
 sy = sizePt / 2 * diff(axH.YLim) / p(4);
 [LON, LAT] = meshgrid(gridLon, gridLat);
@@ -483,7 +488,37 @@ h = line('Parent', axH, 'XData', x, 'YData', y, ...
     'LineWidth', options.LineWidth);
 end
 
-function [labels, dropped, values, isLon] = placeLabels(axH, crs, lonTicks, latTicks, lonLim, latLim, ...
+function relabel(axH, spots, isLon, diag, options)
+%RELABEL  On resize, put every label back at its gap from the map.
+%   PV-276. The gap is a length on the page and the label is placed in
+%   data units, so a map that changes size leaves its labels at the wrong
+%   distance: in the frame when it shrinks, adrift when it grows. The text
+%   objects are moved, not drawn again. Where the smaller map can no
+%   longer hold them all, the ones that collide are HIDDEN and not
+%   deleted, and come back when there is room; H.LabelsHidden says so.
+H = geo.internal.layout("data", axH, "graticule");
+if isempty(H) || isempty(H.Labels) || ~all(isgraphics(H.Labels, 'text'))
+    return
+end
+gap = max(options.LabelGap * diag, minimumGap(axH, options));
+span = xlim(axH);
+for k = 1:numel(H.Labels)
+    bound = [];
+    if isLon(k), bound = span; end
+    settle(H.Labels(k), spots(k, :), gap, bound);
+end
+% A label the caller has hidden stays hidden: visibility is written only
+% where this function has something to hide or to bring back.
+if H.LabelsHidden
+    set(H.Labels, 'Visible', 'on');
+end
+keep = clearOfEachOther(geo.internal.textRects(H.Labels));
+H.LabelsHidden = ~all(keep);
+set(H.Labels(~keep), 'Visible', 'off');
+geo.internal.layout("setData", axH, "graticule", H);
+end
+
+function [labels, dropped, values, isLon, spots] = placeLabels(axH, crs, lonTicks, latTicks, lonLim, latLim, ...
                               diag, options)
 %PLACELABELS  One label per tick, on the chosen edge, pushed outward.
 %   PV-164. The gap was PURELY a fraction of the map diagonal, which is
@@ -537,6 +572,7 @@ nSlots = numel(lonEdges) * numel(lonTicks) + numel(latEdges) * numel(latTicks);
 labels = gobjects(1, nSlots);
 values = nan(1, nSlots);
 isLon = false(1, nSlots);
+spots = nan(nSlots, 4);
 m = 0;
 mLon = 0;
 for e = lonEdges
@@ -558,9 +594,11 @@ for e = lonEdges
             crs, px, py, lonLim, latLim);
         m = m + 1;
         mLon = mLon + 1;
-            [inx, iny] = inwardIf(nx, ny, px, py, crs, lonLim, latLim, inward);
-        labels(m) = placeOne(axH, px, py, inx, iny, gap, ...
-            formatLon(lonTicks(k), fmt, options.LabelSign), options, lonSpan, inward);
+        [inx, iny] = inwardIf(nx, ny, px, py, crs, lonLim, latLim, inward);
+        spots(m, :) = [px, py, inx, iny];
+        labels(m) = drawLabel(axH, ...
+            formatLon(lonTicks(k), fmt, options.LabelSign), options);
+        settle(labels(m), spots(m, :), gap, lonSpan);
         values(m) = lonTicks(k);
         isLon(m) = true;
     end
@@ -579,11 +617,12 @@ for e = latEdges
         end
         [nx, ny] = outwardNormal(@(u) deal(latEdgeLon, u), latTicks(k), ...
             crs, px, py, lonLim, latLim);
-            [inx, iny] = inwardIf(nx, ny, px, py, crs, lonLim, latLim, inward);
+        [inx, iny] = inwardIf(nx, ny, px, py, crs, lonLim, latLim, inward);
         m = m + 1;
-            [inx, iny] = inwardIf(nx, ny, px, py, crs, lonLim, latLim, inward);
-        labels(m) = placeOne(axH, px, py, inx, iny, gap, ...
-            formatLat(latTicks(k), fmt, options.LabelSign), options, [], inward);
+        spots(m, :) = [px, py, inx, iny];
+        labels(m) = drawLabel(axH, ...
+            formatLat(latTicks(k), fmt, options.LabelSign), options);
+        settle(labels(m), spots(m, :), gap, []);
         values(m) = latTicks(k);
         isLon(m) = false;
     end
@@ -597,6 +636,7 @@ isLon = isLon(1:m);
 [labels, dropped, keep] = resolveCollisions(labels, mLon);
 values = values(keep);
 isLon = isLon(keep);
+spots = spots(keep, :);
 end
 
 function edges = edgeList(choice, pair)
@@ -666,7 +706,23 @@ keep = true(1, numel(labels));
 if numel(labels) < 2
     return
 end
-rects = geo.internal.textRects(labels);   % which settles the layout itself
+keep = clearOfEachOther(geo.internal.textRects(labels));   % which settles the layout
+
+% F13: nothing grows in a loop inside +geo, and the audit enforces it.
+% One pass decides, one reports, one deletes - and the report is taken
+% BEFORE the delete, because a deleted handle has no String to read.
+gone = find(~keep);
+dropped = strings(1, numel(gone));
+for i = 1:numel(gone)
+    dropped(i) = string(labels(gone(i)).String);
+end
+delete(labels(gone));
+labels = labels(keep);
+end
+
+function keep = clearOfEachOther(rects)
+%CLEAROFEACHOTHER  Which labels stay: an earlier one always wins.
+keep = true(1, size(rects, 1));
 % EVERY label is a candidate, not only the parallels. The first version
 % of this pass started at nLon + 1, on the reasoning that meridians win
 % the corner - which is true and is still true, because they are placed
@@ -674,7 +730,7 @@ rects = geo.internal.textRects(labels);   % which settles the layout itself
 % labels free to overlap each other, which they do on a small axes, and
 % the rule the suite asserts is that no two SURVIVING labels overlap.
 % The implementation was weaker than the claim; this is the claim.
-for k = 2:numel(labels)
+for k = 2:size(rects, 1)
     if any(isnan(rects(k, :)))
         continue
     end
@@ -692,17 +748,6 @@ for k = 2:numel(labels)
         end
     end
 end
-
-% F13: nothing grows in a loop inside +geo, and the audit enforces it.
-% One pass decides, one reports, one deletes - and the report is taken
-% BEFORE the delete, because a deleted handle has no String to read.
-gone = find(~keep);
-dropped = strings(1, numel(gone));
-for i = 1:numel(gone)
-    dropped(i) = string(labels(gone(i)).String);
-end
-delete(labels(gone));
-labels = labels(keep);
 end
 
 function [px, py] = anchorOnEdge(lonAt, latAt, crs, lonSpan, latSpan, edge)
@@ -795,8 +840,9 @@ cx = mean(x(ok));
 cy = mean(y(ok));
 end
 
-function h = placeOne(axH, px, py, nx, ny, gap, str, options, justifySpan, inward)
-%PLACEONE  Draw a label, justify it inward, push it clear of the frame.
+function settle(h, spot, gap, justifySpan)
+%SETTLE  Justify a label inward and push it clear of the frame.
+%   SPOT is [px py nx ny]: the anchor on the boundary and the normal there.
 %   PV-164, second finding, and the one the first repair missed. The
 %   gap is measured from the ANCHOR along the outward normal, but
 %   DRAWLABEL centres the text on that point, so half the rectangle
@@ -836,7 +882,10 @@ function h = placeOne(axH, px, py, nx, ny, gap, str, options, justifySpan, inwar
 %   attempt turned one red point into two. NORMALSUPPORT takes the
 %   alignment, so the near edge sits at the gap whichever side of the
 %   anchor the glyphs occupy.
-h = drawLabel(axH, px + gap * nx, py + gap * ny, str, options);
+px = spot(1);
+py = spot(2);
+nx = spot(3);
+ny = spot(4);
 e = get(h, 'Extent');
 w = e(3);
 align = "center";
@@ -851,8 +900,8 @@ if ~isempty(justifySpan)
     elseif cx - 0.5 * w < min(justifySpan(1), cx)
         align = "left";
     end
-    set(h, 'HorizontalAlignment', char(align));
 end
+set(h, 'HorizontalAlignment', char(align));
 support = normalSupport(align, nx, ny, w, e(4));
 set(h, 'Position', [px + (gap + support) * nx, ...
                     py + (gap + support) * ny, 3]);
@@ -886,7 +935,7 @@ end
 function s = normalSupport(align, nx, ny, w, ht)
 %NORMALSUPPORT  How far the glyph block reaches back along the normal.
 %   The support of the block in the direction -N, which is what
-%   PLACEONE adds to the gap so the NEAR edge of the text sits AT the
+%   SETTLE adds to the gap so the NEAR edge of the text sits AT the
 %   gap. The block spans dx in [-w/2, w/2] centred, [0, w]
 %   left-justified and [-w, 0] right-justified, and dy in [-ht/2,
 %   ht/2] for the middle vertical alignment DRAWLABEL sets; the
@@ -905,8 +954,9 @@ end
 s = s + 0.5 * abs(ny) * ht;
 end
 
-function h = drawLabel(axH, x, y, str, options)
-h = text('Parent', axH, 'Position', [x y 3], 'String', str, ...
+function h = drawLabel(axH, str, options)
+%DRAWLABEL  The text object; SETTLE decides where it goes.
+h = text('Parent', axH, 'Position', [0 0 3], 'String', str, ...
     'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle', ...
     'FontName', options.FontName, 'FontSize', options.FontSize, ...
     'Color', geo.internal.pageStyle("of", axH, "ink"), ...

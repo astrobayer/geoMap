@@ -152,6 +152,11 @@ function H = colorbar(axH, varargin)
 %          Strip     (1,1) Surface
 %          Ticks     (1,1) Line, NaN-separated
 %          Labels    (1,:) Text
+%          Numbers   (1,2) cell  The numbers alone: the first scale's and,
+%                    for "dual", the second's.
+%          NumbersHidden (1,1) logical  The bar is too short for all of
+%                    them, so every second one, or more, is hidden; a zero
+%                    stays. They return when the figure grows.
 %          Caps      (1,:) Patch  0, 1 or 2 of them
 %          CLim      (1,2) double
 %          Style     (1,1) string
@@ -357,10 +362,12 @@ box = line('Parent', cbAx, ...
 [ticks, labels] = drawTicks(cbAx, geom, cLim, options, "primary");
 caps = drawCaps(cbAx, axH, geom, cmap, cLim, options);
 
+numbers = {labels, gobjects(1, 0)};
 extra = gobjects(1, 0);
 if options.Style == "dual"
     [t2, l2] = drawTicks(cbAx, geom, options.SecondCLim, options, "secondary");
     extra = [t2, l2];
+    numbers{2} = l2;
 end
 if options.Label ~= ""
     labels(end + 1) = axisLabel(cbAx, geom, options.Label, "primary", options);
@@ -373,7 +380,50 @@ end
 H = struct('Axes', cbAx, 'Strip', strip, 'Ticks', ticks, ...
     'Labels', labels, 'Caps', caps, 'Reserved', geom.Position, ...
     'Clearance', geom.Clearance, 'Deficit', geom.Deficit, ...
+    'Numbers', {numbers}, 'NumbersHidden', false, ...
     'All', [cbAx, strip, box, ticks, labels, caps, extra]);
+H = thinNumbers(H);
+end
+
+function H = thinNumbers(H)
+%THINNUMBERS  Hide every second number, or more, where they would touch.
+%   PV-276. The bar's length follows the map and its numbers are in points,
+%   so on a small page seven numbers of a 130 pt bar ran into each other.
+%   The step is regular and keeps the zero where there is one: a scale
+%   labelled at uneven intervals is read wrongly. Hidden and not deleted,
+%   so a larger page has them all again.
+if H.NumbersHidden
+    set([H.Numbers{:}], 'Visible', 'on');
+end
+H.NumbersHidden = false;
+for row = 1:2
+    t = H.Numbers{row};
+    n = numel(t);
+    if n < 2 || ~all(isgraphics(t, 'text'))
+        continue
+    end
+    e = vertcat(t.Extent);              % one axes, one unit: comparable
+    first = find(string({t.String}) == "0", 1);
+    if isempty(first), first = 1; end
+    for step = 1:n
+        keep = mod((1:n) - first, step) == 0;
+        if ~touching(e(keep, :))
+            break
+        end
+    end
+    set(t(~keep), 'Visible', 'off');
+    H.NumbersHidden = H.NumbersHidden || ~all(keep);
+end
+end
+
+function tf = touching(e)
+%TOUCHING  Does any number overlap the next one along the bar?
+%   Both directions must overlap, so the test serves a bar either way up.
+a = e(1:end - 1, :);
+b = e(2:end, :);
+gap = max(max(a(:, 1:2), b(:, 1:2)) - ...
+          min(a(:, 1:2) + a(:, 3:4), b(:, 1:2) + b(:, 3:4)), [], 2);
+tf = any(gap < 0);
 end
 
 function geom = computeGeom(axH, options)
@@ -1008,8 +1058,8 @@ end
 
 function reposition(axH, options)
 %REPOSITION  Move the bar with the map, without redrawing its contents.
-%   The bar's contents are in points and do not change with the figure,
-%   so a resize moves one Position and touches nothing else. v1 deleted
+%   The bar's contents are its axes' children and scale with it, so a
+%   resize sets one Position and the visibility of the numbers (PV-276). v1 deleted
 %   and rebuilt every handle on every resize, which is why the handles it
 %   returned were stale by the time anybody used them.
 H = geo.internal.layout("data", axH, kindOf(options));
@@ -1032,6 +1082,7 @@ set(H.Axes, 'Units', 'points', 'Position', geom.Position);
 H.Reserved = geom.Position;
 H.Clearance = geom.Clearance;
 H.Deficit = geom.Deficit;
+H = thinNumbers(H);
 geo.internal.layout("setData", axH, kindOf(options), H);
 end
 

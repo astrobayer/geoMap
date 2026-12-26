@@ -388,7 +388,7 @@ function [key, rectPt] = drawKey(axH, T, scale, options)
 %   margin of 0.05 of the diagonal, the caller's KeyOffset in points.
 mapBox = geo.internal.dataRect(axH, geo.internal.plottedBox(axH), "data");
 hgt = options.Key * scale;
-p = geo.internal.axesRectPoints(axH);
+p = geo.internal.plotBoxPoints(axH);
 dataPerPoint = diff(axH.XLim) / p(3);
 cap = 4 * dataPerPoint;                      % 4 pt end caps
 diag = hypot(mapBox(3), mapBox(4));
@@ -473,7 +473,7 @@ if isstring(options.Scale) || ischar(options.Scale)
     end
     [perUnit, unit] = geo.internal.parseLength(s, "cm", ["cm" "in" "pt"]);
     ptPer = struct('cm', 72 / 2.54, 'in', 72, 'pt', 1);
-    pos = geo.internal.axesRectPoints(axH);
+    pos = geo.internal.plotBoxPoints(axH);
     dataPerPoint = diff(xlim(axH)) / pos(3);
     % obs/paper -> map/obs: one paper unit is ptPer points is
     % ptPer*dataPerPoint map units, and it holds perUnit observations.

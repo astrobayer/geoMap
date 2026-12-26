@@ -152,7 +152,12 @@ H = drawArrow(axH, anchor, sz, bearing, options);
 H.BearingDeg = bearing;
 H.Anchor = anchor;
 
-geo.internal.layout("register", axH, "northarrow", @(~) []);
+% The arrow is drawn in data units and follows the map by itself; what a
+% resize changes is where it is in points, which is what others dodge.
+box = geo.internal.dataRect(axH, footprint, "data");
+geo.internal.layout("register", axH, "northarrow", ...
+    @(a) geo.internal.layout("setRect", a, "northarrow", ...
+        geo.internal.dataRect(a, box, "points")));
 geo.internal.layout("setRect", axH, "northarrow", footprint);   % PV-169b
 geo.internal.layout("setData", axH, "northarrow", H);
 end
@@ -167,14 +172,11 @@ function [a, rPt] = anchorAt(axH, xl, yl, diag, sz, options)
 %   The caller's Offset is in POINTS and is converted through the axes.
 P = options.Place;
 margin = 0.05 * diag;                       % the grammar's Margin (PV-168)
-pos = geo.internal.axesRectPoints(axH);
+pos = geo.internal.plotBoxPoints(axH);
 dataPerPoint = diff(xl) / pos(3);
-% AGAINST THE PLOTTED MAP, NOT THE AXES' LIMITS (PV-169b found it). On a
-% letterboxed axes the data limits reach past the map, and a corner
-% placed against them sat in the band OUTSIDE the map - measured: the
-% southwest bar's bottom at 99.8 pt under a map whose bottom was at
-% 123.5. Every other element reads GEO.INTERNAL.PLOTTEDBOX; so do
-% these now, converted to data units through the one conversion.
+% THE PLOTTED MAP in data units, which is the axes' limits themselves. The
+% note that stood here - a corner in the band outside the map, 99.8 pt
+% against 123.5 - measured the wrong conversion and not the map (PV-275).
 mapBox = geo.internal.dataRect(axH, geo.internal.plottedBox(axH), "data");
 r = geo.internal.anchorRect(mapBox, [sz sz], ...
     Reference = P.Code, Justify = P.Justify, Outside = P.Outside, ...

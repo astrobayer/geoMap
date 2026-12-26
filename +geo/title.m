@@ -49,6 +49,9 @@ function H = title(axH, str, varargin)
 %     Gap         0.03        Clearance from the map along the axes the
 %                             Reference names, as a fraction of the
 %                             plotted diagonal - the grammar's Margin.
+%                             An outside title that would touch the
+%                             graticule's labels or a colour bar moves
+%                             further out, 4 points clear of them.
 %     Interpreter   "none"      "none" | "tex" | "latex". "none" is the
 %                             default deliberately: a station name with
 %                             an underscore in it is a station name, not
@@ -146,26 +149,18 @@ P = geo.internal.placementOf(options, Sugar = sugar.Sugar, ...
     SugarOutside = sugar.SugarOutside, DefaultCode = sugar.DefaultCode, ...
     DefaultOutside = sugar.DefaultOutside, ...
     Ids = struct());   % no Location here, so neither refusal can fire
-dataBox = mapBox(axH);
-p = geo.internal.axesRectPoints(axH);
-dataPerPoint = diff(axH.XLim) / p(3);
-[anchor, jc] = geo.internal.anchorRect(dataBox, [0 0], ...
-    Reference = P.Code, Justify = P.Justify, Outside = P.Outside, ...
-    Margin = options.Gap * diag, Offset = P.Offset * dataPerPoint);
-[hAlign, vAlign] = alignmentOf(jc);
-h = text(axH, anchor(1), anchor(2), 6, cellstr(str), ...
-    'HorizontalAlignment', hAlign, ...
-    'VerticalAlignment', vAlign, ...
+h = text(axH, 0, 0, 6, cellstr(str), ...
     'FontName', char(options.FontName), ...
     'FontSize', options.FontSize, ...
     'FontWeight', char(options.FontWeight), ...
     'Color', options.Color, ...
     'Interpreter', char(options.Interpreter), ...
     'Clipping', 'off');
+place = @(a, t) placeAt(a, t, P, options.Gap * diag);
 
-rect = footprint(axH, h);
+rect = place(axH, h);
 geo.internal.layout("register", axH, "title", ...
-    @(a) redraw(a, str, options));
+    @(a) redraw(a, place));
 geo.internal.layout("setRect", axH, "title", rect);
 
 H = struct('Text', h, 'Rect', rect, 'All', h);
@@ -173,30 +168,75 @@ geo.internal.layout("setData", axH, "title", H);
 end
 
 % ======================================================================
-function redraw(axH, str, options)
-%REDRAW  On resize, re-place against the new plotted box.
-%   The gap is a fraction of the diagonal, so it has to be recomputed
-%   rather than remembered.
-assumed = options.meta.assumed(~contains(options.meta.assumed, "."));
-nv = namedargs2cell(rmfield(options, ["meta", assumed]));   % what was stated, no stamp
-geo.title(axH, str, nv{:});
+function redraw(axH, place)
+%REDRAW  On resize, move the text there is.
+%   Moved and not drawn again (PV-277): a handle the caller holds, and
+%   what the caller has set on it, survive the resize.
+H = geo.internal.layout("data", axH, "title");
+if isempty(H) || ~all(isgraphics(H.Text, 'text'))
+    return
+end
+H.Rect = place(axH, H.Text);
+geo.internal.layout("setRect", axH, "title", H.Rect);
+geo.internal.layout("setData", axH, "title", H);
 end
 
-function box = mapBox(axH)
-%MAPBOX  The PLOTTED map as a rectangle in data coordinates.
-%   GEO.INTERNAL.PLOTTEDBOX is the project's authority on where the map
-%   really is, and it answers in figure points because that is what a
-%   colorbar and an inset need. A title is placed in data coordinates,
-%   so its answer is converted back rather than recomputed - one
-%   authority, two units, no second copy of the letterboxing rule (F6).
-pb = geo.internal.plottedBox(axH);
-p = geo.internal.axesRectPoints(axH);
+function rect = placeAt(axH, h, P, margin)
+%PLACEAT  Anchor the text on the map and clear what is already there.
+%   The map in data units is the axes' limits: they span the plotted box
+%   exactly (PV-215, PV-275). The offset is in points and is converted
+%   through that box, not through the rectangle the axes was given.
 xl = axH.XLim;
 yl = axH.YLim;
-sx = (xl(2) - xl(1)) / p(3);
-sy = (yl(2) - yl(1)) / p(4);
-box = [xl(1) + (pb(1) - p(1)) * sx, yl(1) + (pb(2) - p(2)) * sy, ...
-       pb(3) * sx, pb(4) * sy];
+box = geo.internal.plotBoxPoints(axH);
+dataPerPoint = diff(xl) / box(3);
+[anchor, code] = geo.internal.anchorRect([xl(1) yl(1) diff(xl) diff(yl)], [0 0], ...
+    Reference = P.Code, Justify = P.Justify, Outside = P.Outside, ...
+    Margin = margin, Offset = P.Offset * dataPerPoint);
+[hAlign, vAlign] = alignmentOf(code);
+set(h, 'Position', [anchor(1:2), 6], 'HorizontalAlignment', hAlign, ...
+    'VerticalAlignment', vAlign);
+rect = footprint(axH, h);
+if ~P.Outside
+    return
+end
+% PV-276. OFF THE LABELS AND THE BAR that share its side of the map: the
+% margin is measured from the map's edge, and a longitude label on the top
+% edge stands in it. Only where they would really touch, so a title over a
+% bare edge keeps the margin it was given.
+moved = geo.internal.avoidRectCollisions(rect, neighbours(axH), awayFrom(P.Code));
+h.Position(1:2) = h.Position(1:2) + (moved(1:2) - rect(1:2)) * dataPerPoint;
+rect = moved;
+end
+
+function rects = neighbours(axH)
+%NEIGHBOURS  The graticule's labels and the colour bars, in figure points.
+kinds = ["colorbar" "trackbar"];
+found = cell(1, 3);
+g = geo.internal.layout("data", axH, "graticule");
+if ~isempty(g) && ~isempty(g.Labels)
+    shown = g.Labels(isgraphics(g.Labels));
+    shown = shown(arrayfun(@(t) t.Visible == "on", shown));
+    found{3} = geo.internal.textRects(reshape(shown, 1, []));
+end
+for k = 1:2
+    bar = geo.internal.layout("data", axH, kinds(k));
+    if ~isempty(bar) && isgraphics(bar.Axes)
+        found{k} = bar.Reserved;
+    end
+end
+rects = vertcat(zeros(0, 4), found{:});
+end
+
+function dir = awayFrom(code)
+%AWAYFROM  The direction that leads off the map from the edge CODE names.
+switch extractBefore(code, 2)
+    case "T", dir = [0 1];
+    case "B", dir = [0 -1];
+    otherwise
+        dir = [1 0];
+        if endsWith(code, "L"), dir = [-1 0]; end
+end
 end
 
 function [h, v] = alignmentOf(code)
@@ -227,10 +267,10 @@ h.Units = 'normalized';
 e = h.Extent;
 h.Units = u;
 
-% Normalized to the axes, then scaled by the axes rectangle, exactly as
+% Normalized to the axes, then scaled by the box it draws in, exactly as
 % GEO.INTERNAL.TEXTRECTS does and for the same reason: a points extent
 % comes from MATLAB's child conversion and the axes rectangle does not,
 % and adding them straddles two units conventions.
-p = geo.internal.axesRectPoints(axH);
+p = geo.internal.plotBoxPoints(axH);
 rect = [p(1) + e(1) * p(3), p(2) + e(2) * p(4), e(3) * p(3), e(4) * p(4)];
 end

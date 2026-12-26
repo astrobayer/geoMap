@@ -100,7 +100,13 @@ box = geo.internal.plottedBox(axH);
 % changed. This function used to do both itself; the second caller
 % (GEO.GRATICULE's collision pass) is what made the duplication real,
 % and the duplicate-local check would have rejected it anyway.
-r = geo.internal.textRects(reshape(g.Labels, 1, []));
+% A label the graticule has hidden for want of room takes none (PV-276).
+labels = g.Labels(isgraphics(g.Labels));
+labels = labels(arrayfun(@(t) t.Visible == "on", labels));
+if isempty(labels)
+    return
+end
+r = geo.internal.textRects(reshape(labels, 1, []));
 for k = 1:size(r, 1)
     if any(isnan(r(k, :)))
         continue

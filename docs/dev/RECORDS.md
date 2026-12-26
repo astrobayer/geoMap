@@ -8039,3 +8039,40 @@ than 40 colours of a sine that takes 29 values at whole degrees. (3) A defect ol
 round: `geo.trackmap(T, Name = ...)` without a CRS took the first option name for the CRS, and so
 did `geo.pointmap`; the call is the one their help shows. Repaired, with one more point:
 predicted 930 = 925 + 0 + 5.
+
+**Verdict (R-101).** A8 at `ff9d76e`, the fast tier of the pull request's run: 930 points, 925
+passed, 0 failed, 5 filtered, as predicted. Merged as #192.
+
+## R-102 - Stage S, PV-275 to PV-277: the layout is made for the page, 27-Dec-2026, **tier B (Python gates in the session; CI on A8), tier A owed**
+
+Second step of the review of 26-Dec-2026: no text may run into another at one column (8.5 cm)
+and at two (17 cm), checked on the exported file. The three rows are one commit: they meet in
+the title, the frame and the layout manager.
+
+**PV-275, the rectangle.** The axes' limits span the box the axes draws in (PV-215, by the
+raster). `dataRect` and seven other sites divided by the axes' own rectangle. Two tests had the
+same conversion on both sides of their comparison and so agreed with it; both are corrected. The
+note in `scalebar` and `northarrow` that a corner lay "in the band outside the map" (99.8 against
+123.5 pt) measured that conversion and is withdrawn.
+
+**PV-277, the export.** R-050 had recorded that no resize event fires when `print` renders at the
+page's geometry, and that the colour bar shares the inset's anchor in points. What follows from
+the two was not drawn then: on every page that is not the window's size, the bar is misplaced.
+PV-156 records that `geo.export` resizes the figure; it did not. Now it does, with three guards:
+the reaction to resize events is off meanwhile, so none that is delivered late lays the figure
+out at another size; `print` gets the page explicitly, so the layout holds even where the window
+does not keep its size (R-062); and a window that does not take the size is put back and the file
+written as before, said in `AtPageSize`.
+
+**Objects are moved, not drawn again**, because an export must not cost the caller the handles:
+the graticule's labels, the title and the frame. A paper-unit track (`Scale = "500cm"`) is still
+drawn again.
+
+**The room, by a port of the loop** (four passes; page growth outside it): from the window's
+aspects 4:3 and 5:3, for a global map, a polar map, a tall and a wide region, nothing is left
+over the edge at 8.5 and at 17 cm. Growth is needed only at 8.5 cm from 5:3: 145 to 155 pt.
+
+**Not done.** The gap between the tiles of a `geo.panel` is not checked for labels of two tiles
+that meet; the text's size is not scaled with the page.
+
+**Prediction.** 938 points (930 + 8): 933 passed, 0 failed, 5 filtered.

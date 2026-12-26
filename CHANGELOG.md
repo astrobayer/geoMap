@@ -23,6 +23,8 @@ test-point count, and say so in their own words.
   `"descending"` keep one kind. The third output is the direction per sample.
 - **`geo.series` and `geo.timeseries` draw a `datetime` Time** with dates at round instants on the
   axis. `geo.splitTracks` takes one too, as long as no threshold in units is stated.
+- `examples/gallery/g7_reference.m`: the reference gallery, eight figures of your own field and
+  orbit, to be looked at before a release (PV-281).
 
 ## 6.1.0 - 2026-12-27
 

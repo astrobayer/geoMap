@@ -8077,7 +8077,7 @@ that meet; the text's size is not scaled with the page.
 
 **Prediction.** 938 points (930 + 8): 933 passed, 0 failed, 5 filtered.
 
-## R-103 - Stage S, PV-278 to PV-280: an orbit's data against the orbit, 27-Dec-2026, **tier B (Python gates in the session; CI on A8), tier A owed**
+## R-103 - Stage S, PV-278 to PV-281: an orbit's data against the orbit, 27-Dec-2026, **tier B (Python gates in the session; CI on A8), tier A owed**
 
 Third step of the review of 26-Dec-2026.
 
@@ -8099,4 +8099,8 @@ turn: the first draft of the help called that case exact, the port refuted it. A
 **A piece that never turns is refused** where the inclination would be read from it: its highest
 latitude is not the inclination.
 
-**Prediction.** 947 points (938 + 9): 942 passed, 0 failed, 5 filtered.
+**The reference gallery (PV-281)** takes a grid and tracks and reads nothing itself. On A8 it draws
+synthetic data and its images go into the run's artefact, below `test-results/reference-gallery`.
+What it is for, looking at real GRACE-FO fields and residuals, needs the owner's data and eyes.
+
+**Prediction.** 948 points (938 + 10): 943 passed, 0 failed, 5 filtered.

@@ -255,6 +255,43 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
                 'geo:overlayPoints:NothingToDraw');
         end
 
+        function severalTracksShareOneCall(tc)
+            % PV-270. A second call replaces the first, by contract, so
+            % two passes could not be on one map: the first vanished
+            % without a word. As an array they are drawn together, at
+            % the scale of the larger, and one key serves both.
+            lon = -20:2:20;
+            up = geo.track(lon, 2 * lon, Obs = 1 * sind(9 * lon), Units = "cm");
+            down = geo.track(lon, -2 * lon, Obs = 4 * sind(9 * lon), Units = "cm");
+            H = geo.overlayTrack(tc.mapAxes(), [up down], Baseline = false, Key = 2);
+            tc.verifyEqual([H.NumTracks H.NumRuns], [2 2]);
+            tc.verifyEqual(numel(H.Key), 2, "one key: a bar and its label");
+            alone = geo.overlayTrack(tc.mapAxes(), down, Baseline = false);
+            tc.verifyEqual(H.Scale, alone.Scale, ...
+                "the scale must be the larger track's", RelTol = 1e-12);
+            tc.verifyEqual(H.Objects(2).Vertices, alone.Objects(1).Vertices, ...
+                "and the member is drawn as it would be alone", AbsTol = 1e-12);
+            m = geo.trackmap([up down], Colorbar = false);
+            tc.addTeardown(@() close(m.Figure));
+            tc.verifyEqual([m.Track.NumTracks m.Track.NumRuns], [2 2]);
+        end
+
+        function tracksThatCannotShareAScaleAreRefused(tc)
+            % PV-270. One scale over two units is a wrong figure, and a
+            % member without Obs would vanish from the wiggle.
+            a = geo.track([0 1], [0 1], Obs = [1 2], Units = "cm");
+            b = geo.track([2 3], [0 1], Obs = [1 2], Units = "um/s");
+            c = geo.track([4 5], [0 1]);
+            ax = tc.mapAxes();
+            tc.verifyError(@() geo.overlayTrack(ax, [a b]), ...
+                'geo:joinTracks:MixedUnits');
+            tc.verifyError(@() geo.overlayTrack(ax, [a c]), ...
+                'geo:joinTracks:MixedObs');
+            d = a;
+            d.Identity = "geo.points";
+            tc.verifyError(@() geo.overlayTrack(ax, [a d]), 'geo:track:NotATrack');
+        end
+
         function bothReplaceRatherThanDuplicate(tc)
             ax = tc.mapAxes();
             T = tc.demoTrack();

@@ -27,7 +27,8 @@ function H = trackmap(T, crs, varargin)
 %     mean the map does not show the extent its own arguments name.
 %
 %   INPUTS
-%     T    A GEO.TRACK, or anything GEO.TRACK accepts.
+%     T    A GEO.TRACK, or an array of them in one unit, drawn at one
+%          scale (see GEO.OVERLAYTRACK).
 %     crs  A GEO.CRS or a projection name. Empty gives equirectangular
 %          centred on the map, which is a neutral choice for a regional
 %          extent and is stated rather than assumed.
@@ -70,6 +71,8 @@ function H = trackmap(T, crs, varargin)
 %
 %   ERRORS
 %     geo:mapBackdrop:NoFinitePoints - the track has no finite position
+%     geo:joinTracks:MixedUnits      - the tracks name different units
+%     geo:joinTracks:MixedObs        - some tracks carry Obs, some do not
 %     (everything else is raised by GEO.MAP or by the elements)
 %
 %   EXAMPLE
@@ -96,10 +99,10 @@ arguments (Repeating)
     varargin
 end
 
-T = geo.track(T);
+joined = geo.internal.joinTracks(T);
 [own, rest] = geo.internal.splitOptions(varargin, ...
     geo.internal.backdropOptions());
-[R, G, crs] = geo.internal.mapBackdrop([T.Lon(:) T.Lat(:)], crs, own);
+[R, G, crs] = geo.internal.mapBackdrop([joined.Lon(:) joined.Lat(:)], crs, own);
 rest = geo.internal.withData(rest, "Track", struct('T', T));
 
 H = geo.map(G, crs, rest{:});

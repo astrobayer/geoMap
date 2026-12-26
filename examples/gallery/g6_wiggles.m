@@ -15,10 +15,8 @@ function out = g6_wiggles()
 %     the showcase for the D-040 ribbon: one fixed Scale across all
 %     tracks, jump-honest, frame-clipped.
 %
-%     DEVIATIONS AND WISHES, recorded: no track-number labels at the
-%     line starts and no wiggle-amplitude legend (the original's
-%     "500 urad" bracket) exist as features - both are G.6 wishlist
-%     rows, drawn here as nothing rather than faked.
+%     DEVIATION, recorded: no track-number labels at the line starts;
+%     geoMap has no such feature, and they are not faked.
 %
 %   INPUTS
 %     (none)
@@ -68,30 +66,18 @@ for k = 1:n
     la = -65:0.35:-45;
     lo = starts(k) + 0.85 * (la + 65) + 0.02 * (la + 65).^2;
     obs = anom(lo, la) + 60 * randn(size(la));
-    T(k) = geo.track(lo, la, Obs = obs);
+    T(k) = geo.track(lo, la, Obs = obs, Units = "urad");
 end
 
-% overlayTrack takes T (1,1) - ONE track per call (its help says so;
-% geo.timeseries iterates arrays, this sibling does not). So the
-% element route, and one call per track.
 [figH, axH] = geo.basemap(G, "mercator", ...
     Colormap = [0.92 0.97 0.92], Hillshade = "off");
 crs = geo.crs("mercator");
 geo.graticule(axH, crs);
-% ONE scale for all tracks, which is the whole point of the figure -
-% and the API hands it over: draw the LARGEST-amplitude track with
-% "auto" (its peak then reaches ScaleFraction of the diagonal), read
-% H.Scale back, and give every other track that number. Scale is map
-% units per observation unit, so a guessed literal is meaningless.
-peak = arrayfun(@(t) max(abs(t.Obs), [], 'omitnan'), T);
-[~, lead] = max(peak);
-Hlead = geo.overlayTrack(axH, T(lead), crs, Style = "bicolor", ...
-    LineWidth = 0.4);
-for k = 1:numel(T)
-    if k == lead, continue, end
-    geo.overlayTrack(axH, T(k), crs, Style = "bicolor", ...
-        Scale = Hlead.Scale, LineWidth = 0.4);
-end
+% ONE scale for all tracks, which is the whole point of the figure, and
+% one CALL for all of them: an array shares the scale and the key. Until
+% PV-270 this file called once per track, and each call replaced the one
+% before it, so 23 of the 24 tracks were missing.
+geo.overlayTrack(axH, T, crs, Style = "bicolor", LineWidth = 0.4, Key = 500);
 geo.frame(axH, crs);
 title(axH, "Vertical deflections along altimeter tracks (synthetic)");
 out = string(fullfile(od, "g6_wiggles.png"));

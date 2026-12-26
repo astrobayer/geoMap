@@ -21,6 +21,12 @@ function H = overlayTrack(axH, T, varargin)
 %     whole content is the amplitude. Two segments of one orbit could not
 %     be compared by eye, which is the only way anybody reads them.
 %
+%     SEVERAL TRACKS GO IN ONE CALL, as an array: [T1 T2], or what
+%     GEO.SPLITTRACKS returns. They share one scale, one set of colour
+%     limits and one key, so ascending and descending passes can be
+%     compared by eye. A SECOND CALL REPLACES THE FIRST, as with every
+%     element of a map; it does not add to it.
+%
 %     RUNS ARE BROKEN THREE WAYS AND ALL THREE ARE NEEDED. NaN in the
 %     coordinates or the observation is a gap in the data. The seam of
 %     the projection, 180 degrees from its central meridian, is crossed by
@@ -69,7 +75,8 @@ function H = overlayTrack(axH, T, varargin)
 %
 %   INPUTS
 %     axH  (1,1) matlab.graphics.axis.Axes  An axes with a basemap.
-%     T    (1,1) struct  A GEO.TRACK. Its Obs field is what is drawn;
+%     T    (1,:) struct  A GEO.TRACK, or an array of them in one unit.
+%                        The Obs field is what is drawn;
 %                        without one there is nothing to make a wiggle
 %                        from and only "line" and "markers" are possible.
 %     crs  A GEO.CRS or a name. Defaults to the basemap's.
@@ -116,7 +123,8 @@ function H = overlayTrack(axH, T, varargin)
 %          Style       (1,1) string
 %          Scale       (1,1) double  Map units per observation unit, as
 %                                    used - ONE number for the whole
-%                                    track, whatever it was broken into.
+%                                    call, whatever it was broken into.
+%          NumTracks   (1,1) double  How many tracks the call was given.
 %          NumRuns     (1,1) double
 %          NumCuts     (1,1) double  Seam crossings and branch cuts broken.
 %          ExtentCuts  (1,1) double  Cuts made where the track LEAVES
@@ -155,6 +163,8 @@ function H = overlayTrack(axH, T, varargin)
 %                                    a paper unit. A unit this overlay
 %                                    does not read is refused by
 %                                    GEO.INTERNAL.PARSELENGTH.
+%     geo:joinTracks:MixedUnits    - the tracks name different units
+%     geo:joinTracks:MixedObs      - some tracks carry Obs, some do not
 %
 %   WARNINGS
 %     geo:overlayTrack:JitteryNormal - the traverse normal swings more
@@ -204,7 +214,8 @@ arguments (Repeating)
 end
 [options, ~, leading] = geo.internal.optionsEntry("overlayTrack", string.empty, varargin, 1);
 crs = leadingArguments_overlayTrack(leading{:});
-T = geo.track(T);
+numTracks = numel(T);
+T = geo.internal.joinTracks(T);
 [crs, lonLim, latLim, base, ~, ~, diag] = geo.internal.elementExtent(axH, ...
     crs, ErrorId = "geo:overlayTrack:NoBasemap");
 
@@ -297,6 +308,7 @@ end
 objects = [groups{:}];
 
 H = struct('Objects', objects, 'Style', options.Style, 'Scale', scale, ...
+    'NumTracks', numTracks, ...
     'NumRuns', nRuns, 'NumCuts', nCuts, 'ExtentCuts', nExtentCuts, ...
     'CLim', cLim, 'NormalScatterDeg', max([scat, 0], [], 'omitnan'), 'All', objects);
 % PV-202. WARN ABOVE A STATED THRESHOLD, once per call. TEN DEGREES,

@@ -508,6 +508,10 @@ end
 
 function ok = resize(figH, page)
 %RESIZE  Set the figure to PAGE points, and say whether it took.
+arguments
+    figH (1,1) matlab.ui.Figure
+    page (1,2) double
+end
 ok = false;
 if figH.WindowStyle ~= "normal"
     return                              % docked: the desktop owns the size
@@ -566,7 +570,7 @@ for k = 1:numel(axList)
 end
 axList = axList(isMap);
 isTile = arrayfun(@(a) ~isa(a.Parent, 'matlab.ui.Figure'), axList);
-boxes = num2cell(reshape(axList(~isTile), 1, []));
+boxes = arrayfun(@(a) a, reshape(axList(~isTile), 1, []), 'UniformOutput', false);
 maps = boxes;
 if any(isTile)
     tiled = axList(isTile);

@@ -156,6 +156,17 @@ classdef TestE0_export < GeoMapTestCase
             end
         end
 
+        function logBoxes(tc, name, box, page, texts)
+            %LOGBOXES  Where the ink is, beside what it says, into the log.
+            line = strings(1, numel(texts));
+            for k = 1:numel(texts)
+                line(k) = sprintf("  %-12s %s [%s]", string(texts(k).String), ...
+                    string(texts(k).Visible), num2str(box(k, :)));
+            end
+            tc.log(1, sprintf("ink boxes, %s, page %d x %d px\n%s", name, page, ...
+                strjoin(line, newline)));
+        end
+
         function [worst, pair] = worstOverlap(~, box, texts)
             %WORSTOVERLAP  The deepest overlap of two texts, and which two.
             worst = 0;
@@ -291,9 +302,9 @@ classdef TestE0_export < GeoMapTestCase
             % and at two, no two texts may share a rectangle, none may touch
             % the edge of the page, and the bar stands under the map.
             %
-            % THE PREMISE is the same page written without the new layout,
-            % which is what geo.export did: the bar's caption then stands
-            % where it stood in the window.
+            % THE SAME PAGE WITHOUT THE NEW LAYOUT is written as well and
+            % logged, not asserted: what PRINT does to a layout in points
+            % depends on whether it delivers a resize event.
             [H, texts] = tc.colouredMap();
             d = tc.scratchDir();
             for width = [8.5 17]
@@ -301,6 +312,7 @@ classdef TestE0_export < GeoMapTestCase
                 E = geo.export(H.Figure, out, Width = width, Resolution = 300);
                 tc.assertTrue(E.AtPageSize, 'the figure did not take the size');
                 [box, page] = tc.inkBoxes(out, texts);
+                tc.logBoxes(sprintf("%g cm", width), box, page, texts);
                 [worst, pair] = tc.worstOverlap(box, texts);
                 tc.verifyAndRecord(worst, 0, sprintf( ...
                     "%g cm: overlap of two texts in the file [%s]", width, pair), "px");
@@ -317,11 +329,13 @@ classdef TestE0_export < GeoMapTestCase
                 'BackgroundColor', []);
             geo.internal.figurePage(H.Figure, opts);
             out = fullfile(d, "asbefore.png");
+            count = line('Parent', H.Axes, 'Visible', 'off', 'UserData', 0);
+            geo.internal.layout("register", H.Axes, "probe", ...
+                @(~) set(count, 'UserData', count.UserData + 1));
             geo.internal.writeFigureFile(H.Figure, out, Resolution = 300);
-            box = tc.inkBoxes(out, texts);
-            shift = tc.captionShift(box, texts);
-            tc.verifyTrue(isnan(shift) || shift > 20, ...
-                'the premise: without the new layout the bar is not under the map');
+            tc.log(1, sprintf("layout updates while print ran: %d", count.UserData));
+            [box, page] = tc.inkBoxes(out, texts);
+            tc.logBoxes("8.5 cm, not laid out", box, page, texts);
         end
 
         function theLayoutIsBackAsItWasAfterAnExport(tc)
@@ -497,7 +511,7 @@ classdef TestE0_export < GeoMapTestCase
                 Resolution = 150);
             tc.verifyEqual(sort(string(fieldnames(H)))', sort(["Files" ...
                 "Method" "Width" "Scale" "Height" "Units" "Resolution" "Cropped" ...
-                "Parallel" "NumWritten"]));
+                "Parallel" "NumWritten" "AtPageSize"]));
             tc.verifyEqual(H.Width, 9);
             tc.verifyEqual(H.Height, 6);
             tc.verifyEqual(H.Resolution, 150);

@@ -121,13 +121,13 @@ classdef TestD3b_dataOverlays < GeoMapTestCase
             f = ancestor(ax, 'figure');
             T = tc.demoTrack();
             H1 = geo.overlayTrack(ax, T, Style = "bicolor", Scale = "500cm");
-            p1 = geo.internal.axesRectPoints(ax);
+            p1 = geo.internal.plotBoxPoints(ax);
             dpp1 = diff(xlim(ax)) / p1(3);
             pos = get(f, 'Position');
             set(f, 'Position', [pos(1) pos(2) 2 * pos(3) pos(4)]);
             geo.internal.layout("update", f);
             H2 = geo.internal.layout("data", ax, "track");
-            p2 = geo.internal.axesRectPoints(ax);
+            p2 = geo.internal.plotBoxPoints(ax);
             dpp2 = diff(xlim(ax)) / p2(3);
             tc.assertNotEqual(dpp2, dpp1, "the resize did not change the axes");
             tc.verifyEqual(H2.Scale / H1.Scale, dpp2 / dpp1, 'RelTol', 1e-9, ...

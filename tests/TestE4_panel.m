@@ -54,7 +54,8 @@ classdef TestE4_panel < GeoMapTestCase
             "theLayoutDefaultsToNearlySquare", ...
             "everyTileGetsItsOwnFrontsResult", ...
             "aTilesOwnOptionsReachItsFront", "theColorbarPolicyIsHonoured", ...
-            "theSharedScaleCoversEveryMapsData", "theSeriesTilesShareAnXAxis", ...
+            "theSharedScaleCoversEveryMapsData", ...
+            "anomalyTilesShareVikAboutZero", "theSeriesTilesShareAnXAxis", ...
             "allFourTileTypesDispatch", ...
             "theOrderOfTilesDoesNotChangeTheSharedScale", ...
             "twoIdenticalPanelsAgree", "tilesShareOneNormalisationScale", ...
@@ -221,6 +222,27 @@ classdef TestE4_panel < GeoMapTestCase
                 'the reported scale is the one applied', AbsTol = 1e-12);
             tc.verifyGreaterThan(H.CLim(2), 30, ...
                 'and it must reach the larger field''s range');
+        end
+
+        function anomalyTilesShareVikAboutZero(tc)
+            % D-083. One bar stands for both maps, so both have its
+            % colours, also where only one grid says what it is.
+            one = tc.field(50);
+            one.Z = one.Z + 20;
+            one.FieldKind = "anomaly";
+            spec = struct('Type', {"map", "map"}, 'Data', {one, tc.field(30)});
+            H = tc.keep(geo.panel(spec));
+            tc.verifyEqual(H.CLim, geo.symmetricLimits([one.Z(:); spec(2).Data.Z(:)]));
+            vik = geo.colormaps("get", "vik", 256);
+            for k = 1:2
+                tc.verifyEqual(H.Tiles{k}.Basemap.Colormap, vik, sprintf("tile %d", k));
+                tc.verifyEqual(H.Tiles{k}.Basemap.CLim, H.CLim);
+            end
+            % On limits with another middle the two agree as well.
+            H = tc.keep(geo.panel(spec, SharedCLim = [0 60]));
+            tc.verifyEqual(H.Tiles{1}.Basemap.Colormap, ...
+                geo.colormaps("get", "viridis", 256));
+            tc.verifyEqual(H.Tiles{2}.Basemap.Colormap, H.Tiles{1}.Basemap.Colormap);
         end
     end
 

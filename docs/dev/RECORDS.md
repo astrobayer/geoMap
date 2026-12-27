@@ -8136,3 +8136,21 @@ What it is for, looking at real GRACE-FO fields and residuals, needs the owner's
 run there (`6fa9267`) found two faults of this batch: `geo.splitTracks` compared a column with a row,
 and the ERRORS of the two orbit figures had a heading the pages dropped. Tier A and the owner's look
 at the gallery with real data are owed.
+
+## R-104 - Stage S, PV-282: an anomaly in vik about zero, 27-Dec-2026, **tier B (Python gates in the session; CI on A8), tier A owed**
+
+The owner's answer to the question R-101 had left open (D-083).
+
+**The colour map follows the limits.** The neutral colour of `vik` means zero, so the name is given
+only where the limits are symmetric about zero, by exact comparison: `geo.symmetricLimits` returns
+`[-a a]` and a caller who writes it does too.
+
+**Two places would have disagreed with themselves** if only `geo.basemap` had changed. A panel draws
+its maps under one bar on shared limits, and those came from the 2nd and 98th percentile, so they
+are not symmetric: every anomaly tile would have stayed viridis. And a panel or a film with one grid
+that does not state its kind would have shown two colour maps under one bar.
+
+**Not covered.** `geo.readGrid` and `geo.grid` do not know the kind and leave it empty. A film of a
+panel whose rows state different kinds in different frames is decided frame by frame.
+
+**Prediction.** 952 points (948 + 4): 947 passed, 0 failed, 5 filtered.

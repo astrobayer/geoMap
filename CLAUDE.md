@@ -130,6 +130,7 @@ check.
 | D-079 | the common repository layout (ci-admin `docs/REPO_LAYOUT.md`, 4.1.1): `dev/` dissolved, `HANDOVER.md` at the root, `html/`, `examples/` |
 | D-081 | a colour means the value the bar gives it (6.0.0): `Hillshade` defaults to `"auto"`, relief only from `Topo`; a track has its own symmetric limits and its own bar (`geo.colorbar(Source = "track")`) |
 | D-082 | a `datetime` Time is drawn on a dated axis over datenums; numbers are drawn as they are, a duration is refused (6.2.0) |
+| D-083 | a grid whose `FieldKind` is `"anomaly"` is drawn in `vik` on limits symmetric about zero where nothing is stated (7.0.0); `geo.internal.fieldColours` is the rule |
 | D-078 | one setup `setup_geoMap` (saves unless `Save = false`), one test entry point `runTest_geoMap(tier)`; readers take ABSOLUTE paths (4.1.0: or a bare file name `which` finds on the MATLAB path); nothing looks a data folder up, no preference is read (4.0.0, breaking) |
 
 **The pattern in D-063/064/065:** measurement can say a new path is better; that

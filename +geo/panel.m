@@ -91,6 +91,10 @@ function H = panel(spec, varargin)
 %     Padding      "compact"
 %     SharedCLim   []         Empty means true when more than one tile
 %                             is a map. A vector sets the limits.
+%                             Where a map tile is an "anomaly" grid the
+%                             derived limits are symmetric about zero, and
+%                             the maps share vik as they share the limits
+%                             (D-083); a tile's own choice stands.
 %     SharedShading  []       Empty means true when more than one tile
 %                             is a map: the normalisation offset and
 %                             sigma are derived ONCE from every tile's
@@ -287,7 +291,7 @@ tl = tiledlayout(figH, rows, cols, ...
     'TileSpacing', char(options.TileSpacing), ...
     'Padding', char(options.Padding));
 
-cLim = geo.internal.panelSharedLimits(spec, isMap, options);
+[cLim, spec] = geo.internal.panelSharedLimits(spec, isMap, options);
 shading = geo.internal.sharedShading(spec, isMap, options.SharedShading);
 tiles = cell(1, n);
 axList = gobjects(1, n);

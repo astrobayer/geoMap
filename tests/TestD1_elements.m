@@ -664,6 +664,52 @@ classdef TestD1_elements < GeoMapTestCase
             tc.verifyGreaterThan(H.CLim(2), 0);
         end
 
+        function anAnomalyIsDrawnInVikAboutZero(tc)
+            % D-083. The same numbers three times; only what the grid says
+            % it is differs. One-sided on purpose: the range alone would
+            % not give limits about zero.
+            G = geo.grid(0:10, (0:10)', 5 + sin((0:10)' + (0:10)));
+            vik = geo.colormaps("get", "vik", 256);
+            viridis = geo.colormaps("get", "viridis", 256);
+            tc.assertNotEqual(vik, viridis);
+            for kind = ["anomaly" "" "full"]
+                G.FieldKind = kind;
+                [~, ~, H] = geo.basemap(G, "equirectangular", Parent = tc.axesFor());
+                if kind == "anomaly"
+                    tc.verifyEqual(H.Colormap, vik);
+                    tc.verifyEqual(H.CLim, geo.symmetricLimits(G.Z));
+                else
+                    tc.verifyEqual(H.Colormap, viridis, "FieldKind = " + kind);
+                    tc.verifyEqual(H.CLim, [min(G.Z(:)), max(G.Z(:))]);
+                end
+            end
+        end
+
+        function whatIsStatedOutranksTheKindOfTheGrid(tc)
+            % A statement is obeyed; and vik stands only on limits whose
+            % middle is zero, stated or not, because its middle MEANS zero.
+            G = geo.grid(0:10, (0:10)', 5 + sin((0:10)' + (0:10)));
+            G.FieldKind = "anomaly";
+            range = [min(G.Z(:)), max(G.Z(:))];
+            about0 = geo.symmetricLimits(G.Z);
+            cases = {
+                {'ColormapName', "magma"},     "magma",   about0
+                {'Divergent', false},          "viridis", range
+                {'Divergent', []},             "vik",     about0
+                {'CLim', [0 10]},              "viridis", [0 10]
+                {'CLim', [-5 5]},              "vik",     [-5 5]
+                {'CLimMode', "percentile"},    "vik",     about0};
+            for k = 1:size(cases, 1)
+                [~, ~, H] = geo.basemap(G, "equirectangular", ...
+                    'Parent', tc.axesFor(), cases{k, 1}{:});
+                tc.verifyEqual(H.Colormap, geo.colormaps("get", cases{k, 2}, 256), ...
+                    sprintf("colour map of case %d", k));
+                tc.verifyEqual(H.CLim, cases{k, 3}, sprintf("limits of case %d", k));
+            end
+            tc.verifyError(@() geo.internal.fieldColours("sideways", G), ...
+                'geo:fieldColours:BadCommand');
+        end
+
         function hillshadeOffEqualsTruecolorWithoutShade(tc)
             % Bit for bit, not to a tolerance: composition must not
             % perturb a path it was told to leave alone.

@@ -79,13 +79,20 @@ function [figH, axH, H] = basemap(G, varargin)
 %   OPTIONS
 %     Colormap        (:,3) double  []      Explicit RGB; overrides the
 %                                           name when non-empty.
-%     ColormapName    (1,1) string  "viridis"
+%     ColormapName    (1,1) string  ""      "" is "vik" for a grid whose
+%                                           FieldKind is "anomaly", where
+%                                           the limits are symmetric about
+%                                           zero, and "viridis" otherwise
+%                                           (D-083).
 %     CLim            (1,2) double  [NaN NaN]  Explicit colour limits.
 %     CLimMode        (1,1) string  "auto"  "auto" | "percentile".
 %     CLimPercentile  (1,2) double  [2 98]
 %     DiscreteLevels  (1,1) double  NaN     Quantise into N blocks.
-%     Divergent       (1,1) logical false   Symmetric limits about zero,
-%                                           via GEO.SYMMETRICLIMITS. NEW
+%     Divergent       (1,1) logical []      Symmetric limits about zero,
+%                                           via GEO.SYMMETRICLIMITS. EMPTY
+%                                           is true for a grid whose
+%                                           FieldKind is "anomaly", false
+%                                           otherwise (D-083). NEW
 %                                           in v2: v1 had no such option,
 %                                           only a diverging colormap
 %                                           name, so a signed anomaly
@@ -226,12 +233,9 @@ function [figH, axH, H] = basemap(G, varargin)
 %       geo:basemap:ImageHasNoColourScale - CLim, Colormap or Mask was
 %                                         given for a GEO.IMAGEGRID,
 %                                         whose colours are its data.
-%                                         Hillshade and Divergent are NOT
-%                                         refused: their defaults are
-%                                         real values, so an omission
-%                                         cannot be told from a choice,
-%                                         and they are not read for an
-%                                         image.
+%                                         ColormapName, Hillshade and
+%                                         Divergent are NOT refused; they
+%                                         are not read for an image.
 %     Layers (PV-231):
 %       geo:basemap:UnderlayOnImage     - Underlay given for a basemap
 %                                         that is itself an image, so
@@ -323,7 +327,7 @@ data = dataArguments_basemap(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);
 end
-[G, image] = resolveKind(G, options);
+[G, image, options] = resolveKind(G, options);
 crs = resolveCrs(crs);
 
 % PV-231. THE LAYERS RIDE THE SAME ROLL AS THE DATA. Both extras are
@@ -559,7 +563,7 @@ uA = [];
     end
 end
 
-function [G, image] = resolveKind(G, options)
+function [G, image, options] = resolveKind(G, options)
 %RESOLVEKIND  Accept a field or an image, and refuse to confuse them.
 %   D-024 keeps GEO.GRID and GEO.IMAGEGRID as separate KINDS, because a
 %   field carries a colour scale and an image does not. It does not
@@ -574,6 +578,8 @@ function [G, image] = resolveKind(G, options)
 %   are gathered THROUGH the rolled result afterwards. The roll is
 %   therefore applied to the picture by the same code that applies it to
 %   a field, rather than by a second copy that would drift.
+%
+%   A field's KIND also says what its unstated colours mean (D-083).
 if isstruct(G) && isscalar(G) && isfield(G, 'Identity') && ...
         string(G.Identity) == "geo.imageGrid"
     refuseColourOptions(options);
@@ -584,6 +590,7 @@ if isstruct(G) && isscalar(G) && isfield(G, 'Identity') && ...
 else
     image = [];
     G = geo.grid(G);
+    options = geo.internal.fieldColours("resolve", options, G);
 end
 end
 

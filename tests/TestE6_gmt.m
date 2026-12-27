@@ -474,12 +474,14 @@ classdef TestE6_gmt < GeoMapTestCase
             ax = axes('Parent', f);
             Z = tc.G.Z + 0.3;
             Z(1:5, :) = NaN;
-            fields = {Z, Z, Z, Z, 7 * ones(size(Z)), NaN(size(Z))};
+            fields = {Z, Z, Z, Z, 7 * ones(size(Z)), NaN(size(Z)), Z, Z};
             cases = {struct(), struct(Divergent = true), ...
                 struct(CLimMode = "percentile"), struct(CLim = [-2 3]), ...
-                struct(), struct()};
+                struct(), struct(), struct(), struct(CLim = [-2 3])};
+            kinds = [repmat("", 1, 6), "anomaly", "anomaly"];      % D-083
             for k = 1:numel(cases)
                 G2 = geo.grid(tc.G.Lon, tc.G.Lat, fields{k});
+                G2.FieldKind = kinds(k);
                 o = cases{k};
                 o.Hillshade = "off";
                 args = namedargs2cell(o);

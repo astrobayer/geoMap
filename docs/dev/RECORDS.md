@@ -8154,3 +8154,6 @@ that does not state its kind would have shown two colour maps under one bar.
 panel whose rows state different kinds in different frames is decided frame by frame.
 
 **Prediction.** 952 points (948 + 4): 947 passed, 0 failed, 5 filtered.
+
+**Verdict.** `ea31b9c`, A8, fast tier: 947 + 0 + 5 = 952 as predicted, every condition ok, the suite
+328 s, the job 7 min 17 s (#195).

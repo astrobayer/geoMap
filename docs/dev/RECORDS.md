@@ -8099,6 +8099,11 @@ the workers. The stop, the points and the geometry's place are unchanged. Fourth
 942 + 1 + 5, 329 s, the job 7 min 19 s; the failure was the new check's own fixture, which looked
 for LF where Windows writes CRLF.
 
+**Verdict.** `f02fe89`, A8, fast tier: 943 + 0 + 5 = 948 as predicted, every condition ok, the suite
+327 s, the job 7 min 18 s (under the 8-minute stop, over the 5-minute aim). In the exported file at
+8.5 and at 17 cm: no overlap of two texts, the bar's caption within 1 px of the title's centre.
+Merged as `ed13276` (#193, both batches in one pull request).
+
 ## R-103 - Stage S, PV-278 to PV-281: an orbit's data against the orbit, 27-Dec-2026, **tier B (Python gates in the session; CI on A8), tier A owed**
 
 Third step of the review of 26-Dec-2026.
@@ -8126,3 +8131,8 @@ synthetic data and its images go into the run's artefact, below `test-results/re
 What it is for, looking at real GRACE-FO fields and residuals, needs the owner's data and eyes.
 
 **Prediction.** 948 points (938 + 10): 943 passed, 0 failed, 5 filtered.
+
+**Verdict.** On A8 with R-102's batch: 943 + 0 + 5 = 948 on `f02fe89`, merged as `ed13276`. The first
+run there (`6fa9267`) found two faults of this batch: `geo.splitTracks` compared a column with a row,
+and the ERRORS of the two orbit figures had a heading the pages dropped. Tier A and the owner's look
+at the gallery with real data are owed.

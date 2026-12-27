@@ -32,11 +32,10 @@ test-point count, and say so in their own words.
 ones look different; nothing in the interface is removed.
 
 - **`geo.export` lays the figure out at the size of the page.** The colour bar, the frame, the
-  labels, the title and the inset are placed again there, the map gives up room where one of
-  them would leave the page, and the figure is then put back as it was. Before, the bar kept its
-  length and place in the window. A page whose `Height` is left open grows where the map is down
-  to half its size and the text still does not fit. `H.AtPageSize` says for which files it was done; text keeps its
-  size in points. Not for `Crop = true` and `.gif`, whose size is the window's.
+  labels, the title and the inset are placed again there, and the figure is then put back as it
+  was. A page whose `Height` is left open grows by what the text and the bar need; where the
+  height is given, the map gives up the room. `H.AtPageSize` says for which files it was done;
+  text keeps its size in points. Not for `Crop = true` and `.gif`, whose size is the window's.
 - **Text no longer runs into text when a map gets smaller.** The graticule's labels keep their
   distance from the map and hide where they would collide (`LabelsHidden`); a short colour bar
   shows every second number, or fewer, and always the zero (`NumbersHidden`); a title moves clear

@@ -171,8 +171,11 @@ classdef TestE0_export < GeoMapTestCase
             %WORSTOVERLAP  The deepest overlap of two texts, and which two.
             worst = 0;
             pair = "none";
-            for i = 1:size(box, 1)
-                for j = i + 1:size(box, 1)
+            % Only what is there: MIN passes over the NaN of a hidden text,
+            % and the first version found it to overlap everything.
+            seen = reshape(find(~isnan(box(:, 1))), 1, []);
+            for i = seen
+                for j = seen(seen > i)
                     o = min(min(box([i j], 3:4)) - max(box([i j], 1:2)));
                     if o > worst
                         worst = o;
@@ -318,6 +321,13 @@ classdef TestE0_export < GeoMapTestCase
                     "%g cm: overlap of two texts in the file [%s]", width, pair), "px");
                 seen = ~isnan(box(:, 1));
                 tc.verifyGreaterThan(nnz(seen), 6, 'most of the text is gone');
+                % The map is what the page is for. The text reaches from the
+                % parallels' labels to the last number of the bar, 0.68 of
+                % the page for a map as wide as its axes; it was 0.37 where
+                % the map had been shrunk to 3 cm (A8, 27-Dec-2026).
+                span = (max(box(:, 3)) - min(box(:, 1))) / page(1);
+                tc.verifyAndRecord(1 - span, 0.4, sprintf( ...
+                    "%g cm: share of the page's width without map or text", width), "");
                 inside = min([box(seen, 1:2) - 1; page - box(seen, 3:4)], [], 'all');
                 tc.verifyGreaterThan(inside, 0, 'a text touches the page''s edge');
                 % 2 px, 0.17 mm: the caption's ink is not symmetric about

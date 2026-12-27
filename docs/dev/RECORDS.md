@@ -8068,9 +8068,19 @@ written as before, said in `AtPageSize`.
 the graticule's labels, the title and the frame. A paper-unit track (`Scale = "500cm"`) is still
 drawn again.
 
-**The room, by a port of the loop** (four passes; page growth outside it): from the window's
-aspects 4:3 and 5:3, for a global map, a polar map, a tall and a wide region, nothing is left
-over the edge at 8.5 and at 17 cm. Growth is needed only at 8.5 cm from 5:3: 145 to 155 pt.
+**The room.** Where the height of the page is open it grows by what the title, the labels and the
+bar need, and the map keeps its size. Where it is given, the map gives up room, to half its size
+at most; that loop was run as a port (four passes) for a global map, a polar map, a tall and a
+wide region.
+
+**A8 refuted the first version** (`bcf5dc5`: 928 + 5 + 5 = 938, audit red; `6fa9267`: 940 passed,
+3 failed, 5 filtered of 948). It shrank the map before it let the page grow, and no point saw it:
+in the raster the text spans 0.37 of an 8.5 cm page, a map of about 3 cm. Found by logging the
+ink's rectangles. The point now bounds that share. The overlap it had reported, "120 W" over the
+title, was the point's own: MIN passes over the NaN of a hidden text. And the premise that `print`
+leaves the bar where the window had it did NOT hold on A8; it is logged and no longer asserted,
+so R-050's reading is open again. One export in two runs did not take its size at the first
+request; it is asked again, at most five times.
 
 **Not done.** The gap between the tiles of a `geo.panel` is not checked for labels of two tiles
 that meet; the text's size is not scaled with the page.

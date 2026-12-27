@@ -58,8 +58,9 @@ function H = orbitDiagram(axH, T, varargin)
 %     geodetic latitudes and an estimated inclination cost.
 %
 %   ERRORS
-%     geo:orbitDiagram:NoTime - a track carries no Time
-%     geo:orbitDiagram:NoObs  - a track carries no Obs
+%     Input:
+%       geo:orbitDiagram:NoTime - a track carries no Time
+%       geo:orbitDiagram:NoObs  - a track carries no Obs
 %     Propagated:
 %       geo:orbitArcs:InclinationUnknown - no track turns, and
 %                                          Inclination is not given

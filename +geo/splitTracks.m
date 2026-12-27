@@ -239,7 +239,8 @@ if all(dropped)
         ['Every one of the %d detected pass(es) was shorter than ' ...
          'MinTrackPoints (%d).'], numel(counts), options.MinTrackPoints);
 end
-isShort = dropped;
+isShort = reshape(dropped, 1, []);       % a column, as TOOSHORT is
+dropped = isShort;
 if options.Arcs == "ascending" || options.Arcs == "descending"
     wanted = 1 - 2 * (options.Arcs == "descending");
     dropped = dropped | heading ~= wanted;

@@ -114,8 +114,8 @@ function H = export(figs, files, varargin)
 %                              Width, Scale and MapWidth: one at a time.
 %     Height       []          Page height. Empty takes it from the
 %                              figure's own aspect ratio, and more where
-%                              the title, the labels and the bar need it
-%                              and the map is down to half its size.
+%                              the title, the labels and the bar need
+%                              it; the map then keeps its size.
 %     Units        "centimeters"  "centimeters" | "inches" | "points".
 %     Resolution   300         DPI, for raster formats and for rasterised
 %                              content inside a vector file.
@@ -471,9 +471,9 @@ isScaled = ~isempty(options.Scale) || ~isempty(options.MapWidth);
 options.Width = [];                     % the caller's three sizings, as stated
 geo.internal.layout("listen", figH, false);     % RESTORESTATE turns it on
 % ONE PASS WHERE THE PAGE IS GIVEN AND HOLDS EVERYTHING. A page whose
-% height was left open grows by what does not fit once the map is down to
-% half its size: 9 pt for a full map at 8.5 cm out of a 5:3 window. And
-% Scale and MapWidth fix the page through the map's share of it, which the
+% height was left open grows by what does not fit, and the map keeps its
+% size; the first version shrank the map instead, to 3 cm on a page 8.5 cm
+% wide. And Scale and MapWidth fix the page through the map's share of it, which the
 % layout changes a little, the frame being a width in points.
 for pass = 1:5
     page = [width, height] * unitPt;
@@ -481,10 +481,14 @@ for pass = 1:5
         return
     end
     done = true;
-    missing = fitOnPage(figH, page);
+    missing = 0;
+    if isempty(options.Height)
+        [missing, page] = growPage(figH, page);
+    end
+    missing = missing + fitOnPage(figH, page);
     before = [width, height];
     if isempty(options.Height)
-        aspect = aspect + missing / page(1);
+        aspect = height / width + missing / page(1);
     end
     if isScaled
         [width, denom] = resolvePageWidth(figH, options);
@@ -518,15 +522,56 @@ if figH.WindowStyle ~= "normal"
 end
 figH.Units = 'points';
 at = figH.Position;
-figH.Position = [at(1:2), page];
-drawnow
-% 1.5 pt: a window is a whole number of pixels, 0.75 pt at 96 dpi, in the
-% size and in the position it is measured from.
-ok = all(abs(figH.Position(3:4) - page) <= 1.5);
-if ~ok
-    figH.Position = at;                 % the layout stays as it was
+% ASKED AGAIN where it did not take. Windows takes a size now for the
+% inside of the window and now for its outside (PV-207), and one export in
+% two runs on A8 came back with another size. 1.5 pt: a window is a whole
+% number of pixels, 0.75 pt at 96 dpi, in the size and in the position it
+% is measured from.
+for attempt = 1:5
+    figH.Position = [at(1:2), page];
     drawnow
+    ok = all(abs(figH.Position(3:4) - page) <= 1.5);
+    if ok
+        return
+    end
 end
+figH.Position = at;                     % the layout stays as it was
+drawnow
+end
+
+function [grown, page] = growPage(figH, page)
+%GROWPAGE  Height for the title, the labels and the bar of a single map.
+%   The axes keeps its size in points and moves up by what is wanting
+%   below it, so the map is as large as the width of the page makes it.
+%   A panel's tiles follow their layout and are fitted by FITONPAGE.
+grown = 0;
+geo.internal.layout("update", figH);
+[boxes, maps] = placedBoxes(figH);
+if numel(boxes) ~= 1 || ~isa(boxes{1}, 'matlab.graphics.axis.Axes')
+    return
+end
+over = overflow(maps{1}, page);
+want = over([2 4]);
+if all(want <= 0.5)                     % half a point is not seen
+    return
+end
+rect = boxPoints(boxes{1});
+if ~resize(figH, page + [0, sum(want)])
+    return
+end
+grown = sum(want);
+page = page + [0, grown];
+placeBox(boxes{1}, rect + [0, want(1), 0, 0]);
+drawnow
+geo.internal.layout("update", figH);
+end
+
+function placeBox(h, rect)
+%PLACEBOX  An axes or a layout at a rectangle in points, its units kept.
+unit = h.Units;
+h.Units = 'points';
+set(h, positionName(h), rect);
+h.Units = unit;
 end
 
 function missing = fitOnPage(figH, page)

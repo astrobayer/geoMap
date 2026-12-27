@@ -58,7 +58,8 @@ function H = orbitProfile(axH, T, varargin)
 %     latitudes and an estimated inclination cost.
 %
 %   ERRORS
-%     geo:orbitProfile:NoObs - a track carries no Obs
+%     Input:
+%       geo:orbitProfile:NoObs - a track carries no Obs
 %     Propagated:
 %       geo:orbitArcs:InclinationUnknown - no track turns, and
 %                                          Inclination is not given

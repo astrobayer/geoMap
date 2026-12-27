@@ -20,7 +20,9 @@ function [tf, byBody] = geoMapRunsInSession(file, procedures)
 %         (parallel:lang:pool:RunOnLabs) and ran nothing;
 %       - its class DECLARES it, with a constant property RunInSession
 %         holding the reason: geometry a worker measures differently,
-%         because a worker has no display (R-092).
+%         because a worker has no display (R-092). A second constant
+%         property, OnThePool, names the points of that class that the
+%         reason does not reach; what a BODY does still decides first.
 %
 %     A function of the file needs the session when its body
 %       - calls setpref, rmpref, addpref, savepath, setup_geoMap, parpool,
@@ -53,7 +55,8 @@ function [tf, byBody] = geoMapRunsInSession(file, procedures)
 %     into a temporary folder in a body that also names the tree.
 %
 %   ERRORS
-%     none of its own; fileread's identifiers propagate.
+%     geoMapRunsInSession:UnknownPoint - OnThePool names a point the class
+%       does not have; fileread's identifiers propagate.
 %
 %   EXAMPLE
 %     f = which("TestF2_docbuild");
@@ -109,5 +112,15 @@ while changed
     end
 end
 byBody = ismember(procedures, names(bad));
-tf = byBody | declared;
+free = strings(1, 0);
+list = regexp(code, '\<OnThePool\s*=\s*\[([^\]]*)\]', 'tokens', 'once');
+if ~isempty(list)
+    free = string(regexp(list{1}, '(?<=")\w+(?=")', 'match'));
+    unknown = setdiff(free, names);
+    if ~isempty(unknown)
+        error('geoMapRunsInSession:UnknownPoint', ...
+            'OnThePool names no point of this class: %s.', strjoin(unknown, ", "));
+    end
+end
+tf = byBody | (declared & ~ismember(procedures, free));
 end

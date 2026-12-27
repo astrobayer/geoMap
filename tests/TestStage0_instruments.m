@@ -615,6 +615,15 @@ classdef TestStage0_instruments < GeoMapTestCase
             % nothing in its body writes what the workers read.
             [inSession, byBody] = geoMapRunsInSession(g, "plain");
             tc.verifyEqual([inSession byBody], [true false]);
+            % The points it names as free of the reason go to the pool; a
+            % name that is no point of the class is refused, not ignored.
+            code = replace(string(fileread(g)), "properties (Constant)" + newline, ...
+                "properties (Constant)" + newline + "OnThe" + "Pool = [""plain""]" + newline);
+            writelines(code, g);
+            tc.verifyFalse(geoMapRunsInSession(g, "plain"));
+            writelines(replace(code, "[""plain""]", "[""plian""]"), g);
+            tc.verifyError(@() geoMapRunsInSession(g, "plain"), ...
+                'geoMapRunsInSession:UnknownPoint');
             real = string(which("TestF2_docbuild"));
             tc.verifyEqual(geoMapRunsInSession(real, ["theSyncGateCatchesAStalePage" ...
                 "theGettingStartedGuideParses"]), [true false], ...

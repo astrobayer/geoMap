@@ -43,14 +43,14 @@ function H = export(figs, files, varargin)
 %     GEO.INTERNAL.WRITEFIGUREFILE, one decision in one place.
 %
 %     THE LAYOUT IS MADE FOR THE PAGE, NOT FOR THE SCREEN (PV-277). PRINT
-%     scales what is placed in data or normalized units to the page and
-%     leaves what is placed in points where it stood in the window: a
-%     colour bar on an 8.5 cm page kept the length and the position it had
-%     on a 14.8 cm figure and ran off the paper. A geoMap figure is
-%     therefore brought to the page's size first; the frame, the labels,
-%     the title, the bar and the inset are placed again there; and the map
-%     gives up room on any side where one of them would leave the page,
-%     down to half its size. Text keeps its size in points. The figure is
+%     scales the axes to the page and the text keeps its size, and no
+%     layout runs meanwhile, so what fitted the window need not fit the
+%     page: on an 8.5 cm page the colour bar's caption was cut off at the
+%     paper's edge. A geoMap figure is therefore brought to the page's
+%     size first; the frame, the labels, the title, the bar and the inset
+%     are placed again there. A page whose Height is open grows by what is
+%     wanting; on a page of a given height the map gives up the room, down
+%     to half its size. Text keeps its size in points. The figure is
 %     then put back. H.AtPageSize says for which files this was done: it
 %     is not for Crop = true and .gif, whose size is the window's, nor for
 %     a figure without geoMap elements, nor where the window system does

@@ -8057,7 +8057,8 @@ note in `scalebar` and `northarrow` that a corner lay "in the band outside the m
 
 **PV-277, the export.** R-050 had recorded that no resize event fires when `print` renders at the
 page's geometry, and that the colour bar shares the inset's anchor in points. What follows from
-the two was not drawn then: on every page that is not the window's size, the bar is misplaced.
+the two was not drawn then: on every page that is not the window's size the layout is
+made for another one (what that does to the bar: see the A8 paragraph below).
 PV-156 records that `geo.export` resizes the figure; it did not. Now it does, with three guards:
 the reaction to resize events is off meanwhile, so none that is delivered late lays the figure
 out at another size; `print` gets the page explicitly, so the layout holds even where the window
@@ -8078,14 +8079,23 @@ wide region.
 in the raster the text spans 0.37 of an 8.5 cm page, a map of about 3 cm. Found by logging the
 ink's rectangles. The point now bounds that share. The overlap it had reported, "120 W" over the
 title, was the point's own: MIN passes over the NaN of a hidden text. And the premise that `print`
-leaves the bar where the window had it did NOT hold on A8; it is logged and no longer asserted,
-so R-050's reading is open again. One export in two runs did not take its size at the first
+leaves the bar where the window had it did NOT hold on A8. Measured on `67f2849`, the same page
+without the new layout: no layout update ran while `print` did, which is R-050's reading; the bar
+stands centred under the map all the same, but its caption's ink ends on the page's last row
+(605 of 605 px): it is cut off. With the layout it ends 16 px above the edge. One export in two runs did not take its size at the first
 request; it is asked again, at most five times.
 
 **Not done.** The gap between the tiles of a `geo.panel` is not checked for labels of two tiles
 that meet; the text's size is not scaled with the page.
 
 **Prediction.** 938 points (930 + 8): 933 passed, 0 failed, 5 filtered.
+
+**The third run (`67f2849`): 943 + 0 + 5 = 948 as predicted, every condition ok, and the JOB was
+cancelled by its 8-minute stop**, so it is no green verdict. The suite took 364 s (331 s on
+`ff9d76e`). The pool was not what took them: TestE4_panel's 35 points ran one after another in the
+runner's session, 255 s, because the class declares RunInSession. Its reason is geometry; 19 of
+the 35 measure none. The class names them in `OnThePool` and `geoMapRunsInSession` sends them to
+the workers. The stop, the points and the geometry's place are unchanged.
 
 ## R-103 - Stage S, PV-278 to PV-281: an orbit's data against the orbit, 27-Dec-2026, **tier B (Python gates in the session; CI on A8), tier A owed**
 

@@ -8039,3 +8039,90 @@ than 40 colours of a sine that takes 29 values at whole degrees. (3) A defect ol
 round: `geo.trackmap(T, Name = ...)` without a CRS took the first option name for the CRS, and so
 did `geo.pointmap`; the call is the one their help shows. Repaired, with one more point:
 predicted 930 = 925 + 0 + 5.
+
+**Verdict (R-101).** A8 at `ff9d76e`, the fast tier of the pull request's run: 930 points, 925
+passed, 0 failed, 5 filtered, as predicted. Merged as #192.
+
+## R-102 - Stage S, PV-275 to PV-277: the layout is made for the page, 27-Dec-2026, **tier B (Python gates in the session; CI on A8), tier A owed**
+
+Second step of the review of 26-Dec-2026: no text may run into another at one column (8.5 cm)
+and at two (17 cm), checked on the exported file. The three rows are one commit: they meet in
+the title, the frame and the layout manager.
+
+**PV-275, the rectangle.** The axes' limits span the box the axes draws in (PV-215, by the
+raster). `dataRect` and seven other sites divided by the axes' own rectangle. Two tests had the
+same conversion on both sides of their comparison and so agreed with it; both are corrected. The
+note in `scalebar` and `northarrow` that a corner lay "in the band outside the map" (99.8 against
+123.5 pt) measured that conversion and is withdrawn.
+
+**PV-277, the export.** R-050 had recorded that no resize event fires when `print` renders at the
+page's geometry, and that the colour bar shares the inset's anchor in points. What follows from
+the two was not drawn then: on every page that is not the window's size the layout is
+made for another one (what that does to the bar: see the A8 paragraph below).
+PV-156 records that `geo.export` resizes the figure; it did not. Now it does, with three guards:
+the reaction to resize events is off meanwhile, so none that is delivered late lays the figure
+out at another size; `print` gets the page explicitly, so the layout holds even where the window
+does not keep its size (R-062); and a window that does not take the size is put back and the file
+written as before, said in `AtPageSize`.
+
+**Objects are moved, not drawn again**, because an export must not cost the caller the handles:
+the graticule's labels, the title and the frame. A paper-unit track (`Scale = "500cm"`) is still
+drawn again.
+
+**The room.** Where the height of the page is open it grows by what the title, the labels and the
+bar need, and the map keeps its size. Where it is given, the map gives up room, to half its size
+at most; that loop was run as a port (four passes) for a global map, a polar map, a tall and a
+wide region.
+
+**A8 refuted the first version** (`bcf5dc5`: 928 + 5 + 5 = 938, audit red; `6fa9267`: 940 passed,
+3 failed, 5 filtered of 948). It shrank the map before it let the page grow, and no point saw it:
+in the raster the text spans 0.37 of an 8.5 cm page, a map of about 3 cm. Found by logging the
+ink's rectangles. The point now bounds that share. The overlap it had reported, "120 W" over the
+title, was the point's own: MIN passes over the NaN of a hidden text. And the premise that `print`
+leaves the bar where the window had it did NOT hold on A8. Measured on `67f2849`, the same page
+without the new layout: no layout update ran while `print` did, which is R-050's reading; the bar
+stands centred under the map all the same, but its caption's ink ends on the page's last row
+(605 of 605 px): it is cut off. With the layout it ends 16 px above the edge. One export in two runs did not take its size at the first
+request; it is asked again, at most five times.
+
+**Not done.** The gap between the tiles of a `geo.panel` is not checked for labels of two tiles
+that meet; the text's size is not scaled with the page.
+
+**Prediction.** 938 points (930 + 8): 933 passed, 0 failed, 5 filtered.
+
+**The third run (`67f2849`): 943 + 0 + 5 = 948 as predicted, every condition ok, and the JOB was
+cancelled by its 8-minute stop**, so it is no green verdict. The suite took 364 s (331 s on
+`ff9d76e`). The pool was not what took them: TestE4_panel's 35 points ran one after another in the
+runner's session, 255 s, because the class declares RunInSession. Its reason is geometry; 19 of
+the 35 measure none. The class names them in `OnThePool` and `geoMapRunsInSession` sends them to
+the workers. The stop, the points and the geometry's place are unchanged. Fourth run (`b35db8f`):
+942 + 1 + 5, 329 s, the job 7 min 19 s; the failure was the new check's own fixture, which looked
+for LF where Windows writes CRLF.
+
+## R-103 - Stage S, PV-278 to PV-281: an orbit's data against the orbit, 27-Dec-2026, **tier B (Python gates in the session; CI on A8), tier A owed**
+
+Third step of the review of 26-Dec-2026.
+
+**The angle is a coordinate to draw at**, not an analysis of the observation, so it stays inside
+D-028; it is internal for the same reason. It comes from the latitude and the direction of travel.
+A port over one day of an 89 degree orbit of 94 minutes:
+
+| sampling | inclination | largest error | RMS |
+|---|---|---|---|
+| 60 s | given | 7.1e-13 deg | 4.7e-14 deg |
+| 60 s | highest latitude | 0.23 deg | 0.034 deg |
+| 5 s | given | 0.17 deg | 0.0072 deg |
+| 5 s | highest latitude | 0.085 deg | 0.0037 deg |
+
+The 0.17 degree is one sample next to a turn, counted as ascending although it lies behind the
+turn: the first draft of the help called that case exact, the port refuted it. A step of 5 s is
+0.32 degree.
+
+**A piece that never turns is refused** where the inclination would be read from it: its highest
+latitude is not the inclination.
+
+**The reference gallery (PV-281)** takes a grid and tracks and reads nothing itself. On A8 it draws
+synthetic data and its images go into the run's artefact, below `test-results/reference-gallery`.
+What it is for, looking at real GRACE-FO fields and residuals, needs the owner's data and eyes.
+
+**Prediction.** 948 points (938 + 10): 943 passed, 0 failed, 5 filtered.

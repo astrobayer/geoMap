@@ -126,9 +126,9 @@ function H = timeseries(T, varargin)
 %       geo:timeseries:OffsetCount    - explicit offsets, wrong number
 %       geo:timeseries:LabelCount     - explicit labels, wrong number
 %       geo:timeseries:TimeNotNumeric - a track carries Time as a
-%                                       datetime or a duration, named
-%                                       by its position in the stack
-%                                       (PV-241)
+%                                       duration, or as a datetime
+%                                       beside numbers, named by its
+%                                       position in the stack (PV-241)
 %     Raised by the time elements and propagated undisguised:
 %       geo:timeCursor:EpochOutsideView - the epoch is not in the view
 %       geo:timeCursor:EpochNotFinite   - NaN or Inf
@@ -145,10 +145,9 @@ function H = timeseries(T, varargin)
 %         ReferenceLines = 0, Export = "stations.pdf");
 %
 %   LIMITATIONS
-%     One axes. Series beside a map is GEO.PANEL's job. Time is drawn as
-%     whatever numeric value the tracks carry; this does not convert
-%     datenums to dates, because it cannot know which convention a
-%     caller's numbers follow.
+%     One axes. Series beside a map is GEO.PANEL's job. A datetime Time
+%     gives a dated axis (GEO.SERIES); numbers are drawn as they are,
+%     because nothing says which convention they follow.
 %
 %   See also GEO.SERIES, GEO.TRACK, GEO.SPLITTRACKS, GEO.PANEL,
 %   GEO.TIMECURSOR, GEO.TIMEBANDS.
@@ -176,21 +175,7 @@ for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);
 end
 T = normalise(T);
-notNumeric = find(arrayfun(@(s) ~isempty(s.Time) && ~isnumeric(s.Time), T));
-if ~isempty(notNumeric)
-    % PV-241. A stack shares ONE time axis, so the refusal names the
-    % station rather than the first double() MATLAB happens to reach:
-    % with eight records and one datetime among them,
-    % MATLAB:datetime:InvalidNumericConversion said which LINE of this
-    % file failed and nothing about which record was wrong.
-    error('geo:timeseries:TimeNotNumeric', ...
-        ['Track %d of %d carries Time as %s, and a stack plots every ' ...
-         'record against one numeric axis. Convert it first - datenum, ' ...
-         'posixtime or decimalyear, the same convention for all of ' ...
-         'them - and say which with TimeFormat where an element asks ' ...
-         '(geo.timeBands, geo.timeCursor).'], notNumeric(1), numel(T), ...
-        class(T(notNumeric(1)).Time));
-end
+isDated = mustShareOneTime(T);
 n = numel(T);
 [offsets, spacing] = offsetsFor(T, options);
 labels = labelsFor(T, options);
@@ -199,6 +184,7 @@ colours = coloursFor(n, options);
 [figH, axH] = axesFor(options);
 H = struct('Figure', figH, 'Axes', axH, 'Offsets', offsets, ...
     'Spacing', spacing);
+T = arrayfun(@(s) geo.internal.timeScale("track", axH, s), T);
 H.Reference = drawReferences(axH, T, offsets, options);
 H.Series = drawSeries(axH, T, offsets, labels, colours, options);
 
@@ -209,6 +195,10 @@ axH.FontName = char(options.FontName);
 axH.FontSize = options.FontSize;
 if strlength(options.Title) > 0
     axH.Title.String = char(options.Title);
+end
+
+if isDated
+    geo.internal.timeScale("ruler", axH);
 end
 
 % THE TIME MARKS LAST, and before the export so a written file carries
@@ -234,6 +224,23 @@ if isempty(T)
     error('geo:timeseries:NoSeries', ...
         'There are no tracks to draw. Give at least one geo.track.');
 end
+end
+
+function isDated = mustShareOneTime(T)
+%MUSTSHAREONETIME  Datetimes on every record, or numbers on every one.
+%   PV-241. A stack shares ONE time axis, so the refusal names the
+%   station: with eight records and one datetime among them, nothing says
+%   which convention the seven others are in.
+kind = arrayfun(@(s) string(class(s.Time)), T);
+isDated = all(kind == "datetime");
+wrong = find(~arrayfun(@(s) isempty(s.Time) || isnumeric(s.Time), T), 1);
+if isDated || isempty(wrong)
+    return
+end
+error('geo:timeseries:TimeNotNumeric', ...
+    ['Track %d of %d carries Time as %s, and a stack has one time ' ...
+     'axis. Give datetimes on every track, or numbers of one ' ...
+     'convention on every track.'], wrong, numel(T), kind(wrong));
 end
 
 function [offsets, spacing] = offsetsFor(T, options)

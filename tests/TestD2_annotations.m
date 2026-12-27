@@ -79,14 +79,19 @@ classdef TestD2_annotations < GeoMapTestCase
         function aRectangleRoundTripsBetweenDataAndPoints(tc)
             % The one conversion both elements publish through. The
             % round trip is the identity to roundoff, and a known rect -
-            % the whole axes - lands on the axes rectangle in points.
+            % the axes' limits - lands on the box the axes draws in. On a
+            % letterboxed axes that is not the axes' rectangle, which is
+            % what this point asserted until PV-275.
             ax = tc.mapAxes();
             r = [0.1 -0.2 0.5 0.3];
             back = geo.internal.dataRect(ax, geo.internal.dataRect(ax, r, "points"), "data");
             tc.verifyEqual(back, r, 'AbsTol', 1e-12);
             xl = xlim(ax);  yl = ylim(ax);
             whole = geo.internal.dataRect(ax, [xl(1) yl(1) diff(xl) diff(yl)], "points");
-            tc.verifyEqual(whole, geo.internal.axesRectPoints(ax), 'AbsTol', 1e-9);
+            tc.verifyEqual(whole, geo.internal.plotBoxPoints(ax), 'AbsTol', 1e-9);
+            given = geo.internal.axesRectPoints(ax);
+            tc.verifyGreaterThan(given(4) - whole(4), 1, ...
+                "the premise: this axes must be letterboxed");
         end
 
         function eachCompassWordPutsTheBarInItsOwnCorner(tc)
@@ -150,7 +155,7 @@ classdef TestD2_annotations < GeoMapTestCase
             H0 = geo.northarrow(ax, Reference = "BL");
             ax2 = tc.mapAxes();
             H1 = geo.northarrow(ax2, Reference = "BL", Offset = [12 12]);
-            pos = geo.internal.axesRectPoints(ax2);
+            pos = geo.internal.plotBoxPoints(ax2);
             dpp = diff(xlim(ax2)) / pos(3);
             tc.verifyEqual(H1.Anchor - H0.Anchor, [12 12] * dpp, 'AbsTol', 1e-9);
             tc.verifyError(@() geo.northarrow(tc.mapAxes(), ...
@@ -179,7 +184,7 @@ classdef TestD2_annotations < GeoMapTestCase
             H1 = geo.scalebar(ax2, Reference = "TR", Offset = [12 12]);
             r1 = max(cellfun(@max, get(H1.Patches, 'XData')));
             t1 = max(cellfun(@max, get(H1.Patches, 'YData')));
-            pos = geo.internal.axesRectPoints(ax2);
+            pos = geo.internal.plotBoxPoints(ax2);
             dpp = diff(xlim(ax2)) / pos(3);
             tc.verifyEqual(r1 - r0, 12 * dpp, 'AbsTol', 1e-9, "right edge");
             tc.verifyEqual(t1 - t0, 12 * dpp, 'AbsTol', 1e-9, "top edge");

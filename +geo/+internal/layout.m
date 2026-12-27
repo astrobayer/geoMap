@@ -9,6 +9,7 @@ function varargout = layout(command, varargin)
 %     rects = GEO.INTERNAL.LAYOUT("rects", AX)
 %     rects = GEO.INTERNAL.LAYOUT("rects", AX, EXCEPTKIND)
 %             GEO.INTERNAL.LAYOUT("update", FIG)
+%             GEO.INTERNAL.LAYOUT("listen", FIG, TF)
 %             GEO.INTERNAL.LAYOUT("remove", AX, KIND)
 %             GEO.INTERNAL.LAYOUT("clear", FIG)
 %     n     = GEO.INTERNAL.LAYOUT("count", FIG)
@@ -57,6 +58,15 @@ function varargout = layout(command, varargin)
 %     remaining elements still update. Silence here was v1's worst
 %     property: a map that stopped responding to resize looked exactly
 %     like a map that had nothing registered.
+%
+%     THE UPDATE RUNS IN THE ORDER THE GEOMETRY DEPENDS ON: the frame sets
+%     the axes' limits, the graticule's labels are placed on that scale,
+%     the bar clears the labels and the title clears both (PV-276).
+%     Within one step it is the order of registration.
+%
+%     "listen" switches the reaction to a resize off and on again.
+%     GEO.EXPORT lays the figure out at the page's size and must not have
+%     a resize event, delivered late, lay it out at another one (PV-277).
 %
 %   INPUTS
 %     command  (1,1) string  One of the verbs above.
@@ -142,6 +152,8 @@ switch command
         varargout{1} = doRects(varargin{1}, except);
     case "update"
         doUpdate(varargin{1});
+    case "listen"
+        doListen(varargin{1}, logical(varargin{2}));
     case "remove"
         doRemove(varargin{1}, string(varargin{2}));
     case "clear"
@@ -153,7 +165,7 @@ switch command
     otherwise
         error('geo:layout:BadCommand', ...
             ['"%s" is not a layout command. Known: register, setRect, ' ...
-             'setData, data, rects, update, remove, clear, count, ' ...
+             'setData, data, rects, update, listen, remove, clear, count, ' ...
              'kinds.'], command);
 end
 end
@@ -324,7 +336,7 @@ function doUpdate(fig)
 fig = figureOf(fig);
 S = store(fig);
 alive = true(1, numel(S.Entries));
-for i = 1:numel(S.Entries)
+for i = inOrder([S.Entries.Kind])
     e = S.Entries(i);
     if ~isvalid(e.Axes)
         alive(i) = false;               % the axes went; drop the entry
@@ -345,6 +357,29 @@ if ~all(alive)
     S = store(fig);                     % re-read: an update may have set it
     S.Entries = S.Entries(alive);
     setStore(fig, S);
+end
+end
+
+function order = inOrder(kinds)
+%INORDER  Whoever moves the ground first, whoever reads it after.
+if isempty(kinds)
+    order = [];                         % a figure nothing has registered on
+    return
+end
+step = 3 * ones(1, numel(kinds));
+step(kinds == "frame") = 1;             % sets the limits
+step(kinds == "graticule") = 2;         % needs the limits
+step(kinds == "colorbar" | kinds == "trackbar") = 4;    % need the labels
+step(kinds == "title") = 5;             % needs the labels and the bars
+[~, order] = sort(step);                % stable, so registration breaks ties
+end
+
+function doListen(fig, tf)
+%DOLISTEN  React to a resize, or do not.
+fig = figureOf(fig);
+S = store(fig);
+if ~isempty(S.Listener) && isvalid(S.Listener)
+    S.Listener.Enabled = tf;
 end
 end
 

@@ -429,6 +429,59 @@ classdef TestD1_elements < GeoMapTestCase
             tc.verifyTrue(all(inside), "a negative tick pointed outward");
         end
 
+        function aBandInPointsIsThatWideWhicheverWayTheMapIsBound(tc)
+            % PV-275. The width was solved for along x alone, so on a map
+            % bound by its height - a tall one - the band came out wrong.
+            % Asserted on the page, before and after a resize, on one map of
+            % each kind; and the handles are the same ones after it (PV-277).
+            bandPoints = @(ax, H) H.Thickness / diff(xlim(ax)) * ...
+                (geo.internal.plotBoxPoints(ax) * [0; 0; 1; 0]);
+            for shape = [2, 0.5]
+                f = tc.figureFor([600 420]);
+                ax = axes('Parent', f);
+                lat = linspace(-30, 30, 13);
+                lon = linspace(-30 * shape, 30 * shape, 13);
+                geo.basemap(geo.grid(lon, lat, zeros(13)), "equirectangular", ...
+                    Parent = ax, Hillshade = "off");
+                H = geo.frame(ax, Thickness = "6pt");
+                tc.verifyEqual(bandPoints(ax, H), 6, AbsTol = 1e-9);
+                f.Position(3:4) = [330 300];
+                geo.internal.layout("update", f);
+                after = geo.internal.layout("data", ax, "frame");
+                tc.verifyEqual(bandPoints(ax, after), 6, AbsTol = 1e-9);
+                tc.verifyTrue(all(isgraphics(H.All)), 'the handles went stale');
+            end
+        end
+
+        function labelsKeepTheirGapWhenTheFigureChangesSize(tc)
+            % PV-276. A label's gap is a length on the page. On a figure
+            % made smaller it was left in data units and shrank with the
+            % map, into the frame. Asserted: every label is as far from the
+            % map after a resize as a label drawn at that size; none overlap;
+            % those hidden for want of room are back at the first size.
+            f = tc.figureFor([700 480]);
+            ax = axes('Parent', f);
+            geo.basemap(tc.demoGrid(), "equirectangular", Parent = ax, ...
+                Hillshade = "off");
+            H = geo.graticule(ax, StepLon = 30, StepLat = 30, FontSize = 9);
+            first = vertcat(H.Labels.Position);
+            f.Position(3:4) = [300 220];
+            geo.internal.layout("update", f);
+            small = geo.internal.layout("data", ax, "graticule");
+            tc.verifyTrue(small.LabelsHidden, ...
+                'the premise: thirteen labels do not fit on 230 px');
+            shown = arrayfun(@(t) t.Visible == "on", H.Labels);
+            tc.verifyNoTextOverlap(f, "the smaller figure");
+            r = geo.internal.textRects(H.Labels(shown & H.LabelIsMeridian));
+            box = geo.internal.plotBoxPoints(ax);
+            tc.verifyGreaterThan(box(2) - max(r(:, 2) + r(:, 4)), 0.5 * 9, ...
+                'a label is nearer to the map than half its height');
+            f.Position(3:4) = [700 480];
+            geo.internal.layout("update", f);
+            tc.verifyTrue(all(arrayfun(@(t) t.Visible == "on", H.Labels)));
+            tc.verifyEqual(vertcat(H.Labels.Position), first, AbsTol = 1e-9);
+        end
+
         function theOutlinePenIsDerivedFromTheWidthUnlessGiven(tc)
             % PV-177. A literal 0.5 pt edge was right at one width and
             % wrong at both ends. GMT ties the two: the fancy frame's pen
@@ -1729,6 +1782,30 @@ classdef TestD1_elements < GeoMapTestCase
             tc.verifyEqual(id, 'geo:layout:UpdateFailed');
             tc.verifyEqual(probe.UserData, 1, ...
                 'The healthy element must still have updated.');
+        end
+
+        function theUpdateRunsInTheOrderTheGeometryDependsOn(tc)
+            % PV-276. Registered backwards, run forwards: the frame sets the
+            % limits the labels are placed on, the bar clears the labels and
+            % the title clears both. And "listen" switches the reaction to a
+            % resize off and on.
+            f = tc.figureFor();
+            ax = axes('Parent', f);
+            trail = line('Parent', ax, 'Visible', 'off', 'UserData', strings(1, 0));
+            kinds = ["title" "colorbar" "inset" "graticule" "frame"];
+            for kind = kinds
+                geo.internal.layout("register", ax, kind, ...
+                    @(~) set(trail, 'UserData', [trail.UserData, kind]));
+            end
+            geo.internal.layout("update", f);
+            tc.verifyEqual(trail.UserData, ...
+                ["frame" "graticule" "inset" "colorbar" "title"]);
+            geo.internal.layout("listen", f, false);
+            notify(f, 'SizeChanged');
+            tc.verifyNumElements(trail.UserData, 5, 'it was switched off');
+            geo.internal.layout("listen", f, true);
+            notify(f, 'SizeChanged');
+            tc.verifyNumElements(trail.UserData, 10, 'and on again');
         end
 
         function anEntryWhoseAxesWentAwayIsDropped(tc)

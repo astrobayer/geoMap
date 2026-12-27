@@ -44,6 +44,13 @@ function H = series(axH, T, varargin)
 %     - a NaN in the drawn array is not proof of a gap, since a record
 %     may carry its own.
 %
+%     A DATETIME TIME GIVES A DATED AXIS (PV-279). The axes keeps numbers
+%     underneath - datenums, or the convention it already carries - and
+%     the ticks are dates at round instants, written again when the
+%     limits change. Cursor and bands then need no TimeFormat. The year
+%     of days, and the date of hours, goes into the x label unless the
+%     caller has written one.
+%
 %   INPUTS
 %     axH  (1,1) matlab.graphics.axis.Axes  Any axes. Unlike the map
 %          elements this needs no basemap, because a series is not on a
@@ -107,9 +114,8 @@ function H = series(axH, T, varargin)
 %
 %   ERRORS
 %     geo:series:NoTime         - the track carries no Time
-%     geo:series:TimeNotNumeric - Time is a datetime or a duration; a
-%                                 series plots numbers and cannot pick
-%                                 the convention (PV-241)
+%     geo:series:TimeNotNumeric - Time is a duration, which has no unit
+%                                 to plot it in (PV-241)
 %     geo:series:NoObs          - the track carries no Obs
 %     geo:series:UncertaintySize - Uncertainty is neither scalar nor one
 %                                  value per sample
@@ -122,9 +128,8 @@ function H = series(axH, T, varargin)
 %     geo.series(ax, T, Uncertainty = sigma, Color = [0.8 0.1 0.1]);
 %
 %   LIMITATIONS
-%     Time is drawn as whatever numeric value it holds - a datenum, a
-%     posixtime, a year. Formatting the axis is GEO.TIMESERIES' job,
-%     because only a front knows how many series share the axis.
+%     Numbers are drawn as they are - a datenum, a posixtime, a year -
+%     and the axis shows numbers, because nothing says which they are.
 %
 %   See also GEO.TIMESERIES, GEO.TRACK, GEO.SPLITTRACKS.
 %
@@ -151,30 +156,19 @@ if isempty(T.Time)
          'Time. Build it with Time = , or draw it on a map with ' ...
          'geo.overlayTrack.']);
 end
-if ~isnumeric(T.Time)
-    % PV-241. GEO.TRACK documents Time as datetime, duration OR numeric
-    % and accepts all three; a datetime track draws on a MAP perfectly
-    % well, because GEO.OVERLAYTRACK never reads Time. Here it reaches
-    % double() and MATLAB raises
-    % MATLAB:datetime:InvalidNumericConversion - an identifier that is
-    % not this toolbox's and says nothing in its terms. Refused by name
-    % instead, and the conversion is named: the axis stays NUMBERS
-    % because a datetime ruler loses the uncertainty band (patch
-    % refuses one - geo.internal.timeScale measured it), so the caller
-    % picks the convention rather than this function guessing it.
+if ~isnumeric(T.Time) && ~isdatetime(T.Time)
+    % PV-241. A duration is a length of time without a unit to plot it
+    % in: seconds, hours and days are three axes.
     error('geo:series:TimeNotNumeric', ...
-        ['Time is %s and a series plots numbers. 736696, 1483228800 ' ...
-         'and 2017.0 are one instant under three conventions and this ' ...
-         'function cannot tell which you mean, so convert first - ' ...
-         'datenum, posixtime or decimalyear - and tell the dated ' ...
-         'elements which you chose with TimeFormat (geo.timeBands, ' ...
-         'geo.timeCursor). A datetime track still draws on a map with ' ...
-         'geo.overlayTrack, which does not read Time.'], class(T.Time));
+        ['Time is a %s and a series plots datetimes or numbers. Convert ' ...
+         'it with seconds, hours or days, which also says the unit.'], ...
+        class(T.Time));
 end
 if isempty(T.Obs)
     error('geo:series:NoObs', ...
         'A series needs Obs. Build the track with Obs = .');
 end
+[T, isDated] = geo.internal.timeScale("track", axH, T);
 
 mustNotStateBothGapRules(options);
 sigma = expandUncertainty(options.Uncertainty, T.NumPoints);
@@ -195,6 +189,9 @@ bridge = drawBridge(axH, t, y, holes, options);
 label = drawLabel(axH, t, y, options);
 if ~wasHeld
     hold(axH, 'off');
+end
+if isDated
+    geo.internal.timeScale("ruler", axH);
 end
 
 H = struct('Line', ln, 'Band', band, 'Bridge', bridge, 'Label', label, ...

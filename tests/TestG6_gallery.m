@@ -48,5 +48,20 @@ classdef TestG6_gallery < GeoMapTestCase
             tc.verifyGreaterThan(d.bytes, 50e3, ...
                 "a trivial file is a blank figure in disguise");
         end
+
+        function theReferenceGalleryRenders(tc)
+            % INTO TEST-RESULTS, which every run on A8 uploads: the images
+            % of the commit under test are there to be looked at.
+            d = fullfile(geoMapDevRoot(), "test-results", "reference-gallery");
+            files = g7_reference(Folder = d);
+            tc.verifyNumElements(files, 8);
+            for f = files
+                info = imfinfo(f);
+                % The width asked for, 8.5 or 17 cm at 300 dpi, to 2 px.
+                tc.verifyLessThan(min(abs(info.Width - [8.5 17] / 2.54 * 300)), 2, f);
+                tc.verifyGreaterThan(numel(unique(imread(f))), 20, ...
+                    f + " is a blank page");
+            end
+        end
     end
 end

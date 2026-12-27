@@ -332,7 +332,8 @@ classdef GeoMapTestCase < matlab.unittest.TestCase
             end
             drawnow
             t = findall(figH, 'Type', 'text');
-            t = t(arrayfun(@(h) strlength(string(h.String)) > 0, t));
+            t = t(arrayfun(@(h) h.Visible == "on" && ...
+                any(strlength(string(h.String)) > 0), t));
             r = geo.internal.textRects(reshape(t, 1, []));
             worst = 0;
             pair = "none";

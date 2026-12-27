@@ -257,6 +257,10 @@ end
 [options, ~, leading] = geo.internal.optionsEntry("frame", string.empty, varargin, 1);
 crs = leadingArguments_frame(leading{:});
 options.Colors = geo.internal.pageStyle("of", axH, "rail", options.Colors);
+prior = geo.internal.layout("data", axH, "frame");
+if ~isempty(prior)
+    delete(prior.All(isgraphics(prior.All)));
+end
 H = drawFrame(axH, crs, options);
 if options.ReserveOnly
     return                              % limits set; nothing to keep
@@ -277,10 +281,9 @@ base = geo.internal.layout("data", axH, "basemap");
 if isempty(prior) || ~isfinite(prior.ThicknessPt) || isempty(base)
     return
 end
-D = diff(base.DataLimits.XLim);
-diag = hypot(D, diff(base.DataLimits.YLim));
-W = axesWidthPoints(axH);
-if ~isfinite(W) || W <= 0 || D <= 0 || diag <= 0
+span = [diff(base.DataLimits.XLim), diff(base.DataLimits.YLim)];
+diag = hypot(span(1), span(2));
+if ~all(span > 0) || ~isfinite(diag)
     return
 end
 
@@ -293,29 +296,63 @@ end
 %     t*W = target*(D + 2t + 0.04*diag)
 %     t   = target*(D + 0.04*diag) / (W - 2*target)
 %
+% The same holds for the height, and the direction that binds the map is
+% the one with the larger t (PV-275; the width alone was used before, so a
+% band on a map bound by its height did not keep its points).
+%
 % Recomputing t from the CURRENT limits instead - which is what this
 % function did first - converges to the same place but only after several
 % resizes, and leaves the limits drifting by a measurable 0.0022 units in
 % the meantime. Converging is not the same as correct.
 target = prior.ThicknessPt;
-denom = W - 2 * target;
-if denom <= 0
+t = bandFor(axH, target, span, diag);
+if ~isfinite(t)
     return                              % axes narrower than two bands
 end
-t = target * (D + 0.04 * diag) / denom;
 options.Thickness = t / diag;           % a fraction again, whatever was asked
-H = drawFrame(axH, crs, options);
+H = moveInto(prior, drawFrame(axH, crs, options));
 H.ThicknessPt = target;                 % the invariant, not a measurement
 geo.internal.layout("setData", axH, "frame", H);
 end
 
-function w = axesWidthPoints(axH)
-%AXESWIDTHPOINTS  Axes width in points, independent of the data limits.
-%   PV-157: read WITHOUT setting Units. This runs from the layout
-%   manager on every resize, so it is exactly the place a mutating read
-%   would perturb the layout it was called by.
+function H = moveInto(prior, H)
+%MOVEINTO  Give the old objects the new geometry, and drop the new ones.
+%   PV-277. The caller's handles, and whatever the caller has set on them,
+%   outlive a resize - which an export now is. Where the count or a type
+%   differs there is nothing to move into, and the new objects stay.
+old = prior.All;
+new = H.All;
+if numel(old) ~= numel(new) || ~all(isgraphics(old)) || ...
+        ~isequal(arrayfun(@(h) string(h.Type), old), ...
+                 arrayfun(@(h) string(h.Type), new))
+    delete(old(isgraphics(old)));
+    return
+end
+for k = 1:numel(old)
+    if string(old(k).Type) == "patch"
+        set(old(k), 'Faces', new(k).Faces, 'Vertices', new(k).Vertices);
+    else
+        set(old(k), 'XData', new(k).XData, 'YData', new(k).YData, ...
+            'ZData', new(k).ZData);
+    end
+end
+delete(new);
+H.Patches = prior.Patches;
+H.Ticks = prior.Ticks;
+H.All = old;
+end
+
+function t = bandFor(axH, target, span, diag)
+%BANDFOR  The band's width in data units that comes out TARGET points wide.
+%   NaN where two bands do not fit. The rectangle is read without setting
+%   Units (PV-157): this runs from the layout manager on every resize.
 pos = geo.internal.axesRectPoints(axH);
-w = pos(3);
+room = pos(3:4) - 2 * target;
+if ~all(isfinite(pos(3:4))) || any(room <= 0)
+    t = NaN;
+    return
+end
+t = target * max((span + 0.04 * diag) ./ room);
 end
 
 function H = drawFrame(axH, crs, options)
@@ -323,11 +360,6 @@ function H = drawFrame(axH, crs, options)
 [crs, lonLim, latLim, base] = geo.internal.elementExtent(axH, crs, ...
     LonLimit = options.LonLimit, LatLimit = options.LatLimit, ...
     ErrorId = "geo:frame:NoBasemap");
-
-prior = geo.internal.layout("data", axH, "frame");
-if ~isempty(prior)
-    delete(prior.All(isgraphics(prior.All)));
-end
 
 style = resolveStyle(options.Style, crs);
 lonBreaks = breaksFor(firstOf(options.FrameStepLon, options.StepLon), lonLim, crs);
@@ -344,7 +376,7 @@ end
 % PV-176. THE WIDTH IN THE UNIT IT WAS ASKED IN. A fraction is what it
 % always was. A width in points is the quantity REDRAW keeps invariant
 % across resizes, so it is solved for here the same way REDRAW solves
-% it - t*W = target*(D + 2t + 0.04*diag) - rather than drawn at a guess
+% it, in BANDFOR, rather than drawn at a guess
 % and corrected on the first resize, which would make the first figure
 % the only wrong one.
 [tv, tu] = geo.internal.parseLength(options.Thickness, "fraction", ...
@@ -352,16 +384,17 @@ end
 targetPt = NaN;
 if tu == "pt"
     targetPt = tv;
-    W = axesWidthPoints(axH);
-    D = diff(xlim(axH));
-    if ~isempty(base), D = diff(base.DataLimits.XLim); end
-    denom = W - 2 * targetPt;
-    if ~isfinite(W) || W <= 0 || denom <= 0
-        error('geo:frame:ThicknessTooWide', ...
-            ['A %g pt frame does not fit: the axes is %g pt wide and ' ...
-             'must hold two bands.'], targetPt, W);
+    span = [diff(xlim(axH)), diff(ylim(axH))];
+    if ~isempty(base)
+        span = [diff(base.DataLimits.XLim), diff(base.DataLimits.YLim)];
     end
-    t = targetPt * (D + 0.04 * diag) / denom;
+    t = bandFor(axH, targetPt, span, diag);
+    if ~isfinite(t)
+        room = geo.internal.axesRectPoints(axH);
+        error('geo:frame:ThicknessTooWide', ...
+            ['A %g pt frame does not fit: the axes is %g by %g pt and ' ...
+             'must hold two bands.'], targetPt, room(3), room(4));
+    end
 else
     t = tv * diag;
 end
@@ -567,8 +600,8 @@ end
 function ppdu = pointsPerDataUnit(axH)
 %POINTSPERDATAUNIT  Axes width in points divided by its x range.
 %   The second of two copies this file carried of one computation; both
-%   now ask GEO.INTERNAL.AXESRECTPOINTS (R1, and PV-157).
-pos = geo.internal.axesRectPoints(axH);
+%   now ask GEO.INTERNAL.PLOTBOXPOINTS (R1, PV-157, PV-275).
+pos = geo.internal.plotBoxPoints(axH);
 xl = xlim(axH);
 ppdu = pos(3) / diff(xl);
 end

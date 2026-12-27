@@ -11,6 +11,40 @@ test-point count, and say so in their own words.
 
 ---
 
+## 6.2.0 - 2026-12-27
+
+**MINOR: an orbit's data against the orbit (PV-278 to PV-280, R-103, D-082).**
+
+- **`geo.orbitDiagram`**: time to the right, argument of latitude upwards, the observation in
+  colour; for range-rate and accelerometer residuals. The samples are drawn, not bins.
+- **`geo.orbitProfile`**: the observation against latitude or argument of latitude, ascending and
+  descending arcs in their own colours.
+- **`geo.splitTracks(..., Arcs = "each")`** also breaks where the latitude turns; `"ascending"` and
+  `"descending"` keep one kind. The third output is the direction per sample.
+- **`geo.series` and `geo.timeseries` draw a `datetime` Time** with dates at round instants on the
+  axis. `geo.splitTracks` takes one too, as long as no threshold in units is stated.
+- `examples/gallery/g7_reference.m`: the reference gallery, eight figures of your own field and
+  orbit, to be looked at before a release (PV-281).
+
+## 6.1.0 - 2026-12-27
+
+**MINOR: the layout is made for the page (PV-275 to PV-277, R-102).** Exported figures and small
+ones look different; nothing in the interface is removed.
+
+- **`geo.export` lays the figure out at the size of the page.** The colour bar, the frame, the
+  labels, the title and the inset are placed again there, and the figure is then put back as it
+  was. A page whose `Height` is left open grows by what the text and the bar need; where the
+  height is given, the map gives up the room. `H.AtPageSize` says for which files it was done;
+  text keeps its size in points. Not for `Crop = true` and `.gif`, whose size is the window's.
+- **Text no longer runs into text when a map gets smaller.** The graticule's labels keep their
+  distance from the map and hide where they would collide (`LabelsHidden`); a short colour bar
+  shows every second number, or fewer, and always the zero (`NumbersHidden`); a title moves clear
+  of labels on the top edge and of a bar above the map.
+- Fixed: on an axes wider or taller than its map, the title stood too low, and the scale bar, the
+  north arrow, the track's key and offsets in points were off by the ratio of the two boxes. A
+  frame width in points was wrong on a map bound by its height.
+- After a resize the frame's and the title's handles stay valid, with what was set on them.
+
 ## 6.0.0 - 2026-12-26
 
 **MAJOR: a colour means the value the bar gives it (PV-267 to PV-274, R-101, D-081).** Two

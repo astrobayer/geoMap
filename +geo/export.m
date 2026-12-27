@@ -42,6 +42,20 @@ function H = export(figs, files, varargin)
 %     silently changed size. The routing lives in
 %     GEO.INTERNAL.WRITEFIGUREFILE, one decision in one place.
 %
+%     THE LAYOUT IS MADE FOR THE PAGE, NOT FOR THE SCREEN (PV-277). PRINT
+%     scales the axes to the page and the text keeps its size, and no
+%     layout runs meanwhile, so what fitted the window need not fit the
+%     page: on an 8.5 cm page the colour bar's caption was cut off at the
+%     paper's edge. A geoMap figure is therefore brought to the page's
+%     size first; the frame, the labels, the title, the bar and the inset
+%     are placed again there. A page whose Height is open grows by what is
+%     wanting; on a page of a given height the map gives up the room, down
+%     to half its size. Text keeps its size in points. The figure is
+%     then put back. H.AtPageSize says for which files this was done: it
+%     is not for Crop = true and .gif, whose size is the window's, nor for
+%     a figure without geoMap elements, nor where the window system does
+%     not grant the size (a docked window, for one).
+%
 %     THE FIGURE IS RESTORED. PaperUnits, PaperPosition, PaperSize,
 %     PaperPositionMode, Units, Position and Color are saved before the
 %     write and put back after it, through ONCLEANUP so that a failed
@@ -99,7 +113,9 @@ function H = export(figs, files, varargin)
 %                              scale is reported.
 %                              Width, Scale and MapWidth: one at a time.
 %     Height       []          Page height. Empty takes it from the
-%                              figure's own aspect ratio.
+%                              figure's own aspect ratio, and more where
+%                              the title, the labels and the bar need
+%                              it; the map then keeps its size.
 %     Units        "centimeters"  "centimeters" | "inches" | "points".
 %     Resolution   300         DPI, for raster formats and for rasterised
 %                              content inside a vector file.
@@ -134,6 +150,7 @@ function H = export(figs, files, varargin)
 %                                      achieved, per figure; NaN where
 %                                      neither Scale nor MapWidth was
 %                                      given.
+%          AtPageSize  (1,N) logical  The layout was made for the page.
 %          Height      (1,:) double   Per file; differs when taken from
 %                                     each figure's aspect ratio.
 %          Units       (1,1) string
@@ -238,15 +255,17 @@ end
 runParallel = decideParallel(options.UseParallel, isBuilder, n);
 
 if runParallel
-    [routes, heights, widths, scales] = exportOnWorkers(figs, files, options);
+    [routes, heights, widths, scales, atPage] = exportOnWorkers(figs, files, options);
 else
     routes = strings(1, n);
     heights = zeros(1, n);
     widths = zeros(1, n);
     scales = nan(1, n);
+    atPage = false(1, n);
     for k = 1:n
         [figH, owned] = resolveFigure(figs, k, isBuilder);
-        [routes(k), heights(k), widths(k), scales(k)] = writeOne(figH, files(k), options);
+        [routes(k), heights(k), widths(k), scales(k), atPage(k)] = ...
+            writeOne(figH, files(k), options);
         if options.CloseAfter || owned
             close(figH);
         end
@@ -255,7 +274,7 @@ end
 
 H = struct('Files', files, 'Method', routes, 'Width', widths, 'Scale', scales, ...
     'Height', heights, 'Units', options.Units, ...
-    'Resolution', options.Resolution, 'Cropped', options.Crop, ...
+    'Resolution', options.Resolution, 'Cropped', options.Crop, 'AtPageSize', atPage, ...
     'Parallel', runParallel, 'NumWritten', n);
 end
 
@@ -343,7 +362,7 @@ end
 runParallel = want ~= "never" && isBuilder && havePool && n > 1;
 end
 
-function [routes, heights, widths, scales] = exportOnWorkers(figs, files, options)
+function [routes, heights, widths, scales, atPage] = exportOnWorkers(figs, files, options)
 %EXPORTONWORKERS  One future per figure, each a serial GEO.EXPORT.
 %   The worker re-enters this same function with UseParallel="never", so
 %   the parallel path and the serial path cannot drift apart.
@@ -371,6 +390,7 @@ routes = strings(1, n);
 heights = zeros(1, n);
 widths = zeros(1, n);
 scales = nan(1, n);
+atPage = false(1, n);
 for k = 1:n
     try
         [idx, out] = fetchNext(futures);
@@ -387,13 +407,14 @@ for k = 1:n
     heights(idx) = out.Height;
     widths(idx) = out.Width;
     scales(idx) = out.Scale;
+    atPage(idx) = out.AtPageSize;
 end
 end
 
 % ======================================================================
 % Writing one file
 % ======================================================================
-function [method, height, width, denom] = writeOne(figH, file, options)
+function [method, height, width, denom, atPage] = writeOne(figH, file, options)
 %WRITEONE  Size the page, write it, put the figure back as it was.
 folder = fileparts(file);
 if strlength(folder) > 0 && ~isfolder(folder)
@@ -402,7 +423,8 @@ if strlength(folder) > 0 && ~isfolder(folder)
         folder, file);
 end
 
-saved = saveState(figH);
+relay = ~options.Crop && ~endsWith(lower(file), ".gif") && hasLayout(figH);
+saved = saveState(figH, relay);
 restorer = onCleanup(@() restoreState(figH, saved));   %#ok<NASGU>
 
 % The page machinery moved to GEO.INTERNAL.FIGUREPAGE (D-036) so
@@ -416,6 +438,10 @@ restorer = onCleanup(@() restoreState(figH, saved));   %#ok<NASGU>
 [width, denom] = resolvePageWidth(figH, options);
 options.Width = width;
 height = geo.internal.figurePage(figH, options);
+atPage = false;
+if relay
+    [atPage, width, height, denom] = layAtPage(figH, width, height, denom, options);
+end
 
 try
     method = geo.internal.writeFigureFile(figH, file, ...
@@ -426,6 +452,269 @@ catch err
         error('geo:export:CannotWrite', '%s', err.message);
     end
     rethrow(err);
+end
+end
+
+% ======================================================================
+% The layout at the page's size
+% ======================================================================
+function [done, width, height, denom] = layAtPage(figH, width, height, denom, options)
+%LAYATPAGE  Bring the figure to the page's size and lay it out there.
+%   PRINT is given the page explicitly, so what is computed here holds
+%   even where the window does not keep its size through the raster
+%   (R-062): points stay points and fractions stay fractions of the page.
+done = false;
+unitPt = struct('centimeters', 72 / 2.54, 'inches', 72, 'points', 1);
+unitPt = unitPt.(char(options.Units));
+aspect = height / width;
+isScaled = ~isempty(options.Scale) || ~isempty(options.MapWidth);
+options.Width = [];                     % the caller's three sizings, as stated
+geo.internal.layout("listen", figH, false);     % RESTORESTATE turns it on
+% ONE PASS WHERE THE PAGE IS GIVEN AND HOLDS EVERYTHING. A page whose
+% height was left open grows by what does not fit, and the map keeps its
+% size; the first version shrank the map instead, to 3 cm on a page 8.5 cm
+% wide. And Scale and MapWidth fix the page through the map's share of it, which the
+% layout changes a little, the frame being a width in points.
+for pass = 1:5
+    page = [width, height] * unitPt;
+    if ~resize(figH, page)
+        return
+    end
+    done = true;
+    missing = 0;
+    if isempty(options.Height)
+        [missing, page] = growPage(figH, page);
+    end
+    missing = missing + fitOnPage(figH, page);
+    before = [width, height];
+    if isempty(options.Height)
+        aspect = height / width + missing / page(1);
+    end
+    if isScaled
+        [width, denom] = resolvePageWidth(figH, options);
+    end
+    if isempty(options.Height), height = width * aspect; end
+    figH.PaperPosition = [0 0 width height];
+    figH.PaperSize = [width height];
+    if all(abs([width, height] - before) <= 1e-9 * before)  % roundoff: settled
+        return
+    end
+end
+end
+
+function tf = hasLayout(figH)
+%HASLAYOUT  Has any geoMap element registered itself on this figure?
+%   Asked of the field and not of GEO.INTERNAL.LAYOUT, which would create
+%   the registry - and an export is a read of the figure.
+u = figH.UserData;
+tf = isstruct(u) && isfield(u, 'geoMapLayout') && ~isempty(u.geoMapLayout.Entries);
+end
+
+function ok = resize(figH, page)
+%RESIZE  Set the figure to PAGE points, and say whether it took.
+arguments
+    figH (1,1) matlab.ui.Figure
+    page (1,2) double
+end
+ok = false;
+if figH.WindowStyle ~= "normal"
+    return                              % docked: the desktop owns the size
+end
+figH.Units = 'points';
+at = figH.Position;
+% ASKED AGAIN where it did not take. Windows takes a size now for the
+% inside of the window and now for its outside (PV-207), and one export in
+% two runs on A8 came back with another size. 1.5 pt: a window is a whole
+% number of pixels, 0.75 pt at 96 dpi, in the size and in the position it
+% is measured from.
+for attempt = 1:5
+    figH.Position = [at(1:2), page];
+    drawnow
+    ok = all(abs(figH.Position(3:4) - page) <= 1.5);
+    if ok
+        return
+    end
+end
+figH.Position = at;                     % the layout stays as it was
+drawnow
+end
+
+function [grown, page] = growPage(figH, page)
+%GROWPAGE  Height for the title, the labels and the bar of a single map.
+%   The axes keeps its size in points and moves up by what is wanting
+%   below it, so the map is as large as the width of the page makes it.
+%   A panel's tiles follow their layout and are fitted by FITONPAGE.
+grown = 0;
+geo.internal.layout("update", figH);
+[boxes, maps] = placedBoxes(figH);
+if numel(boxes) ~= 1 || ~isa(boxes{1}, 'matlab.graphics.axis.Axes')
+    return
+end
+over = overflow(maps{1}, page);
+want = over([2 4]);
+if all(want <= 0.5)                     % half a point is not seen
+    return
+end
+rect = boxPoints(boxes{1});
+if ~resize(figH, page + [0, sum(want)])
+    return
+end
+grown = sum(want);
+page = page + [0, grown];
+placeBox(boxes{1}, rect + [0, want(1), 0, 0]);
+drawnow
+geo.internal.layout("update", figH);
+end
+
+function placeBox(h, rect)
+%PLACEBOX  An axes or a layout at a rectangle in points, its units kept.
+unit = h.Units;
+h.Units = 'points';
+set(h, positionName(h), rect);
+h.Units = unit;
+end
+
+function missing = fitOnPage(figH, page)
+%FITONPAGE  Lay every element out, and shrink a map that pushes one off.
+%   MISSING is the height, in points, that is still wanting at the floor.
+%   Bounded: a pass closes the overflow except where the map changes the
+%   direction that binds it, and four have been enough where two are the
+%   rule. Half the map is the floor, as it is for the colour bar's room.
+%   The maps of a panel give up room together, through their layout.
+geo.internal.layout("update", figH);
+[boxes, maps] = placedBoxes(figH);
+start = cellfun(@boxPoints, boxes, 'UniformOutput', false);
+for pass = 1:5                          % the fifth only measures
+    moved = false;
+    missing = 0;
+    for k = 1:numel(boxes)
+        over = zeros(1, 4);
+        for ax = reshape(maps{k}, 1, [])
+            over = max(over, overflow(ax, page));
+        end
+        if any(over > 0.5)              % half a point is not seen
+            missing = max(missing, over(2) + over(4));
+            moved = (pass < 5 && giveRoom(boxes{k}, maps{k}(1), over, start{k})) || moved;
+        end
+    end
+    if ~moved
+        return
+    end
+    drawnow                             % a tiled layout settles its tiles
+    geo.internal.layout("update", figH);
+end
+end
+
+function [boxes, maps] = placedBoxes(figH)
+%PLACEDBOXES  What can give up room, and the maps inside each.
+%   An axes on the figure itself, or the tiled layout that holds several.
+axList = findall(figH, 'Type', 'axes');
+isMap = false(size(axList));
+for k = 1:numel(axList)
+    isMap(k) = ~isempty(geo.internal.layout("data", axList(k), "basemap"));
+end
+axList = axList(isMap);
+isTile = arrayfun(@(a) ~isa(a.Parent, 'matlab.ui.Figure'), axList);
+boxes = arrayfun(@(a) a, reshape(axList(~isTile), 1, []), 'UniformOutput', false);
+maps = boxes;
+if any(isTile)
+    tiled = axList(isTile);
+    holder = tiled(1).Parent;
+    if isa(holder, 'matlab.graphics.layout.TiledChartLayout')
+        inIt = arrayfun(@(a) isequal(a.Parent, holder), tiled);
+        boxes = [boxes, {holder}];
+        maps = [maps, {tiled(inIt)}];
+    end
+end
+end
+
+function rect = boxPoints(h)
+%BOXPOINTS  The rectangle of an axes or of a layout, in figure points.
+if isa(h, 'matlab.graphics.axis.Axes')
+    rect = geo.internal.axesRectPoints(h);
+    return
+end
+unit = h.Units;
+h.Units = 'points';
+rect = h.OuterPosition;
+h.Units = unit;
+end
+
+function over = overflow(axH, page)
+%OVERFLOW  How far this map's elements reach off the page, in points.
+%   [left bottom right top], against a margin of 2 pt, the colour bar's.
+%   Only what geoMap placed counts: a text the caller has put outside the
+%   page is the caller's.
+margin = 2;
+kinds = ["colorbar" "trackbar"];
+found = cell(1, 3);
+g = geo.internal.layout("data", axH, "graticule");
+t = geo.internal.layout("data", axH, "title");
+texts = gobjects(1, 0);
+if ~isempty(g), texts = reshape(g.Labels, 1, []); end
+if ~isempty(t), texts = [texts, reshape(t.Text, 1, [])]; end
+texts = texts(isgraphics(texts, 'text'));
+if ~isempty(texts)
+    texts = texts(arrayfun(@(h) h.Visible == "on", texts));
+    found{3} = geo.internal.textRects(texts);
+end
+short = [0 0];
+for k = 1:2
+    bar = geo.internal.layout("data", axH, kinds(k));
+    if isempty(bar) || ~isgraphics(bar.Axes)
+        continue
+    end
+    found{k} = bar.Reserved;
+    % A bar that would leave the page at the left or the bottom has been
+    % clamped onto it, over the labels. Its deficit says by how much.
+    if bar.Deficit > 0
+        side = 1 + (bar.Reserved(2) <= margin);
+        short(side) = max(short(side), bar.Deficit);
+    end
+end
+rects = vertcat(zeros(0, 4), found{:});
+over = [0 0 0 0];
+if ~isempty(rects)
+    over = [margin - min(rects(:, 1)), margin - min(rects(:, 2)), ...
+            max(rects(:, 1) + rects(:, 3)) - (page(1) - margin), ...
+            max(rects(:, 2) + rects(:, 4)) - (page(2) - margin)];
+end
+over = max([over; short, 0, 0; 0 0 0 0], [], 1);
+end
+
+function moved = giveRoom(h, axH, over, start)
+%GIVEROOM  Take OVER points from an axes or a layout, side by side.
+%   AXH is the map itself, or one of the layout's.
+%   A map bound by its width is centred in the height and moves by half of
+%   what the axes gives up there, and the other way round: twice as much
+%   is asked for in the direction that does not bind.
+rect = boxPoints(h);
+given = geo.internal.axesRectPoints(axH);
+box = geo.internal.plotBoxPoints(axH);
+slack = given(3:4) - box(3:4) > 1;      % a point: letterboxed, or not
+over = over .* (1 + [slack, slack]);
+for d = 1:2
+    room = max(rect(d + 2) - start(d + 2) / 2, 0);
+    ask = over(d) + over(d + 2);
+    if ask > room
+        over([d, d + 2]) = over([d, d + 2]) * room / ask;
+    end
+end
+moved = any(over > 0.5);
+if moved
+    unit = h.Units;
+    h.Units = 'points';
+    set(h, positionName(h), ...
+        [rect(1:2) + over(1:2), rect(3:4) - over(1:2) - over(3:4)]);
+    h.Units = unit;
+end
+end
+
+function name = positionName(h)
+%POSITIONNAME  A tiled layout is placed by its outer box, an axes by its inner.
+name = 'Position';
+if isa(h, 'matlab.graphics.layout.TiledChartLayout')
+    name = 'OuterPosition';
 end
 end
 
@@ -511,7 +800,7 @@ if ~isfinite(n) || n <= 0
 end
 end
 
-function s = saveState(figH)
+function s = saveState(figH, relay)
 %SAVESTATE  Everything APPLYPAGE touches, PLUS the on-screen rectangle.
 %   POSITION IS SAVED BECAUSE MATLAB MOVES IT, not because this
 %   function does. Both write routes do it: measured, a figure at
@@ -531,7 +820,14 @@ s = struct('PaperUnits', figH.PaperUnits, ...
     'PaperSize', figH.PaperSize, ...
     'PaperPositionMode', figH.PaperPositionMode, ...
     'Units', figH.Units, 'Position', figH.Position, ...
-    'Color', figH.Color);
+    'Color', figH.Color, 'Relay', relay, 'Boxes', {{}});
+if relay
+    % What holds the maps too: LAYATPAGE may take room from it.
+    s.Boxes = placedBoxes(figH);
+    s.BoxUnits = cellfun(@(h) h.Units, s.Boxes, 'UniformOutput', false);
+    s.BoxPosition = cellfun(@(h) get(h, positionName(h)), s.Boxes, ...
+        'UniformOutput', false);
+end
 end
 
 function restoreState(figH, s)
@@ -549,6 +845,17 @@ figH.PaperPosition = s.PaperPosition;
 figH.PaperSize = s.PaperSize;
 figH.PaperPositionMode = s.PaperPositionMode;
 figH.Color = s.Color;
+if ~s.Relay
+    return
+end
+for k = 1:numel(s.Boxes)
+    h = s.Boxes{k};
+    if isgraphics(h) && ~isequal(get(h, positionName(h)), s.BoxPosition{k})
+        set(h, 'Units', s.BoxUnits{k}, positionName(h), s.BoxPosition{k});
+    end
+end
+geo.internal.layout("update", figH);
+geo.internal.layout("listen", figH, true);
 end
 
 function s = plural(n)

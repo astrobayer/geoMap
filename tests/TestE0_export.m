@@ -123,6 +123,75 @@ classdef TestE0_export < GeoMapTestCase
             axis(ax, 'off');
         end
 
+        function [H, texts] = colouredMap(tc)
+            %COLOUREDMAP  A full map in grey, every text in its own colour.
+            [LON, LAT] = meshgrid(-180:5:180, -90:5:90);
+            G = geo.grid(-180:5:180, -90:5:90, 20 * sind(LAT) .* cosd(LON));
+            H = tc.keep(geo.map(G, geo.crs("robinson"), Title = "Mass trend", ...
+                Basemap = struct('Colormap', gray(64), 'Hillshade', "off"), ...
+                Graticule = struct('StepLon', 60, 'StepLat', 30), ...
+                Colorbar = struct('Label', "EWH (cm)")));
+            texts = [H.Graticule.Labels, H.Colorbar.Labels, H.Title.Text];
+            for k = 1:numel(texts)
+                % Full red and no green: no grey and no black is near it.
+                texts(k).Color = [255, 0, 5 * k] / 255;
+            end
+        end
+
+        function [box, page] = inkBoxes(~, file, texts)
+            %INKBOXES  Each text's glyphs in the raster, [x0 y0 x1 y1] in px.
+            %   NaN where a text has no pixel of its colour: it is hidden.
+            %   Only the core of a stroke has the exact colour, so a box is
+            %   up to one antialiased pixel narrower than the glyphs.
+            img = imread(file);
+            page = [size(img, 2), size(img, 1)];
+            box = nan(numel(texts), 4);
+            for k = 1:numel(texts)
+                hit = img(:, :, 1) == 255 & img(:, :, 2) == 0 & ...
+                    img(:, :, 3) == 5 * k;
+                [r, c] = find(hit);
+                if ~isempty(r)
+                    box(k, :) = [min(c), min(r), max(c), max(r)];
+                end
+            end
+        end
+
+        function logBoxes(tc, name, box, page, texts)
+            %LOGBOXES  Where the ink is, beside what it says, into the log.
+            line = strings(1, numel(texts));
+            for k = 1:numel(texts)
+                line(k) = sprintf("  %-12s %s [%s]", string(texts(k).String), ...
+                    string(texts(k).Visible), num2str(box(k, :)));
+            end
+            tc.log(1, sprintf("ink boxes, %s, page %d x %d px\n%s", name, page, ...
+                strjoin(line, newline)));
+        end
+
+        function [worst, pair] = worstOverlap(~, box, texts)
+            %WORSTOVERLAP  The deepest overlap of two texts, and which two.
+            worst = 0;
+            pair = "none";
+            % Only what is there: MIN passes over the NaN of a hidden text,
+            % and the first version found it to overlap everything.
+            seen = reshape(find(~isnan(box(:, 1))), 1, []);
+            for i = seen
+                for j = seen(seen > i)
+                    o = min(min(box([i j], 3:4)) - max(box([i j], 1:2)));
+                    if o > worst
+                        worst = o;
+                        pair = string(texts(i).String) + " / " + string(texts(j).String);
+                    end
+                end
+            end
+        end
+
+        function s = captionShift(~, box, texts)
+            %CAPTIONSHIFT  Bar caption against title: horizontal centres, px.
+            name = arrayfun(@(t) string(t.String), texts);
+            x = (box(:, 1) + box(:, 3)) / 2;
+            s = abs(x(name == "EWH (cm)") - x(name == "Mass trend"));
+        end
+
         function s = imageDiff(~, fileA, fileB)
             %IMAGEDIFF  How two produced images differ, in one string.
             %   An "is not equal" diagnostic tells you nothing about
@@ -226,6 +295,90 @@ classdef TestE0_export < GeoMapTestCase
                 "page width in the file against the report", "px");
             tc.verifyTrue(isfinite(H.Scale) && H.Scale > 0, ...
                 "the achieved scale is reported for a MapWidth export");
+        end
+
+        function noTextTouchesAnotherOnTheExportedPage(tc)
+            % PV-277, and the claim the layout exists for, measured where it
+            % counts: in the file. Every text gets a colour of its own on a
+            % map without colour; the pixels of that colour in the raster are
+            % its glyphs, so no conversion of ours takes part. At one column
+            % and at two, no two texts may share a rectangle, none may touch
+            % the edge of the page, and the bar stands under the map.
+            %
+            % THE SAME PAGE WITHOUT THE NEW LAYOUT is written as well and
+            % logged, not asserted: what PRINT does to a layout in points
+            % depends on whether it delivers a resize event.
+            [H, texts] = tc.colouredMap();
+            d = tc.scratchDir();
+            for width = [8.5 17]
+                out = fullfile(d, sprintf("w%g.png", width));
+                E = geo.export(H.Figure, out, Width = width, Resolution = 300);
+                tc.assertTrue(E.AtPageSize, 'the figure did not take the size');
+                [box, page] = tc.inkBoxes(out, texts);
+                tc.logBoxes(sprintf("%g cm", width), box, page, texts);
+                [worst, pair] = tc.worstOverlap(box, texts);
+                tc.verifyAndRecord(worst, 0, sprintf( ...
+                    "%g cm: overlap of two texts in the file [%s]", width, pair), "px");
+                seen = ~isnan(box(:, 1));
+                tc.verifyGreaterThan(nnz(seen), 6, 'most of the text is gone');
+                % The map is what the page is for. The text reaches from the
+                % parallels' labels to the last number of the bar, 0.68 of
+                % the page for a map as wide as its axes; it was 0.37 where
+                % the map had been shrunk to 3 cm (A8, 27-Dec-2026).
+                span = (max(box(:, 3)) - min(box(:, 1))) / page(1);
+                tc.verifyAndRecord(1 - span, 0.4, sprintf( ...
+                    "%g cm: share of the page's width without map or text", width), "");
+                inside = min([box(seen, 1:2) - 1; page - box(seen, 3:4)], [], 'all');
+                tc.verifyGreaterThan(inside, 0, 'a text touches the page''s edge');
+                % 2 px, 0.17 mm: the caption's ink is not symmetric about
+                % its own centre by up to a side bearing.
+                tc.verifyAndRecord(tc.captionShift(box, texts), 2, sprintf( ...
+                    "%g cm: bar caption against the title, both centred", width), "px");
+            end
+            opts = struct('Width', 8.5, 'Height', [], 'Units', "centimeters", ...
+                'BackgroundColor', []);
+            geo.internal.figurePage(H.Figure, opts);
+            out = fullfile(d, "asbefore.png");
+            count = line('Parent', H.Axes, 'Visible', 'off', 'UserData', 0);
+            geo.internal.layout("register", H.Axes, "probe", ...
+                @(~) set(count, 'UserData', count.UserData + 1));
+            geo.internal.writeFigureFile(H.Figure, out, Resolution = 300);
+            tc.log(1, sprintf("layout updates while print ran: %d", count.UserData));
+            [box, page] = tc.inkBoxes(out, texts);
+            tc.logBoxes("8.5 cm, not laid out", box, page, texts);
+        end
+
+        function theLayoutIsBackAsItWasAfterAnExport(tc)
+            % An export lays the figure out for the page and must put it
+            % back: the same objects, where they were, all of them shown.
+            % 1e-6 pt and data units: the way there and back is arithmetic
+            % on the window's rectangle, which is restored exactly.
+            [H, texts] = tc.colouredMap();
+            place = @() [vertcat(texts.Position); xlim(H.Axes), 0; ...
+                ylim(H.Axes), 0; H.Axes.Position(1:3); H.Colorbar.Axes.Position(1:3)];
+            geo.internal.layout("update", H.Figure);
+            shown = string({texts.Visible});
+            before = place();
+            E = geo.export(H.Figure, fullfile(tc.scratchDir(), "a.png"), ...
+                Width = 8.5, Resolution = 100);
+            tc.verifyTrue(E.AtPageSize);
+            tc.assertTrue(all(isgraphics(texts)), 'the caller''s handles went stale');
+            tc.assertTrue(all(isgraphics(H.Frame.Patches)));
+            tc.verifyEqual(place(), before, AbsTol = 1e-6);
+            tc.verifyEqual(string({texts.Visible}), shown);
+        end
+
+        function whatIsNotLaidOutForThePageSaysSo(tc)
+            % A cropped file and a .gif take the window's size, and a figure
+            % without geoMap elements has nothing to lay out.
+            H = tc.colouredMap();
+            d = tc.scratchDir();
+            E = geo.export(H.Figure, fullfile(d, "a.gif"), Resolution = 72);
+            tc.verifyFalse(E.AtPageSize);
+            E = geo.export(H.Figure, fullfile(d, "a.png"), Crop = true, Resolution = 72);
+            tc.verifyFalse(E.AtPageSize);
+            E = geo.export(tc.exportFigure(), fullfile(d, "b.png"), Resolution = 72);
+            tc.verifyFalse(E.AtPageSize);
         end
 
         function theThreeSizingsAreOneAtATime(tc)
@@ -368,7 +521,7 @@ classdef TestE0_export < GeoMapTestCase
                 Resolution = 150);
             tc.verifyEqual(sort(string(fieldnames(H)))', sort(["Files" ...
                 "Method" "Width" "Scale" "Height" "Units" "Resolution" "Cropped" ...
-                "Parallel" "NumWritten"]));
+                "Parallel" "NumWritten" "AtPageSize"]));
             tc.verifyEqual(H.Width, 9);
             tc.verifyEqual(H.Height, 6);
             tc.verifyEqual(H.Resolution, 150);

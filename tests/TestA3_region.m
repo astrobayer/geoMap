@@ -236,20 +236,58 @@ classdef TestA3_region < GeoMapTestCase
                 TimeGapThreshold = "10"), 'geo:splitTracks:NoTime');
         end
 
-        function aDatetimeTimeHasNoUnitsForTheGapRule(tc)
-            % PV-241, and here the reason is the THRESHOLD rather than
-            % an axis: TimeGapThreshold is stated in Time's own units,
-            % and the same gap is 1 in days and 86400 in seconds. The
-            % call used to reach double() and raise
-            % MATLAB:datetime:InvalidNumericConversion, which names
-            % neither this function nor the conversion to make.
-            when = datetime(2020, 1, 1) + days([0 1 9 10]);
-            tc.verifyError(@() geo.splitTracks( ...
-                geo.track([1 2 3 4], [1 2 3 4], Time = when)), ...
-                'geo:splitTracks:TimeNotNumeric');
-            tc.verifyError(@() geo.splitTracks( ...
-                geo.track([1 2 3 4], [1 2 3 4], Time = days([0 1 9 10]))), ...
-                'geo:splitTracks:TimeNotNumeric');
+        function aDatetimeTimeHasNoUnitsForAStatedThreshold(tc)
+            % PV-241: a stated threshold is in Time's own units, and the
+            % same gap is 1 in days and 86400 in seconds. PV-279: "auto"
+            % is a multiple of the median step, so it splits datetimes
+            % as it splits numbers, and gives datetimes back.
+            when = datetime(2020, 1, 1) + days([0 1 2 40 41]);
+            for time = {when, days([0 1 2 40 41])}
+                T = geo.track(1:5, 1:5, Time = time{1});
+                tc.verifyError(@() geo.splitTracks(T, TimeGapThreshold = "3"), ...
+                    'geo:splitTracks:TimeNotNumeric');
+                tc.verifyError(@() geo.splitTracks(T, MaxTrackDuration = 3), ...
+                    'geo:splitTracks:TimeNotNumeric');
+                [T2, id] = geo.splitTracks(T);
+                tc.verifyEqual(id, [1 1 1 2 2]);
+                tc.verifyClass(T2.Time, class(time{1}));
+                tc.verifyEqual(T2.Time([1:3 5:6]), time{1});
+                tc.verifyTrue(ismissing(T2.Time(4)));
+            end
+        end
+
+        function theArcsAreSplitWhereTheLatitudeTurns(tc)
+            % PV-278. By hand: up to 60, down to -30, up again, with a
+            % latitude repeated on the way and one at the turn.
+            lat = [0 30 60 60 20 -30 -30 10];
+            T = geo.track(1:8, lat, Obs = 1:8);
+            [~, whole, dir] = geo.splitTracks(T);
+            tc.verifyEqual(whole, ones(1, 8), 'without Arcs nothing is split');
+            tc.verifyEqual(dir, [1 1 1 1 -1 -1 -1 1]);
+            [T2, id] = geo.splitTracks(T, Arcs = "each", MinTrackPoints = 1);
+            tc.verifyEqual(id, [1 1 1 1 2 2 2 3]);
+            tc.verifyEqual(T2.Obs, [1 2 3 4 NaN 5 6 7 NaN 8]);
+            [T3, id3] = geo.splitTracks(T, Arcs = "descending", MinTrackPoints = 1);
+            tc.verifyEqual(T3.Obs, 5:7);
+            tc.verifyEqual(id3, [NaN NaN NaN NaN 1 1 1 NaN]);
+            tc.verifyError(@() geo.splitTracks(geo.track(1:3, [5 5 5]), ...
+                Arcs = "each"), 'geo:splitTracks:NoDirection');
+            tc.verifyError(@() geo.splitTracks(geo.track(1:3, 1:3), ...
+                Arcs = "descending"), 'geo:splitTracks:NoSuchArc');
+        end
+
+        function aStepAcrossAGapSaysNothingAboutTheDirection(tc)
+            % Two descending arcs with a gap: from the end of the first,
+            % -40, to the start of the second, 50, the latitude rises.
+            % Read across the gap, the sample at 50 would be ascending.
+            lat = [50 10 -40 50 10 -40];
+            for T = {geo.track(1:6, lat, Time = [0 1 2 50 51 52]), ...
+                    geo.track([1:3 NaN 4:6], [lat(1:3) NaN lat(4:6)])}
+                [~, id, dir] = geo.splitTracks(T{1}, Arcs = "each");
+                there = isfinite(T{1}.Lat);
+                tc.verifyEqual(dir(there), -ones(1, 6));
+                tc.verifyEqual(id(there), [1 1 1 2 2 2]);
+            end
         end
 
         function shortPassesAreDroppedLoudly(tc)

@@ -1,9 +1,10 @@
-function [T, trackID] = splitTracks(track, varargin)
+function [T, trackID, direction] = splitTracks(track, varargin)
 %GEO.SPLITTRACKS  Split one continuous series into separate passes.
 %
 %   SYNTAX
 %     T = GEO.SPLITTRACKS(TRACK)
 %     [T, TRACKID] = GEO.SPLITTRACKS(TRACK, Name, Value)
+%     [T, TRACKID, DIRECTION] = GEO.SPLITTRACKS(TRACK, Arcs = "each")
 %
 %   DESCRIPTION
 %     Ported from v1's geoSplitTracks, onto the GEO.TRACK struct. Takes
@@ -36,6 +37,13 @@ function [T, trackID] = splitTracks(track, varargin)
 %     line it up against the data they passed in, which they cannot do
 %     with an index into a compacted array.
 %
+%     ARCS SPLITS WHERE THE LATITUDE TURNS (PV-278). An orbit has no gap
+%     at its northernmost point, so no threshold finds the change from
+%     an ascending to a descending arc; the sign of the latitude step
+%     does. A sample belongs to the step that leads INTO it, the first
+%     of a pass to the step that leads out. "ascending" and
+%     "descending" keep only the arcs of that kind.
+%
 %   INPUTS
 %     track  (1,1) struct  A GEO.TRACK. The loose form is not accepted:
 %                          build the struct, so validation happens once.
@@ -54,6 +62,12 @@ function [T, trackID] = splitTracks(track, varargin)
 %     MaxTrackPoints       (1,1) double  [NaN]    Force a break every so
 %                                                 many samples.
 %     MinTrackPoints       (1,1) double  [2]      Shorter tracks dropped.
+%     Arcs                 (1,1) string  ""       "each" also breaks where
+%                                                 the latitude turns;
+%                                                 "ascending" and
+%                                                 "descending" keep only
+%                                                 those arcs. "" does
+%                                                 none of it.
 %     Region               (1,1)         []       Anything GEO.REGION
 %                                                 accepts. Samples
 %                                                 outside are dropped.
@@ -64,6 +78,10 @@ function [T, trackID] = splitTracks(track, varargin)
 %                            pass number, or NaN if the sample was
 %                            dropped. Numbering is contiguous, so a
 %                            dropped short track leaves no hole in it.
+%     direction (1,:) double One entry per ORIGINAL sample: 1 on an
+%                            ascending arc, -1 on a descending one, NaN
+%                            where the latitude does not say. Reported
+%                            whether or not Arcs is given.
 %
 %   ACCURACY
 %     SpatialJumpThreshold is measured with GEO.GREATCIRCLE, so it is a
@@ -84,13 +102,18 @@ function [T, trackID] = splitTracks(track, varargin)
 %                                           length
 %       geo:splitTracks:InvalidThreshold  - TimeGapThreshold is neither
 %                                           "auto" nor numeric
-%       geo:splitTracks:TimeNotNumeric    - Time is a datetime or a
-%                                           duration, which has no "own
-%                                           units" for the gap rule to
-%                                           work in (PV-241)
+%       geo:splitTracks:TimeNotNumeric    - a threshold or a duration
+%                                           limit was stated, and Time
+%                                           is a datetime or a duration,
+%                                           which has no units to state
+%                                           it in (PV-241)
+%       geo:splitTracks:NoDirection       - Arcs was given and the
+%                                           latitude never changes
 %     Outcome:
 %       geo:splitTracks:NoTracksSurvived  - every pass was shorter than
 %                                           MinTrackPoints
+%       geo:splitTracks:NoSuchArc         - no arc of the kind Arcs
+%                                           keeps
 %       geo:splitTracks:TooFewInRegion    - fewer than two samples remain
 %                                           after applying Region
 %
@@ -105,9 +128,13 @@ function [T, trackID] = splitTracks(track, varargin)
 %   LIMITATIONS
 %     Gap detection is one-dimensional in time and one-dimensional in
 %     space, applied independently. A pass that doubles back on itself
-%     slowly is not detected as two passes by either test, and no
-%     threshold on this function can find it - that needs a heading
-%     change, which is a different question from the one asked here.
+%     slowly is not detected as two passes by either test. Arcs finds
+%     it where the turn is one in latitude, and only there: a track that
+%     turns back along a parallel stays one pass.
+%
+%     Arcs reads the latitude as it is. A track whose latitude carries
+%     noise as large as its step - a ship, an aircraft on a parallel -
+%     breaks at every sample.
 %
 %   See also GEO.TRACK, GEO.REGION, GEO.GREATCIRCLE.
 %
@@ -127,25 +154,25 @@ for dataName = string(fieldnames(data))'
 end
 geo.internal.mustBeIdentity(track, "geo.track", 'geo:track:NotATrack');
 
-if ~isempty(track.Time) && ~isnumeric(track.Time)
+isStated = options.TimeGapThreshold ~= "auto" || ~isnan(options.MaxTrackDuration);
+if ~isempty(track.Time) && ~isnumeric(track.Time) && isStated
     % PV-241, and here the reason is not the axis but the THRESHOLD.
-    % TimeGapThreshold and TimeGapFactor are stated in Time's own
-    % units, and "its own units" is not a question a datetime answers:
-    % the same gap is 1 in days and 86400 in seconds. Without this the
-    % call reached double() and raised
-    % MATLAB:datetime:InvalidNumericConversion, which names neither
-    % this function nor what to do about it.
+    % A stated one is in Time's own units, and "its own units" is not a
+    % question a datetime answers: the same gap is 1 in days and 86400
+    % in seconds. "auto" is a multiple of the median step and needs no
+    % unit, so it is not refused any more (PV-279).
     error('geo:splitTracks:TimeNotNumeric', ...
-        ['Time is %s and the gap rule works in Time''s own units, ' ...
-         'which a %s does not have - the same gap is 1 in days and ' ...
-         '86400 in seconds. Convert Time to numbers first (datenum, ' ...
-         'posixtime or decimalyear) and state TimeGapThreshold in ' ...
-         'those units.'], class(track.Time), class(track.Time));
+        ['Time is %s and TimeGapThreshold and MaxTrackDuration are ' ...
+         'stated in Time''s own units, which a %s does not have - the ' ...
+         'same gap is 1 in days and 86400 in seconds. Leave them out, ' ...
+         'or convert Time to numbers first (datenum, posixtime or ' ...
+         'decimalyear) and state them in those units.'], ...
+        class(track.Time), class(track.Time));
 end
 lon = double(track.Lon(:)).';
 lat = double(track.Lat(:)).';
 obs = double(track.Obs(:)).';
-time = double(track.Time(:)).';
+time = elapsed(track.Time);
 nFull = numel(lon);
 if isempty(obs), obs = nan(1, nFull); end
 
@@ -189,6 +216,18 @@ end
 
 breakHere = forceExtraBreaks(breakHere, time, n, options);
 
+heading = arcDirection(lat, breakHere);
+direction = nan(1, nFull);
+direction(origIdx) = heading;
+if options.Arcs ~= ""
+    if all(isnan(heading))
+        error('geo:splitTracks:NoDirection', ...
+            ['Arcs = "%s" splits where the latitude turns, and on this ' ...
+             'track it never changes.'], options.Arcs);
+    end
+    breakHere = breakHere | turnsAt(lat, heading);
+end
+
 % --- Number the passes, drop the short ones --------------------------
 rawTrack = cumsum(breakHere) + 1;
 counts = accumarray(rawTrack(:), 1);
@@ -200,10 +239,20 @@ if all(dropped)
         ['Every one of the %d detected pass(es) was shorter than ' ...
          'MinTrackPoints (%d).'], numel(counts), options.MinTrackPoints);
 end
-if any(dropped)
+isShort = reshape(dropped, 1, []);       % a column, as TOOSHORT is
+dropped = isShort;
+if options.Arcs == "ascending" || options.Arcs == "descending"
+    wanted = 1 - 2 * (options.Arcs == "descending");
+    dropped = dropped | heading ~= wanted;
+    if all(dropped)
+        error('geo:splitTracks:NoSuchArc', ...
+            'None of the %d arc(s) of this track is %s.', numel(counts), options.Arcs);
+    end
+end
+if any(isShort)
     warning('geo:splitTracks:TracksDropped', ...
         '%d sample(s) in %d pass(es) shorter than MinTrackPoints (%d) dropped.', ...
-        nnz(dropped), nnz(tooShort), options.MinTrackPoints);
+        nnz(isShort), nnz(tooShort), options.MinTrackPoints);
 end
 
 surviving = unique(rawTrack(~dropped));
@@ -220,7 +269,7 @@ T = geo.track( ...
     insertBreaks(lon(keep), breakAfter), ...
     insertBreaks(lat(keep), breakAfter), ...
     Obs = insertBreaks(obs(keep), breakAfter), ...
-    Time = insertBreaks(timeOrEmpty(time, keep), breakAfter), ...
+    Time = brokenTime(track.Time, origIdx(keep), breakAfter), ...
     Source = track.Source, Units = track.Units);
 
 trackID = nan(1, nFull);
@@ -312,11 +361,64 @@ end
 out(dst:end) = v(src:end);
 end
 
-function t = timeOrEmpty(time, keep)
-t = [];
-if ~isempty(time)
-    t = time(keep);
+function t = elapsed(time)
+%ELAPSED  Time as numbers for the gap rule: its own, or days.
+if isdatetime(time)
+    time = time - min(time(:));
 end
+if isduration(time)
+    time = days(time);
+end
+t = double(time(:)).';
+end
+
+function t = brokenTime(time, kept, breakAfter)
+%BROKENTIME  The kept samples' own times, missing at the breaks.
+%   Indexed rather than converted, so a datetime comes back as one.
+t = [];
+if isempty(time)
+    return
+end
+if isnumeric(time)
+    t = insertBreaks(double(reshape(time(kept), 1, [])), breakAfter);
+    return
+end
+at = insertBreaks(kept, breakAfter);
+t = reshape(time(max(at, 1)), 1, []);       % max(NaN, 1) is 1
+t(isnan(at)) = missing;
+end
+
+function d = arcDirection(lat, breakHere)
+%ARCDIRECTION  1 on the way north, -1 on the way south, NaN if unsaid.
+%   A step across a break says nothing about either side of it, and a
+%   sample without a latitude is a break. A repeated latitude carries on
+%   the step before it, or the one after where the pass begins with it.
+d = nan(1, numel(lat));
+at = find(isfinite(lat));
+if numel(at) < 2
+    return
+end
+pass = cumsum(breakHere);
+step = sign(diff(lat(at)));
+isBroken = diff(pass(at)) ~= 0 | diff(at) > 1;
+step(step == 0) = NaN;
+step(isBroken) = Inf;                       % stops the filling below
+into = fillmissing(step, 'previous');
+out = fillmissing(step, 'next');
+into(isinf(into)) = NaN;
+out(isinf(out)) = NaN;
+into = [NaN, into];
+out = [out, NaN];
+into(isnan(into)) = out(isnan(into));
+d(at) = into;
+end
+
+function tf = turnsAt(lat, heading)
+%TURNSAT  The first sample of an arc: another heading, or after a hole.
+tf = false(size(lat));
+at = find(isfinite(lat));
+tf(at(2:end)) = diff(at) > 1 | ...
+    (diff(heading(at)) ~= 0 & isfinite(diff(heading(at))));
 end
 
 function tf = insideRegion(lon, lat, R)

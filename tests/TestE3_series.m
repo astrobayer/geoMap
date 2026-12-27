@@ -36,7 +36,8 @@ classdef TestE3_series < GeoMapTestCase
 
     properties (Constant)
         CoveredFunctions = ["geo.series" "geo.timeseries" ...
-            "geo.timeCursor" "geo.timeBands" "geo.internal.timeScale"]
+            "geo.timeCursor" "geo.timeBands" "geo.internal.timeScale" ...
+            "geo.orbitProfile" "geo.orbitDiagram" "geo.internal.orbitArcs"]
     end
 
     methods (Access = private)
@@ -46,6 +47,17 @@ classdef TestE3_series < GeoMapTestCase
             T = geo.track(zeros(size(t)), zeros(size(t)), Time = t, ...
                 Obs = amp * sin(t) + noise * 0.1 * sin(9 * t), ...
                 Units = "cm");
+        end
+
+        function [T, u] = orbit(~, step, hours)
+            %ORBIT  A circular orbit like GRACE's, and its argument U.
+            %   89 degrees, 94 minutes, sampled every STEP seconds.
+            t = 0:step:hours * 3600;
+            u = mod(17 + 360 * t / 5640, 360);
+            lat = asind(sind(89) * sind(u));
+            lon = atan2d(cosd(89) * sind(u), cosd(u)) - 360 * t / 86164;
+            T = geo.track(geo.wrapLongitude(lon, 0), lat, ...
+                Time = 736696 + t / 86400, Obs = sind(2 * u), Units = "nm/s");
         end
 
         function T = gapped(~)
@@ -204,21 +216,99 @@ classdef TestE3_series < GeoMapTestCase
                 geo.track([0 1], [0 1], Time = [1 2])), 'geo:series:NoObs');
         end
 
-        function aDatetimeOrDurationTimeIsRefusedByName(tc)
-            % PV-241. geo.track documents Time as datetime, duration OR
-            % numeric and accepts all three - measured, all three
-            % BUILD, and all three draw on a map, because
-            % geo.overlayTrack never reads Time. These two reached
-            % double() instead and raised
-            % MATLAB:datetime:InvalidNumericConversion: a documented
-            % input, accepted at the gate and refused downstream by an
-            % identifier that is not this toolbox's and says nothing
-            % about what to do in its terms.
+        function aDatetimeTimeGivesADatedAxis(tc)
+            % PV-279. The axes keeps numbers, so the band is drawn as
+            % well; the ticks are dates; a cursor and bands need no
+            % TimeFormat; and other limits get other ticks.
+            when = datetime(2002, 4, 15) + calmonths(0:180);
+            y = sin((0:180) / 6);
+            T = geo.track(zeros(1, 181), zeros(1, 181), Time = when, Obs = y);
+            H = tc.keep(geo.timeseries([T T], Uncertainty = {0.3, []}, ...
+                Cursor = datetime(2010, 1, 1), Bands = true));
+            ax = H.Axes;
+            tc.verifyEqual(H.Series(1).Line.XData(1), datenum(when(1)), AbsTol = 0);
+            tc.verifyNotEmpty(H.Series(1).Band);
+            tc.verifyEqual(H.Cursor.Cursor.Value, datenum(2010, 1, 1), AbsTol = 0);
+            tc.verifyEqual(string(ax.XTickLabel).', ["2005" "2010" "2015"]);
+            tc.verifyEqual(ax.XTick, datenum([2005 2010 2015], 1, 1), AbsTol = 0);
+            ax.XLim = datenum(2010, [1 5], 1);
+            drawnow
+            tc.verifyEqual(string(ax.XTickLabel).', ...
+                ["Jan 2010" "Feb 2010" "Mar 2010" "Apr 2010" "May 2010"]);
+        end
+
+        function theOrbitElementsSayWhatTheyNeed(tc)
+            T = tc.orbit(60, 4);
+            ax = tc.plainAxes();
+            bare = geo.track(T.Lon, T.Lat);
+            timed = geo.track(T.Lon, T.Lat, Time = T.Time);
+            tc.verifyError(@() geo.orbitProfile(ax, bare), 'geo:orbitProfile:NoObs');
+            tc.verifyError(@() geo.orbitDiagram(ax, bare), 'geo:orbitDiagram:NoTime');
+            tc.verifyError(@() geo.orbitDiagram(ax, timed), 'geo:orbitDiagram:NoObs');
+            % A regional piece: ten minutes that do not reach a turn.
+            piece = geo.track(T.Lon(1:8), T.Lat(1:8), Time = T.Time(1:8), ...
+                Obs = T.Obs(1:8));
+            tc.verifyError(@() geo.orbitDiagram(ax, piece), ...
+                'geo:orbitArcs:InclinationUnknown');
+            tc.verifyNotEmpty(geo.orbitDiagram(ax, piece, Inclination = 89).Strip);
+            tc.verifyNotEmpty(geo.orbitProfile(tc.plainAxes(), piece).Ascending, ...
+                'against latitude no inclination is needed');
+            tc.verifyError(@() geo.internal.orbitArcs(T, "arcs", ...
+                Inclination = 66), 'geo:orbitArcs:InclinationTooLow');
+        end
+
+        function theProfileSeparatesTheTwoDirections(tc)
+            T = tc.orbit(60, 6);
+            isUp = diff(T.Lat([1 1:end])) > 0;      % the step into the sample
+            isUp(1) = true;                         % u starts at 17 degrees
+            ax = tc.plainAxes();
+            H = geo.orbitProfile(ax, T, Offset = 3);
+            up = isfinite(H.Ascending.YData);
+            down = isfinite(H.Descending.YData);
+            tc.verifyFalse(any(up & down));
+            tc.verifyEqual(nnz(up) + nnz(down), T.NumPoints);
+            tc.verifyEqual(sort(H.Ascending.YData(up)), ...
+                sort(T.Obs(isUp) + 3), AbsTol = 0);
+            % One line per arc: along a piece the latitude only rises.
+            step = diff(H.Ascending.XData(1:end));
+            tc.verifyGreaterThan(min(step(up(1:end - 1) & up(2:end))), 0);
+            tc.verifyEqual(string({H.Key.String}), ["ascending" "descending"]);
+            tc.verifyEqual(ax.XLim, [-90 90]);
+            tc.verifyEqual(string(ax.YLabel.String), "nm/s");
+            H = geo.orbitProfile(tc.plainAxes(), T, Against = "argument", Key = false);
+            tc.verifyEmpty(H.Key);
+            tc.verifyEqual(H.Inclination, max(abs(T.Lat)));
+        end
+
+        function theDiagramIsReplacedAndFollowsTheAxes(tc)
+            % One strip after two calls; and neighbouring revolutions
+            % touch at both sizes of the figure: 32 of them in 50 h.
+            f = tc.figureFor([700 400]);
+            ax = axes('Parent', f);
+            T = tc.orbit(60, 50);
+            first = geo.orbitDiagram(ax, T);
+            H = geo.orbitDiagram(ax, T, CLim = [-2 2]);
+            tc.verifyFalse(isgraphics(first.Strip));
+            tc.verifyEqual(ax.CLim, [-2 2]);
+            tc.verifyEqual(string(H.Bar.Label.String), "nm/s");
+            tc.verifyTrue(isequaln(H.Strip.CData(1, isfinite(H.Strip.XData(1, :))), ...
+                T.Obs), 'the colour is the sample');
+            for width = [700 350]
+                f.Position(3) = width;
+                geo.internal.layout("update", f);
+                rect = geo.internal.axesRectPoints(ax);
+                tc.verifyEqual(H.Strip.LineWidth, ...
+                    H.Period / diff(ax.XLim) * rect(3), RelTol = 1e-9);
+            end
+            tc.verifyEqual(geo.orbitDiagram(ax, T, LineWidth = 1, ...
+                Colorbar = false).Strip.LineWidth, 1);
+        end
+
+        function aDurationTimeIsRefusedByName(tc)
+            % PV-241. A duration has no unit to plot it in, and a stack
+            % that mixes datetimes and numbers has no common axis.
             ax = tc.plainAxes();
             when = datetime(2020, 1, 1) + days(0:2);
-            tc.verifyError(@() geo.series(ax, geo.track([0 1 2], ...
-                [0 1 2], Time = when, Obs = [1 2 3])), ...
-                'geo:series:TimeNotNumeric');
             tc.verifyError(@() geo.series(ax, geo.track([0 1 2], ...
                 [0 1 2], Time = days(0:2), Obs = [1 2 3])), ...
                 'geo:series:TimeNotNumeric');
@@ -425,6 +515,53 @@ classdef TestE3_series < GeoMapTestCase
 
     % ==================================================================
     methods (Test, TestTags = {'reference'})
+
+        function theDatesOnTheAxisAreRoundOnes(tc)
+            % By hand, one span per kind of step. The instants are checked
+            % through datenum, which is not how they are made.
+            expect = {
+                [2002 4 1 0 0 0], [2017 6 1 0 0 0], ["2005" "2010" "2015"], ""
+                [2019 1 20 0 0 0], [2019 6 10 0 0 0], ...
+                    ["Feb 2019" "Mar 2019" "Apr 2019" "May 2019" "Jun 2019"], ""
+                [2019 1 24 0 0 0], [2019 2 12 0 0 0], ...
+                    ["26 Jan" "1 Feb" "6 Feb" "11 Feb"], "2019"
+                [2019 5 1 3 10 0], [2019 5 1 7 50 0], ...
+                    ["04:00" "05:00" "06:00" "07:00"], "1 May 2019"};
+            for k = 1:4
+                span = [datenum(expect{k, 1}), datenum(expect{k, 2})];
+                ticks = geo.internal.timeScale("ticks", "datenum", span);
+                tc.verifyEqual(ticks.Label, expect{k, 3});
+                tc.verifyEqual(ticks.Context, expect{k, 4});
+                tc.verifyTrue(all(ticks.At >= span(1) & ticks.At <= span(2)));
+            end
+            % 1e-9 day, 0.1 ms: the spacing of a datenum of today is 10 us.
+            tc.verifyEqual(ticks.At, datenum(2019, 5, 1, 4:7, 0, 0), AbsTol = 1e-9);
+        end
+
+        function theArgumentOfLatitudeIsTheOrbitsOwn(tc)
+            % ORACLE: the orbit is made from its argument of latitude, by
+            % sin(lat) = sin(i) sin(u). With the inclination given, u comes
+            % back. 94 samples a revolution put the nearest one 0.23
+            % degree from a turn, where asin multiplies rounding by 250;
+            % 1e-9 degree leaves a factor of 1000 over the port's 7e-13.
+            [T, u] = tc.orbit(60, 24);
+            A = geo.internal.orbitArcs(T, "revolutions", Inclination = 89);
+            tc.verifyAndRecord(worstAngle(A), 1e-9, ...
+                "argument of latitude, inclination given", "deg");
+            % From the samples alone: at most one step, 3.83 degrees here
+            % (the port: 0.23).
+            A = geo.internal.orbitArcs(T, "revolutions");
+            tc.verifyAndRecord(worstAngle(A), 360 * 60 / 5640, ...
+                "argument of latitude, inclination from the samples", "deg");
+            H = geo.orbitDiagram(tc.plainAxes(), T, Inclination = 89);
+            % One sample: a node is seen to the sampling step.
+            tc.verifyEqual(H.Period * 86400, 5640, AbsTol = 60);
+
+            function e = worstAngle(A)
+                got = A.Argument(isfinite(A.Argument));
+                e = max(abs(mod(got - u + 180, 360) - 180));
+            end
+        end
 
         function theYearBoundariesAreTheCalendarsOwn(tc)
             % ORACLE: two published constants, neither of them this
@@ -642,6 +779,30 @@ classdef TestE3_series < GeoMapTestCase
 
     % ==================================================================
     methods (Test, TestTags = {'metamorphic'})
+
+        function anOrbitFlownBackwardsSwapsItsArcs(tc)
+            % Reversed in time, what ascended descends, at the same places.
+            T = tc.orbit(60, 6);
+            back = geo.track(flip(T.Lon), flip(T.Lat), Time = T.Time, Obs = flip(T.Obs));
+            a = geo.orbitProfile(tc.plainAxes(), T);
+            b = geo.orbitProfile(tc.plainAxes(), back);
+            n = [nnz(isfinite(a.Ascending.YData)), nnz(isfinite(b.Descending.YData))];
+            % A turn's own sample goes with the arc that leads into it, so
+            % the two counts differ by at most the number of turns, 8.
+            tc.verifyLessThanOrEqual(abs(diff(n)), 8);
+            % And in two tracks the diagram is what it is in one.
+            half = 1:200;
+            rest = 201:T.NumPoints;
+            two = [piece(half), piece(rest)];
+            whole = geo.internal.orbitArcs(T, "revolutions", Inclination = 89);
+            parts = geo.internal.orbitArcs(two, "revolutions", Inclination = 89);
+            tc.verifyEqual(parts.Argument(isfinite(parts.Argument)), ...
+                whole.Argument(isfinite(whole.Argument)), AbsTol = 0);
+
+            function P = piece(i)
+                P = geo.track(T.Lon(i), T.Lat(i), Time = T.Time(i), Obs = T.Obs(i));
+            end
+        end
 
         function aSecondCallMovesTheCursorAndLeavesTheSeriesUntouched(tc)
             % THE CLAIM PV-232 RESTS ON, and the reason the cursor is

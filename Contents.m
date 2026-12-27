@@ -1,5 +1,5 @@
 % geoMap — cartographic visualisation in base MATLAB
-% Version 6.0.0 26-Dec-2026
+% Version 6.2.0 27-Dec-2026
 %
 %   THIS FILE IS THE VERSION AUTHORITY.
 %
@@ -77,6 +77,8 @@
 %     geo.overlayPoints    - Scattered locations, coloured and optionally sized.
 %     geo.overlayVectors   - Arrows for a vector field, honest on every CRS.
 %     geo.series           - One time series: line, gaps, and an uncertainty band.
+%     geo.orbitProfile     - Along-track values against latitude, arc by arc.
+%     geo.orbitDiagram     - Along-track values over time and argument of latitude.
 %     geo.timeBands        - Alternating period bands behind a time series.
 %     geo.timeCursor       - Where in time the figure is: one line, with its date.
 %

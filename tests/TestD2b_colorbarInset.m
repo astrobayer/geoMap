@@ -39,6 +39,34 @@ classdef TestD2b_colorbarInset < GeoMapTestCase
     % ==================================================================
     methods (Test, TestTags = {'contract'})
 
+        function numbersThatWouldTouchAreThinnedEvenly(tc)
+            % PV-276. The bar follows the map's width and its numbers are in
+            % points. What is hidden is every second number, or more, and
+            % the zero stays: an uneven scale is read wrongly.
+            f = tc.figureFor([700 480]);
+            ax = axes('Parent', f);
+            lon = -180:10:180;
+            Z = repmat(1000 * sind(lon), 19, 1);
+            geo.basemap(geo.grid(lon, -90:10:90, Z), "equirectangular", ...
+                Parent = ax, Hillshade = "off", CLim = [-1000 1000]);
+            H = geo.colorbar(ax, FontSize = 9);
+            row = H.Numbers{1};
+            tc.verifyTrue(all(arrayfun(@(t) t.Visible == "on", row)));
+            f.Position(3:4) = [180 160];
+            geo.internal.layout("update", f);
+            on = find(arrayfun(@(t) t.Visible == "on", row));
+            tc.verifyLessThan(numel(on), numel(row), 'the premise: too narrow for all');
+            zero = find(string({row.String}) == "0");
+            tc.verifyTrue(any(on == zero), 'the zero went');
+            tc.verifyLessThanOrEqual(numel(unique(diff(on))), 1, 'uneven');
+            r = geo.internal.textRects(row(on));
+            tc.verifyGreaterThanOrEqual( ...
+                min([Inf; r(2:end, 1) - r(1:end - 1, 1) - r(1:end - 1, 3)]), -0.5);
+            f.Position(3:4) = [700 480];
+            geo.internal.layout("update", f);
+            tc.verifyTrue(all(arrayfun(@(t) t.Visible == "on", row)), 'and back');
+        end
+
         function eachCornerWordPutsTheLocatorInItsOwnCorner(tc)
             % PV-168, third element. The four-corner sugar, asserted as
             % the side of the map centre the locator's centre lands on,

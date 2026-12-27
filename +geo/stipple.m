@@ -245,7 +245,7 @@ function inches = axesInches(axH)
 %   arithmetic on one measured quantity rather than a second way of
 %   measuring it (R1). The old form set the axes' Units to inches to
 %   read Position, which is the toggle PV-157 removed everywhere else.
-pos = geo.internal.axesRectPoints(axH);
+pos = geo.internal.plotBoxPoints(axH);
 inches = pos(3) / 72;
 if ~isfinite(inches) || inches <= 0
     inches = 6;

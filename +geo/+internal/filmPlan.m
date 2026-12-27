@@ -224,6 +224,12 @@ if ~isPanel
     if ~isfield(bm, 'Divergent')
         bm.Divergent = plan.Divergent;
     end
+    % ONE COLOUR MAP FOR THE FILM (D-083), also for a frame whose grid
+    % does not say it is an anomaly while its neighbours do.
+    if ~isfield(bm, 'ColormapName') && ...
+            geo.internal.fieldColours("name", plan.Divergent, bm.CLim) == "vik"
+        bm.ColormapName = "vik";
+    end
     plan.Basemap = bm;
     plan.GeoArgs = ga;
     return

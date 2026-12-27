@@ -11,6 +11,23 @@ test-point count, and say so in their own words.
 
 ---
 
+## 7.0.0 - 2026-12-27
+
+**MAJOR: an anomaly is drawn in vik about zero (PV-282, R-104, D-083).** Changes the figures of
+grids whose `FieldKind` is `"anomaly"`: those that come from shAnalysis with that kind, and those
+where you set `G.FieldKind = "anomaly"`. Every other grid is drawn as before.
+
+- **Such a grid gets limits symmetric about zero and `vik`** where neither is stated, in
+  `geo.map`, `geo.basemap` and `geo.gmtScript`. The limits are those of `Divergent = true`: the
+  98th percentile of the magnitudes, so the largest 2% share the end colours.
+- On limits that are not symmetric about zero, such as `CLim = [0 10]`, it stays viridis: the
+  neutral colour of `vik` would stand on a value that is not zero.
+- `geo.panel`: one such map makes the shared limits symmetric, and all maps under the shared bar
+  have the same colours. `geo.animate`, whose limits were symmetric already, draws in `vik`.
+- Old figure: `Basemap = struct(Divergent = false)` (limits and `viridis`), or in a film, and to
+  keep symmetric limits, `Basemap = struct(ColormapName = "viridis")`.
+- `Divergent` is `[]` and `ColormapName` is `""` by default; both mean "by the kind of the grid".
+
 ## 6.2.0 - 2026-12-27
 
 **MINOR: an orbit's data against the orbit (PV-278 to PV-280, R-103, D-082).**

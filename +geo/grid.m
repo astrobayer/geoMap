@@ -80,7 +80,11 @@ function G = grid(lon, varargin)
 %                                       distinguishable from a mass
 %                                       anomaly - Units = "m" is true
 %                                       of both and distinguishes
-%                                       nothing.
+%                                       nothing. A map of an "anomaly"
+%                                       is drawn in vik about zero by
+%                                       default (D-083); set the field,
+%                                       G.FieldKind = "anomaly", on a
+%                                       grid from another source.
 %
 %   ACCURACY
 %     No numerical claim of its own: this function validates and records,

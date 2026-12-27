@@ -666,6 +666,25 @@ classdef TestE5_animate < GeoMapTestCase
             tc.verifyNotEqual(Hb.CLim, asked);
         end
 
+        function aFilmHasOneColourMap(tc)
+            % D-083. One frame's grid does not say that it is an anomaly.
+            % Asked frame by frame it would be drawn in viridis between
+            % two in vik, under one bar.
+            s = tc.smallStack(3);
+            s(2).FieldKind = "";
+            setappdata(groot, 'e5cmap', {});
+            tc.addTeardown(@() rmappdata(groot, 'e5cmap'));
+            geo.animate(s, tc.scratch("e5_onecmap.gif"), Width = 4, ...
+                Resolution = 50, FrameFcn = @(ax, ~) setappdata(groot, ...
+                'e5cmap', [getappdata(groot, 'e5cmap'), {colormap(ax)}]));
+            seen = getappdata(groot, 'e5cmap');
+            tc.assertNumElements(seen, 3);
+            for k = 1:3
+                tc.verifyEqual(seen{k}, geo.colormaps("get", "vik", 256), ...
+                    sprintf("frame %d", k));
+            end
+        end
+
         function aFrameDrawnUnderOtherLimitsIsRefused(tc)
             % H.CLim is ONE number for the whole video, so a frame drawn
             % under different limits cannot be described by it. Refused

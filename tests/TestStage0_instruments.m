@@ -617,8 +617,8 @@ classdef TestStage0_instruments < GeoMapTestCase
             tc.verifyEqual([inSession byBody], [true false]);
             % The points it names as free of the reason go to the pool; a
             % name that is no point of the class is refused, not ignored.
-            code = replace(string(fileread(g)), "properties (Constant)" + newline, ...
-                "properties (Constant)" + newline + "OnThe" + "Pool = [""plain""]" + newline);
+            code = replace(string(fileread(g)), "properties (Constant)", ...
+                "properties (Constant)" + newline + "OnThe" + "Pool = [""plain""]");
             writelines(code, g);
             tc.verifyFalse(geoMapRunsInSession(g, "plain"));
             writelines(replace(code, "[""plain""]", "[""plian""]"), g);

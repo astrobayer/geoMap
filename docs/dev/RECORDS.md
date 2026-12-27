@@ -8095,7 +8095,9 @@ cancelled by its 8-minute stop**, so it is no green verdict. The suite took 364 
 `ff9d76e`). The pool was not what took them: TestE4_panel's 35 points ran one after another in the
 runner's session, 255 s, because the class declares RunInSession. Its reason is geometry; 19 of
 the 35 measure none. The class names them in `OnThePool` and `geoMapRunsInSession` sends them to
-the workers. The stop, the points and the geometry's place are unchanged.
+the workers. The stop, the points and the geometry's place are unchanged. Fourth run (`b35db8f`):
+942 + 1 + 5, 329 s, the job 7 min 19 s; the failure was the new check's own fixture, which looked
+for LF where Windows writes CRLF.
 
 ## R-103 - Stage S, PV-278 to PV-281: an orbit's data against the orbit, 27-Dec-2026, **tier B (Python gates in the session; CI on A8), tier A owed**
 
